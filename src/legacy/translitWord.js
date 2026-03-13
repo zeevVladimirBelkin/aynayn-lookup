@@ -1,0 +1,149 @@
+/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Ze'ev (Zeev, Vladimir) Belkin ( http://zeevbelkin.com ).<br>
+© 2009, 2010, 2011 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
+ **/
+with (com.zeevbelkin.utils) {
+  uses_mod("chrome://aynayn/content/tables.js");
+}
+
+with (com.zeevbelkin) with(utils) with(alifAlef) extend(
+  "com.zeevbelkin.alifAlef", {
+      /*
+      wordlength:function(text) {
+          var len=0;
+          if (text) for (var i=0;i<text.length;i++) {
+             if (isUnicodeLetters(text[i])) ++len;
+          }
+          return len;
+      },*/
+      transliterate_word:function(text,replaceShadda/*tashdid & shuruk*/,suppressComments,dontUseSofiyot) {
+       //  var wl=wordlength(text);
+         var res='',skip=0;
+
+         function translateOne(c,nextChar,prevChar) {
+           var cc=c.charCodeAt(0);
+
+           var t=transTable[cc];
+           if (t) {
+               
+             var p=false;
+             if (prevChar) p=transTable[prevChar.charCodeAt(0)];
+
+             if (nextChar) {
+                var n=transTable[nextChar.charCodeAt(0)];
+                if (n) {
+                   var s=t.shadda?ar.shadda:'';
+                   if (t.fatha&&n.alif&&!n.maksura) {
+                  //   if (n.vowel) alert('aaaa');
+                      return s+heb.qamats;
+                   }
+                   if (n.maksura) {
+                      if (t.hashra) return t.h+s;
+                      /*
+                      if (wl==2) {
+                         skip=1;
+                         return t.h+s+heb.yud;
+                      }*/
+                      return t.h+s+heb./*qamats*/patah;
+                   }
+                   if (t.hamza&&n.vowel) {
+                      if (p&&utils.endsWith(p.h,heb.shva)) return heb.alef;
+                      return t.h+heb.alef;
+                   }
+                   if (t.alif&&n.marbuta) {
+                       return (p&&p.fatha)?t.h:(heb.qamats+t.h);
+                   }
+                   if (p&&!p.vowel&&t.alif&&n.fatha) {
+                     skip=1;
+                     return heb.qamats+heb.alef;
+                   }
+                }
+             }
+
+             if (p) {
+                 if (t.maksura&&p.hashra) {
+                   return heb.alef+heb.patah;
+                   //return heb.yud;
+                 }
+                 if (t.marbuta&&p.alif) {
+                      return /*heb.qamats+*/t.h.substr(1);
+                 }
+                 if (p.hamza_below&&t.hashra) return false; // skip the hashra because previews hamza alredy created a hiriq.
+             }
+
+             c=t.h;
+           } 
+           return c;
+         }
+
+         var prevChar=false;
+
+         if (text) for (var i=0;i<text.length;i++) {
+            if (skip) { skip--; continue; }
+
+            function nextChar() {
+              if (i<(text.length-1)) {
+                return text.charAt(i+1);
+              }
+              return false;
+            }
+
+            var c=translateOne(text.charAt(i), nextChar(), prevChar);
+
+            prevChar=text.charAt(i);
+
+            if (!c) continue;
+
+           // prevChar=text.charAt(i);
+
+            res=concat(res,c);
+         }
+         if (res.length>1) res=makeSofit(res,dontUseSofiyot);
+         res=res.replace(this.rx01,rp01,'g')
+                .replace(this.rx02,rp02,'g')
+                .replace(this.rx3,'$1')
+                .replace(this.rx1,heb.patah,'g')
+                .replace(this.rx2,heb.qamats,'g')
+                .replace(this.rx4,rp4,'g')
+                .replace(this.rx_ala,rp_ala)
+                .replace(this.alef2,alef2_rp)
+                .replace(this.alef3,alef3_rp)
+         ;
+
+         if (res==allah0) return allah1;
+
+         return res;
+      },
+      alef2:new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
+      alef2_rp:heb.qamats+heb.alef+heb.shva,
+      alef3:new RegExp(heb.shva+heb.alef+heb.shva+heb.alef,"g"),
+      alef3_rp:heb.shva+heb.alef,
+
+      allah0:heb.alef+heb.lamed+heb.lamed+heb.hey,
+      allah1:heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,
+
+      rx_ala:new RegExp("(^)"+heb.alef+heb.lamed+heb.alef+heb.shva+heb.alef),
+      rp_ala: heb.alef+heb.lamed+heb.shva+heb.alef,
+
+      rx1:new RegExp(heb.patah+"+","g"),
+      rx2:new RegExp(
+          heb.patah+'*'+heb.qamats+'+'+heb.patah+'*',
+       // "("+heb.patah+heb.qamats+")|("+heb.qamats+heb.patah+")|("+heb.qamats+")+",
+        "g"
+      ),
+      rx3:new RegExp("(^)"+heb.alef+heb.shva,"g"),
+      rx4:new RegExp("("+heb.alef+heb.shva+")+","g"),
+      rp4:heb.alef+heb.shva,
+
+      rx01:new RegExp(heb.qamats+'('+heb.geresh+')?'+heb.alef+heb.alef+heb.shva,'g'),
+      rp01:heb.qamats+'$1'+heb.alef+heb.shva,
+      rx02:new RegExp(heb.shva+'('+heb.geresh+')?'+heb.alef+heb.shva,"g"),
+      rp02:heb.shva+'$1'+heb.alef+heb.shva
+  }
+);

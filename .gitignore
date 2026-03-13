@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+
+*.zip
+*.xpi
+*.crx
+
+.idea/
+node_modules/

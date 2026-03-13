@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn</title>
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body class="app-shell">
+    <main class="page">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Ayn Ayn</p>
+          <h1>Text Research for Arabic, Syriac, Hebrew, and Ge'ez</h1>
+          <p class="lede">Paste text, use the context menu, or trigger the keyboard shortcut to transliterate and launch the next round of research.</p>
+        </div>
+        <div class="hero-actions">
+          <button id="open-options" class="secondary-button" type="button">Options</button>
+        </div>
+      </section>
+
+      <section class="panel input-panel">
+        <label class="field-label" for="lookup-input">Lookup Text</label>
+        <textarea id="lookup-input" rows="4" spellcheck="false" placeholder="Select text in a page or type it here."></textarea>
+        <div class="action-row">
+          <button id="lookup-button" class="primary-button" type="button">Process Text</button>
+          <button id="clear-button" class="secondary-button" type="button">Clear</button>
+        </div>
+        <p id="lookup-status" class="muted-text"></p>
+      </section>
+
+      <section id="summary-panel" class="panel hidden">
+        <div class="summary-grid">
+          <div>
+            <p class="meta-label">Detected Script</p>
+            <p id="script-label" class="meta-value"></p>
+          </div>
+          <div>
+            <p class="meta-label">Original</p>
+            <p id="original-text" class="meta-value selectable-text"></p>
+          </div>
+          <div>
+            <p class="meta-label">Transliteration</p>
+            <p id="transliteration-text" class="meta-value selectable-text"></p>
+          </div>
+        </div>
+        <div id="notes" class="note-list"></div>
+      </section>
+
+      <section id="parts-panel" class="panel hidden">
+        <div class="panel-header">
+          <h2>Word Breakdown</h2>
+          <p>Click a word or variant to rerun the lookup on a smaller unit.</p>
+        </div>
+        <div id="parts-flow" class="parts-flow"></div>
+      </section>
+
+      <section id="variants-panel" class="panel hidden">
+        <div class="panel-header">
+          <h2>Search Variants</h2>
+          <p>Stemmed and transliterated variants from the original extension logic.</p>
+        </div>
+        <div id="variant-list" class="chip-list"></div>
+      </section>
+
+      <section id="links-panel" class="links-grid"></section>
+    </main>
+
+    <script src="common.js"></script>
+    <script src="legacy/utils.js"></script>
+    <script src="legacy-shim.js"></script>
+    <script src="legacy/tables.js"></script>
+    <script src="legacy/translitWord.js"></script>
+    <script src="legacy/alifAlef.js"></script>
+    <script src="legacy/stemming.js"></script>
+    <script src="providers.js"></script>
+    <script src="result.js"></script>
+  </body>
+</html>

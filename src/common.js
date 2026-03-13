@@ -1,0 +1,195 @@
+(function (global) {
+  const rawApi = typeof global.browser !== "undefined" ? global.browser : global.chrome;
+  const usesPromiseApis = typeof global.browser !== "undefined";
+
+  const DEFAULT_PREFERENCES = {
+    replaceShadda: true,
+    dontUseSofiyot: false,
+    google_search: true,
+    google_books: true,
+    wolframalpha: true,
+    russianDicts: true,
+    translateToHebrew: true,
+    translateToArabic: true,
+    translateToAmharic: true,
+    translateToJapanese: false,
+    translateToSpanish: false,
+    translateToPortuguese: false,
+    translateToPolish: false,
+    translateToMaltese: false,
+    wiki_en: true,
+    wiki_he: true,
+    wiki_ru: true,
+    wiki_ar: false,
+    wiki_am: false,
+    wiki_es: false,
+    wiki_pt: false,
+    wiki_pl: false,
+    wiki_ja: false,
+    wiki_src_en: true,
+    wiki_src_he: true,
+    wiki_src_ru: false,
+    wiki_src_ar: false,
+    wiki_src_am: false,
+    wiki_src_es: false,
+    wiki_src_pt: false,
+    wiki_src_pl: false,
+    wiki_src_ja: false,
+    wiki_qt_en: true,
+    wiki_qt_he: false,
+    wiki_qt_ru: false,
+    wiki_qt_ar: false,
+    wiki_qt_am: false,
+    wiki_qt_es: false,
+    wiki_qt_pt: false,
+    wiki_qt_pl: false,
+    wiki_qt_ja: false,
+    wiki_t_en: true,
+    wiki_t_he: true,
+    wiki_t_ru: false,
+    wiki_t_ar: false,
+    wiki_t_es: false,
+    wiki_t_pt: false,
+    wiki_t_pl: false,
+    wiki_t_ja: false
+  };
+
+  function cloneDefaults() {
+    return JSON.parse(JSON.stringify(DEFAULT_PREFERENCES));
+  }
+
+  function chromeLastError() {
+    return global.chrome && global.chrome.runtime ? global.chrome.runtime.lastError : null;
+  }
+
+  function chromeCall(target, methodName, args) {
+    return new Promise(function (resolve, reject) {
+      const argsWithCallback = args.slice();
+      argsWithCallback.push(function (result) {
+        const error = chromeLastError();
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        resolve(result);
+      });
+      target[methodName].apply(target, argsWithCallback);
+    });
+  }
+
+  function storageArea(areaName) {
+    return rawApi.storage[areaName];
+  }
+
+  function storageGet(areaName, keys) {
+    if (usesPromiseApis) {
+      return storageArea(areaName).get(keys);
+    }
+    return chromeCall(storageArea(areaName), "get", [keys]);
+  }
+
+  function storageSet(areaName, value) {
+    if (usesPromiseApis) {
+      return storageArea(areaName).set(value);
+    }
+    return chromeCall(storageArea(areaName), "set", [value]);
+  }
+
+  function normalizeText(text) {
+    return String(text || "").replace(/\s+/g, " ").trim();
+  }
+
+  function uniqueStrings(values) {
+    const seen = new Set();
+    const result = [];
+    for (const value of values || []) {
+      const nextValue = normalizeText(value);
+      if (!nextValue || seen.has(nextValue)) {
+        continue;
+      }
+      seen.add(nextValue);
+      result.push(nextValue);
+    }
+    return result;
+  }
+
+  function escapeHtml(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  async function loadPreferences() {
+    const stored = await storageGet("sync", "preferences");
+    return Object.assign(cloneDefaults(), stored.preferences || {});
+  }
+
+  async function savePreferences(preferences) {
+    const merged = Object.assign(cloneDefaults(), preferences || {});
+    await storageSet("sync", { preferences: merged });
+    return merged;
+  }
+
+  async function loadLookup() {
+    const stored = await storageGet("local", "currentLookup");
+    return stored.currentLookup || null;
+  }
+
+  async function saveLookup(payload) {
+    const lookup = {
+      text: normalizeText(payload && payload.text),
+      source: payload && payload.source ? payload.source : null,
+      updatedAt: new Date().toISOString()
+    };
+    await storageSet("local", { currentLookup: lookup });
+    return lookup;
+  }
+
+  function createTab(details) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.create(details);
+    }
+    return chromeCall(rawApi.tabs, "create", [details]);
+  }
+
+  function queryTabs(details) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.query(details);
+    }
+    return chromeCall(rawApi.tabs, "query", [details]);
+  }
+
+  function executeScript(details) {
+    if (usesPromiseApis) {
+      return rawApi.scripting.executeScript(details);
+    }
+    return chromeCall(rawApi.scripting, "executeScript", [details]);
+  }
+
+  function openOptionsPage() {
+    if (usesPromiseApis) {
+      return rawApi.runtime.openOptionsPage();
+    }
+    return chromeCall(rawApi.runtime, "openOptionsPage", []);
+  }
+
+  global.AynAyn = {
+    rawApi: rawApi,
+    DEFAULT_PREFERENCES: DEFAULT_PREFERENCES,
+    cloneDefaults: cloneDefaults,
+    normalizeText: normalizeText,
+    uniqueStrings: uniqueStrings,
+    escapeHtml: escapeHtml,
+    loadPreferences: loadPreferences,
+    savePreferences: savePreferences,
+    loadLookup: loadLookup,
+    saveLookup: saveLookup,
+    createTab: createTab,
+    queryTabs: queryTabs,
+    executeScript: executeScript,
+    openOptionsPage: openOptionsPage
+  };
+})(globalThis);
