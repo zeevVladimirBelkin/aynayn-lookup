@@ -13,6 +13,7 @@ function Publish-BrowserBuild {
   $manifestTemplate = Join-Path $src ("manifest." + $BrowserName + ".json")
 
   New-Item -ItemType Directory -Path $dist -Force | Out-Null
+  Remove-Item -Path $target -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Path $target -Force | Out-Null
 
   Get-ChildItem -Path $src -Force |

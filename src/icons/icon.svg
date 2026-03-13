@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Ayn Ayn">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2b5759" />
-      <stop offset="100%" stop-color="#173638" />
-    </linearGradient>
-  </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)" />
-  <path d="M30 28h68v8H30z" fill="#b85f2f" opacity="0.9" />
-  <text x="64" y="78" text-anchor="middle" font-size="40" font-family="Segoe UI, Noto Sans, Arial, sans-serif" font-weight="700" fill="#fff7f0">ע\ع</text>
+  <text
+    x="64"
+    y="79"
+    text-anchor="middle"
+    font-size="42"
+    font-family="Segoe UI, Noto Sans, Arial, sans-serif"
+    font-weight="700"
+    fill="#111111"
+    stroke="#ffffff"
+    stroke-width="6"
+    paint-order="stroke fill"
+    stroke-linejoin="round"
+  >ע\ع</text>
 </svg>
