@@ -1,116 +1,155 @@
 (function () {
   const form = document.getElementById("options-form");
+  const tablist = document.getElementById("options-tablist");
+  const panelsRoot = document.getElementById("options-panels");
   const saveButton = document.getElementById("save-button");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
 
-  const SECTIONS = [
+  const TABS = [
     {
-      title: "Transliteration",
-      items: [
+      id: "translation",
+      label: "Translation",
+      groups: [
         {
-          id: "replaceShadda",
-          label: "Expand shadda in transliteration",
-          description: "Keeps the old transliteration preference for doubled consonants."
+          title: "Transliteration",
+          items: [
+            {
+              id: "replaceShadda",
+              label: "Expand shadda in transliteration",
+              description: "Keeps the classic behavior for doubled consonants."
+            },
+            {
+              id: "dontUseSofiyot",
+              label: "Avoid final Hebrew forms when niqqud is present",
+              description: "Matches the legacy option for how final Hebrew letters are emitted."
+            }
+          ]
         },
         {
-          id: "dontUseSofiyot",
-          label: "Avoid final Hebrew forms when niqqud is present",
-          description: "Matches the legacy option for how final Hebrew letters are emitted."
+          title: "Translate to",
+          items: [
+            { id: "translateToHebrew", label: "Hebrew", description: "Include Hebrew translation targets." },
+            { id: "translateToArabic", label: "Arabic", description: "Include Arabic translation targets." },
+            { id: "translateToAmharic", label: "Amharic", description: "Include Amharic translation targets." },
+            { id: "translateToJapanese", label: "Japanese", description: "Include Japanese translation targets." },
+            { id: "translateToSpanish", label: "Spanish", description: "Include Spanish translation targets." },
+            { id: "translateToPortuguese", label: "Portuguese", description: "Include Portuguese translation targets." },
+            { id: "translateToPolish", label: "Polish", description: "Include Polish translation targets." },
+            { id: "translateToMaltese", label: "Maltese", description: "Include Maltese translation targets." }
+          ]
         }
       ]
     },
     {
-      title: "Quick Links",
-      items: [
+      id: "search",
+      label: "Search",
+      groups: [
         {
-          id: "google_search",
-          label: "Google Search",
-          description: "Show a direct search link for the current query."
+          title: "General purpose",
+          items: [
+            {
+              id: "google_search",
+              label: "Google Search",
+              description: "Show a direct web search for the active query."
+            },
+            {
+              id: "google_books",
+              label: "Google Books",
+              description: "Show a books-only search for the active query."
+            },
+            {
+              id: "wolframalpha",
+              label: "WolframAlpha",
+              description: "Include a computational lookup link for the active query."
+            }
+          ]
         },
         {
-          id: "google_books",
-          label: "Google Books",
-          description: "Show a books-only search link for the current query."
-        },
-        {
-          id: "wolframalpha",
-          label: "WolframAlpha",
-          description: "Include a WolframAlpha link for the active query."
-        },
-        {
-          id: "russianDicts",
-          label: "Russian / Yandex links",
-          description: "Enable Russian translation targets and Yandex search links."
+          title: "Language and Russian sources",
+          items: [
+            {
+              id: "russianDicts",
+              label: "Russian / Yandex links",
+              description: "Enable Russian translation targets and Yandex search where relevant."
+            }
+          ]
         }
       ]
     },
     {
-      title: "Translation Targets",
-      items: [
-        { id: "translateToHebrew", label: "Hebrew", description: "Show Google Translate links that target Hebrew." },
-        { id: "translateToArabic", label: "Arabic", description: "Show Google Translate links that target Arabic." },
-        { id: "translateToAmharic", label: "Amharic", description: "Show Google Translate links that target Amharic." },
-        { id: "translateToJapanese", label: "Japanese", description: "Show Google Translate links that target Japanese." },
-        { id: "translateToSpanish", label: "Spanish", description: "Show Google Translate links that target Spanish." },
-        { id: "translateToPortuguese", label: "Portuguese", description: "Show Google Translate links that target Portuguese." },
-        { id: "translateToPolish", label: "Polish", description: "Show Google Translate links that target Polish." },
-        { id: "translateToMaltese", label: "Maltese", description: "Show Google Translate links that target Maltese." }
+      id: "wiki",
+      label: "Wiki",
+      groups: [
+        {
+          title: "Wikipedia",
+          items: [
+            { id: "wiki_en", label: "English", description: "Include English Wikipedia links." },
+            { id: "wiki_he", label: "Hebrew", description: "Include Hebrew Wikipedia links." },
+            { id: "wiki_ru", label: "Russian", description: "Include Russian Wikipedia links." },
+            { id: "wiki_ar", label: "Arabic", description: "Include Arabic Wikipedia links." },
+            { id: "wiki_am", label: "Amharic", description: "Include Amharic Wikipedia links." },
+            { id: "wiki_es", label: "Spanish", description: "Include Spanish Wikipedia links." },
+            { id: "wiki_pt", label: "Portuguese", description: "Include Portuguese Wikipedia links." },
+            { id: "wiki_pl", label: "Polish", description: "Include Polish Wikipedia links." },
+            { id: "wiki_ja", label: "Japanese", description: "Include Japanese Wikipedia links." }
+          ]
+        },
+        {
+          title: "Wikisource",
+          items: [
+            { id: "wiki_src_en", label: "English", description: "Include English Wikisource links." },
+            { id: "wiki_src_he", label: "Hebrew", description: "Include Hebrew Wikisource links." },
+            { id: "wiki_src_ru", label: "Russian", description: "Include Russian Wikisource links." },
+            { id: "wiki_src_ar", label: "Arabic", description: "Include Arabic Wikisource links." },
+            { id: "wiki_src_am", label: "Amharic", description: "Include Amharic Wikisource links." },
+            { id: "wiki_src_es", label: "Spanish", description: "Include Spanish Wikisource links." },
+            { id: "wiki_src_pt", label: "Portuguese", description: "Include Portuguese Wikisource links." },
+            { id: "wiki_src_pl", label: "Polish", description: "Include Polish Wikisource links." },
+            { id: "wiki_src_ja", label: "Japanese", description: "Include Japanese Wikisource links." }
+          ]
+        },
+        {
+          title: "Wikiquote",
+          items: [
+            { id: "wiki_qt_en", label: "English", description: "Include English Wikiquote links." },
+            { id: "wiki_qt_he", label: "Hebrew", description: "Include Hebrew Wikiquote links." },
+            { id: "wiki_qt_ru", label: "Russian", description: "Include Russian Wikiquote links." },
+            { id: "wiki_qt_ar", label: "Arabic", description: "Include Arabic Wikiquote links." },
+            { id: "wiki_qt_am", label: "Amharic", description: "Include Amharic Wikiquote links." },
+            { id: "wiki_qt_es", label: "Spanish", description: "Include Spanish Wikiquote links." },
+            { id: "wiki_qt_pt", label: "Portuguese", description: "Include Portuguese Wikiquote links." },
+            { id: "wiki_qt_pl", label: "Polish", description: "Include Polish Wikiquote links." },
+            { id: "wiki_qt_ja", label: "Japanese", description: "Include Japanese Wikiquote links." }
+          ]
+        },
+        {
+          title: "Wikivoyage",
+          items: [
+            { id: "wiki_t_en", label: "English", description: "Include English Wikivoyage links." },
+            { id: "wiki_t_he", label: "Hebrew", description: "Include Hebrew Wikivoyage links." },
+            { id: "wiki_t_ru", label: "Russian", description: "Include Russian Wikivoyage links." },
+            { id: "wiki_t_ar", label: "Arabic", description: "Include Arabic Wikivoyage links." },
+            { id: "wiki_t_es", label: "Spanish", description: "Include Spanish Wikivoyage links." },
+            { id: "wiki_t_pt", label: "Portuguese", description: "Include Portuguese Wikivoyage links." },
+            { id: "wiki_t_pl", label: "Polish", description: "Include Polish Wikivoyage links." },
+            { id: "wiki_t_ja", label: "Japanese", description: "Include Japanese Wikivoyage links." }
+          ]
+        }
       ]
     },
     {
-      title: "Wikipedia",
-      items: [
-        { id: "wiki_en", label: "English", description: "Include English Wikipedia links." },
-        { id: "wiki_he", label: "Hebrew", description: "Include Hebrew Wikipedia links." },
-        { id: "wiki_ru", label: "Russian", description: "Include Russian Wikipedia links." },
-        { id: "wiki_ar", label: "Arabic", description: "Include Arabic Wikipedia links." },
-        { id: "wiki_am", label: "Amharic", description: "Include Amharic Wikipedia links." },
-        { id: "wiki_es", label: "Spanish", description: "Include Spanish Wikipedia links." },
-        { id: "wiki_pt", label: "Portuguese", description: "Include Portuguese Wikipedia links." },
-        { id: "wiki_pl", label: "Polish", description: "Include Polish Wikipedia links." },
-        { id: "wiki_ja", label: "Japanese", description: "Include Japanese Wikipedia links." }
-      ]
-    },
-    {
-      title: "Wikisource",
-      items: [
-        { id: "wiki_src_en", label: "English", description: "Include English Wikisource links." },
-        { id: "wiki_src_he", label: "Hebrew", description: "Include Hebrew Wikisource links." },
-        { id: "wiki_src_ru", label: "Russian", description: "Include Russian Wikisource links." },
-        { id: "wiki_src_ar", label: "Arabic", description: "Include Arabic Wikisource links." },
-        { id: "wiki_src_am", label: "Amharic", description: "Include Amharic Wikisource links." },
-        { id: "wiki_src_es", label: "Spanish", description: "Include Spanish Wikisource links." },
-        { id: "wiki_src_pt", label: "Portuguese", description: "Include Portuguese Wikisource links." },
-        { id: "wiki_src_pl", label: "Polish", description: "Include Polish Wikisource links." },
-        { id: "wiki_src_ja", label: "Japanese", description: "Include Japanese Wikisource links." }
-      ]
-    },
-    {
-      title: "Wikiquote",
-      items: [
-        { id: "wiki_qt_en", label: "English", description: "Include English Wikiquote links." },
-        { id: "wiki_qt_he", label: "Hebrew", description: "Include Hebrew Wikiquote links." },
-        { id: "wiki_qt_ru", label: "Russian", description: "Include Russian Wikiquote links." },
-        { id: "wiki_qt_ar", label: "Arabic", description: "Include Arabic Wikiquote links." },
-        { id: "wiki_qt_am", label: "Amharic", description: "Include Amharic Wikiquote links." },
-        { id: "wiki_qt_es", label: "Spanish", description: "Include Spanish Wikiquote links." },
-        { id: "wiki_qt_pt", label: "Portuguese", description: "Include Portuguese Wikiquote links." },
-        { id: "wiki_qt_pl", label: "Polish", description: "Include Polish Wikiquote links." },
-        { id: "wiki_qt_ja", label: "Japanese", description: "Include Japanese Wikiquote links." }
-      ]
-    },
-    {
-      title: "Wikivoyage",
-      items: [
-        { id: "wiki_t_en", label: "English", description: "Include English Wikivoyage links." },
-        { id: "wiki_t_he", label: "Hebrew", description: "Include Hebrew Wikivoyage links." },
-        { id: "wiki_t_ru", label: "Russian", description: "Include Russian Wikivoyage links." },
-        { id: "wiki_t_ar", label: "Arabic", description: "Include Arabic Wikivoyage links." },
-        { id: "wiki_t_es", label: "Spanish", description: "Include Spanish Wikivoyage links." },
-        { id: "wiki_t_pt", label: "Portuguese", description: "Include Portuguese Wikivoyage links." },
-        { id: "wiki_t_pl", label: "Polish", description: "Include Polish Wikivoyage links." },
-        { id: "wiki_t_ja", label: "Japanese", description: "Include Japanese Wikivoyage links." }
+      id: "other",
+      label: "Other",
+      groups: [
+        {
+          title: "Classic window notes",
+          note: "This HTML preferences window mirrors the structure of the old XUL prefwindow. The current web extension keeps the provider toggles that are already wired to the modern lookup model."
+        },
+        {
+          title: "Current scope",
+          note: "The web extension restores the old layout, history, help pages, and grouped settings without attempting to embed remote dictionary sites the way the XUL browser panes once did."
+        }
       ]
     }
   ];
@@ -119,21 +158,44 @@
     saveStatus.textContent = message;
   }
 
-  function buildSection(section) {
-    const wrapper = document.createElement("section");
-    wrapper.className = "panel";
+  function activateTab(tabId) {
+    const buttons = tablist.querySelectorAll("[data-tab-target]");
+    const panels = panelsRoot.querySelectorAll("[data-panel-id]");
 
-    const header = document.createElement("div");
-    header.className = "panel-header";
+    for (const button of buttons) {
+      const active = button.getAttribute("data-tab-target") === tabId;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    }
+
+    for (const panel of panels) {
+      panel.classList.toggle("is-active", panel.getAttribute("data-panel-id") === tabId);
+    }
+  }
+
+  function buildGroup(group) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "option-group";
+
     const title = document.createElement("h2");
-    title.textContent = section.title;
-    header.appendChild(title);
-    wrapper.appendChild(header);
+    title.textContent = group.title;
+    wrapper.appendChild(title);
+
+    if (group.note) {
+      const note = document.createElement("p");
+      note.className = "option-note";
+      note.textContent = group.note;
+      wrapper.appendChild(note);
+    }
+
+    if (!group.items || !group.items.length) {
+      return wrapper;
+    }
 
     const list = document.createElement("div");
     list.className = "option-list";
 
-    for (const item of section.items) {
+    for (const item of group.items) {
       const label = document.createElement("label");
       label.className = "option-item";
       label.htmlFor = item.id;
@@ -165,10 +227,46 @@
     return wrapper;
   }
 
+  function buildTab(tab, active) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tab-button" + (active ? " is-active" : "");
+    button.setAttribute("role", "tab");
+    button.setAttribute("aria-selected", active ? "true" : "false");
+    button.setAttribute("data-tab-target", tab.id);
+    button.textContent = tab.label;
+    button.addEventListener("click", function () {
+      activateTab(tab.id);
+    });
+    return button;
+  }
+
+  function buildPanel(tab, active) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "tab-panel" + (active ? " is-active" : "");
+    wrapper.setAttribute("data-panel-id", tab.id);
+    wrapper.setAttribute("role", "tabpanel");
+
+    const grid = document.createElement("div");
+    grid.className = "options-grid";
+
+    for (const group of tab.groups) {
+      grid.appendChild(buildGroup(group));
+    }
+
+    wrapper.appendChild(grid);
+    return wrapper;
+  }
+
   function renderForm() {
-    form.innerHTML = "";
-    for (const section of SECTIONS) {
-      form.appendChild(buildSection(section));
+    tablist.innerHTML = "";
+    panelsRoot.innerHTML = "";
+
+    for (let index = 0; index < TABS.length; index += 1) {
+      const tab = TABS[index];
+      const active = index === 0;
+      tablist.appendChild(buildTab(tab, active));
+      panelsRoot.appendChild(buildPanel(tab, active));
     }
   }
 
@@ -193,7 +291,12 @@
   }
 
   async function initialize() {
+    if (window !== window.top) {
+      document.body.classList.add("embedded-view");
+    }
+
     renderForm();
+    activateTab(TABS[0].id);
     applyPreferences(await AynAyn.loadPreferences());
     setStatus("Options loaded.");
 

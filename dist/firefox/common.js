@@ -1,6 +1,7 @@
 (function (global) {
   const rawApi = typeof global.browser !== "undefined" ? global.browser : global.chrome;
   const usesPromiseApis = typeof global.browser !== "undefined";
+  const LOOKUP_HISTORY_LIMIT = 12;
 
   const DEFAULT_PREFERENCES = {
     replaceShadda: true,
@@ -148,6 +149,44 @@
     return lookup;
   }
 
+  function sanitizeHistoryEntries(entries) {
+    const seen = new Set();
+    const result = [];
+
+    for (const entry of entries || []) {
+      const text = normalizeText(entry && entry.text);
+      if (!text || seen.has(text)) {
+        continue;
+      }
+
+      seen.add(text);
+      result.push({
+        text: text,
+        label: normalizeText(entry && entry.label) || text,
+        scriptLabel: normalizeText(entry && entry.scriptLabel) || "",
+        sourceDescription: normalizeText(entry && entry.sourceDescription) || "",
+        updatedAt: entry && entry.updatedAt ? entry.updatedAt : new Date().toISOString()
+      });
+
+      if (result.length >= LOOKUP_HISTORY_LIMIT) {
+        break;
+      }
+    }
+
+    return result;
+  }
+
+  async function loadLookupHistory() {
+    const stored = await storageGet("local", "lookupHistory");
+    return sanitizeHistoryEntries(stored.lookupHistory || []);
+  }
+
+  async function saveLookupHistory(entries) {
+    const sanitized = sanitizeHistoryEntries(entries);
+    await storageSet("local", { lookupHistory: sanitized });
+    return sanitized;
+  }
+
   function createTab(details) {
     if (usesPromiseApis) {
       return rawApi.tabs.create(details);
@@ -160,6 +199,34 @@
       return rawApi.tabs.query(details);
     }
     return chromeCall(rawApi.tabs, "query", [details]);
+  }
+
+  function removeTab(tabId) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.remove(tabId);
+    }
+    return chromeCall(rawApi.tabs, "remove", [tabId]);
+  }
+
+  function updateTab(tabId, details) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.update(tabId, details);
+    }
+    return chromeCall(rawApi.tabs, "update", [tabId, details]);
+  }
+
+  function createWindow(details) {
+    if (usesPromiseApis) {
+      return rawApi.windows.create(details);
+    }
+    return chromeCall(rawApi.windows, "create", [details]);
+  }
+
+  function updateWindow(windowId, details) {
+    if (usesPromiseApis) {
+      return rawApi.windows.update(windowId, details);
+    }
+    return chromeCall(rawApi.windows, "update", [windowId, details]);
   }
 
   function executeScript(details) {
@@ -187,8 +254,14 @@
     savePreferences: savePreferences,
     loadLookup: loadLookup,
     saveLookup: saveLookup,
+    loadLookupHistory: loadLookupHistory,
+    saveLookupHistory: saveLookupHistory,
     createTab: createTab,
     queryTabs: queryTabs,
+    removeTab: removeTab,
+    updateTab: updateTab,
+    createWindow: createWindow,
+    updateWindow: updateWindow,
     executeScript: executeScript,
     openOptionsPage: openOptionsPage
   };

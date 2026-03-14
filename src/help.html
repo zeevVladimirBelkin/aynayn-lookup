@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn Help</title>
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body class="doc-page">
+    <main class="doc-copy">
+      <h1>Ayn Ayn Help</h1>
+      <p>Ayn Ayn remains a multi-purpose research tool for Semitic text. The modern web extension keeps the classic workflow: capture selected text, transliterate it, explore word-level variants, and open relevant research links.</p>
+
+      <h2>How to use it</h2>
+      <ol>
+        <li>Select text in a page and use the context menu or keyboard shortcut.</li>
+        <li>Or type directly into the lookup box in the main window.</li>
+        <li>Click any word chip to rerun the lookup again on a smaller unit.</li>
+        <li>Use the Options tab to choose which translation and Wikimedia links are shown.</li>
+      </ol>
+
+      <p>The old XUL add-on could embed remote sites directly inside the result window. Modern browser extensions cannot reliably do that for most services, so the web extension presents those destinations as grouped links instead.</p>
+
+      <p><a href="https://zeevbelkin.com/aynayn/#principles" target="_blank" rel="noreferrer">Principles of the transliteration</a></p>
+
+      <h2>Character Mapping</h2>
+      <p>The table below is rebuilt from the original mapping data used by the classic add-on.</p>
+
+      <table class="mapping-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Hebrew transliteration</th>
+            <th>Notes</th>
+            <th>Class</th>
+          </tr>
+        </thead>
+        <tbody id="mapping-body"></tbody>
+      </table>
+    </main>
+
+    <script src="legacy/utils.js"></script>
+    <script src="legacy-shim.js"></script>
+    <script src="legacy/tables.js"></script>
+    <script src="help.js"></script>
+  </body>
+</html>

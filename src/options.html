@@ -6,25 +6,28 @@
     <title>Ayn Ayn Options</title>
     <link rel="stylesheet" href="app.css">
   </head>
-  <body class="app-shell">
-    <main class="page options-page">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">Ayn Ayn</p>
-          <h1>Options</h1>
-          <p class="lede">These settings decide how text is transliterated and which cross-browser research links are shown in the results page.</p>
+  <body class="classic-shell options-shell">
+    <main class="window-shell compact-window">
+      <header class="window-header">
+        <p class="window-kicker">Ayn Ayn</p>
+        <h1 class="window-title">Options</h1>
+        <p class="window-subtitle">A classic, tabbed HTML replacement for the old XUL preference window.</p>
+      </header>
+
+      <form id="options-form" class="tab-frame">
+        <div class="tab-strip" id="options-tablist" role="tablist" aria-label="Options sections"></div>
+        <div id="options-panels"></div>
+      </form>
+
+      <footer class="window-footer">
+        <div class="status-block">
+          <p id="save-status" class="status-line"></p>
         </div>
-      </section>
-
-      <form id="options-form" class="options-layout"></form>
-
-      <section class="panel save-panel">
-        <div class="action-row">
+        <div class="button-row">
           <button id="save-button" class="primary-button" type="submit" form="options-form">Save Options</button>
           <button id="reset-button" class="secondary-button" type="button">Reset to Defaults</button>
         </div>
-        <p id="save-status" class="muted-text"></p>
-      </section>
+      </footer>
     </main>
 
     <script src="common.js"></script>

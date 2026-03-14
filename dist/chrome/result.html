@@ -6,64 +6,103 @@
     <title>Ayn Ayn</title>
     <link rel="stylesheet" href="app.css">
   </head>
-  <body class="app-shell">
-    <main class="page">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">Ayn Ayn</p>
-          <h1>Text Research for Arabic, Syriac, Hebrew, and Ge'ez</h1>
-          <p class="lede">Paste text, use the context menu, or trigger the keyboard shortcut to transliterate and launch the next round of research.</p>
+  <body class="result-page">
+    <main class="result-window-shell">
+      <div class="tab-frame result-tab-frame">
+        <div class="tab-strip classic-main-tabs" role="tablist" aria-label="Main sections">
+          <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="main" data-tab-target="lookup-panel">Translit &amp; Translation</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="help-panel">Help</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
         </div>
-        <div class="hero-actions">
-          <button id="open-options" class="secondary-button" type="button">Options</button>
-        </div>
-      </section>
 
-      <section class="panel input-panel">
-        <label class="field-label" for="lookup-input">Lookup Text</label>
-        <textarea id="lookup-input" rows="4" spellcheck="false" placeholder="Select text in a page or type it here."></textarea>
-        <div class="action-row">
-          <button id="lookup-button" class="primary-button" type="button">Process Text</button>
-          <button id="clear-button" class="secondary-button" type="button">Clear</button>
-        </div>
-        <p id="lookup-status" class="muted-text"></p>
-      </section>
+        <section id="lookup-panel" class="tab-panel result-tab-panel is-active" data-panel-group="main" role="tabpanel">
+          <div class="result-layout">
+            <section class="translit-pane">
+              <iframe id="result-frame" class="translit-frame" src="translitFrame.html" title="Transliteration result"></iframe>
+            </section>
 
-      <section id="summary-panel" class="panel hidden">
-        <div class="summary-grid">
-          <div>
-            <p class="meta-label">Detected Script</p>
-            <p id="script-label" class="meta-value"></p>
+            <div class="splitter-bar" aria-hidden="true">
+              <div class="grippy"></div>
+            </div>
+
+            <section id="dict-vbox" class="dict-vbox">
+              <div id="tabCaptionsBox" class="tab-captions-box">
+                <div id="service-strip" class="service-strip" aria-label="Source services"></div>
+              </div>
+
+              <div id="dictHBox" class="dict-hbox">
+                <section class="dict-browser-shell">
+                  <section id="preview-empty" class="preview-empty classic-browser-empty">
+                    Run a lookup to populate the classic source strip and browser pane.
+                  </section>
+                  <iframe id="dict-browser" class="dict-browser hidden" src="about:blank" title="Embedded source" referrerpolicy="no-referrer"></iframe>
+                </section>
+
+                <div id="browserControlToolbar" class="browser-toolbar">
+                  <button id="zoom-in" class="browser-toolbar-button" type="button" title="Zoom in">+</button>
+                  <button id="zoom-out" class="browser-toolbar-button" type="button" title="Zoom out">-</button>
+                  <button id="open-selected-service" class="browser-toolbar-button browser-toolbar-button--wide" type="button" title="Open the current source in a browser tab">Open</button>
+                  <button id="browser-back" class="browser-toolbar-button browser-toolbar-button--wide" type="button" title="Go back to the previous selected source">Back</button>
+                  <button id="reload-selected-preview" class="browser-toolbar-button browser-toolbar-button--wide" type="button" title="Reload the current source">Reload</button>
+                </div>
+              </div>
+            </section>
+
+            <div id="notes" class="note-list note-list--compact"></div>
+            <p id="lookup-status" class="status-line lookup-status lookup-status--compact"></p>
+
+            <section id="variants-panel" class="legacy-panel auxiliary-panel hidden">
+              <div class="legacy-panel-header">
+                <h2>Search Variants</h2>
+                <p>Legacy stemming and transliteration variants from the original add-on.</p>
+              </div>
+              <div id="variant-list" class="chip-list"></div>
+            </section>
           </div>
-          <div>
-            <p class="meta-label">Original</p>
-            <p id="original-text" class="meta-value selectable-text"></p>
+        </section>
+
+        <section id="help-panel" class="tab-panel tab-panel--iframe" data-panel-group="main" role="tabpanel">
+          <iframe class="doc-frame result-doc-frame" src="help.html" title="Help"></iframe>
+        </section>
+
+        <section id="options-panel" class="tab-panel tab-panel--iframe" data-panel-group="main" role="tabpanel">
+          <iframe class="doc-frame result-doc-frame" src="options.html" title="Options"></iframe>
+        </section>
+
+        <section id="about-panel" class="tab-panel result-tab-panel" data-panel-group="main" role="tabpanel">
+          <div class="tab-strip tab-strip--nested" role="tablist" aria-label="Project information">
+            <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="about" data-tab-target="about-page">About</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="privacy-page">Privacy</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="project-page">Project</button>
           </div>
-          <div>
-            <p class="meta-label">Transliteration</p>
-            <p id="transliteration-text" class="meta-value selectable-text"></p>
-          </div>
-        </div>
-        <div id="notes" class="note-list"></div>
-      </section>
 
-      <section id="parts-panel" class="panel hidden">
-        <div class="panel-header">
-          <h2>Word Breakdown</h2>
-          <p>Click a word or variant to rerun the lookup on a smaller unit.</p>
-        </div>
-        <div id="parts-flow" class="parts-flow"></div>
-      </section>
+          <section id="about-page" class="tab-panel tab-panel--nested tab-panel--iframe is-active" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="about.html" title="About Ayn Ayn"></iframe>
+          </section>
 
-      <section id="variants-panel" class="panel hidden">
-        <div class="panel-header">
-          <h2>Search Variants</h2>
-          <p>Stemmed and transliterated variants from the original extension logic.</p>
-        </div>
-        <div id="variant-list" class="chip-list"></div>
-      </section>
+          <section id="privacy-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="privacy.html" title="Privacy"></iframe>
+          </section>
 
-      <section id="links-panel" class="links-grid"></section>
+          <section id="project-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="project.html" title="Project"></iframe>
+          </section>
+        </section>
+      </div>
+
+      <footer class="window-footer result-footer">
+        <div class="history-group">
+          <label class="footer-label" for="history-select">History</label>
+          <select id="history-select" class="history-select">
+            <option value="">No history yet</option>
+          </select>
+        </div>
+        <div class="button-row">
+          <button id="show-options-tab" class="secondary-button" type="button">Options</button>
+          <button id="close-window" class="secondary-button" type="button">Close</button>
+        </div>
+      </footer>
     </main>
 
     <script src="common.js"></script>

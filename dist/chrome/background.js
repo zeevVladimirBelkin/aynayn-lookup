@@ -1,6 +1,16 @@
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
 const BASE_MENU_TITLE = "Ayn Ayn ...";
+const RESULT_PAGE = "result.html";
+const SEARCH_TERMS_PAGE = "searchTerm.html";
+const RESULT_WINDOW_FEATURES = {
+  width: 800,
+  height: 550
+};
+const SEARCH_WINDOW_FEATURES = {
+  width: 400,
+  height: 200
+};
 const selectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
@@ -194,8 +204,14 @@ async function extractSelectionFromTab(tabId) {
 }
 
 async function openLookup(text, sourceTab) {
+  const normalizedText = AynAyn.normalizeText(text);
+  if (!normalizedText) {
+    await requestSearchTerms();
+    return;
+  }
+
   await AynAyn.saveLookup({
-    text: text,
+    text: normalizedText,
     source: sourceTab
       ? {
           title: sourceTab.title || "",
@@ -204,9 +220,58 @@ async function openLookup(text, sourceTab) {
       : null
   });
 
-  await AynAyn.createTab({
-    url: AynAyn.rawApi.runtime.getURL("result.html")
+  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES);
+}
+
+function pageUrl(pageName) {
+  return AynAyn.rawApi.runtime.getURL(pageName);
+}
+
+async function findPopupTab(pageName) {
+  const tabs = await AynAyn.queryTabs({
+    url: pageUrl(pageName)
   });
+  return tabs && tabs.length ? tabs[0] : null;
+}
+
+async function focusPopupTab(tab) {
+  if (!tab) {
+    return null;
+  }
+
+  if (typeof tab.id !== "undefined") {
+    await AynAyn.updateTab(tab.id, { active: true });
+  }
+  if (typeof tab.windowId !== "undefined") {
+    await AynAyn.updateWindow(tab.windowId, { focused: true });
+  }
+
+  return tab;
+}
+
+async function openPopupPage(pageName, size) {
+  const existingTab = await findPopupTab(pageName);
+  if (existingTab) {
+    return focusPopupTab(existingTab);
+  }
+
+  const popupWindow = await AynAyn.createWindow({
+    url: pageUrl(pageName),
+    type: "popup",
+    focused: true,
+    width: size.width,
+    height: size.height
+  });
+
+  if (popupWindow && popupWindow.tabs && popupWindow.tabs.length) {
+    return popupWindow.tabs[0];
+  }
+
+  return null;
+}
+
+async function requestSearchTerms() {
+  await openPopupPage(SEARCH_TERMS_PAGE, SEARCH_WINDOW_FEATURES);
 }
 
 async function lookupFromSelection(selectionText, fallbackTab) {
@@ -215,7 +280,7 @@ async function lookupFromSelection(selectionText, fallbackTab) {
     await openLookup(normalizedSelection, fallbackTab);
     return;
   }
-  await openLookup("", fallbackTab);
+  await requestSearchTerms();
 }
 
 async function lookupFromActiveTab() {
@@ -262,7 +327,18 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
 });
 
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender) {
-  if (!message || message.type !== "aynayn-selection" || !sender.tab) {
+  if (!message) {
+    return false;
+  }
+
+  if (message.type === "aynayn-search-terms") {
+    openLookup(message.text || "", null).catch(function () {
+      return null;
+    });
+    return false;
+  }
+
+  if (message.type !== "aynayn-selection" || !sender.tab) {
     return false;
   }
 

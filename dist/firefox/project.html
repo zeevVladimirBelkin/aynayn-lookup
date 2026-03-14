@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn Project Notes</title>
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body class="doc-page">
+    <main class="doc-copy">
+      <h1>Project Notes</h1>
+      <p>This web extension now carries forward several pieces of the original XUL add-on as HTML resources:</p>
+      <ul>
+        <li><strong>Result window:</strong> the old <code>resultWindow.xul</code> layout is represented by the tabbed <code>result.html</code> shell.</li>
+        <li><strong>Preferences:</strong> the old <code>preferences.xul</code> structure is represented by the tabbed <code>options.html</code> page.</li>
+        <li><strong>Help:</strong> the transliteration mapping table is regenerated from the legacy character table data.</li>
+      </ul>
+
+      <p>The remote dictionary panes from the XUL era are not reproduced one-for-one because modern browsers block most third-party sites from being embedded in extension frames. The equivalent web-extension approach is to group those destinations as direct links.</p>
+
+      <p>Builds are still produced by copying <code>src/</code> into browser-specific folders under <code>dist/</code> with <code>build.ps1</code>.</p>
+    </main>
+  </body>
+</html>
