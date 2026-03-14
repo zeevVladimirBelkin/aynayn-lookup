@@ -141,6 +141,18 @@
     return "https://yandex.com/search/?text=" + encodeURIComponent(query);
   }
 
+  function formatUnicodeNote(text) {
+    const codePoints = Array.from(text || "").map(function (character) {
+      return "U+" + character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+    });
+
+    if (codePoints.length > 12) {
+      return "Unicode: " + codePoints.slice(0, 12).join(" ") + " ...";
+    }
+
+    return "Unicode: " + codePoints.join(" ");
+  }
+
   function googleQueryFor(model) {
     if (model.script === "syr" && model.transliteration !== model.input) {
       return model.transliteration;
@@ -385,13 +397,15 @@
     };
 
     const variants = buildVariants(legacy, normalizedInput, transliteration, script, preferences);
-    const groups = [
-      buildQuickLinks(model, preferences),
-      buildTranslationLinks(model, preferences),
-      buildWikiLinks(model, preferences)
-    ].filter(function (group) {
-      return group.links.length > 0;
-    });
+    const groups = preferences.translate
+      ? [
+          buildQuickLinks(model, preferences),
+          buildTranslationLinks(model, preferences),
+          buildWikiLinks(model, preferences)
+        ].filter(function (group) {
+          return group.links.length > 0;
+        })
+      : [];
 
     const notes = [];
     if (script === "syr" && transliteration !== normalizedInput) {
@@ -399,6 +413,12 @@
     }
     if (script === "geez") {
       notes.push("Ge'ez / Ethiopic queries are sent directly; transliteration is still shown for comparison.");
+    }
+    if (!preferences.translate) {
+      notes.push("Online lookup services are disabled in the Other options tab.");
+    }
+    if (preferences.showUnicode) {
+      notes.push(formatUnicodeNote(normalizedInput));
     }
 
     return Object.assign(model, {

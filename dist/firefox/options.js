@@ -12,21 +12,6 @@
       label: "Translation",
       groups: [
         {
-          title: "Transliteration",
-          items: [
-            {
-              id: "replaceShadda",
-              label: "Expand shadda in transliteration",
-              description: "Keeps the classic behavior for doubled consonants."
-            },
-            {
-              id: "dontUseSofiyot",
-              label: "Avoid final Hebrew forms when niqqud is present",
-              description: "Matches the legacy option for how final Hebrew letters are emitted."
-            }
-          ]
-        },
-        {
           title: "Translate to",
           items: [
             { id: "translateToHebrew", label: "Hebrew", description: "Include Hebrew translation targets." },
@@ -141,14 +126,43 @@
     {
       id: "other",
       label: "Other",
+      layout: "stacked",
       groups: [
         {
-          title: "Classic window notes",
-          note: "This HTML preferences window mirrors the structure of the old XUL prefwindow. The current web extension keeps the provider toggles that are already wired to the modern lookup model."
+          title: "General",
+          items: [
+            {
+              id: "replaceShadda",
+              label: "Replace Shadda with the Consonant Duplication",
+              description: "Keeps the classic transliteration behavior for doubled consonants."
+            },
+            {
+              id: "dontUseSofiyot",
+              label: "Don't use sofit form if it disturbs to read the niqud",
+              description: "Matches the old option for final Hebrew letter forms when niqqud is present."
+            },
+            {
+              id: "translate",
+              label: "Translate w/online translation services",
+              description: "Turns the lower online-service pane on or off for new lookups."
+            },
+            {
+              id: "showUnicode",
+              label: "Show unicode info (debug)",
+              description: "Adds a compact Unicode code-point note to the result window."
+            }
+          ]
         },
         {
-          title: "Current scope",
-          note: "The web extension restores the old layout, history, help pages, and grouped settings without attempting to embed remote dictionary sites the way the XUL browser panes once did."
+          title: "Advertising",
+          items: [
+            {
+              id: "blockAds",
+              label: "Don't show the Advertising",
+              description: "Kept for compatibility with the old XUL preferences window."
+            }
+          ],
+          note: "(if the advertising is disabled you don't see also early notifications about found bugs and fixes sent by the Add-On developer)"
         }
       ]
     }
@@ -248,7 +262,7 @@
     wrapper.setAttribute("role", "tabpanel");
 
     const grid = document.createElement("div");
-    grid.className = "options-grid";
+    grid.className = "options-grid" + (tab.layout === "stacked" ? " options-grid--stacked" : "");
 
     for (const group of tab.groups) {
       grid.appendChild(buildGroup(group));

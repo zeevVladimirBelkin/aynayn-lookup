@@ -6,6 +6,9 @@
   const DEFAULT_PREFERENCES = {
     replaceShadda: true,
     dontUseSofiyot: false,
+    translate: true,
+    showUnicode: false,
+    blockAds: false,
     google_search: true,
     google_books: true,
     wolframalpha: true,
