@@ -831,8 +831,9 @@ textarea:focus,
 }
 
 .browser-toolbar-button {
-  min-height: 26px;
-  padding: 0 4px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
   border: 1px solid var(--button-border);
   border-radius: 4px;
   background: linear-gradient(180deg, #ffffff 0%, #e9edf2 100%);
@@ -841,9 +842,33 @@ textarea:focus,
   cursor: pointer;
 }
 
-.browser-toolbar-button--wide {
-  min-height: 30px;
-  font-size: 0.72rem;
+.browser-toolbar-button--icon {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+  color: transparent;
+  text-indent: -9999px;
+  overflow: hidden;
+}
+
+#zoom-in {
+  background-image: url("classic-toolbar/zoom_in.png");
+}
+
+#zoom-out {
+  background-image: url("classic-toolbar/zoom_out.png");
+}
+
+#open-selected-service {
+  background-image: url("classic-toolbar/new_tab.png");
+}
+
+#browser-back {
+  background-image: url("classic-toolbar/back.png");
+}
+
+#reload-selected-preview {
+  background-image: url("classic-toolbar/reload.png");
 }
 
 .browser-toolbar-button:disabled {
