@@ -9,10 +9,45 @@
     translate: true,
     showUnicode: false,
     blockAds: false,
+    translateSyriacAsHebrew: true,
+    translateHebrewAsSyriac: true,
+    translatePhoenicianAsHebrew: false,
+    translateFromArabic: true,
+    translateFromEnglish: false,
+    translateFromYiddish: false,
+    translateFromSpanish: false,
+    translateFromLadino: false,
+    translateFromMaltese: false,
+    translateFromPortuguese: false,
+    translateFromPolish: false,
+    translatePersian: false,
+    turkish: false,
+    translateToEnglish: true,
+    answers_com: true,
+    ask: false,
+    britannica: false,
+    daat: false,
+    ehe: false,
+    eng_phraseology_rus: false,
+    etymolog: false,
+    etymonline: false,
+    eolife: false,
     google_search: true,
     google_books: true,
+    krugosvet: false,
+    lyricsWikia: false,
+    lurkmore: false,
+    mima: false,
+    thesaurus: false,
+    twitter: false,
+    urbandictionary: false,
+    wikiznanie: false,
+    wikiSpecies: false,
     wolframalpha: true,
+    yandex_search_cyr: true,
+    yandex_search: false,
     russianDicts: true,
+    translateToAramaic: false,
     translateToHebrew: true,
     translateToArabic: true,
     translateToAmharic: true,
@@ -232,6 +267,13 @@
     return chromeCall(rawApi.windows, "update", [windowId, details]);
   }
 
+  function getCurrentWindow(details) {
+    if (usesPromiseApis) {
+      return rawApi.windows.getCurrent(details);
+    }
+    return chromeCall(rawApi.windows, "getCurrent", [details || {}]);
+  }
+
   function executeScript(details) {
     if (usesPromiseApis) {
       return rawApi.scripting.executeScript(details);
@@ -244,6 +286,13 @@
       return rawApi.runtime.openOptionsPage();
     }
     return chromeCall(rawApi.runtime, "openOptionsPage", []);
+  }
+
+  function sendMessage(message) {
+    if (usesPromiseApis) {
+      return rawApi.runtime.sendMessage(message);
+    }
+    return chromeCall(rawApi.runtime, "sendMessage", [message]);
   }
 
   global.AynAyn = {
@@ -264,8 +313,10 @@
     removeTab: removeTab,
     updateTab: updateTab,
     createWindow: createWindow,
+    getCurrentWindow: getCurrentWindow,
     updateWindow: updateWindow,
     executeScript: executeScript,
-    openOptionsPage: openOptionsPage
+    openOptionsPage: openOptionsPage,
+    sendMessage: sendMessage
   };
 })(globalThis);

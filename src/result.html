@@ -36,7 +36,7 @@
                   <section id="preview-empty" class="preview-empty classic-browser-empty">
                     Run a lookup to populate the classic source strip and browser pane.
                   </section>
-                  <iframe id="dict-browser" class="dict-browser hidden" src="about:blank" title="Embedded source" referrerpolicy="no-referrer"></iframe>
+                  <div id="dict-pane-stack" class="dict-pane-stack hidden" aria-live="polite"></div>
                 </section>
 
                 <div id="browserControlToolbar" class="browser-toolbar">
@@ -49,16 +49,6 @@
               </div>
             </section>
 
-            <div id="notes" class="note-list note-list--compact"></div>
-            <p id="lookup-status" class="status-line lookup-status lookup-status--compact"></p>
-
-            <section id="variants-panel" class="legacy-panel auxiliary-panel hidden">
-              <div class="legacy-panel-header">
-                <h2>Search Variants</h2>
-                <p>Legacy stemming and transliteration variants from the original add-on.</p>
-              </div>
-              <div id="variant-list" class="chip-list"></div>
-            </section>
           </div>
         </section>
 

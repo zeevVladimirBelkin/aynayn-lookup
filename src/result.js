@@ -15,16 +15,27 @@
   const MIN_BROWSER_ZOOM = 0.5;
   const MAX_BROWSER_ZOOM = 1.5;
   const BROWSER_ZOOM_STEP = 0.12;
+  const SERVICE_PROBE_CONCURRENCY = 4;
+  const EMBED_FETCH_TIMEOUT_MS = 7000;
 
   const resultFrame = document.getElementById("result-frame");
+  const lookupPanel = document.getElementById("lookup-panel");
+  const resultWindowShell = document.querySelector(".result-window-shell");
+  const resultFooter = document.querySelector(".result-footer");
   const showOptionsTabButton = document.getElementById("show-options-tab");
   const closeWindowButton = document.getElementById("close-window");
   const lookupStatus = document.getElementById("lookup-status");
   const historySelect = document.getElementById("history-select");
   const notes = document.getElementById("notes");
   const serviceStrip = document.getElementById("service-strip");
+  const tabCaptionsBox = document.getElementById("tabCaptionsBox");
+  const dictVBox = document.getElementById("dict-vbox");
+  const dictHBox = document.getElementById("dictHBox");
+  const translitPane = document.querySelector(".translit-pane");
+  const resultLayoutRoot = lookupPanel ? lookupPanel.querySelector(".result-layout") : null;
   const previewEmpty = document.getElementById("preview-empty");
-  const dictBrowser = document.getElementById("dict-browser");
+  const dictPaneStack = document.getElementById("dict-pane-stack");
+  const dictBrowserShell = document.querySelector(".dict-browser-shell");
   const openSelectedServiceButton = document.getElementById("open-selected-service");
   const reloadSelectedPreviewButton = document.getElementById("reload-selected-preview");
   const browserBackButton = document.getElementById("browser-back");
@@ -41,12 +52,19 @@
   let activeSourceDescription = "";
   let currentLookupStamp = "";
   let browserZoom = DEFAULT_BROWSER_ZOOM;
-  let browserHistory = [];
-  let browserHistoryIndex = -1;
   let pendingResultMarkup = "";
   let browserStatusTimer = 0;
+  let serviceProbeRunId = 0;
+  let serviceStripLayoutFrame = 0;
+  let serviceStripLayoutTimers = [];
+  let popupResizeFrame = 0;
+  let popupResizeTimers = [];
+  let lastPopupOuterHeight = 0;
 
   function setStatus(message) {
+    if (!lookupStatus) {
+      return;
+    }
     lookupStatus.textContent = message || "";
   }
 
@@ -242,6 +260,9 @@
   }
 
   function appendNote(text) {
+    if (!notes) {
+      return;
+    }
     const note = document.createElement("p");
     note.className = "note-pill";
     note.textContent = text;
@@ -249,6 +270,9 @@
   }
 
   function renderNotes(model, sourceDescription) {
+    if (!notes) {
+      return;
+    }
     notes.innerHTML = "";
 
     if (sourceDescription) {
@@ -268,6 +292,10 @@
   }
 
   function renderVariants(model) {
+    if (!variantList || !variantsPanel) {
+      return;
+    }
+
     variantList.innerHTML = "";
 
     const variantsToRender = model.variants.filter(function (variant) {
@@ -308,14 +336,32 @@
     if (title === "Google Search") {
       return "Google";
     }
+    if (title === "Google Search (transliteration)") {
+      return "Google (trl)";
+    }
     if (title === "Google Books") {
       return "Google Books";
     }
     if (title === "WolframAlpha") {
       return "Wolfram";
     }
-    if (title === "Yandex Search") {
+    if (title === "Answers.com") {
+      return "Answers";
+    }
+    if (title === "Ask.com") {
+      return "Ask";
+    }
+    if (title.indexOf("Yandex Search") === 0) {
       return "Yandex";
+    }
+
+    if (title.indexOf("Google ") === 0 && title.indexOf(">") > 0) {
+      const pieces = title.slice("Google ".length).split(">");
+      if (pieces.length === 2) {
+        const source = (LANGUAGE_ABBREVIATIONS[pieces[0]] || pieces[0].slice(0, 2)).toLowerCase();
+        const target = (LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)).toLowerCase();
+        return "GTr(" + source + ">" + target + ")";
+      }
     }
 
     if (title.indexOf("Google Translate -> ") === 0) {
@@ -330,7 +376,7 @@
     }
 
     if (title.indexOf("Wiktionary (") === 0) {
-      return "W.y(" + codeFromTitle(title) + ")";
+      return "W..y(" + codeFromTitle(title) + ")";
     }
     if (title.indexOf("Wikipedia (") === 0) {
       return "Wiki(" + codeFromTitle(title) + ")";
@@ -339,10 +385,10 @@
       return "WikiSrc(" + codeFromTitle(title) + ")";
     }
     if (title.indexOf("Wikiquote (") === 0) {
-      return "WikiQt(" + codeFromTitle(title) + ")";
+      return "WiQt(" + codeFromTitle(title) + ")";
     }
     if (title.indexOf("Wikivoyage (") === 0) {
-      return "WikiVoy(" + codeFromTitle(title) + ")";
+      return "WT(" + codeFromTitle(title) + ")";
     }
 
     return title;
@@ -357,6 +403,7 @@
           groupTitle: group.title,
           title: link.title,
           note: link.note,
+          probe: link.probe || null,
           url: link.url,
           chipLabel: shortLabelForService(link)
         });
@@ -364,6 +411,34 @@
     }
 
     return flattened;
+  }
+
+  function hasClickableWords() {
+    if (!activeLookup) {
+      return false;
+    }
+
+    return activeLookup.parts.filter(function (part) {
+      return part.isword;
+    }).length > 1;
+  }
+
+  function lookupReadyStatus() {
+    if (hasClickableWords()) {
+      return "Lookup ready. Click a word in the upper pane to rerun the search on that unit.";
+    }
+
+    return "Lookup ready.";
+  }
+
+  function embeddedReadyStatus() {
+    let message = "Embedded source ready.";
+
+    if (hasClickableWords()) {
+      message += " Click a word in the upper pane to rerun the search on that unit.";
+    }
+
+    return message;
   }
 
   function clearBrowserStatusTimer() {
@@ -379,114 +454,698 @@
     reloadSelectedPreviewButton.disabled = !hasService;
     zoomInButton.disabled = !hasService;
     zoomOutButton.disabled = !hasService;
-    browserBackButton.disabled = browserHistoryIndex <= 0;
+    browserBackButton.disabled = !hasService;
   }
 
-  function applyBrowserZoom() {
-    dictBrowser.style.width = "100%";
-    dictBrowser.style.height = "100%";
-
-    if ("zoom" in dictBrowser.style) {
-      dictBrowser.style.zoom = browserZoom.toFixed(2);
-      dictBrowser.style.transform = "";
-      dictBrowser.style.transformOrigin = "";
+  function syncServiceStripLayout() {
+    if (!serviceStrip || !tabCaptionsBox) {
       return;
     }
 
-    dictBrowser.style.zoom = "";
-    dictBrowser.style.transform = browserZoom === 1 ? "" : "scale(" + browserZoom.toFixed(2) + ")";
-    dictBrowser.style.transformOrigin = browserZoom === 1 ? "" : "top left";
+    const measuredElements = [translitPane, resultFrame, dictVBox, dictHBox, tabCaptionsBox, serviceStrip];
+    for (const element of measuredElements) {
+      if (!element) {
+        continue;
+      }
+      element.style.width = "";
+      element.style.maxWidth = "";
+    }
+
+    const measuredWidth = Math.max(
+      0,
+      Math.floor(
+        resultLayoutRoot && resultLayoutRoot.clientWidth
+          ? resultLayoutRoot.clientWidth
+          : lookupPanel && lookupPanel.clientWidth
+            ? lookupPanel.clientWidth
+            : 0
+      )
+    );
+
+    if (!measuredWidth) {
+      return;
+    }
+
+    const widthValue = String(measuredWidth) + "px";
+
+    if (translitPane) {
+      translitPane.style.width = widthValue;
+      translitPane.style.maxWidth = widthValue;
+    }
+    if (resultFrame) {
+      resultFrame.style.width = widthValue;
+      resultFrame.style.maxWidth = widthValue;
+    }
+    if (dictVBox) {
+      dictVBox.style.width = widthValue;
+      dictVBox.style.maxWidth = widthValue;
+    }
+    if (dictHBox) {
+      dictHBox.style.width = widthValue;
+      dictHBox.style.maxWidth = widthValue;
+    }
+
+    tabCaptionsBox.style.width = widthValue;
+    tabCaptionsBox.style.maxWidth = widthValue;
+    serviceStrip.style.width = widthValue;
+    serviceStrip.style.maxWidth = widthValue;
+
+    layoutServiceStripRows(measuredWidth);
+    schedulePopupResize();
   }
 
-  function resetBrowserPane(message) {
-    selectedService = null;
-    browserHistory = [];
-    browserHistoryIndex = -1;
-    browserZoom = DEFAULT_BROWSER_ZOOM;
-    clearBrowserStatusTimer();
-    dictBrowser.src = "about:blank";
+  function layoutServiceStripRows(maxRowWidth) {
+    if (!serviceStrip) {
+      return;
+    }
+
+    const stripStyle = window.getComputedStyle ? window.getComputedStyle(serviceStrip) : null;
+    const horizontalPadding = stripStyle
+      ? (parseFloat(stripStyle.paddingLeft || "0") + parseFloat(stripStyle.paddingRight || "0"))
+      : 0;
+    const widthLimit = Math.max(
+      0,
+      Math.floor((serviceStrip.clientWidth || maxRowWidth || 0) - horizontalPadding - 1)
+    );
+    const buttons = services
+      .map(function (service) {
+        return service.button;
+      })
+      .filter(Boolean);
+
     serviceStrip.innerHTML = "";
-    toggleHidden(previewEmpty, false);
-    toggleHidden(dictBrowser, true);
-    previewEmpty.textContent = message || "Run a lookup to populate the classic source strip and browser pane.";
-    applyBrowserZoom();
-    syncBrowserButtons();
-  }
 
-  function setActiveServiceChip() {
-    for (const button of serviceStrip.querySelectorAll(".service-chip")) {
-      button.classList.toggle("is-active", selectedService && button.dataset.url === selectedService.url);
+    if (!buttons.length) {
+      return;
+    }
+
+    if (!widthLimit) {
+      const fallbackRow = document.createElement("div");
+      fallbackRow.className = "service-strip-row";
+      for (const button of buttons) {
+        fallbackRow.appendChild(button);
+      }
+      serviceStrip.appendChild(fallbackRow);
+      return;
+    }
+
+    let currentRow = document.createElement("div");
+    currentRow.className = "service-strip-row";
+    serviceStrip.appendChild(currentRow);
+
+    let currentWidth = 0;
+    const gapWidth = 5;
+
+    for (const button of buttons) {
+      button.style.maxWidth = "";
+      currentRow.appendChild(button);
+      const buttonWidth = Math.ceil(button.getBoundingClientRect().width);
+      const predictedWidth = currentWidth ? currentWidth + gapWidth + buttonWidth : buttonWidth;
+
+      if (currentWidth && predictedWidth > widthLimit) {
+        currentRow.removeChild(button);
+        currentRow = document.createElement("div");
+        currentRow.className = "service-strip-row";
+        serviceStrip.appendChild(currentRow);
+        currentRow.appendChild(button);
+        currentWidth = Math.ceil(button.getBoundingClientRect().width);
+      } else {
+        currentWidth = predictedWidth;
+      }
     }
   }
 
-  function openServiceAtIndex(index, options) {
-    const service = services[index];
+  async function resizePopupToContent() {
+    if (!resultWindowShell || !AynAyn.getCurrentWindow || !AynAyn.sendMessage) {
+      return;
+    }
+
+    let currentWindowInfo;
+    try {
+      currentWindowInfo = await AynAyn.getCurrentWindow({});
+    } catch (error) {
+      return;
+    }
+
+    if (!currentWindowInfo || (currentWindowInfo.type && currentWindowInfo.type !== "popup")) {
+      return;
+    }
+
+    const chromeHeight = Math.max(0, window.outerHeight - window.innerHeight);
+    const shellRect = resultWindowShell.getBoundingClientRect
+      ? resultWindowShell.getBoundingClientRect()
+      : { top: 0, bottom: resultWindowShell.offsetHeight || 0 };
+    const footerRect = resultFooter && resultFooter.getBoundingClientRect
+      ? resultFooter.getBoundingClientRect()
+      : shellRect;
+    const targetInnerHeight = Math.max(0, Math.ceil(footerRect.bottom - shellRect.top));
+    const targetOuterHeight = Math.max(320, targetInnerHeight + chromeHeight);
+
+    if (!targetOuterHeight) {
+      return;
+    }
+
+    if (Math.abs(targetOuterHeight - window.outerHeight) <= 1) {
+      lastPopupOuterHeight = targetOuterHeight;
+      return;
+    }
+
+    try {
+      const resizeResult = await AynAyn.sendMessage({
+        type: "aynayn-resize-popup",
+        height: targetOuterHeight,
+        windowId: currentWindowInfo.id
+      });
+
+      if (resizeResult && resizeResult.ok) {
+        lastPopupOuterHeight = targetOuterHeight;
+        return;
+      }
+    } catch (error) {
+      // Fall through to direct resize below.
+    }
+
+    try {
+      window.resizeTo(window.outerWidth, targetOuterHeight);
+      lastPopupOuterHeight = targetOuterHeight;
+    } catch (fallbackError) {
+      return;
+    }
+  }
+
+  function schedulePopupResize() {
+    if (!resultWindowShell) {
+      return;
+    }
+
+    if (popupResizeFrame) {
+      cancelAnimationFrame(popupResizeFrame);
+    }
+
+    while (popupResizeTimers.length) {
+      clearTimeout(popupResizeTimers.pop());
+    }
+
+    popupResizeFrame = requestAnimationFrame(function () {
+      popupResizeFrame = 0;
+      resizePopupToContent();
+    });
+
+    for (const delay of [40, 140, 320]) {
+      popupResizeTimers.push(setTimeout(resizePopupToContent, delay));
+    }
+  }
+
+  function scheduleServiceStripLayout() {
+    if (!serviceStrip) {
+      return;
+    }
+
+    if (serviceStripLayoutFrame) {
+      cancelAnimationFrame(serviceStripLayoutFrame);
+    }
+
+    while (serviceStripLayoutTimers.length) {
+      clearTimeout(serviceStripLayoutTimers.pop());
+    }
+
+    serviceStripLayoutFrame = requestAnimationFrame(function () {
+      serviceStripLayoutFrame = 0;
+      syncServiceStripLayout();
+      requestAnimationFrame(syncServiceStripLayout);
+    });
+
+    for (const delay of [40, 120, 260, 520]) {
+      serviceStripLayoutTimers.push(setTimeout(syncServiceStripLayout, delay));
+    }
+  }
+
+  function applyZoomToFrame(frame) {
+    frame.style.width = "100%";
+    frame.style.height = "100%";
+
+    if ("zoom" in frame.style) {
+      frame.style.zoom = browserZoom.toFixed(2);
+      frame.style.transform = "";
+      frame.style.transformOrigin = "";
+      return;
+    }
+
+    frame.style.zoom = "";
+    frame.style.transform = browserZoom === 1 ? "" : "scale(" + browserZoom.toFixed(2) + ")";
+    frame.style.transformOrigin = browserZoom === 1 ? "" : "top left";
+  }
+
+  function applyBrowserZoom() {
+    for (const service of services) {
+      if (service.frame) {
+        applyZoomToFrame(service.frame);
+      }
+    }
+  }
+
+  function resetBrowserPane(message) {
+    serviceProbeRunId += 1;
+    services = [];
+    selectedService = null;
+    browserZoom = DEFAULT_BROWSER_ZOOM;
+    clearBrowserStatusTimer();
+    serviceStrip.innerHTML = "";
+    dictPaneStack.innerHTML = "";
+    toggleHidden(previewEmpty, false);
+    toggleHidden(dictPaneStack, true);
+    previewEmpty.textContent = message || "Run a lookup to populate the classic source strip and browser pane.";
+    syncBrowserButtons();
+    scheduleServiceStripLayout();
+  }
+
+  function createServiceKey(service, index) {
+    return "service-" + String(index) + "-" +
+      service.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
+  function currentFrameUrl(frame) {
+    if (!frame) {
+      return "";
+    }
+
+    try {
+      return frame.contentWindow && frame.contentWindow.location
+        ? frame.contentWindow.location.href || frame.src || ""
+        : frame.src || "";
+    } catch (error) {
+      return frame.src || "";
+    }
+  }
+
+  function isUsableFrameUrl(url) {
+    const normalized = String(url || "").trim();
+    return Boolean(normalized) && normalized !== "about:blank";
+  }
+
+  function isPersistableFrameUrl(url) {
+    const normalized = String(url || "").trim();
+    if (!normalized || normalized === "about:blank") {
+      return false;
+    }
+
+    return normalized.indexOf("data:") !== 0 && normalized.indexOf("about:srcdoc") !== 0;
+  }
+
+  function getActiveServiceUrl(service) {
+    if (!service) {
+      return "";
+    }
+
+    if (service.frame) {
+      const currentUrl = currentFrameUrl(service.frame);
+      if (isPersistableFrameUrl(currentUrl)) {
+        service.currentUrl = currentUrl;
+      }
+    }
+
+    return service.currentUrl || service.url;
+  }
+
+  function findServiceByKey(key) {
+    return services.find(function (service) {
+      return service.key === key;
+    }) || null;
+  }
+
+  function ensureServicePane(service) {
+    if (service.pane) {
+      return service.pane;
+    }
+
+    const pane = document.createElement("div");
+    pane.className = "dict-browser-pane";
+    pane.dataset.serviceKey = service.key;
+    pane.hidden = true;
+    pane.setAttribute("aria-hidden", "true");
+    pane.style.display = "none";
+    pane.style.visibility = "hidden";
+    pane.style.pointerEvents = "none";
+    dictPaneStack.appendChild(pane);
+    service.pane = pane;
+    return pane;
+  }
+
+  function ensureServiceFrame(service, options) {
+    const pane = ensureServicePane(service);
+
+    if (!service.frame) {
+      const frame = document.createElement("iframe");
+      frame.className = "dict-browser-frame";
+      frame.title = service.title;
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.addEventListener("load", function () {
+        service.loaded = true;
+        const loadedUrl = currentFrameUrl(frame);
+        if (isPersistableFrameUrl(loadedUrl)) {
+          service.currentUrl = loadedUrl;
+        }
+
+        if (selectedService && selectedService.key === service.key) {
+          clearBrowserStatusTimer();
+          setStatus(embeddedReadyStatus());
+          syncBrowserButtons();
+        }
+      });
+
+      pane.appendChild(frame);
+      service.frame = frame;
+      applyZoomToFrame(frame);
+      return frame;
+    }
+
+    applyZoomToFrame(service.frame);
+    return service.frame;
+  }
+
+  function buildEmbeddedFrameUrl(html, baseUrl) {
+    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
+    const injectedStyle =
+      "<style>" +
+      "html,body{margin:0;max-width:100%;overflow-x:auto;background:#fff;}" +
+      "*,*::before,*::after{box-sizing:border-box;}" +
+      "img,svg,video,canvas,iframe,embed,object,table{max-width:100% !important;}" +
+      "pre{white-space:pre-wrap;word-break:break-word;}" +
+      "</style>";
+    const htmlText = String(html || "");
+    const headOpenPattern = /<head([^>]*)>/i;
+    const withHead = headOpenPattern.test(htmlText)
+      ? htmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle)
+      : "<html><head>" + baseTag + injectedStyle + "</head><body>" + htmlText + "</body></html>";
+
+    return "data:text/html;charset=utf-8," + encodeURIComponent(withHead);
+  }
+
+  async function fetchServiceDocument(url) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, EMBED_FETCH_TIMEOUT_MS)
+      : 0;
+
+    try {
+      const response = await fetch(url, {
+        credentials: "omit",
+        redirect: "follow",
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error("Unexpected response status " + String(response.status));
+      }
+
+      const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+      if (contentType && contentType.indexOf("text/html") < 0 && contentType.indexOf("application/xhtml+xml") < 0) {
+        throw new Error("Unsupported response type " + contentType);
+      }
+
+      return {
+        html: await response.text(),
+        url: response.url || url
+      };
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  async function loadServiceFrame(service, frame, options) {
+    const forceReload = Boolean(options && options.forceReload);
+    const nextUrl = service.currentUrl || service.url;
+    const activeUrl = service.loaded && !forceReload ? currentFrameUrl(frame) : "";
+
+    if (!forceReload && isUsableFrameUrl(activeUrl)) {
+      return;
+    }
+
+    if (String(nextUrl || "").indexOf("data:") === 0) {
+      frame.src = nextUrl;
+      return;
+    }
+
+    try {
+      const embeddedDocument = await fetchServiceDocument(nextUrl);
+      service.currentUrl = embeddedDocument.url || nextUrl;
+      frame.src = buildEmbeddedFrameUrl(embeddedDocument.html, service.currentUrl);
+    } catch (error) {
+      frame.src = nextUrl;
+    }
+  }
+
+  function setActiveServiceChrome() {
+    for (const service of services) {
+      const active = Boolean(selectedService && service.key === selectedService.key);
+
+      if (service.button) {
+        service.button.classList.toggle("is-active", active);
+        service.button.setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (service.pane) {
+        if (service.pane.parentNode !== dictPaneStack) {
+          dictPaneStack.appendChild(service.pane);
+        }
+        service.pane.hidden = !active;
+        service.pane.setAttribute("aria-hidden", active ? "false" : "true");
+        service.pane.classList.toggle("is-active", active);
+        service.pane.style.display = active ? "block" : "none";
+        service.pane.style.visibility = active ? "visible" : "hidden";
+        service.pane.style.pointerEvents = active ? "auto" : "none";
+        service.pane.style.zIndex = active ? "2" : "1";
+      }
+    }
+
+    toggleHidden(previewEmpty, Boolean(selectedService));
+    toggleHidden(dictPaneStack, !selectedService);
+  }
+
+  function openService(service, options) {
     if (!service) {
       return;
     }
 
     selectedService = service;
-    setActiveServiceChip();
     clearBrowserStatusTimer();
-
-    if (!options || options.addToHistory !== false) {
-      browserHistory = browserHistory.slice(0, browserHistoryIndex + 1);
-      browserHistory.push(index);
-      browserHistoryIndex = browserHistory.length - 1;
-    }
-
-    toggleHidden(previewEmpty, true);
-    toggleHidden(dictBrowser, false);
-    dictBrowser.src = service.url;
+    const frame = ensureServiceFrame(service, options);
+    setActiveServiceChrome();
     applyBrowserZoom();
     syncBrowserButtons();
-
-    setStatus("Loading " + service.title + ". If this pane stays blank, use Open.");
-    browserStatusTimer = setTimeout(function () {
-      if (selectedService && selectedService.url === service.url) {
-        setStatus("Modern extensions cannot embed every site. Use Open when a source blocks the in-window browser.");
-      }
-    }, 1400);
+    setStatus("Loading " + service.title + ".");
+    loadServiceFrame(service, frame, options).catch(function () {
+      frame.src = service.currentUrl || service.url;
+    });
   }
 
-  function renderServiceStrip() {
-    serviceStrip.innerHTML = "";
+  function openServiceByKey(key, options) {
+    openService(findServiceByKey(key), options);
+  }
 
-    if (!services.length) {
-      resetBrowserPane("No online services are enabled for this lookup.");
+  function handleServiceStripActivation(target) {
+    const button = target && target.closest ? target.closest(".service-chip") : null;
+    if (!button || !serviceStrip.contains(button)) {
+      return false;
+    }
+
+    const serviceKey = button.dataset.serviceKey;
+    if (!serviceKey) {
+      return false;
+    }
+
+    openServiceByKey(serviceKey);
+    return true;
+  }
+
+  function appendResolvedService(service) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "service-chip";
+    button.textContent = service.chipLabel;
+    button.dataset.serviceKey = service.key;
+    button.title = service.groupTitle + ": " + service.title;
+    button.setAttribute("aria-selected", "false");
+    button.addEventListener("click", function (event) {
+      event.preventDefault();
+      openService(service);
+    });
+
+    service.button = button;
+    services.push(service);
+    serviceStrip.appendChild(button);
+    scheduleServiceStripLayout();
+
+    if (!selectedService) {
+      openService(service);
       return;
     }
 
-    for (let index = 0; index < services.length; index += 1) {
-      const service = services[index];
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "service-chip";
-      button.textContent = service.chipLabel;
-      button.dataset.url = service.url;
-      button.title = service.groupTitle + ": " + service.title;
-      button.addEventListener("click", function () {
-        openServiceAtIndex(index);
-      });
-      serviceStrip.appendChild(button);
+    setActiveServiceChrome();
+    syncBrowserButtons();
+  }
+
+  function updateProbeProgress(total, completed) {
+    if (selectedService) {
+      return;
     }
 
-    openServiceAtIndex(0);
+    if (completed < total) {
+      previewEmpty.textContent =
+        "Checking classic sources using the old result logic (" +
+        String(completed) + "/" + String(total) + ").";
+      setStatus("Checking enabled online sources using the legacy result checks...");
+      return;
+    }
+
+    if (!services.length) {
+      previewEmpty.textContent = "No enabled online sources reported results for this lookup.";
+      setStatus(lookupReadyStatus() + " No enabled online sources reported results for this lookup.");
+      return;
+    }
+
+    setStatus(lookupReadyStatus());
+  }
+
+  function flushResolvedServices(probeEntries, probeState) {
+    while (
+      probeState.nextIndex < probeEntries.length &&
+      typeof probeEntries[probeState.nextIndex] !== "undefined"
+    ) {
+      const service = probeEntries[probeState.nextIndex];
+      probeState.nextIndex += 1;
+
+      if (service && service.probeStatus !== "not_found") {
+        appendResolvedService(service);
+      }
+    }
+
+    updateProbeProgress(probeState.total, probeState.completed);
+  }
+
+  async function probeServices(candidates, runId) {
+    const probeEntries = new Array(candidates.length);
+    const probeState = {
+      completed: 0,
+      nextIndex: 0,
+      total: candidates.length
+    };
+    const workerCount = Math.min(SERVICE_PROBE_CONCURRENCY, candidates.length);
+    let nextCandidateIndex = 0;
+
+    async function worker() {
+      while (runId === serviceProbeRunId) {
+        const candidateIndex = nextCandidateIndex;
+        nextCandidateIndex += 1;
+
+        if (candidateIndex >= candidates.length) {
+          return;
+        }
+
+        const candidate = candidates[candidateIndex];
+        let resolution;
+
+        try {
+          resolution = await AynAynProviders.resolveService(candidate);
+        } catch (error) {
+          resolution = {
+            query: candidate.note || "",
+            status: "unknown",
+            url: candidate.url
+          };
+        }
+
+        if (runId !== serviceProbeRunId) {
+          return;
+        }
+
+        if (resolution.status === "not_found") {
+          probeEntries[candidateIndex] = {
+            key: createServiceKey(candidate, candidateIndex),
+            probeStatus: "not_found"
+          };
+        } else {
+          probeEntries[candidateIndex] = Object.assign({}, candidate, {
+            button: null,
+            currentUrl: resolution.url || candidate.url,
+            frame: null,
+            key: createServiceKey(candidate, candidateIndex),
+            loaded: false,
+            pane: null,
+            probeStatus: resolution.status || "found",
+            resolvedQuery: resolution.query || candidate.note || ""
+          });
+        }
+
+        probeState.completed += 1;
+        flushResolvedServices(probeEntries, probeState);
+      }
+    }
+
+    await Promise.all(
+      Array.from({ length: workerCount }, function () {
+        return worker();
+      })
+    );
+
+    if (runId !== serviceProbeRunId) {
+      return;
+    }
+
+    if (!selectedService) {
+      toggleHidden(previewEmpty, false);
+      toggleHidden(dictPaneStack, true);
+    }
+
+    syncBrowserButtons();
+  }
+
+  function renderServiceStrip(candidates) {
+    const runId = serviceProbeRunId + 1;
+    serviceProbeRunId = runId;
+    services = [];
+    selectedService = null;
+    browserZoom = DEFAULT_BROWSER_ZOOM;
+    clearBrowserStatusTimer();
+    serviceStrip.innerHTML = "";
+    dictPaneStack.innerHTML = "";
+    toggleHidden(previewEmpty, false);
+    toggleHidden(dictPaneStack, true);
+    scheduleServiceStripLayout();
+
+    if (!candidates.length) {
+      previewEmpty.textContent = "No online services are enabled for this lookup.";
+      syncBrowserButtons();
+      setStatus(lookupReadyStatus());
+      return Promise.resolve();
+    }
+
+    previewEmpty.textContent = "Checking classic sources using the old result logic...";
+    syncBrowserButtons();
+    setStatus("Checking enabled online sources using the legacy result checks...");
+    return probeServices(candidates, runId);
   }
 
   function clearLookupView(message) {
     activeLookup = null;
     activeSourceDescription = "";
-    services = [];
     updateWindowTitle("");
-    notes.innerHTML = "";
+    if (notes) {
+      notes.innerHTML = "";
+    }
     toggleHidden(notes, true);
-    variantList.innerHTML = "";
+    if (variantList) {
+      variantList.innerHTML = "";
+    }
     toggleHidden(variantsPanel, true);
     setResultContent("");
     resetBrowserPane(message);
     renderHistory("");
     setStatus(message || "");
+    schedulePopupResize();
   }
 
   function renderModel(model, sourceDescription) {
@@ -496,16 +1155,16 @@
     renderNotes(model, activeSourceDescription);
     renderVariants(model);
     setResultContent(prepareTransliteratedContent(model));
-    services = flattenServices(model);
     renderHistory(model.input);
-    renderServiceStrip();
 
-    if (model.parts.filter(function (part) { return part.isword; }).length > 1) {
-      setStatus("Lookup ready. Click a word in the upper pane to rerun the search on that unit.");
-      return;
-    }
-
-    setStatus("Lookup ready.");
+    renderServiceStrip(flattenServices(model)).catch(function () {
+      previewEmpty.textContent = "Unable to check the enabled online sources right now.";
+      toggleHidden(previewEmpty, false);
+      toggleHidden(dictPaneStack, true);
+      setStatus(lookupReadyStatus() + " Some online sources could not be checked.");
+      schedulePopupResize();
+    });
+    schedulePopupResize();
   }
 
   function sourceDescriptionFor(lookup, fallback) {
@@ -583,14 +1242,8 @@
 
     resultFrame.addEventListener("load", function () {
       setResultContent(pendingResultMarkup);
-    });
-
-    dictBrowser.addEventListener("load", function () {
-      if (!selectedService) {
-        return;
-      }
-      clearBrowserStatusTimer();
-      setStatus("Embedded source ready. Use Open if the page blocks framing or needs a full browser tab.");
+      scheduleServiceStripLayout();
+      schedulePopupResize();
     });
 
     showOptionsTabButton.addEventListener("click", function () {
@@ -603,7 +1256,7 @@
 
     openSelectedServiceButton.addEventListener("click", function () {
       if (selectedService) {
-        AynAyn.createTab({ url: selectedService.url });
+        AynAyn.createTab({ url: getActiveServiceUrl(selectedService) });
       }
     });
 
@@ -612,20 +1265,24 @@
         return;
       }
 
-      const currentIndex = services.findIndex(function (service) {
-        return service.url === selectedService.url;
-      });
-      openServiceAtIndex(currentIndex, { addToHistory: false });
+      clearBrowserStatusTimer();
+      setStatus("Reloading " + selectedService.title + ".");
+      openService(selectedService, { forceReload: true });
     });
 
     browserBackButton.addEventListener("click", function () {
-      if (browserHistoryIndex <= 0) {
+      if (!selectedService) {
         return;
       }
 
-      browserHistoryIndex -= 1;
-      openServiceAtIndex(browserHistory[browserHistoryIndex], { addToHistory: false });
-      syncBrowserButtons();
+      const frame = ensureServiceFrame(selectedService);
+
+      try {
+        frame.contentWindow.history.back();
+        setStatus("Trying to navigate back in " + selectedService.title + ".");
+      } catch (error) {
+        setStatus("This source cannot go back from the embedded view.");
+      }
     });
 
     zoomInButton.addEventListener("click", function () {
@@ -664,6 +1321,41 @@
         return null;
       });
     });
+
+    window.addEventListener("resize", function () {
+      scheduleServiceStripLayout();
+      schedulePopupResize();
+    });
+
+    window.addEventListener("load", function () {
+      scheduleServiceStripLayout();
+      schedulePopupResize();
+    });
+
+    if (typeof ResizeObserver !== "undefined" && tabCaptionsBox) {
+      const captionsResizeObserver = new ResizeObserver(function () {
+        scheduleServiceStripLayout();
+      });
+      captionsResizeObserver.observe(tabCaptionsBox);
+      if (lookupPanel) {
+        captionsResizeObserver.observe(lookupPanel);
+      }
+      if (resultLayoutRoot) {
+        captionsResizeObserver.observe(resultLayoutRoot);
+      }
+      if (translitPane) {
+        captionsResizeObserver.observe(translitPane);
+      }
+      if (dictVBox) {
+        captionsResizeObserver.observe(dictVBox);
+      }
+      if (dictBrowserShell) {
+        captionsResizeObserver.observe(dictBrowserShell);
+      }
+      if (resultWindowShell) {
+        captionsResizeObserver.observe(resultWindowShell);
+      }
+    }
 
     window.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {

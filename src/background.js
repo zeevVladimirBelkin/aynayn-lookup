@@ -5,7 +5,7 @@ const RESULT_PAGE = "result.html";
 const SEARCH_TERMS_PAGE = "searchTerm.html";
 const RESULT_WINDOW_FEATURES = {
   width: 800,
-  height: 550
+  height: 430
 };
 const SEARCH_WINDOW_FEATURES = {
   width: 400,
@@ -234,16 +234,24 @@ async function findPopupTab(pageName) {
   return tabs && tabs.length ? tabs[0] : null;
 }
 
-async function focusPopupTab(tab) {
+async function focusPopupTab(tab, size) {
   if (!tab) {
     return null;
   }
 
-  if (typeof tab.id !== "undefined") {
-    await AynAyn.updateTab(tab.id, { active: true });
-  }
-  if (typeof tab.windowId !== "undefined") {
-    await AynAyn.updateWindow(tab.windowId, { focused: true });
+  try {
+    if (typeof tab.id !== "undefined") {
+      await AynAyn.updateTab(tab.id, { active: true });
+    }
+    if (typeof tab.windowId !== "undefined") {
+      await AynAyn.updateWindow(tab.windowId, {
+        focused: true,
+        width: size.width,
+        height: size.height
+      });
+    }
+  } catch (error) {
+    return null;
   }
 
   return tab;
@@ -252,7 +260,10 @@ async function focusPopupTab(tab) {
 async function openPopupPage(pageName, size) {
   const existingTab = await findPopupTab(pageName);
   if (existingTab) {
-    return focusPopupTab(existingTab);
+    const focusedTab = await focusPopupTab(existingTab, size);
+    if (focusedTab) {
+      return focusedTab;
+    }
   }
 
   const popupWindow = await AynAyn.createWindow({
@@ -326,9 +337,39 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
   lookupFromSelection(info.selectionText || "", tab);
 });
 
-AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender) {
+AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message) {
     return false;
+  }
+
+  if (message.type === "aynayn-resize-popup") {
+    const targetWindowId = typeof message.windowId !== "undefined"
+      ? message.windowId
+      : sender && sender.tab && typeof sender.tab.windowId !== "undefined"
+        ? sender.tab.windowId
+        : null;
+    const nextHeight = Math.max(320, Number(message.height) || 0);
+
+    if (targetWindowId === null || !nextHeight) {
+      return false;
+    }
+
+    const resizeOperation = AynAyn.updateWindow(targetWindowId, {
+      height: nextHeight
+    }).then(function () {
+      return { ok: true };
+    }).catch(function () {
+      return { ok: false };
+    });
+
+    if (USES_BROWSER_PROMISES) {
+      return resizeOperation;
+    }
+
+    resizeOperation.then(function (result) {
+      sendResponse(result);
+    });
+    return true;
   }
 
   if (message.type === "aynayn-search-terms") {

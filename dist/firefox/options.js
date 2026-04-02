@@ -5,62 +5,127 @@
   const saveButton = document.getElementById("save-button");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
+  const pageTitle = document.querySelector(".window-title");
+
+  let savedPreferences = AynAyn.cloneDefaults();
+
+  const LEGACY_SEARCH_SUBTABS = [
+    {
+      id: "gp",
+      label: "GP",
+      items: [
+        { id: "answers_com", label: "Answers.com" },
+        { id: "wolframalpha", label: "WolframAlpha" },
+        { id: "google_books", label: "Google Books" },
+        { id: "google_search", label: "Google Search" },
+        { id: "yandex_search_cyr", label: "Yandex Search (Cyrillic)" },
+        { id: "yandex_search", label: "Yandex Search (any language)" },
+        { id: "ask", label: "Ask.com" }
+      ]
+    },
+    {
+      id: "lang",
+      label: "Lang",
+      items: [
+        { id: "thesaurus", label: "Free Online Thesaurus" },
+        { id: "etymonline", label: "Etymonline" },
+        { id: "etymolog", label: "etymolog.ruslang.ru" },
+        { id: "urbandictionary", label: "Urban Dictionary" },
+        { id: "eng_phraseology_rus", label: "http://dictionary.statme.ru/" }
+      ]
+    },
+    {
+      id: "bio",
+      label: "Bio",
+      items: [
+        { id: "eolife", label: "Encyclopedia of Life" },
+        { id: "wikiSpecies", label: "Wiki Species" }
+      ]
+    },
+    {
+      id: "heb-isr",
+      label: "Heb/Isr",
+      items: [
+        { id: "mima", label: "פירושים לשירים ישראלים" },
+        { id: "daat", label: "דעת -- אנציקלופדיה יהודית" },
+        { id: "ehe", label: "ЭЕЭ" }
+      ]
+    },
+    {
+      id: "social",
+      label: "Social",
+      items: [
+        { id: "twitter", label: "Twitter" }
+      ]
+    },
+    {
+      id: "lyrics",
+      label: "Lyrics",
+      items: [
+        { id: "lyricsWikia", label: "lyrics.wikia.com" }
+      ]
+    },
+    {
+      id: "funny",
+      label: "Funny",
+      items: [
+        { id: "lurkmore", label: "Lurkmore (rus)" }
+      ]
+    },
+    {
+      id: "enc-as",
+      label: "Enc-as",
+      items: [
+        { id: "britannica", label: "Britannica" },
+        { id: "krugosvet", label: "Кругосвет" },
+        { id: "wikiznanie", label: "ВикиЗнание" }
+      ]
+    }
+  ];
+
+  const LEGACY_TRANSLATION_SOURCE_ITEMS = [
+    { id: "translateFromArabic", label: "Arabic" },
+    { id: "translateFromEnglish", label: "English" },
+    { id: "translateFromYiddish", label: "Yiddish" },
+    { id: "translateFromSpanish", label: "Spanish" },
+    { id: "translateFromLadino", label: "Ladino" },
+    { id: "translateFromMaltese", label: "Maltese" },
+    { id: "translatePersian", label: "Persian" },
+    { id: "translateFromPolish", label: "Polish" },
+    { id: "translateFromPortuguese", label: "Portuguese" },
+    { id: "turkish", label: "Turkish" }
+  ];
+
+  const LEGACY_TRANSLATION_TARGET_ITEMS = [
+    { id: "translateToAmharic", label: "Amharic" },
+    { id: "translateToAramaic", label: "Aramaic" },
+    { id: "translateToArabic", label: "Arabic" },
+    { id: "translateToEnglish", label: "English" },
+    { id: "translateToHebrew", label: "Hebrew" },
+    { id: "translateToJapanese", label: "Japanese" },
+    { id: "translateToMaltese", label: "Maltese" },
+    { id: "translateToSpanish", label: "Spanish" },
+    { id: "translateToPortuguese", label: "Portuguese" },
+    { id: "translateToPolish", label: "Polish" },
+    { id: "russianDicts", label: "Russian" }
+  ];
+
+  const LEGACY_TRANSLATION_COMPATIBILITY_ITEMS = [
+    { id: "translateSyriacAsHebrew", label: "Translate Syriac with Hebrew dictionaries" },
+    { id: "translateHebrewAsSyriac", label: "Translate Hebrew text with Syriac dictionaries" },
+    { id: "translatePhoenicianAsHebrew", label: "Translate Phoenician with Hebrew dictionaries" }
+  ];
 
   const TABS = [
     {
       id: "translation",
       label: "Translation",
-      groups: [
-        {
-          title: "Translate to",
-          items: [
-            { id: "translateToHebrew", label: "Hebrew", description: "Include Hebrew translation targets." },
-            { id: "translateToArabic", label: "Arabic", description: "Include Arabic translation targets." },
-            { id: "translateToAmharic", label: "Amharic", description: "Include Amharic translation targets." },
-            { id: "translateToJapanese", label: "Japanese", description: "Include Japanese translation targets." },
-            { id: "translateToSpanish", label: "Spanish", description: "Include Spanish translation targets." },
-            { id: "translateToPortuguese", label: "Portuguese", description: "Include Portuguese translation targets." },
-            { id: "translateToPolish", label: "Polish", description: "Include Polish translation targets." },
-            { id: "translateToMaltese", label: "Maltese", description: "Include Maltese translation targets." }
-          ]
-        }
-      ]
+      kind: "legacy-translation"
     },
     {
       id: "search",
       label: "Search",
-      groups: [
-        {
-          title: "General purpose",
-          items: [
-            {
-              id: "google_search",
-              label: "Google Search",
-              description: "Show a direct web search for the active query."
-            },
-            {
-              id: "google_books",
-              label: "Google Books",
-              description: "Show a books-only search for the active query."
-            },
-            {
-              id: "wolframalpha",
-              label: "WolframAlpha",
-              description: "Include a computational lookup link for the active query."
-            }
-          ]
-        },
-        {
-          title: "Language and Russian sources",
-          items: [
-            {
-              id: "russianDicts",
-              label: "Russian / Yandex links",
-              description: "Enable Russian translation targets and Yandex search where relevant."
-            }
-          ]
-        }
-      ]
+      kind: "legacy-search"
     },
     {
       id: "wiki",
@@ -183,8 +248,46 @@
     }
 
     for (const panel of panels) {
-      panel.classList.toggle("is-active", panel.getAttribute("data-panel-id") === tabId);
+      const active = panel.getAttribute("data-panel-id") === tabId;
+      panel.classList.toggle("is-active", active);
+      panel.hidden = !active;
     }
+  }
+
+  function buildStandardOption(item) {
+    const label = document.createElement("label");
+    label.className = "option-item";
+    label.htmlFor = item.id;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = item.id;
+    checkbox.name = item.id;
+    checkbox.disabled = Boolean(item.disabled);
+    if (item.disabledReason) {
+      checkbox.title = item.disabledReason;
+      label.title = item.disabledReason;
+      label.classList.add("option-item--disabled");
+    }
+    label.appendChild(checkbox);
+
+    const copy = document.createElement("span");
+    copy.className = "option-copy";
+
+    const optionTitle = document.createElement("span");
+    optionTitle.className = "option-title";
+    optionTitle.textContent = item.label;
+    copy.appendChild(optionTitle);
+
+    if (item.description) {
+      const optionDescription = document.createElement("span");
+      optionDescription.className = "option-description";
+      optionDescription.textContent = item.description;
+      copy.appendChild(optionDescription);
+    }
+
+    label.appendChild(copy);
+    return label;
   }
 
   function buildGroup(group) {
@@ -210,31 +313,7 @@
     list.className = "option-list";
 
     for (const item of group.items) {
-      const label = document.createElement("label");
-      label.className = "option-item";
-      label.htmlFor = item.id;
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.id = item.id;
-      checkbox.name = item.id;
-      label.appendChild(checkbox);
-
-      const copy = document.createElement("span");
-      copy.className = "option-copy";
-
-      const optionTitle = document.createElement("span");
-      optionTitle.className = "option-title";
-      optionTitle.textContent = item.label;
-      copy.appendChild(optionTitle);
-
-      const optionDescription = document.createElement("span");
-      optionDescription.className = "option-description";
-      optionDescription.textContent = item.description;
-      copy.appendChild(optionDescription);
-
-      label.appendChild(copy);
-      list.appendChild(label);
+      list.appendChild(buildStandardOption(item));
     }
 
     wrapper.appendChild(list);
@@ -255,11 +334,12 @@
     return button;
   }
 
-  function buildPanel(tab, active) {
+  function buildStandardPanel(tab, active) {
     const wrapper = document.createElement("section");
     wrapper.className = "tab-panel" + (active ? " is-active" : "");
     wrapper.setAttribute("data-panel-id", tab.id);
     wrapper.setAttribute("role", "tabpanel");
+    wrapper.hidden = !active;
 
     const grid = document.createElement("div");
     grid.className = "options-grid" + (tab.layout === "stacked" ? " options-grid--stacked" : "");
@@ -270,6 +350,175 @@
 
     wrapper.appendChild(grid);
     return wrapper;
+  }
+
+  function buildLegacySearchOption(item) {
+    const row = document.createElement("label");
+    row.className = "legacy-search-item";
+    row.htmlFor = item.id;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = item.id;
+    checkbox.name = item.id;
+    row.appendChild(checkbox);
+
+    const copy = document.createElement("span");
+    copy.className = "legacy-search-label";
+    copy.textContent = item.label;
+    row.appendChild(copy);
+
+    return row;
+  }
+
+  function buildLegacyTranslationOption(item) {
+    const row = document.createElement("label");
+    row.className = "legacy-translation-item";
+    row.htmlFor = item.id;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = item.id;
+    checkbox.name = item.id;
+    row.appendChild(checkbox);
+
+    const copy = document.createElement("span");
+    copy.className = "legacy-translation-label";
+    copy.textContent = item.label;
+    row.appendChild(copy);
+
+    return row;
+  }
+
+  function buildLegacyTranslationGroup(titleText, items) {
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "legacy-translation-group";
+
+    const title = document.createElement("legend");
+    title.textContent = titleText;
+    fieldset.appendChild(title);
+
+    const list = document.createElement("div");
+    list.className = "legacy-translation-list";
+
+    for (const item of items) {
+      list.appendChild(buildLegacyTranslationOption(item));
+    }
+
+    fieldset.appendChild(list);
+    return fieldset;
+  }
+
+  function buildLegacyTranslationPanel(tab, active) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "tab-panel legacy-translation-tab-panel" + (active ? " is-active" : "");
+    wrapper.setAttribute("data-panel-id", tab.id);
+    wrapper.setAttribute("role", "tabpanel");
+    wrapper.hidden = !active;
+
+    const shell = document.createElement("div");
+    shell.className = "legacy-translation-shell";
+
+    const columns = document.createElement("div");
+    columns.className = "legacy-translation-columns";
+    columns.appendChild(buildLegacyTranslationGroup("Force translation from", LEGACY_TRANSLATION_SOURCE_ITEMS));
+    columns.appendChild(buildLegacyTranslationGroup("Translate to", LEGACY_TRANSLATION_TARGET_ITEMS));
+    shell.appendChild(columns);
+
+    const bottom = document.createElement("div");
+    bottom.className = "legacy-translation-bottom";
+    bottom.appendChild(
+      buildLegacyTranslationGroup("", LEGACY_TRANSLATION_COMPATIBILITY_ITEMS.slice(0, 2))
+    );
+    bottom.appendChild(
+      buildLegacyTranslationGroup("", LEGACY_TRANSLATION_COMPATIBILITY_ITEMS.slice(2))
+    );
+    shell.appendChild(bottom);
+
+    wrapper.appendChild(shell);
+    return wrapper;
+  }
+
+  function buildLegacySearchPanel(tab, active) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "tab-panel legacy-search-tab-panel" + (active ? " is-active" : "");
+    wrapper.setAttribute("data-panel-id", tab.id);
+    wrapper.setAttribute("role", "tabpanel");
+    wrapper.hidden = !active;
+
+    const shell = document.createElement("div");
+    shell.className = "legacy-search-shell";
+
+    const subtabs = document.createElement("div");
+    subtabs.className = "legacy-search-subtabs";
+    subtabs.setAttribute("role", "tablist");
+    subtabs.setAttribute("aria-orientation", "vertical");
+
+    const panels = document.createElement("div");
+    panels.className = "legacy-search-panels";
+
+    function activateSearchSubtab(subtabId) {
+      for (const button of subtabs.querySelectorAll("[data-search-tab-target]")) {
+        const activeSubtab = button.getAttribute("data-search-tab-target") === subtabId;
+        button.classList.toggle("is-active", activeSubtab);
+        button.setAttribute("aria-selected", activeSubtab ? "true" : "false");
+      }
+
+      for (const panel of panels.querySelectorAll("[data-search-panel-id]")) {
+        const activePanel = panel.getAttribute("data-search-panel-id") === subtabId;
+        panel.classList.toggle("is-active", activePanel);
+        panel.hidden = !activePanel;
+      }
+    }
+
+    for (let index = 0; index < LEGACY_SEARCH_SUBTABS.length; index += 1) {
+      const subtab = LEGACY_SEARCH_SUBTABS[index];
+      const selected = index === 0;
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "legacy-search-subtab" + (selected ? " is-active" : "");
+      button.textContent = subtab.label;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-selected", selected ? "true" : "false");
+      button.setAttribute("data-search-tab-target", subtab.id);
+      button.addEventListener("click", function () {
+        activateSearchSubtab(subtab.id);
+      });
+      subtabs.appendChild(button);
+
+      const panel = document.createElement("section");
+      panel.className = "legacy-search-subpanel" + (selected ? " is-active" : "");
+      panel.setAttribute("data-search-panel-id", subtab.id);
+      panel.hidden = !selected;
+
+      const list = document.createElement("div");
+      list.className = "legacy-search-list";
+
+      for (const item of subtab.items) {
+        list.appendChild(buildLegacySearchOption(item));
+      }
+
+      panel.appendChild(list);
+      panels.appendChild(panel);
+    }
+
+    shell.appendChild(subtabs);
+    shell.appendChild(panels);
+    wrapper.appendChild(shell);
+    return wrapper;
+  }
+
+  function buildPanel(tab, active) {
+    if (tab.kind === "legacy-translation") {
+      return buildLegacyTranslationPanel(tab, active);
+    }
+
+    if (tab.kind === "legacy-search") {
+      return buildLegacySearchPanel(tab, active);
+    }
+
+    return buildStandardPanel(tab, active);
   }
 
   function renderForm() {
@@ -305,13 +554,21 @@
   }
 
   async function initialize() {
-    if (window !== window.top) {
+    const embedded = window !== window.top;
+
+    if (embedded) {
       document.body.classList.add("embedded-view");
+      if (pageTitle) {
+        pageTitle.textContent = "Options";
+      }
+      saveButton.textContent = "OK";
+      resetButton.textContent = "Cancel";
     }
 
     renderForm();
     activateTab(TABS[0].id);
-    applyPreferences(await AynAyn.loadPreferences());
+    savedPreferences = await AynAyn.loadPreferences();
+    applyPreferences(savedPreferences);
     setStatus("Options loaded.");
 
     form.addEventListener("submit", async function (event) {
@@ -319,6 +576,7 @@
       saveButton.disabled = true;
       try {
         const saved = await AynAyn.savePreferences(readForm());
+        savedPreferences = saved;
         applyPreferences(saved);
         setStatus("Options saved.");
       } finally {
@@ -327,6 +585,12 @@
     });
 
     resetButton.addEventListener("click", async function () {
+      if (embedded) {
+        applyPreferences(savedPreferences);
+        setStatus("Changes discarded.");
+        return;
+      }
+
       const defaults = AynAyn.cloneDefaults();
       applyPreferences(defaults);
       await AynAyn.savePreferences(defaults);

@@ -3,6 +3,7 @@
     arab: "Arabic",
     syr: "Syriac",
     heb: "Hebrew",
+    phoen: "Phoenician",
     geez: "Ge'ez / Ethiopic",
     rus: "Russian / Cyrillic",
     west: "Latin",
@@ -22,11 +23,16 @@
   ];
 
   const WIKTIONARY_LANGS = [
-    { enabled: function () { return true; }, code: "en", label: "Wiktionary (English)" },
+    { enabled: function (prefs) { return prefs.translateToEnglish; }, code: "en", label: "Wiktionary (English)" },
     { enabled: function (prefs) { return prefs.translateToHebrew; }, code: "he", label: "Wiktionary (Hebrew)" },
     { enabled: function (prefs) { return prefs.russianDicts; }, code: "ru", label: "Wiktionary (Russian)" },
     { enabled: function (prefs) { return prefs.translateToArabic; }, code: "ar", label: "Wiktionary (Arabic)" },
-    { enabled: function (prefs) { return prefs.translateToAmharic; }, code: "am", label: "Wiktionary (Amharic)" }
+    { enabled: function (prefs) { return prefs.translateToAmharic; }, code: "am", label: "Wiktionary (Amharic)" },
+    { enabled: function (prefs) { return prefs.translateToJapanese; }, code: "ja", label: "Wiktionary (Japanese)" },
+    { enabled: function (prefs) { return prefs.translateToMaltese; }, code: "mt", label: "Wiktionary (Maltese)" },
+    { enabled: function (prefs) { return prefs.translateToSpanish; }, code: "es", label: "Wiktionary (Spanish)" },
+    { enabled: function (prefs) { return prefs.translateToPortuguese; }, code: "pt", label: "Wiktionary (Portuguese)" },
+    { enabled: function (prefs) { return prefs.translateToPolish; }, code: "pl", label: "Wiktionary (Polish)" }
   ];
 
   const WIKISOURCE_LANGS = [
@@ -65,6 +71,8 @@
   ];
 
   const TRANSLATION_TARGETS = [
+    { pref: "translateToEnglish", code: "en", label: "English" },
+    { pref: "russianDicts", code: "ru", label: "Russian" },
     { pref: "translateToHebrew", code: "he", label: "Hebrew" },
     { pref: "translateToArabic", code: "ar", label: "Arabic" },
     { pref: "translateToAmharic", code: "am", label: "Amharic" },
@@ -74,6 +82,102 @@
     { pref: "translateToPolish", code: "pl", label: "Polish" },
     { pref: "translateToMaltese", code: "mt", label: "Maltese" }
   ];
+  const WESTERN_SOURCE_TARGETS = [
+    { pref: "translateFromEnglish", code: "en", label: "English" },
+    { pref: "turkish", code: "tr", label: "Turkish" },
+    { pref: "translateFromPolish", code: "pl", label: "Polish" },
+    { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
+    { pref: "translateFromYiddish", code: "yi", label: "Yiddish" },
+    { pref: "translateFromSpanish", code: "es", label: "Spanish" },
+    { pref: "translateFromPortuguese", code: "pt", label: "Portuguese" },
+    { pref: "translateFromLadino", code: "es", label: "Ladino" }
+  ];
+  const PROBE_TIMEOUT_MS = 3500;
+  const GOOGLE_SEARCH_PRESENCE_RULE = {
+    notFoundString: "did not match any documents."
+  };
+  const GOOGLE_BOOKS_PRESENCE_RULE = {
+    notFoundString: [
+      "No standard web pages containing all your search terms were found.",
+      "did not match any documents.",
+      "No results found for",
+      "did not match any book results."
+    ]
+  };
+  const GOOGLE_TRANSLATE_PRESENCE_RULE = {
+    notFoundString: [
+      "We are not yet able to translate from"
+    ]
+  };
+  const SYRIAC_STUDIES_PRESENCE_RULE = {
+    notFoundString: [
+      "to 0 of 0",
+      "Too many connections in"
+    ]
+  };
+  const ANSWERS_PRESENCE_RULE = {
+    notFoundString: [
+      "It's not in our massive collection of Answers - and we couldn't find it on the web either!",
+      "Did You Mean:",
+      "Check your spelling.",
+      "Try more general keywords."
+    ]
+  };
+  const ASK_PRESENCE_RULE = {
+    notFoundString: "did not match with any Web results."
+  };
+  const BRITANNICA_PRESENCE_RULE = {
+    notFoundString: [
+      "There are currently no results related to your search"
+    ]
+  };
+  const EOL_PRESENCE_RULE = {
+    notFoundString: [
+      "No search results were found",
+      "0 results for"
+    ]
+  };
+  const URBAN_DICTIONARY_PRESENCE_RULE = {
+    notFoundString: "isn't defined"
+  };
+  const ETYMONLINE_PRESENCE_RULE = {
+    notFoundString: "No matching terms found"
+  };
+  const THESAURUS_PRESENCE_RULE = {
+    notFoundString: [
+      "Displaying 0 match and 0 supplemental result for",
+      "Fatal error"
+    ]
+  };
+  const ETYMOLOG_PRESENCE_RULE = {
+    notFoundString: [
+      "Ничего не найдено",
+      "mysql_connect"
+    ]
+  };
+  const KRUGOSVET_PRESENCE_RULE = {
+    notFoundString: "По вашему запросу ничего не найдено"
+  };
+  const DAAT_PRESENCE_RULE = {
+    notFoundString: "עדיין אינו מופיע באנציקלופדיה"
+  };
+  const EHE_PRESENCE_RULE = {
+    foundString: "href=/article/",
+    dontHtml2text: true
+  };
+  const STATME_PRESENCE_RULE_FALLBACK = {
+    foundString: "href=\"/",
+    dontHtml2text: true
+  };
+  const WIKIZNANIE_PRESENCE_RULE = {
+    notFoundString: [
+      "Соответствий запросу не найдено.",
+      "Отображение 0-0 из 0 совпадений по запросу",
+      "Нет совпадений в названиях статей",
+      "Нет совпадений в текстах страниц",
+      "Нет совпадений в тексте статей"
+    ]
+  };
 
   function ensureLegacyCore() {
     if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
@@ -82,7 +186,20 @@
     return global.com.zeevbelkin.alifAlef;
   }
 
-  function detectScript(metrics) {
+  function hasPhoenician(text) {
+    for (const character of String(text || "")) {
+      const codePoint = character.codePointAt(0);
+      if (codePoint >= 0x10900 && codePoint <= 0x1091f) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function detectScript(metrics, input) {
+    if (hasPhoenician(input)) {
+      return "phoen";
+    }
     if (metrics.syr > 0) {
       return "syr";
     }
@@ -137,8 +254,150 @@
     return "https://translate.google.com/?sl=" + sourceCode + "&tl=" + targetCode + "&text=" + encodeURIComponent(query) + "&op=translate";
   }
 
+  function buildSyriacStudiesUrl(query) {
+    return "http://www.syriacstudiesdic.com/words.php?searchbox=" + encodeURIComponent(query) + "&option=3";
+  }
+
   function buildYandexSearchUrl(query) {
     return "https://yandex.com/search/?text=" + encodeURIComponent(query);
+  }
+
+  function buildAskUrl(query) {
+    return "http://www.ask.com/web?q=" + encodeURIComponent('"' + query + '"');
+  }
+
+  function buildAnswersUrl(query) {
+    return "http://www.answers.com/main/ntquery?s=" + encodeURIComponent(query) + "&gwp=13";
+  }
+
+  function buildBritannicaUrl(query) {
+    return "http://www.britannica.com/bps/search?searchmode=none&query=" + encodeURIComponent(query);
+  }
+
+  function buildEolUrl(query) {
+    return "http://www.eol.org/search?search_type=text&q=" + encodeURIComponent(query);
+  }
+
+  function buildUrbanDictionaryUrl(query) {
+    return "http://www.urbandictionary.com/define.php?term=" + encodeURIComponent(query);
+  }
+
+  function buildEtymonlineUrl(query) {
+    return "http://www.etymonline.com/index.php?search=" + encodeURIComponent(query);
+  }
+
+  function buildThesaurusUrl(query) {
+    return "http://freethesaurus.net/s.php?btnM=Search&q=" + encodeURIComponent(query);
+  }
+
+  function buildEtymologUrl(query) {
+    return "http://etymolog.ruslang.ru/index.php?wholeword=checked&act=search" +
+      "&vasmer=checked&chernykh=checked&vinogradov=checked&wordhist=checked" +
+      "&novoe=checked&etymology=checked&word=" + encodeURIComponent(query);
+  }
+
+  function buildTwitterUrl(query) {
+    return "https://twitter.com/search?q=" + encodeURIComponent(query);
+  }
+
+  function buildKrugosvetUrl(query) {
+    return "http://www.krugosvet.ru/search-content?keys=" + encodeURIComponent(query);
+  }
+
+  function buildDaatUrl(query) {
+    return "http://www.daat.ac.il/encyclopedia/value_menu.asp?text1=" + encodeURIComponent(query);
+  }
+
+  function buildWikiZnanieUrl(query) {
+    return "http://www.wikiznanie.ru/ru-wz/index.php?title=Special%3ASearch&search=" +
+      encodeURIComponent(query) + "&go=Go";
+  }
+
+  function buildEheUrl(query) {
+    return "https://www.eleven.co.il/?mode=search&query=" + encodeURIComponent(query);
+  }
+
+  function buildTwitterSearchUrl(query) {
+    return "https://twitter.com/search?q=" + encodeURIComponent(query);
+  }
+
+  function buildMimaRequest(query) {
+    return {
+      body: "search=" + encodeURIComponent(query),
+      contentType: "application/x-www-form-urlencoded",
+      method: "POST",
+      url: "http://www.mima.co.il/search_result.php"
+    };
+  }
+
+  function buildStatmeRequest(query) {
+    return {
+      method: "GET",
+      url: "http://dictionary.statme.ru/" + encodeURIComponent(query)
+    };
+  }
+
+  function buildMediaWikiBaseUrl(domain, languageCode, apiBasePath) {
+    const host = languageCode ? languageCode + "." + domain : domain;
+    return "https://" + host + (apiBasePath || "");
+  }
+
+  function buildLegacyMediaWikiSearchUrl(baseUrl, query) {
+    return baseUrl + "/index.php?title=Special%3ASearch&search=" + encodeURIComponent(query);
+  }
+
+  function buildLegacyRequestService(config) {
+    const initialRequest = config.requestFactory(config.primaryQuery);
+
+    return {
+      note: config.primaryQuery,
+      probe: {
+        presenceRule: config.presenceRule,
+        presenceRuleFactory: config.presenceRuleFactory,
+        queries: config.queries,
+        requestFactory: config.requestFactory,
+        responseType: config.responseType || "text",
+        type: "legacy-request"
+      },
+      request: initialRequest,
+      title: config.title,
+      url: config.displayUrlFactory
+        ? config.displayUrlFactory(config.primaryQuery, initialRequest)
+        : initialRequest.url
+    };
+  }
+
+  function buildLegacyRequestLink(config) {
+    const initialRequest = config.requestFactory(config.primaryQuery);
+
+    return {
+      note: config.primaryQuery,
+      probe: {
+        displayUrlFactory: config.displayUrlFactory,
+        presenceRule: config.presenceRule,
+        queries: config.queries,
+        requestFactory: config.requestFactory,
+        type: "legacy-request"
+      },
+      title: config.title,
+      url: config.displayUrlFactory
+        ? config.displayUrlFactory(config.primaryQuery, initialRequest, "")
+        : initialRequest.url
+    };
+  }
+
+  function buildCustomMediaWikiLink(config) {
+    return {
+      note: config.primaryQuery,
+      probe: {
+        apiBaseUrl: config.apiBaseUrl,
+        queries: config.queries,
+        searchUrlFactory: config.searchUrlFactory,
+        type: "mediawiki"
+      },
+      title: config.title,
+      url: config.searchUrlFactory(config.primaryQuery)
+    };
   }
 
   function formatUnicodeNote(text) {
@@ -154,27 +413,95 @@
   }
 
   function googleQueryFor(model) {
-    if (model.script === "syr" && model.transliteration !== model.input) {
+    if ((model.script === "syr" || model.script === "phoen") && model.transliteration !== model.input) {
       return model.transliteration;
     }
     return model.input;
   }
 
-  function translationSourceFor(model) {
+  function buildQueryCandidates(model, primaryQuery) {
+    const variants = [primaryQuery];
+
+    if (model.transliteration && model.transliteration !== primaryQuery) {
+      variants.push(model.transliteration);
+    }
+
+    if (model.variants && model.variants.length) {
+      variants.push.apply(variants, model.variants);
+    }
+
+    return AynAyn.uniqueStrings(variants).slice(0, 8);
+  }
+
+  function dedupeTranslationSources(sources) {
+    const seen = new Set();
+    const result = [];
+
+    for (const source of sources || []) {
+      if (!source || !source.code || !source.query) {
+        continue;
+      }
+      const key = source.code + "|" + AynAyn.normalizeText(source.query);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      result.push(source);
+    }
+
+    return result;
+  }
+
+  function translationSourcesFor(model, preferences) {
+    const query = googleQueryFor(model);
+    const sources = [];
+
     switch (model.script) {
       case "arab":
-        return "ar";
+        if (preferences.translateFromArabic) {
+          sources.push({ code: "ar", label: "Arabic", query: query });
+        }
+        if (preferences.translatePersian) {
+          sources.push({ code: "fa", label: "Persian", query: query });
+        }
+        break;
       case "heb":
-        return "he";
-      case "rus":
-        return "ru";
-      case "geez":
-        return "am";
+        sources.push({ code: "he", label: "Hebrew", query: query });
+        break;
       case "syr":
-        return "he";
+        if (preferences.translateSyriacAsHebrew) {
+          sources.push({ code: "he", label: "Hebrew", query: query });
+        }
+        break;
+      case "phoen":
+        if (preferences.translatePhoenicianAsHebrew) {
+          sources.push({ code: "he", label: "Hebrew", query: query });
+        }
+        break;
+      case "geez":
+        sources.push({ code: "am", label: "Amharic", query: query });
+        break;
+      case "rus":
+        sources.push({ code: "ru", label: "Russian", query: query });
+        break;
+      case "west":
+        sources.push({ code: "auto", label: "Auto", query: query });
+        for (const source of WESTERN_SOURCE_TARGETS) {
+          if (preferences[source.pref]) {
+            sources.push({
+              code: source.code,
+              label: source.label,
+              query: query
+            });
+          }
+        }
+        break;
       default:
-        return "auto";
+        sources.push({ code: "auto", label: "Auto", query: query });
+        break;
     }
+
+    return dedupeTranslationSources(sources);
   }
 
   function buildVariants(legacy, input, transliteration, script, preferences) {
@@ -189,28 +516,45 @@
     if (script === "arab") {
       variants.push.apply(variants, legacy.arStemming(input, true, hasSpaces));
     } else if (script === "heb") {
-      variants.push.apply(
-        variants,
-        legacy.hebStemming({
-          word: input,
-          filteredOnly: true,
-          hasSpaces: hasSpaces,
-          tillShinDalethOnly: false,
-          aramaicAlef: true
-        })
-      );
-    } else if (script === "syr") {
-      const hebrewBase = legacy.filterOutOpts(transliteration);
       const hebrewStems = legacy.hebStemming({
-        word: hebrewBase,
+        word: input,
         filteredOnly: true,
         hasSpaces: hasSpaces,
         tillShinDalethOnly: false,
         aramaicAlef: true
       });
-      variants.push(hebrewBase);
       variants.push.apply(variants, hebrewStems);
-      variants.push.apply(variants, legacy.heb2syr_dup(hebrewStems));
+
+      if (preferences.translateHebrewAsSyriac) {
+        variants.push.apply(variants, legacy.heb2syr_dup(hebrewStems));
+      }
+    } else if (script === "syr") {
+      if (preferences.translateSyriacAsHebrew) {
+        const hebrewBase = legacy.filterOutOpts(transliteration);
+        const hebrewStems = legacy.hebStemming({
+          word: hebrewBase,
+          filteredOnly: true,
+          hasSpaces: hasSpaces,
+          tillShinDalethOnly: false,
+          aramaicAlef: true
+        });
+        variants.push(hebrewBase);
+        variants.push.apply(variants, hebrewStems);
+        variants.push.apply(variants, legacy.heb2syr_dup(hebrewStems));
+      }
+    } else if (script === "phoen") {
+      if (preferences.translatePhoenicianAsHebrew) {
+        const hebrewBase = legacy.filterOutOpts(transliteration);
+        const hebrewStems = legacy.hebStemming({
+          word: hebrewBase,
+          filteredOnly: true,
+          hasSpaces: hasSpaces,
+          tillShinDalethOnly: false,
+          aramaicAlef: true
+        });
+        variants.push(hebrewBase);
+        variants.push.apply(variants, hebrewStems);
+      }
     } else if (script === "geez" && preferences.translateToAmharic) {
       variants.push(legacy.filterOutOpts(transliteration));
     }
@@ -220,19 +564,47 @@
 
   function buildQuickLinks(model, preferences) {
     const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
+
+    if (preferences.answers_com) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Answers",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildAnswersUrl(candidate)
+            };
+          },
+          presenceRule: ANSWERS_PRESENCE_RULE
+        })
+      );
+    }
 
     if (preferences.google_search) {
       links.push({
         title: "Google Search",
         note: query,
-        url: buildGoogleSearchUrl(query)
+        url: buildGoogleSearchUrl(query),
+        probe: {
+          type: "google-search",
+          queries: queryCandidates,
+          presenceRule: GOOGLE_SEARCH_PRESENCE_RULE
+        }
       });
       if (model.transliteration !== model.input && model.script !== "syr") {
         links.push({
           title: "Google Search (transliteration)",
           note: model.transliteration,
-          url: buildGoogleSearchUrl(model.transliteration)
+          url: buildGoogleSearchUrl(model.transliteration),
+          probe: {
+            type: "google-search",
+            queries: buildQueryCandidates(model, model.transliteration),
+            presenceRule: GOOGLE_SEARCH_PRESENCE_RULE
+          }
         });
       }
     }
@@ -241,23 +613,62 @@
       links.push({
         title: "Google Books",
         note: query,
-        url: buildGoogleBooksUrl(query)
+        url: buildGoogleBooksUrl(query),
+        probe: {
+          type: "google-books",
+          queries: queryCandidates,
+          presenceRule: GOOGLE_BOOKS_PRESENCE_RULE
+        }
       });
+    }
+
+    if (preferences.ask) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Ask",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildAskUrl(candidate)
+            };
+          },
+          presenceRule: ASK_PRESENCE_RULE
+        })
+      );
     }
 
     if (preferences.wolframalpha) {
       links.push({
         title: "WolframAlpha",
         note: query,
-        url: buildWolframUrl(query)
+        url: buildWolframUrl(query),
+        probe: {
+          type: "always"
+        }
       });
     }
 
-    if (preferences.russianDicts && (model.script === "rus" || model.script === "west")) {
+    if (preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west")) {
       links.push({
-        title: "Yandex Search",
+        title: "Yandex Search (Cyrillic)",
         note: query,
-        url: buildYandexSearchUrl(query)
+        url: buildYandexSearchUrl(query),
+        probe: {
+          type: "always"
+        }
+      });
+    }
+
+    if (preferences.yandex_search && !(preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west"))) {
+      links.push({
+        title: "Yandex Search (any language)",
+        note: query,
+        url: buildYandexSearchUrl(query),
+        probe: {
+          type: "always"
+        }
       });
     }
 
@@ -267,39 +678,392 @@
     };
   }
 
-  function buildTranslationLinks(model, preferences) {
-    const sourceCode = translationSourceFor(model);
+  function buildLanguageLinks(model, preferences) {
     const query = googleQueryFor(model);
-    const targets = [];
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
 
-    if (sourceCode !== "en") {
-      targets.push({ code: "en", label: "English" });
+    if (preferences.thesaurus) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Thesaurus",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildThesaurusUrl(candidate)
+            };
+          },
+          presenceRule: THESAURUS_PRESENCE_RULE
+        })
+      );
     }
-    if (preferences.russianDicts && sourceCode !== "ru") {
-      targets.push({ code: "ru", label: "Russian" });
+
+    if (preferences.etymonline) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Etymonline",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildEtymonlineUrl(candidate)
+            };
+          },
+          presenceRule: ETYMONLINE_PRESENCE_RULE
+        })
+      );
     }
-    for (const target of TRANSLATION_TARGETS) {
-      if (preferences[target.pref] && target.code !== sourceCode) {
-        targets.push(target);
+
+    if (preferences.etymolog) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Etymolog",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildEtymologUrl(candidate)
+            };
+          },
+          presenceRule: ETYMOLOG_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.urbandictionary) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "U.D.",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildUrbanDictionaryUrl(candidate)
+            };
+          },
+          presenceRule: URBAN_DICTIONARY_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.eng_phraseology_rus) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Statme",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: buildStatmeRequest,
+          presenceRule: STATME_PRESENCE_RULE_FALLBACK
+        })
+      );
+    }
+
+    return {
+      title: "Language",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildBioLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
+
+    if (preferences.eolife) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "EOL",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildEolUrl(candidate)
+            };
+          },
+          presenceRule: EOL_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.wikiSpecies) {
+      links.push(
+        buildCustomMediaWikiLink({
+          title: "WiSp",
+          primaryQuery: query,
+          queries: queryCandidates,
+          apiBaseUrl: "https://species.wikimedia.org/w",
+          searchUrlFactory: function (candidate) {
+            return buildLegacyMediaWikiSearchUrl("https://species.wikimedia.org/w", candidate);
+          }
+        })
+      );
+    }
+
+    return {
+      title: "Bio",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildHebrewLinks(model, preferences) {
+    const query = model.input;
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
+
+    if (preferences.mima) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "מימה",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: buildMimaRequest,
+          presenceRule: {
+            foundString: "fact_page.php",
+            dontHtml2text: true
+          }
+        })
+      );
+    }
+
+    if (preferences.daat) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "דעת",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildDaatUrl(candidate)
+            };
+          },
+          presenceRule: DAAT_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.ehe) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "ЭЕЭ",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildEheUrl(candidate)
+            };
+          },
+          presenceRule: EHE_PRESENCE_RULE
+        })
+      );
+    }
+
+    return {
+      title: "Heb/Isr",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildSocialLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const links = [];
+
+    if (preferences.twitter) {
+      links.push({
+        title: "Twitter",
+        note: query,
+        url: buildTwitterSearchUrl(query),
+        probe: {
+          type: "always"
+        }
+      });
+    }
+
+    return {
+      title: "Social",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildLyricsLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
+
+    if (preferences.lyricsWikia) {
+      links.push(
+        buildCustomMediaWikiLink({
+          title: "LyricsWikia",
+          primaryQuery: query,
+          queries: queryCandidates,
+          apiBaseUrl: "https://lyrics.wikia.com",
+          searchUrlFactory: function (candidate) {
+            return buildLegacyMediaWikiSearchUrl("https://lyrics.wikia.com", candidate);
+          }
+        })
+      );
+    }
+
+    return {
+      title: "Lyrics",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildFunnyLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
+
+    if (preferences.lurkmore) {
+      links.push(
+        buildCustomMediaWikiLink({
+          title: "Lurkmore",
+          primaryQuery: query,
+          queries: queryCandidates,
+          apiBaseUrl: "https://lurkmore.to",
+          searchUrlFactory: function (candidate) {
+            return buildLegacyMediaWikiSearchUrl("https://lurkmore.to", candidate);
+          }
+        })
+      );
+    }
+
+    return {
+      title: "Funny",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildEncyclopediaLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
+    const links = [];
+
+    if (preferences.britannica) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Britannica",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildBritannicaUrl(candidate)
+            };
+          },
+          presenceRule: BRITANNICA_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.krugosvet) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Кругосвет",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildKrugosvetUrl(candidate)
+            };
+          },
+          presenceRule: KRUGOSVET_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (preferences.wikiznanie) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "ВикиЗнание",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildWikiZnanieUrl(candidate)
+            };
+          },
+          presenceRule: WIKIZNANIE_PRESENCE_RULE
+        })
+      );
+    }
+
+    return {
+      title: "Enc-as",
+      links: dedupeLinks(links)
+    };
+  }
+
+  function buildTranslationLinks(model, preferences) {
+    const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
+    const sources = translationSourcesFor(model, preferences);
+    const links = [];
+
+    for (const source of sources) {
+      for (const target of TRANSLATION_TARGETS) {
+        if (!preferences[target.pref] || target.code === source.code) {
+          continue;
+        }
+
+        links.push({
+          title: "Google " + source.label + ">" + target.label,
+          note: source.query,
+          url: buildTranslateUrl(source.query, source.code, target.code),
+          probe: {
+            type: "google-translate",
+            queries: [source.query],
+            sourceCode: source.code,
+            targetCode: target.code,
+            presenceRule: GOOGLE_TRANSLATE_PRESENCE_RULE
+          }
+        });
       }
+    }
+
+    if (
+      preferences.translateToAramaic ||
+      model.script === "syr" ||
+      model.script === "arab" ||
+      (model.script === "heb" && preferences.translateHebrewAsSyriac) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
+      (model.script === "west" && (preferences.translateToArabic || preferences.translateToAramaic))
+    ) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "SyriacStudiesDic",
+          primaryQuery: query,
+          queries: queryCandidates,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildSyriacStudiesUrl(candidate)
+            };
+          },
+          presenceRule: SYRIAC_STUDIES_PRESENCE_RULE
+        })
+      );
     }
 
     return {
       title: "Translation",
-      links: dedupeLinks(
-        targets.map(function (target) {
-          return {
-            title: "Google Translate -> " + target.label,
-            note: query,
-            url: buildTranslateUrl(query, sourceCode, target.code)
-          };
-        })
-      )
+      links: dedupeLinks(links)
     };
   }
 
   function buildWikiLinks(model, preferences) {
     const query = googleQueryFor(model);
+    const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
     for (const wiki of WIKIPEDIA_LANGS) {
@@ -307,7 +1071,13 @@
         links.push({
           title: wiki.label,
           note: query,
-          url: buildMediaWikiSearchUrl("wikipedia.org", wiki.code, query)
+          url: buildMediaWikiSearchUrl("wikipedia.org", wiki.code, query),
+          probe: {
+            type: "mediawiki",
+            domain: "wikipedia.org",
+            languageCode: wiki.code,
+            queries: queryCandidates
+          }
         });
       }
     }
@@ -317,7 +1087,13 @@
         links.push({
           title: wiki.label,
           note: query,
-          url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query)
+          url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
+          probe: {
+            type: "mediawiki",
+            domain: "wiktionary.org",
+            languageCode: wiki.code,
+            queries: queryCandidates
+          }
         });
       }
     }
@@ -327,7 +1103,13 @@
         links.push({
           title: wiki.label,
           note: query,
-          url: buildMediaWikiSearchUrl("wikisource.org", wiki.code, query)
+          url: buildMediaWikiSearchUrl("wikisource.org", wiki.code, query),
+          probe: {
+            type: "mediawiki",
+            domain: "wikisource.org",
+            languageCode: wiki.code,
+            queries: queryCandidates
+          }
         });
       }
     }
@@ -337,7 +1119,13 @@
         links.push({
           title: wiki.label,
           note: query,
-          url: buildMediaWikiSearchUrl("wikiquote.org", wiki.code, query)
+          url: buildMediaWikiSearchUrl("wikiquote.org", wiki.code, query),
+          probe: {
+            type: "mediawiki",
+            domain: "wikiquote.org",
+            languageCode: wiki.code,
+            queries: queryCandidates
+          }
         });
       }
     }
@@ -347,7 +1135,13 @@
         links.push({
           title: wiki.label,
           note: query,
-          url: buildMediaWikiSearchUrl("wikivoyage.org", wiki.code, query)
+          url: buildMediaWikiSearchUrl("wikivoyage.org", wiki.code, query),
+          probe: {
+            type: "mediawiki",
+            domain: "wikivoyage.org",
+            languageCode: wiki.code,
+            queries: queryCandidates
+          }
         });
       }
     }
@@ -362,7 +1156,7 @@
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const metrics = legacy.calcTextMetrics(normalizedInput);
-    const script = detectScript(metrics);
+    const script = detectScript(metrics, normalizedInput);
     const transliteration = legacy.anyTransliterable(normalizedInput)
       ? legacy.transliterate(
           normalizedInput,
@@ -400,6 +1194,13 @@
     const groups = preferences.translate
       ? [
           buildQuickLinks(model, preferences),
+          buildLanguageLinks(model, preferences),
+          buildBioLinks(model, preferences),
+          buildHebrewLinks(model, preferences),
+          buildSocialLinks(model, preferences),
+          buildLyricsLinks(model, preferences),
+          buildFunnyLinks(model, preferences),
+          buildEncyclopediaLinks(model, preferences),
           buildTranslationLinks(model, preferences),
           buildWikiLinks(model, preferences)
         ].filter(function (group) {
@@ -410,6 +1211,9 @@
     const notes = [];
     if (script === "syr" && transliteration !== normalizedInput) {
       notes.push("Syriac web lookups use the Hebrew transliteration because most public search providers do not support Syriac search well.");
+    }
+    if (script === "phoen" && preferences.translatePhoenicianAsHebrew && transliteration !== normalizedInput) {
+      notes.push("Phoenician lookups use the Hebrew transliteration when the Phoenician compatibility option is enabled.");
     }
     if (script === "geez") {
       notes.push("Ge'ez / Ethiopic queries are sent directly; transliteration is still shown for comparison.");
@@ -429,7 +1233,340 @@
     });
   }
 
+  function legacyUtils() {
+    return global.com && global.com.zeevbelkin && global.com.zeevbelkin.utils
+      ? global.com.zeevbelkin.utils
+      : null;
+  }
+
+  function responseMatchesLegacyRule(responseText, rule) {
+    if (!rule) {
+      return true;
+    }
+
+    const utils = legacyUtils();
+    const normalizedText = utils && utils.reduceSpaces
+      ? utils.reduceSpaces(responseText)
+      : String(responseText || "").replace(/\s+/g, " ").trim();
+
+    let found = rule.notFoundString || !rule.foundString;
+
+    if (rule.notFoundString) {
+      if (typeof rule.notFoundString === "string") {
+        found = normalizedText.indexOf(rule.notFoundString) < 0;
+      } else {
+        for (let index = 0; index < rule.notFoundString.length; index += 1) {
+          found = normalizedText.indexOf(rule.notFoundString[index]) < 0;
+          if (!found) {
+            break;
+          }
+        }
+      }
+    }
+
+    if (!found && rule.foundString) {
+      const textForFound = rule.dontHtml2text || !utils || !utils.html2text
+        ? normalizedText
+        : utils.html2text(normalizedText);
+
+      found = textForFound.indexOf(rule.foundString) >= 0;
+    }
+
+    return found;
+  }
+
+  async function fetchWithTimeout(url, responseType) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, PROBE_TIMEOUT_MS)
+      : 0;
+
+    try {
+      const response = await fetch(url, {
+        credentials: "omit",
+        redirect: "follow",
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error("Unexpected response status " + String(response.status));
+      }
+
+      if (responseType === "json") {
+        return response.json();
+      }
+
+      return response.text();
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  async function fetchRequestWithTimeout(request, responseType) {
+    const normalizedRequest = Object.assign(
+      {
+        method: "GET"
+      },
+      request || {}
+    );
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, PROBE_TIMEOUT_MS)
+      : 0;
+    const headers = Object.assign({}, normalizedRequest.headers || {});
+
+    if (normalizedRequest.contentType && !headers["Content-Type"]) {
+      headers["Content-Type"] = normalizedRequest.contentType;
+    }
+
+    try {
+      const response = await fetch(normalizedRequest.url, {
+        body: normalizedRequest.body,
+        credentials: "omit",
+        headers: headers,
+        method: normalizedRequest.method || "GET",
+        redirect: "follow",
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error("Unexpected response status " + String(response.status));
+      }
+
+      if (responseType === "json") {
+        return response.json();
+      }
+
+      return response.text();
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  function createEmbeddedHtmlUrl(html, baseUrl) {
+    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
+    const htmlText = String(html || "");
+    const withBase = /<head[^>]*>/i.test(htmlText)
+      ? htmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag)
+      : "<html><head>" + baseTag + "</head><body>" + htmlText + "</body></html>";
+
+    return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
+  }
+
+  function buildProbeSuccess(service, url, query, status) {
+    return {
+      status: status || "found",
+      url: url || service.url,
+      query: query || "",
+      title: service.title
+    };
+  }
+
+  function buildProbeFailure(status) {
+    return {
+      status: status
+    };
+  }
+
+  async function probeGoogleLike(service, buildUrl, notFoundTexts) {
+    const queries = service.probe && service.probe.queries ? service.probe.queries : [service.note];
+    const presenceRule = service.probe && service.probe.presenceRule ? service.probe.presenceRule : notFoundTexts;
+    let hadResponse = false;
+    let hadError = false;
+
+    for (const query of queries) {
+      const url = buildUrl(query);
+
+      try {
+        const text = await fetchWithTimeout(url, "text");
+        hadResponse = true;
+
+        if (responseMatchesLegacyRule(text, presenceRule)) {
+          return buildProbeSuccess(service, url, query);
+        }
+      } catch (error) {
+        hadError = true;
+      }
+    }
+
+    if (hadResponse) {
+      return buildProbeFailure("not_found");
+    }
+
+    return buildProbeSuccess(
+      service,
+      buildUrl(queries[0] || service.note || ""),
+      queries[0] || "",
+      hadError ? "unknown" : "found"
+    );
+  }
+
+  async function probeMediaWiki(service) {
+    const probe = service.probe || {};
+    const queries = probe.queries || [service.note];
+    const languageCode = probe.languageCode;
+    const domain = probe.domain;
+    const apiBaseUrl = probe.apiBaseUrl || buildMediaWikiBaseUrl(domain, languageCode, "/w");
+    let hadError = false;
+
+    for (const query of queries) {
+      try {
+        const titlesData = await fetchWithTimeout(
+          apiBaseUrl + "/api.php?format=json&action=query&titles=" + encodeURIComponent(query),
+          "json"
+        );
+        const pages = titlesData && titlesData.query ? titlesData.query.pages : null;
+        const displayUrl = probe.searchUrlFactory
+          ? probe.searchUrlFactory(query)
+          : buildMediaWikiSearchUrl(domain, languageCode, query);
+
+        if (pages) {
+          for (const pageId in pages) {
+            if (Object.prototype.hasOwnProperty.call(pages, pageId) && Number(pageId) >= 0) {
+              return buildProbeSuccess(service, displayUrl, query);
+            }
+          }
+        }
+      } catch (error) {
+        hadError = true;
+      }
+    }
+
+    for (const query of queries) {
+      try {
+        const searchData = await fetchWithTimeout(
+          apiBaseUrl + "/api.php?format=json&action=query&list=search&srsearch=" + encodeURIComponent(query),
+          "json"
+        );
+        const matches = searchData && searchData.query && searchData.query.search ? searchData.query.search : [];
+        const displayUrl = probe.searchUrlFactory
+          ? probe.searchUrlFactory(query)
+          : buildMediaWikiSearchUrl(domain, languageCode, query);
+
+        if (matches.length > 0) {
+          return buildProbeSuccess(service, displayUrl, query);
+        }
+      } catch (error) {
+        hadError = true;
+      }
+    }
+
+    if (hadError) {
+      const fallbackQuery = queries[0] || service.note || "";
+      const fallbackUrl = probe.searchUrlFactory
+        ? probe.searchUrlFactory(fallbackQuery)
+        : buildMediaWikiSearchUrl(domain, languageCode, fallbackQuery);
+      return buildProbeSuccess(
+        service,
+        fallbackUrl,
+        fallbackQuery,
+        "unknown"
+      );
+    }
+
+    return buildProbeFailure("not_found");
+  }
+
+  async function probeLegacyRequest(service) {
+    const probe = service.probe || {};
+    const queries = probe.queries || [service.note];
+    let hadError = false;
+    let hadResponse = false;
+
+    for (const query of queries) {
+      const request = probe.requestFactory(query);
+
+      try {
+        const text = await fetchRequestWithTimeout(request, "text");
+        hadResponse = true;
+
+        if (responseMatchesLegacyRule(text, probe.presenceRule)) {
+          const method = String(request.method || "GET").toUpperCase();
+          const displayUrl = probe.displayUrlFactory
+            ? probe.displayUrlFactory(query, request, text)
+            : method === "GET"
+              ? request.url
+              : createEmbeddedHtmlUrl(text, request.url);
+          return buildProbeSuccess(service, displayUrl, query);
+        }
+      } catch (error) {
+        hadError = true;
+      }
+    }
+
+    if (hadResponse) {
+      return buildProbeFailure("not_found");
+    }
+
+    const fallbackQuery = queries[0] || service.note || "";
+    const fallbackRequest = probe.requestFactory(fallbackQuery);
+    const fallbackDisplayUrl = probe.displayUrlFactory
+      ? probe.displayUrlFactory(fallbackQuery, fallbackRequest, "")
+      : fallbackRequest.url;
+    return buildProbeSuccess(
+      service,
+      fallbackDisplayUrl,
+      fallbackQuery,
+      hadError ? "unknown" : "found"
+    );
+  }
+
+  async function probeGoogleTranslate(service) {
+    const probe = service.probe || {};
+    const query = (probe.queries && probe.queries[0]) || service.note || "";
+    const url = buildTranslateUrl(query, probe.sourceCode || "auto", probe.targetCode || "en");
+
+    try {
+      const text = await fetchWithTimeout(url, "text");
+      if (!responseMatchesLegacyRule(text, probe.presenceRule)) {
+        return buildProbeFailure("not_found");
+      }
+      return buildProbeSuccess(service, url, query);
+    } catch (error) {
+      return buildProbeSuccess(service, url, query, "unknown");
+    }
+  }
+
+  async function resolveService(service) {
+    const probe = service && service.probe ? service.probe : null;
+
+    if (!probe || probe.type === "always") {
+      return buildProbeSuccess(service, service.url, service.note || "");
+    }
+
+    if (probe.type === "google-search") {
+      return probeGoogleLike(service, buildGoogleSearchUrl, GOOGLE_SEARCH_PRESENCE_RULE);
+    }
+
+    if (probe.type === "google-books") {
+      return probeGoogleLike(service, buildGoogleBooksUrl, GOOGLE_BOOKS_PRESENCE_RULE);
+    }
+
+    if (probe.type === "google-translate") {
+      return probeGoogleTranslate(service);
+    }
+
+    if (probe.type === "mediawiki") {
+      return probeMediaWiki(service);
+    }
+
+    if (probe.type === "legacy-request") {
+      return probeLegacyRequest(service);
+    }
+
+    return buildProbeSuccess(service, service.url, service.note || "", "unknown");
+  }
+
   global.AynAynProviders = {
-    buildModel: buildModel
+    buildModel: buildModel,
+    resolveService: resolveService
   };
 })(window);
