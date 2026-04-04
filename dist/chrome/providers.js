@@ -4,6 +4,7 @@
     syr: "Syriac",
     heb: "Hebrew",
     phoen: "Phoenician",
+    impar: "Imperial Aramaic",
     geez: "Ge'ez / Ethiopic",
     rus: "Russian / Cyrillic",
     west: "Latin",
@@ -16,7 +17,10 @@
     { pref: "wiki_ru", code: "ru", label: "Wikipedia (Russian)" },
     { pref: "wiki_ar", code: "ar", label: "Wikipedia (Arabic)" },
     { pref: "wiki_am", code: "am", label: "Wikipedia (Amharic)" },
+    { pref: "wiki_syr", code: "arc", label: "Wikipedia (Syriac)" },
+    { pref: "wiki_lad", code: "lad", label: "Wikipedia (Ladino)" },
     { pref: "wiki_es", code: "es", label: "Wikipedia (Spanish)" },
+    { pref: "wiki_mt", code: "mt", label: "Wikipedia (Maltese)" },
     { pref: "wiki_pt", code: "pt", label: "Wikipedia (Portuguese)" },
     { pref: "wiki_pl", code: "pl", label: "Wikipedia (Polish)" },
     { pref: "wiki_ja", code: "ja", label: "Wikipedia (Japanese)" }
@@ -178,6 +182,97 @@
       "Нет совпадений в тексте статей"
     ]
   };
+  const AMHARIC_DICTIONARY_PRESENCE_RULE = {
+    notFoundString: [
+      "was not found.",
+      "You may log in to avoid the captchas"
+    ]
+  };
+  const ANCIENT_LEXICONS_PRESENCE_RULE = {
+    notFoundString: [
+      "var LastWord = 0;",
+      "var LastWord = -1;",
+      "This site is temporally inaccessible."
+    ]
+  };
+  const ARRU_PRESENCE_RULE = {
+    notFoundString: [
+      "Не найдено ничего",
+      "Access denied"
+    ]
+  };
+  const FASMER_PRESENCE_RULE = {
+    notFoundString: [
+      "No records found.",
+      "The database server is temporarily inaccessible.",
+      "Sorry, the server may be busy"
+    ]
+  };
+  const IRIS_PRESENCE_RULE = {
+    dontHtml2text: true,
+    foundString: "class=\"word\"",
+    notFoundString: "Nothing found."
+  };
+  const KIZUR_PRESENCE_RULE = {
+    notFoundString: "לא נמצאו קיצורים לערך"
+  };
+  const MORFIX_PRESENCE_RULE = {
+    notFoundString: [
+      "לא נמצא תרגום",
+      "מילה לא נמצאה",
+      "Word or phrase not found",
+      "Word not found.",
+      "Service Unavailable"
+    ]
+  };
+  const NASHDIDAN_PRESENCE_RULE = {
+    notFoundString: "נמצאו 0 תוצאות"
+  };
+  const PHOENICIAN_DICTIONARY_PRESENCE_RULE = {
+    notFoundString: "No matches."
+  };
+  const PSHITA_PRESENCE_RULE = {
+    notFoundString: "אין עדיין טקסט בדף זה"
+  };
+  const SDBH_PRESENCE_RULE = {
+    notFoundString: "Nothing found"
+  };
+  const SURETH_PRESENCE_RULE = {
+    notFoundString: [
+      "not found in dictionary",
+      "Erreur SQL"
+    ]
+  };
+  const SDBH_REPLACEMENTS = [
+    ["שׂ", "Zt"],
+    ["שׁ", "Zs"],
+    ["א", "A"],
+    ["ב", "B"],
+    ["ג", "C"],
+    ["ד", "D"],
+    ["ה", "E"],
+    ["ו", "F"],
+    ["ז", "G"],
+    ["ח", "H"],
+    ["ט", "I"],
+    ["י", "J"],
+    ["ך", "K"],
+    ["כ", "L"],
+    ["ל", "M"],
+    ["ם", "N"],
+    ["מ", "O"],
+    ["ן", "P"],
+    ["נ", "Q"],
+    ["ס", "R"],
+    ["ע", "S"],
+    ["ף", "T"],
+    ["פ", "U"],
+    ["ץ", "V"],
+    ["צ", "W"],
+    ["ק", "X"],
+    ["ר", "Y"],
+    ["ת", "a"]
+  ];
 
   function ensureLegacyCore() {
     if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
@@ -208,6 +303,9 @@
     }
     if (metrics.heb > 0) {
       return "heb";
+    }
+    if (metrics.impar > 0) {
+      return "impar";
     }
     if (metrics.geez > 0) {
       return "geez";
@@ -255,7 +353,7 @@
   }
 
   function buildSyriacStudiesUrl(query) {
-    return "http://www.syriacstudiesdic.com/words.php?searchbox=" + encodeURIComponent(query) + "&option=3";
+    return "http://www.assyrianlanguages.org/sureth/words.php?searchbox=" + encodeURIComponent(query) + "&option=3";
   }
 
   function buildYandexSearchUrl(query) {
@@ -317,6 +415,81 @@
     return "https://www.eleven.co.il/?mode=search&query=" + encodeURIComponent(query);
   }
 
+  function buildAmharicDictionaryUrl(query) {
+    return "http://www.amharicdictionary.com/index.aspx?EnglishText=&SearchEnglish=Search&AmharicText=" +
+      encodeURIComponent(query);
+  }
+
+  function buildAncientLexiconsUrl(query, legacy) {
+    return "http://www.tyndalearchive.com/2LetterLookup/HebrewLexicon.php?word=" +
+      encodeURIComponent(legacy.heb2lat(query)) + "&language=Heb";
+  }
+
+  function buildArRuUrl(query) {
+    return "http://www.ar-ru.ru/slovar/index.php?SStr=" + encodeURIComponent(query);
+  }
+
+  function buildFasmerUrl(query) {
+    return "http://starling.rinet.ru/cgi-bin/response.cgi" +
+      "?root=%2Fusr%2Flocal%2Fshare%2Fstarling%2Fmorpho" +
+      "&morpho=1" +
+      "&basename=morpho\\vasmer\\vasmer" +
+      "&first=1" +
+      "&off=" +
+      "&text_word=" + encodeURIComponent(query) +
+      "&method_word=substring" +
+      "&ic_word=on" +
+      "&text_general=" +
+      "&method_general=substring" +
+      "&ic_general=on&text_origin=" +
+      "&method_origin=substring" +
+      "&ic_origin=on" +
+      "&text_trubachev=" +
+      "&method_trubachev=substring" +
+      "&ic_trubachev=on" +
+      "&text_editorial=" +
+      "&method_editorial=substring" +
+      "&ic_editorial=on" +
+      "&text_pages=" +
+      "&method_pages=substring" +
+      "&ic_pages=on" +
+      "&text_any=" +
+      "&method_any=substring" +
+      "&sort=word" +
+      "&ic_any=on";
+  }
+
+  function buildIrisUrl(query, lang) {
+    return "http://www.slovar.co.il/translate.php?word=" + encodeURIComponent(query) +
+      "&nikud=1&lang=" + String(lang || 1);
+  }
+
+  function buildKizurUrl(query) {
+    return "http://www.kizur.co.il/search_word.php?abbr=" + encodeURIComponent(query);
+  }
+
+  function buildMorfixUrl(query) {
+    return "http://www.morfix.co.il/" + encodeURIComponent(query);
+  }
+
+  function buildPhoenicianDictionaryUrl(query) {
+    return "http://canaanite.org/dictionary/index.php?q=" + encodeURIComponent(query) +
+      "&search=Search&srch%5Badv%5D=all&srch%5Bby%5D=d&srch%5Bin%5D=-1&a=srch&d=18&sid=";
+  }
+
+  function buildPshitaUrl(query) {
+    return "http://wikimedia.cet.ac.il/mediawiki/index.php?title=" + encodeURIComponent(query);
+  }
+
+  function buildSdbhUrl(query) {
+    let converted = String(query || "");
+    for (const replacement of SDBH_REPLACEMENTS) {
+      converted = converted.split(replacement[0]).join(replacement[1]);
+    }
+    return "http://www.sdbh.org/vocabula/search.php?language=en&string=" +
+      encodeURIComponent(converted) + "&selectlexical=&selectcontextual=&submit=Go";
+  }
+
   function buildTwitterSearchUrl(query) {
     return "https://twitter.com/search?q=" + encodeURIComponent(query);
   }
@@ -334,6 +507,24 @@
     return {
       method: "GET",
       url: "http://dictionary.statme.ru/" + encodeURIComponent(query)
+    };
+  }
+
+  function buildNashdidanRequest(query) {
+    return {
+      body: "search_term=" + encodeURIComponent(query),
+      contentType: "application/x-www-form-urlencoded",
+      method: "POST",
+      url: "http://lishan.nashdidan.co.il/main/search.php"
+    };
+  }
+
+  function buildSurethRequest(query) {
+    return {
+      body: "syriackey=" + encodeURIComponent(query) + "&stdkey=&language=syriac&search=Search",
+      contentType: "application/x-www-form-urlencoded",
+      method: "POST",
+      url: "http://www.assyrianlanguages.org/sureth/dosearch.php"
     };
   }
 
@@ -413,7 +604,10 @@
   }
 
   function googleQueryFor(model) {
-    if ((model.script === "syr" || model.script === "phoen") && model.transliteration !== model.input) {
+    if (
+      (model.script === "syr" || model.script === "phoen" || model.script === "impar") &&
+      model.transliteration !== model.input
+    ) {
       return model.transliteration;
     }
     return model.input;
@@ -431,6 +625,22 @@
     }
 
     return AynAyn.uniqueStrings(variants).slice(0, 8);
+  }
+
+  function ensureQueries(candidates, fallback) {
+    const list = AynAyn.uniqueStrings((candidates && candidates.length ? candidates : [fallback]).filter(Boolean));
+    return list.slice(0, 8);
+  }
+
+  function filterQueries(candidates, predicate) {
+    const matches = [];
+    for (const candidate of candidates || []) {
+      const text = AynAyn.normalizeText(candidate);
+      if (text && predicate(text)) {
+        matches.push(text);
+      }
+    }
+    return AynAyn.uniqueStrings(matches);
   }
 
   function dedupeTranslationSources(sources) {
@@ -555,11 +765,268 @@
         variants.push(hebrewBase);
         variants.push.apply(variants, hebrewStems);
       }
+    } else if (script === "impar") {
+      variants.push(legacy.filterOutOpts(transliteration));
     } else if (script === "geez" && preferences.translateToAmharic) {
       variants.push(legacy.filterOutOpts(transliteration));
     }
 
     return AynAyn.uniqueStrings(variants).slice(0, 12);
+  }
+
+  function buildClassicSourceLinks(model, preferences, legacy) {
+    const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
+    const hebrewQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return legacy.anyHeb(candidate);
+      }),
+      model.transliteration
+    );
+    const arabicQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return legacy.anyHejazi(candidate);
+      }),
+      model.input
+    );
+    const syriacQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return legacy.anySyr(candidate);
+      }),
+      model.input
+    );
+    const geezQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return legacy.anyGeez(candidate);
+      }),
+      model.input
+    );
+    const phoenicianQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return hasPhoenician(candidate) || (legacy.anyPhoe && legacy.anyPhoe(candidate));
+      }),
+      model.input
+    );
+    const russianQueries = ensureQueries(
+      filterQueries(allQueries, function (candidate) {
+        return legacy.anyRus(candidate);
+      }),
+      model.input
+    );
+    const links = [];
+    const wantsHebrewDictionaries =
+      model.script === "heb" ||
+      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew);
+
+    if (wantsHebrewDictionaries && hebrewQueries.length) {
+      if (preferences.russianDicts) {
+        links.push(
+          buildLegacyRequestLink({
+            title: "Iris",
+            primaryQuery: hebrewQueries[0],
+            queries: hebrewQueries,
+            requestFactory: function (candidate) {
+              return {
+                method: "GET",
+                url: buildIrisUrl(candidate, 1)
+              };
+            },
+            presenceRule: IRIS_PRESENCE_RULE
+          })
+        );
+      }
+
+      links.push(
+        buildLegacyRequestLink({
+          title: "Ancient Lexicons",
+          primaryQuery: hebrewQueries[0],
+          queries: hebrewQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildAncientLexiconsUrl(candidate, legacy)
+            };
+          },
+          presenceRule: ANCIENT_LEXICONS_PRESENCE_RULE
+        })
+      );
+
+      links.push(
+        buildLegacyRequestLink({
+          title: "SDBH",
+          primaryQuery: hebrewQueries[0],
+          queries: hebrewQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildSdbhUrl(candidate)
+            };
+          },
+          presenceRule: SDBH_PRESENCE_RULE
+        })
+      );
+
+      links.push(
+        buildLegacyRequestLink({
+          title: "Morfix",
+          primaryQuery: hebrewQueries[0],
+          queries: hebrewQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildMorfixUrl(candidate)
+            };
+          },
+          presenceRule: MORFIX_PRESENCE_RULE
+        })
+      );
+
+      links.push(
+        buildLegacyRequestLink({
+          title: "Pshita",
+          primaryQuery: hebrewQueries[0],
+          queries: hebrewQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildPshitaUrl(candidate)
+            };
+          },
+          presenceRule: PSHITA_PRESENCE_RULE
+        })
+      );
+
+      if (preferences.kitzur) {
+        links.push(
+          buildLegacyRequestLink({
+            title: "Kitzur",
+            primaryQuery: hebrewQueries[0],
+            queries: hebrewQueries,
+            requestFactory: function (candidate) {
+              return {
+                method: "GET",
+                url: buildKizurUrl(candidate)
+              };
+            },
+            presenceRule: KIZUR_PRESENCE_RULE
+          })
+        );
+      }
+    }
+
+    if (model.script === "syr" && syriacQueries.length) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Sureth",
+          primaryQuery: syriacQueries[0],
+          queries: syriacQueries,
+          requestFactory: buildSurethRequest,
+          presenceRule: SURETH_PRESENCE_RULE
+        })
+      );
+
+      if (preferences.translateSyriacAsHebrew && hebrewQueries.length) {
+        links.push(
+          buildLegacyRequestLink({
+            title: "Nashdidan",
+            primaryQuery: hebrewQueries[0],
+            queries: hebrewQueries,
+            requestFactory: buildNashdidanRequest,
+            presenceRule: NASHDIDAN_PRESENCE_RULE
+          })
+        );
+      }
+    }
+
+    if (model.script === "phoen" && phoenicianQueries.length) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Phoenician",
+          primaryQuery: phoenicianQueries[0],
+          queries: phoenicianQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildPhoenicianDictionaryUrl(candidate)
+            };
+          },
+          presenceRule: PHOENICIAN_DICTIONARY_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (model.script === "geez" && geezQueries.length) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Amharic(E)",
+          primaryQuery: geezQueries[0],
+          queries: geezQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildAmharicDictionaryUrl(candidate)
+            };
+          },
+          presenceRule: AMHARIC_DICTIONARY_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (model.script === "arab" && preferences.russianDicts && arabicQueries.length) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "ar-ru",
+          primaryQuery: arabicQueries[0],
+          queries: arabicQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildArRuUrl(candidate)
+            };
+          },
+          presenceRule: ARRU_PRESENCE_RULE
+        })
+      );
+    }
+
+    if (model.script === "rus" && russianQueries.length) {
+      links.push(
+        buildLegacyRequestLink({
+          title: "Fasmer",
+          primaryQuery: russianQueries[0],
+          queries: russianQueries,
+          requestFactory: function (candidate) {
+            return {
+              method: "GET",
+              url: buildFasmerUrl(candidate)
+            };
+          },
+          presenceRule: FASMER_PRESENCE_RULE
+        })
+      );
+
+      if (preferences.translateToHebrew) {
+        links.push(
+          buildLegacyRequestLink({
+            title: "Iris",
+            primaryQuery: russianQueries[0],
+            queries: russianQueries,
+            requestFactory: function (candidate) {
+              return {
+                method: "GET",
+                url: buildIrisUrl(candidate, 2)
+              };
+            },
+            presenceRule: IRIS_PRESENCE_RULE
+          })
+        );
+      }
+    }
+
+    return {
+      title: "Classic Sources",
+      links: dedupeLinks(links)
+    };
   }
 
   function buildQuickLinks(model, preferences) {
@@ -1197,6 +1664,7 @@
           buildLanguageLinks(model, preferences),
           buildBioLinks(model, preferences),
           buildHebrewLinks(model, preferences),
+          buildClassicSourceLinks(model, preferences, legacy),
           buildSocialLinks(model, preferences),
           buildLyricsLinks(model, preferences),
           buildFunnyLinks(model, preferences),
@@ -1214,6 +1682,9 @@
     }
     if (script === "phoen" && preferences.translatePhoenicianAsHebrew && transliteration !== normalizedInput) {
       notes.push("Phoenician lookups use the Hebrew transliteration when the Phoenician compatibility option is enabled.");
+    }
+    if (script === "impar" && transliteration !== normalizedInput) {
+      notes.push("Imperial Aramaic lookups use the Hebrew transliteration because public web dictionaries generally do not index the original script.");
     }
     if (script === "geez") {
       notes.push("Ge'ez / Ethiopic queries are sent directly; transliteration is still shown for comparison.");

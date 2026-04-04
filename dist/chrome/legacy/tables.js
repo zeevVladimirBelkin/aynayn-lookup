@@ -10,6 +10,38 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( http://zeevbelkin.com ).<br>
  **/
 com.zeevbelkin.utils.extend(
  "com.zeevbelkin.alifAlef", {
+	phoe: {
+		alef:   String.fromCharCode(0x10900), //	PHOENICIAN LETTER ALF
+		beth:   String.fromCharCode(0x10901), //	PHOENICIAN LETTER BET
+		gimel:  String.fromCharCode(0x10902), //	PHOENICIAN LETTER GAML
+		daleth: String.fromCharCode(0x10903), //	PHOENICIAN LETTER DELT
+		hey:    String.fromCharCode(0x10904), //	PHOENICIAN LETTER HE
+		waw:    String.fromCharCode(0x10905), //	PHOENICIAN LETTER WAU
+		zayn:   String.fromCharCode(0x10906), //	PHOENICIAN LETTER ZAI
+		heth:   String.fromCharCode(0x10907), //	PHOENICIAN LETTER HET
+		teth:   String.fromCharCode(0x10908), //	PHOENICIAN LETTER TET
+		yud:    String.fromCharCode(0x10909), //	PHOENICIAN LETTER YOD
+		kaf:    String.fromCharCode(0x1090A), //	PHOENICIAN LETTER KAF
+		lamed:  String.fromCharCode(0x1090B), //	PHOENICIAN LETTER LAMD
+		mem:    String.fromCharCode(0x1090C), //	PHOENICIAN LETTER MEM
+		nun:    String.fromCharCode(0x1090D), //	PHOENICIAN LETTER NUN
+		samekh: String.fromCharCode(0x1090E), //	PHOENICIAN LETTER SEMK
+		ayn:    String.fromCharCode(0x1090F), //	PHOENICIAN LETTER AIN
+		pey:    String.fromCharCode(0x10910), //	PHOENICIAN LETTER PE
+		tsadi:  String.fromCharCode(0x10911), //	PHOENICIAN LETTER SADE
+		quf:    String.fromCharCode(0x10912), //	PHOENICIAN LETTER QOF
+		reysh:  String.fromCharCode(0x10913), //	PHOENICIAN LETTER ROSH
+		shin:   String.fromCharCode(0x10914), //	PHOENICIAN LETTER SHIN
+		tab:    String.fromCharCode(0x10915), //	PHOENICIAN LETTER TAU
+		
+		one:   String.fromCharCode(0x10916), //	PHOENICIAN NUMBER ONE
+		ten:   String.fromCharCode(0x10917), //	PHOENICIAN NUMBER TEN
+		twenty: String.fromCharCode(0x10918), //	PHOENICIAN NUMBER TWENTY
+		one_handred: String.fromCharCode(0x10919), //	PHOENICIAN NUMBER ONE HUNDRED
+		two: String.fromCharCode(0x1091A), //	PHOENICIAN NUMBER TWO
+		three: String.fromCharCode(0x1091B), //	PHOENICIAN NUMBER THREE
+		word_separator: String.fromCharCode(0x1091F) //	PHOENICIAN WORD SEPARATOR		
+	},
     heb:{
         alef:'\u05D0',
         beth:'\u05D1',
@@ -153,7 +185,13 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         return reUnicodeLetterRanges.test(str);
   },
   isRus:function(c) {
-    return (c>='а'&&c<='я')||(c>='А'&&c<='Я');    
+	c=charcode(c);
+    return (
+      ((c>=0x430)&&(c<=0x44f))||
+      ((c>=0x410)&&(c<=0x42f))||
+      (c==0x451)||
+      (c==0x401)
+    );    
   },
   isWestern:function(c) {
     c=charcode(c);
@@ -164,10 +202,6 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
        ((c>=0xd8)&&(c<=0xf6))||
        ((c>=0xf8)&&(c<=0xff))
      );
-      /*
-    c=c.toLowerCase();
-    return (c>='a')&&(c<='z');
-      */
   },
   anyRus:function(s) {
     for (var i=0;i<s.length;i++) if (isRus(s.charAt(i))) return true;
@@ -176,6 +210,22 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
   anyWestern:function(s) {
     for (var i=0;i<s.length;i++) if (isWestern(s.charAt(i))) return true;
     return false;
+  },
+  isImpar:function(c) {
+    c=charcode(c);
+    return (c>=0x10840)&&(c<=0x1085F);
+  },  
+  isImparLetter:function(c) {
+	c=charcode(c);
+	return (c>=0x10840)&&(c<=0x10855);
+  },  
+  isPhoe:function(c) {
+	 c=charcode(c);
+	 return (c>=0x10900)&&(c<=0x1091F);
+  },
+  isPhoeLetter:function(c) {
+	 c=charcode(c);
+	 return (c>=0x10900)&&(c<=0x10915);
   },
   isHeb:function(c) {
      c=charcode(c);
@@ -208,9 +258,27 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         ((c>=0xFE70)&&(c<=0xFEFF))  //Arabic Presentation Forms-B
       );
   },
+  anySyr:function(s) {
+	for (var i=0;i<s.length;i++) if (isSyr(s.charAt(i))) return true;
+	return false;
+  },
+  anyPhoe:function(s) {
+	var utx=decodeUnicode(s);
+	for (var i=0;i<utx.length;i++) if (isPhoe(utx[i])) return true;
+	return false;
+  },
+  anyImpar:function(s) {
+	var utx=decodeUnicode(s);
+	for (var i=0;i<utx.length;i++) if (isImpar(utx[i])) return true;
+	return false;
+  },  
   anyHejazi:function(s) {
     for (var i=0;i<s.length;i++) if (isHejazi(s.charAt(i))) return true;
     return false;
+  },
+  allHejazi:function(s) {
+	for (var i=0;i<s.length;i++) if (!isHejazi(s.charAt(i))) return false;
+	return true;
   },
   isGeez:function(c) {
      c=charcode(c);
@@ -224,7 +292,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
     return false;      
   },
   anyTransliterable:function(s) {
-    return isSyr(s)||anyHejazi(s)||anyGeez(s);
+    return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyPhoe(s)||anyImpar(s);
   },
   isHan:function(c) {
      c=charcode(c);
@@ -237,11 +305,12 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
      );
   },
   isWordLetter:function(c) {
-    return isUnicodeLetters(c)||isHan(c)||isInWordSupplement(c)||isCombiningDiacriticalMark(c);
+     return isUnicodeLetters(c)||isHan(c)||
+         isPhoeLetter(c)||isImparLetter(c)||isInWordSupplement(c)||isCombiningDiacriticalMark(c);
   },
   calcTextMetrics:function(s) {
     var rv={
-      west:0, heb:0, arab:0, rus:0, geez:0, syr:0, other:0, rtl:false, prev:'west',
+      west:0, heb:0, arab:0, rus:0, geez:0, syr:0, phoe:0, other:0, impar:0, rtl:false, prev:'west',
       prevaling:function() {
         var bestSelector=false, bestVal=0, overall=0;
         for (var k in this)  {
@@ -254,26 +323,29 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
            }
         }
         this.prev=bestSelector;
-        var crtl=this.arab+this.heb+this.syr;
+        var crtl=this.arab+this.heb+this.syr+this.phoe;
         this.rtl=crtl*2>overall;
         return bestSelector;
       }
     };
-    for (var i=0;i<s.length;i++) {
-      var c=s.charAt(i);
+    var utx=decodeUnicode(s);
+    for (var i=0;i<utx.length;i++) {
+      var c=utx[i];
       if (isGeez(c)) ++rv.geez; else
       if (isHejazi(c)) ++rv.arab; else
       if (isSyr(c)) ++rv.syr; else
       if (isHeb(c)) ++rv.heb; else
+      if (isPhoe(c)) ++rv.phoe; else
       if (isRus(c)) ++rv.rus; else
       if (isWestern(c)) ++rv.west; else
+      if (isImpar(c) ) ++rv.impar; else
       if (isUnicodeLetters(c)||isHan(c)) ++rv.other;
     }
     rv.prevaling();
     return rv;
   },
   anySemitic:function(s) {
-    return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyHeb(s);
+    return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyHeb(s)||anyPhoe(s)||anyImpar(s);
   },
   hebLetters:new utils.HashSet(utils.valuesOf(heb)),
   anyHeb:function(s) {
@@ -372,7 +444,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
     0xFE98: {h:heb.tab+heb.dagesh, tab:1},
 
 
-    0x62B: {h:heb.tab+heb.rafe,sun:1,dsc:"תָֿאְ (<b>th</b>in)",href:"http://he.wikipedia.org/wiki/%D7%AA%27%D7%90"}, //
+    0x62B: {h:heb.tab+heb.rafe,sun:1,dsc:["תָֿאְ (", {tag:"b",add:"th"},"in)"],href:"http://he.wikipedia.org/wiki/%D7%AA%27%D7%90"}, //
     0xFE99: {h:heb.tab+heb.rafe},
     0xFE9a: {h:heb.tab+heb.rafe},
     0xFE9b: {h:heb.tab+heb.rafe},
@@ -409,7 +481,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
     0xFEaa: {h:heb.daleth+heb.dagesh},
 
 
-    0x630: {h:heb.daleth+heb.rafe,sun:1,dsc:"דָֿאל  (<b>th</b>is)",href:"http://he.wikipedia.org/wiki/%D8%B0"}, //
+    0x630: {h:heb.daleth+heb.rafe,sun:1,dsc:["דָֿאל  (",{tag:"b",add:"th"},"is)"],href:"http://he.wikipedia.org/wiki/%D8%B0"}, //
     0xFEab:{h:heb.daleth+heb.rafe},
     0xFEac:{h:heb.daleth+heb.rafe},
 
@@ -458,7 +530,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
     0xFEc3:{h:heb.teth+heb.dagesh},
     0xFEc4:{h:heb.teth+heb.dagesh},
 
-    0x638: {h:heb.teth+heb.rafe,sun:1, dsc:"טָֿאְ  (<b>th</b>is)",href:"http://he.wikipedia.org/wiki/%D8%B8"}, //
+    0x638: {h:heb.teth+heb.rafe,sun:1, dsc:["טָֿאְ  (",{tag:"b", add:"th"},"is)"],href:"http://he.wikipedia.org/wiki/%D8%B8"}, //
     0xFEc5:{h:heb.teth+heb.rafe},
     0xFEc6:{h:heb.teth+heb.rafe},
     0xFEc7:{h:heb.teth+heb.rafe},
@@ -574,6 +646,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
 
     0x6c7: {h:heb.waw+heb.dagesh,dsc:"Persian/Uyghur U",href:"http://en.wikipedia.org/wiki/Uyghur_alphabet"},
 
+    0x6D5: {h:heb.segol,opt:1,vowel:1,dsc:"Kurdish [æ]", href:"http://en.wikipedia.org/wiki/Near-open_front_unrounded_vowel"},
 
     0x649: {h:heb.alef,alif:true,maksura:true,moon:1,dsc:'אליף מקוצרת',href:"http://he.wikipedia.org/wiki/%D7%90%D7%9C%D7%99%D7%A3_%D7%9E%D7%A7%D7%A6%D7%95%D7%A8%D7%94"},  //
     0x6CC: {h:heb.alef,alif:true,maksura:true}, // pers
@@ -589,6 +662,8 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
     //
   //  0x6D2: {h:heb.yud,dsc:'ARABIC LETTER YEH BARREE'},
   //  0x6E6:  {h:heb.yud,dsc:'ARABIC SMALL YEH'},
+    
+    0x06CE:{h:heb.tzeyre,moon:1,opt:1,vowel:1, dsc:"Kurdish [e]", href:"http://en.wikipedia.org/wiki/Kurdish_alphabet"},
 
     0xfef5: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_madda,dsc:'lam+alif madda'},  //
     0xfef6: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,ligature:ar.lam+ar.alif_madda},
@@ -814,8 +889,93 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
      0x137a:{h:'90',gnum:90,nol:true},
      
      0x137b:{h:'100',gnum:100,nol:true},
-     0x137c:{h:'10000',gnum:10000,nol:true,dsc:'&#x12a5;&#x120d;&#x134d;',href:"http://www.geez.org/Numerals/NumberSamples.html"}
-
+     0x137c:{h:'10000',gnum:10000,nol:true,dsc:'\u12a5\u120d\u134d',href:"http://www.geez.org/Numerals/NumberSamples.html"},
+     
+     ///////////////////////////////
+     
+	//	alef:   '\u10900', //	PHOENICIAN LETTER ALF
+     0x10900: {h:heb.alef},
+	//	beth:   '\u10901', //	PHOENICIAN LETTER BET
+     0x10901: {h:heb.beth},
+	//	gimel:  '\u10902', //	PHOENICIAN LETTER GAML
+     0x10902: {h:heb.gimel},
+	//	daleth: '\u10903', //	PHOENICIAN LETTER DELT
+     0x10903: {h:heb.daleth},
+	//	hey:    '\u10904', //	PHOENICIAN LETTER HE
+     0x10904: {h:heb.hey},
+	//	waw:    '\u10905', //	PHOENICIAN LETTER WAU
+     0x10905: {h:heb.waw},
+	//	zayn:   '\u10906', //	PHOENICIAN LETTER ZAI
+     0x10906: {h:heb.zayn},
+	//	heth:      '\u10907', //	PHOENICIAN LETTER HET
+     0x10907: {h:heb.heth},
+	//	teth:      '\u10908', //	PHOENICIAN LETTER TET
+     0x10908: {h:heb.teth},
+	//	yud:       '\u10909', //	PHOENICIAN LETTER YOD
+     0x10909: {h:heb.yud},
+	//	kaf:       '\u1090A', //	PHOENICIAN LETTER KAF
+     0x1090a: {h:heb.kaf},
+	//	lamed: '\u1090B', //	PHOENICIAN LETTER LAMD
+     0x1090b: {h:heb.lamed},
+	//	mem: '\u1090C', //	PHOENICIAN LETTER MEM
+     0x1090c: {h:heb.mem},
+	//	nun: '\u1090D', //	PHOENICIAN LETTER NUN
+     0x1090d: {h:heb.nun},
+	//	samekh: '\u1090E', //	PHOENICIAN LETTER SEMK
+     0x1090e: {h:heb.samekh},
+	//	ayn: '\u1090F', //	PHOENICIAN LETTER AIN
+     0x1090f: {h:heb.ayn},
+	//	pey: '\u10910', //	PHOENICIAN LETTER PE
+     0x10910: {h:heb.pey},
+	//	tsadi: '\u10911', //	PHOENICIAN LETTER SADE
+     0x10911: {h:heb.tsadi},
+	//	quf:   '\u10912', //	PHOENICIAN LETTER QOF
+     0x10912: {h:heb.quf},
+	//	reysh: '\u10913', //	PHOENICIAN LETTER ROSH
+     0x10913: {h:heb.reysh},
+	//	shin: '\u10914', //	PHOENICIAN LETTER SHIN
+     0x10914: {h:heb.shin},
+	//	tab: '\u10915', //	PHOENICIAN LETTER TAU   
+     0x10915: {h:heb.tab},
+     //====
+     0x10916: {h:'1',nol:true},
+     0x10917: {h:'10',nol:true},
+     0x10918: {h:'20',nol:true},
+     0x10919: {h:'100',nol:true},
+     0x1091a: {h:'2',nol:true},
+     0x1091b: {h:'3',nol:true},
+     // Imperial aramaic
+     0x10840: {h:heb.alef},  //	IMPERIAL ARAMAIC LETTER ALEPH
+     0x10841: {h:heb.beth},  //	IMPERIAL ARAMAIC LETTER BETH
+     0x10842: {h:heb.gimel}, //	IMPERIAL ARAMAIC LETTER GIMEL
+     0x10843: {h:heb.daleth},//	IMPERIAL ARAMAIC LETTER DALETH
+     0x10844: {h:heb.hey},   // IMPERIAL ARAMAIC LETTER HE
+     0x10845: {h:heb.waw},  //	IMPERIAL ARAMAIC LETTER WAW
+     0x10846: {h:heb.zayn}, //	IMPERIAL ARAMAIC LETTER ZAYIN
+     0x10847: {h:heb.heth}, //	IMPERIAL ARAMAIC LETTER HETH
+     0x10848: {h:heb.teth}, //	IMPERIAL ARAMAIC LETTER TETH
+     0x10849: {h:heb.yud},  //	IMPERIAL ARAMAIC LETTER YODH
+     0x1084A: {h:heb.kaf},	//  IMPERIAL ARAMAIC LETTER KAPH
+     0x1084B: {h:heb.lamed},//	IMPERIAL ARAMAIC LETTER LAMEDH
+     0x1084C: {h:heb.mem},	//  IMPERIAL ARAMAIC LETTER MEM
+     0x1084D: {h:heb.nun},	//  IMPERIAL ARAMAIC LETTER NUN
+     0x1084E: {h:heb.samekh},//	IMPERIAL ARAMAIC LETTER SAMEKH
+     0x1084F: {h:heb.ayn},	//  IMPERIAL ARAMAIC LETTER AYIN
+     0x10850: {h:heb.pey},	//  IMPERIAL ARAMAIC LETTER PE
+     0x10851: {h:heb.tsadi},//	IMPERIAL ARAMAIC LETTER SADHE
+     0x10852: {h:heb.quf}, //	IMPERIAL ARAMAIC LETTER QOPH
+     0x10853: {h:heb.reysh},//	IMPERIAL ARAMAIC LETTER RESH
+     0x10854: {h:heb.shin}, //	IMPERIAL ARAMAIC LETTER SHIN
+     0x10855: {h:heb.tab}, //	IMPERIAL ARAMAIC LETTER TAW
+     //0x10857	IMPERIAL ARAMAIC SECTION SIGN
+     0x10858: {h:'1',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE
+     0x10859: {h:'2',nol:true},	//IMPERIAL ARAMAIC NUMBER TWO
+     0x1085A: {h:'3',nol:true},	//IMPERIAL ARAMAIC NUMBER THREE
+     0x1085B: {h:'10',nol:true},	//IMPERIAL ARAMAIC NUMBER TEN
+     0x1085C: {h:'20',nol:true},	//IMPERIAL ARAMAIC NUMBER TWENTY
+     0x1085D: {h:'100',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE HUNDRED
+     0x1085E: {h:'1000',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE THOUSAND
+     0x1085F:{h:'10000',nol:true},	//IMPERIAL ARAMAIC NUMBER TEN THOUSAND    
   },
   isGeezDigit:function(c) {
      c=charcode(c);
@@ -825,20 +985,63 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
   fillMappingTable:function() {
     var prevHeb='';
     for (var i in this.transTable) if (this.transTable[i].h&&!this.transTable[i].scpd) {
-      var c=String.fromCharCode(i),t=this.transTable[i],h=t.h,dsc=t.dsc,href=t.href;
+      var c=String.fromCodePoint(i),t=this.transTable[i],h=t.h,dsc=t.dsc,href=t.href;
       if ((c!=h&&prevHeb!=h)||dsc) {
-        if (!dsc) dsc='&nbsp;';
-    
-        if (href) dsc="<span class='link' style='font-size:13pt;' url='"+href+"'>"+dsc+"</span>";
-     
-        document.write("<tr><td class='mytd'>"+c+"</td><td class='mytd'>"+h+"</td><td style='font-size:13pt;'>"+dsc+"</td>");
+        if (!dsc) dsc='\u00A0'; // nbsp        
+        if (href) dsc=html.createElement({
+        	tag: 'span',  
+        	style: 'font-size:13pt;', 
+        	_attr: {
+        	  'class':'link',
+        	  url: href
+        	},
+        	add:dsc
+        });
         
-        if (t.moon||t.sun) {
-          document.write("<td><span style='font-size:11pt;' class='link' url='http://he.wikipedia.org/wiki/%D7%90%D7%95%D7%AA%D7%99%D7%95%D7%AA_%D7%A9%D7%9E%D7%A9_%D7%95%D7%99%D7%A8%D7%97'>"+
-              (t.moon?'\u263D':'\u2609')+"</span></td>");
+        var tr=html.createElement({
+        	tag:'tr',
+        	add:[
+        	   {
+        		 tag:'td',
+        		 _attr: {
+        		  'class':'mytd',
+        		 },
+        		 add: c
+        	   },
+        	   {
+          		 tag:'td',
+          		 _attr: {
+        		   'class':'mytd',
+          		 },
+        		 add: h
+        	   },
+        	   {
+                  tag:'td',
+                  style:'font-size:13pt',
+                  add:dsc
+        	   }
+        	]
+        });
+        
+        if (t.moon||t.sun) { 
+        	tr.appendChild(
+        	   html.createElement({
+        		  tag:'td',
+        		  add: {
+        			  tag:'span',
+        			  style:'font-size:11pt;',
+        			  _attr: {
+            			  'class':'link',
+        				  url:'http://he.wikipedia.org/wiki/%D7%90%D7%95%D7%AA%D7%99%D7%95%D7%AA_%D7%A9%D7%9E%D7%A9_%D7%95%D7%99%D7%A8%D7%97'
+        			  },
+        			  add:(t.moon?'\u263D':'\u2609')
+        		  }
+        	   })
+        	);
         }
+      
+        html.insertHere(tr);
         
-        document.write("</tr>");
         prevHeb=h;
       }
     }

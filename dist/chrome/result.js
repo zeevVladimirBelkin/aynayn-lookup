@@ -114,6 +114,17 @@
     document.title = summary ? "Ayn Ayn -- " + summary : "Ayn Ayn";
   }
 
+  function truncateHistoryText(text) {
+    const normalized = AynAyn.normalizeText(text);
+    if (!normalized) {
+      return "";
+    }
+    if (normalized.length > 70) {
+      return normalized.slice(0, 66) + " ...";
+    }
+    return normalized;
+  }
+
   function frameDocument() {
     if (!resultFrame) {
       return null;
@@ -217,12 +228,14 @@
     const label = AynAyn.normalizeText(entry && entry.label);
     const text = AynAyn.normalizeText(entry && entry.text);
     const script = AynAyn.normalizeText(entry && entry.scriptLabel);
+    const visibleLabel = truncateHistoryText(label);
+    const visibleText = truncateHistoryText(text);
 
     if (!label || label === text) {
-      return script ? script + " - " + text : text;
+      return script ? script + " - " + visibleText : visibleText;
     }
 
-    return script ? label + " - " + script : label;
+    return script ? visibleLabel + " - " + script : visibleLabel;
   }
 
   function renderHistory(selectedText) {
@@ -239,10 +252,16 @@
       const option = document.createElement("option");
       option.value = entry.text;
       option.textContent = buildHistoryLabel(entry);
+      option.title = AynAyn.normalizeText(entry && entry.label) || AynAyn.normalizeText(entry && entry.text);
       option.dataset.sourceDescription = entry.sourceDescription || "";
       option.selected = entry.text === normalizedSelectedText;
       historySelect.appendChild(option);
     }
+
+    const selectedOption = historySelect.selectedOptions && historySelect.selectedOptions[0]
+      ? historySelect.selectedOptions[0]
+      : null;
+    historySelect.title = selectedOption ? selectedOption.title || selectedOption.textContent : "";
   }
 
   async function rememberHistory(model, sourceDescription) {

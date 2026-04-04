@@ -12,6 +12,42 @@
     return a - b;
   });
 
+  function renderDescriptionContent(target, value) {
+    if (Array.isArray(value)) {
+      for (const part of value) {
+        renderDescriptionContent(target, part);
+      }
+      return;
+    }
+
+    if (!value && value !== 0) {
+      return;
+    }
+
+    if (typeof value === "string" || typeof value === "number") {
+      const wrapper = document.createElement("span");
+      wrapper.innerHTML = String(value);
+      while (wrapper.firstChild) {
+        target.appendChild(wrapper.firstChild);
+      }
+      return;
+    }
+
+    if (typeof value === "object" && value.tag) {
+      const element = document.createElement(value.tag);
+      if (value.style) {
+        element.setAttribute("style", value.style);
+      }
+      if (value._attr) {
+        for (const [name, attrValue] of Object.entries(value._attr)) {
+          element.setAttribute(name, attrValue);
+        }
+      }
+      renderDescriptionContent(element, value.add);
+      target.appendChild(element);
+    }
+  }
+
   let previousHebrew = "";
 
   for (const key of keys) {
@@ -20,7 +56,7 @@
       continue;
     }
 
-    const sourceCharacter = String.fromCharCode(key);
+    const sourceCharacter = String.fromCodePoint(key);
     const transliterated = entry.h;
     const description = entry.dsc || "";
 
@@ -46,10 +82,10 @@
       anchor.href = entry.href;
       anchor.target = "_blank";
       anchor.rel = "noreferrer";
-      anchor.innerHTML = description || "\u00A0";
+      renderDescriptionContent(anchor, description || "\u00A0");
       descriptionCell.appendChild(anchor);
     } else {
-      descriptionCell.innerHTML = description || "\u00A0";
+      renderDescriptionContent(descriptionCell, description || "\u00A0");
     }
     row.appendChild(descriptionCell);
 

@@ -9,7 +9,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( http://zeevbelkin.com ).<br>
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
 with (com.zeevbelkin.utils) {
-  uses_mod("chrome://aynayn/content/tables.js");
+  uses_mod("tables.js");
 }
 
 with (com.zeevbelkin) with(utils) with(alifAlef) extend(
@@ -27,16 +27,16 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
          var res='',skip=0;
 
          function translateOne(c,nextChar,prevChar) {
-           var cc=c.charCodeAt(0);
+           var cc=charcode(c);
 
            var t=transTable[cc];
            if (t) {
                
              var p=false;
-             if (prevChar) p=transTable[prevChar.charCodeAt(0)];
+             if (prevChar) p=transTable[charcode(prevChar)];
 
              if (nextChar) {
-                var n=transTable[nextChar.charCodeAt(0)];
+                var n=transTable[charcode(nextChar)];
                 if (n) {
                    var s=t.shadda?ar.shadda:'';
                    if (t.fatha&&n.alif&&!n.maksura) {
@@ -84,25 +84,28 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
 
          var prevChar=false;
 
-         if (text) for (var i=0;i<text.length;i++) {
-            if (skip) { skip--; continue; }
+         if (text) {
+        	 var utx=decodeUnicode(text);
+        	 for (var i=0;i<utx.length;i++) {
+        		 if (skip) { skip--; continue; }
 
-            function nextChar() {
-              if (i<(text.length-1)) {
-                return text.charAt(i+1);
-              }
-              return false;
-            }
+        		 function nextChar() {
+        			 if (i<(utx.length-1)) {
+        				 return String.fromCodePoint(utx[i+1]);
+        			 }
+        			 return false;
+        		 }
 
-            var c=translateOne(text.charAt(i), nextChar(), prevChar);
+        		 var c=translateOne(String.fromCodePoint(utx[i]), nextChar(), prevChar);
 
-            prevChar=text.charAt(i);
+        		 prevChar=String.fromCodePoint(utx[i]);
 
-            if (!c) continue;
+        		 if (!c) continue;
 
-           // prevChar=text.charAt(i);
+        		 // prevChar=text.charAt(i);
 
-            res=concat(res,c);
+        		 res=concat(res,c);
+        	 }
          }
          if (res.length>1) res=makeSofit(res,dontUseSofiyot);
          res=res.replace(this.rx01,rp01,'g')

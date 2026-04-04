@@ -31,6 +31,21 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         return patchHebTransTab(tab);
       })()
     ),
+    heb2phoe_tab: (
+      (function() {
+    	        var tab={};
+    	        for (var cc in transTable) if ((cc>=0x10900)&&(cc<=0x1091F)) {
+    	          var t=transTable[cc];
+    	          if (t&&!t.opt&&t.h) {
+    	            var h=t.h.charAt(0);
+    	            if (hebLetters[h]&&!tab[h]) {
+    	               tab[h]=String.fromCodePoint(cc);
+    	            }
+    	          }
+    	        }
+    	        return patchHebTransTab(tab);
+      })()
+    ),
     heb2syr:function(text,nsof) {
       var r='',tl=text.length-1;
       if (text) for (var i=0;i<=tl;i++) {
@@ -43,6 +58,23 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
          r+=c;
       }
       return r;
+    },
+    heb2phoe:function(text) {
+        var r='',tl=text.length-1;
+        if (text) for (var i=0;i<=tl;i++) {
+           var c=text.charAt(i),sr=heb2phoe_tab[c];
+           if (sr) c=sr;
+           r+=c;
+        }
+        return r;
+    },
+    heb2phoe_dup:function(hws) {
+        var ws=[];
+        for (var i=0;i<hws.length;i++) {
+          var s=hws[i],cvt=heb2phoe(s);
+          ws.push(cvt);
+        }
+        return ws;
     },
     heb2syr_dup:function(hws) {
       var ws=[];
@@ -77,7 +109,7 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
                 }
                 return r.length?r:false;
             }
-            if ((typeof c)=='string') c=c.charCodeAt(0);
+            if ((typeof c)=='string') c=charcode(c);
             var t=transTable[c];
             if (t) return t[attr];
         }
@@ -183,26 +215,20 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
   makeSofit:function(text,dontUseSofiyot) {
     if (text) {
        debug.write(text);
+       var nq=false;
        for (var i=text.length-1;i>=0;i--) {
           var c=text.charAt(i);
           
+          if (!isHeb(c)) return text;
+       
           if (hebConsonants[c]) {
-             var t=text.substr(i+1),nq=dontUseSofiyot&&anyVowel(t);
+             var t=text.substr(i+1);
              debug.write("makeSofit "+nq+" "+c+" tl:"+t.length+" txl:"+text.length);
              return text.substring(0,i)+(nq?_makeSofitMenuqad:_makeSofit)(c)+t;
+          } else if (!dontUseSofiyot) {
+        	 nq=vowelNiqud[c];
           }
        }
-       /* 
-      var len=text.length,ii=len-1,i=ii,c;
-      while ((i>=0)&&!hebConsonants[c=text.charAt(i)]) i--;
-      if (i>=0) {
-        var t=text.substr(i+1),nq=dontUseSofiyot&&anyVowel(t);
-//        debug.write("makeSofit "+nq+" "+c+" tl:"+t.length+" txl:"+text.length);
-        return text.substring(0,i)+(nq?_makeSofitMenuqad:_makeSofit)(c)+t;
-      } else {
-        return text.substring(0,ii)+_makeSofit(text.charAt(ii));
-      }
-     */
     }
     return text;
   },
@@ -211,6 +237,50 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
     return false;
   },
   hebFilterable:hebConsonants.or(hebWordPunctuation),
+  firstArabicWord:function(text) {
+	var r=false;
+	if (text) {
+		sheepsAndGoats(
+				text,
+				function(s) { // sheep
+					if (!r&&allHejazi(s)) r=s;
+				},
+				function(s) { // goats
+				},
+				function(c,cc) {
+					if (isHeb(cc)) return true;
+					var t=transTable[cc];
+					return t&&!t.nol;
+				}, 
+				function(c,cc) { //skip
+					return signsToSkip(c);
+				}
+	    );
+     }
+	 return r;
+  },
+  firstWord:function(text) {
+	 var r=false;
+	 if (text) {
+		    sheepsAndGoats(
+		        text,
+		    	function(s) { // sheep
+		    	  if (!r) r=s;
+		    	},
+		    	function(s) { // goats
+		    	},
+		    	function(c,cc) {
+		          if (isHeb(cc)) return true;
+		    	  var t=transTable[cc];
+		    	  return t&&!t.nol;
+		    	}, 
+		    	function(c,cc) { //skip
+		    	     return signsToSkip(c);
+		        }
+		  );
+	 }
+	 return r;
+  },
   filterOutOpts:function(s) {
     var r='';
     for (var i=0;i<s.length;i++) {
@@ -262,15 +332,15 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
   firstPath:function(text,tashdid,suppressComments) {
     var nchunk=0,firstIsAlif=false;
     var res='',chunk='',damma=false, silent_letter=false,t0=false,tanwin=false;
-    var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false,li=text.length-1;
+    var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
         
     function getHebTrans(c) {
-      var t=transTable[c.charCodeAt(0)];
+      var t=transTable[charcode(c)];
       return t?t.h:c;
     }
 
     function addendChunk(cnk,eow) {
-      var cons=transTable[cnk.charCodeAt(0)];
+      var cons=transTable[charcode(cnk)];
       if (eow)  {
         if (cons&&cons.arabic_hey) {
            cnk=cnk.charAt(0)+heb.dagesh+cnk.substr(1);
@@ -329,104 +399,111 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
 
     function setChunkStart(c) {
       chunk=c+chunk.substr(1);
-      t0=transTable[c.charCodeAt(0)];
+      t0=transTable[charcode(c)];
     }
 
-    if (text) for (var i=0;i<text.length;i++) {
-      var c=text[i],t=transTable[text.charCodeAt(i)],lit=t&&t.h&&!(t.opt||t.nol);
-      if (t) {
-        if (t.forward) {
-          tanwin=c;continue;
-        }
-        damma|=t.damma;
-        if (t.silent_letter&&syr) {
-          silent_letter=true;continue;
-        }
-        if (t.vowel) {lastVowel=t; /*lastVowel.orig_char=c;*/}
-        if (t.nol) fireEow();
-      } else {
-           fireEow();
-           damma=false;syr=false;
-        }
-      if (lit) {
-        if (!nchunk++) firstIsAlif=t.alif||t.alif_wasla;
-        t0=t;
-        syr=isSyr(c);
-        var shuruk=t.waw&&damma;
-        if (shuruk) {
-            // look for sukoon | shadda
-          for (var j=i+1;j<text.length;j++) {
-             var cc=text[j],tt=transTable[text.charCodeAt(j)];
-             if (tt) {
-               if (tt.h&&!(tt.opt||tt.nol)) break;
-               if (tt.sukoon||(cc==ar.shadda)) {
-                 shuruk=false;break;
-               }
-             }
-          }
-        }
-        if (shuruk) {
-           //res+=this.removeFromChunk(chunk,'damma');
-           addendChunk(this.removeFromChunk(chunk,'damma'));
-           chunk=c+heb.dagesh;
-        } else {
-          //res+=chunk;
-          addendChunk(chunk);
-          chunk=c;
-        }
-        damma=false;silent_letter=false;
-        continue; // lit
-      }
-      if (chunk&&t) {
-          if (t.shadda) {
-            if (t0.maksura) { // alif maksura denotes yud if it has a shadda
-              setChunkStart(ar.yeh);  
-            }
-            if (tashdid) {
-               chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.hashra?ar.hashra:'')+chunk.substr(1);
-            } else {
-              if (!tashdid) chunk+=ar.shadda;
-              if (t.fatha) chunk+=ar.fatha;
-              if (t.hashra) chunk+=ar.hashra;
-            }
-            continue; // sh
-          }
-          if (t.syame) {
-             syame=true;continue;
-          }
+    if (text) {
+    	var utx=decodeUnicode(text);
+    	for (var i=0;i<utx.length;i++) {
+    		var c0=utx[i];
+    		    c=String.fromCodePoint(c0),
+    		    t=transTable[c0],
+    		    lit=t&&t.h&&!(t.opt||t.nol);
+    		
+    		if (t) {
+    			if (t.forward) {
+    				tanwin=c;continue;
+    			}
+    			damma|=t.damma;
+    			if (t.silent_letter&&syr) {
+    				silent_letter=true;continue;
+    			}
+    			if (t.vowel) {lastVowel=t; /*lastVowel.orig_char=c;*/}
+    			if (t.nol) fireEow();
+    		} else {
+    			fireEow();
+    			damma=false;syr=false;
+    		}
+    		if (lit) {
+    			if (!nchunk++) firstIsAlif=t.alif||t.alif_wasla;
+    			t0=t;
+    			syr=isSyr(c0);
+    			var shuruk=t.waw&&damma;
+    			if (shuruk) {
+    				// look for sukoon | shadda
+    				for (var j=i+1;j<utx.length;j++) {
+    					var cc0=utx[j];
+    					var cc=String.fromCodePoint(cc0), tt=transTable[cc0];
+    					if (tt) {
+    						if (tt.h&&!(tt.opt||tt.nol)) break;
+    						if (tt.sukoon||(cc==ar.shadda)) {
+    							shuruk=false;break;
+    						}
+    					}
+    				}
+    			}
+    			if (shuruk) {
+    				//res+=this.removeFromChunk(chunk,'damma');
+    				addendChunk(this.removeFromChunk(chunk,'damma'));
+    				chunk=c+heb.dagesh;
+    			} else {
+    				//res+=chunk;
+    				addendChunk(chunk);
+    				chunk=c;
+    			}
+    			damma=false;silent_letter=false;
+    			continue; // lit
+    		}
+    		if (chunk&&t) {
+    			if (t.shadda) {
+    				if (t0.maksura) { // alif maksura denotes yud if it has a shadda
+    					setChunkStart(ar.yeh);  
+    				}
+    				if (tashdid) {
+    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.hashra?ar.hashra:'')+chunk.substr(1);
+    				} else {
+    					if (!tashdid) chunk+=ar.shadda;
+    					if (t.fatha) chunk+=ar.fatha;
+    					if (t.hashra) chunk+=ar.hashra;
+    				}
+    				continue; // sh
+    			}
+    			if (t.syame) {
+    				syame=true;continue;
+    			}
 
-          if (t.dagesh&&t0.mem) { //"кануна"
-             chunk+=heb.patah;continue;
-          } else
-          if (t.antidagesh&&t0.mem) { // "кануна"
-             chunk+=heb.hiriq;continue;
-          }
+    			if (t.dagesh&&t0.mem) { //"кануна"
+    				chunk+=heb.patah;continue;
+    			} else
+    				if (t.antidagesh&&t0.mem) { // "кануна"
+    					chunk+=heb.hiriq;continue;
+    				}
 
-          if (syr) {
+    			if (syr) {
 
-              if (t.antidagesh&&t0.waw) {
-                 chunk+=heb.shuruk;continue;
-              } else if (t.dagesh&&t0.waw) {
-                 chunk+=heb.holam;continue;
-              } else if (t.antidagesh&&t0.yud) {
-                appendVowel(heb.hiriq);
-                continue;
-              }
-              if (t.geresh&&(t0.gamal||t0.kaf)) {
-                //chunk+=heb.dagesh;
-                if (t0.kaf) chunk=heb.tsadi+chunk.substr(1);
-                geresh=true;
-                continue;
-              }
-          }
-          if (t.madda_above&&t0.alif) {
-             chunk=ar.alif_madda+chunk.substr(1);
-             t0=transTable[ar.alif_madda.charCodeAt(0)];
-             continue;
-          }
-      }
-      chunk+=c;
-      
+    				if (t.antidagesh&&t0.waw) {
+    					chunk+=heb.shuruk;continue;
+    				} else if (t.dagesh&&t0.waw) {
+    					chunk+=heb.holam;continue;
+    				} else if (t.antidagesh&&t0.yud) {
+    					appendVowel(heb.hiriq);
+    					continue;
+    				}
+    				if (t.geresh&&(t0.gamal||t0.kaf)) {
+    					//chunk+=heb.dagesh;
+    					if (t0.kaf) chunk=heb.tsadi+chunk.substr(1);
+    					geresh=true;
+    					continue;
+    				}
+    			}
+    			if (t.madda_above&&t0.alif) {
+    				chunk=ar.alif_madda+chunk.substr(1);
+    				t0=transTable[ar.alif_madda.charCodeAt(0)];
+    				continue;
+    			}
+    		}
+    		chunk+=c;
+    	}
     }
 
     addendChunk(chunk,true);
@@ -455,7 +532,7 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
       },
       function(c) {
         if (isHeb(c)||isWordLetter(c)) return true;
-        var t=transTable[c.charCodeAt(0)];
+        var t=transTable[charcode(c)];
         return t&&!t.nol;
       },
       function(c) { //skip
@@ -505,12 +582,12 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
       function(s) { // goats
         res+=transliterate_none_word(s);
       },
-      function(c) {
-        if (isHeb(c)) return true;
-        var t=transTable[c.charCodeAt(0)];
+      function(c,cc) {
+        if (isHeb(cc)) return true;
+        var t=transTable[cc];
         return t&&!t.nol;
       }, 
-      function(c) { //skip
+      function(c,cc) { //skip
         return signsToSkip(c);
       }
     );
@@ -538,10 +615,11 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
           res+=converGeezNumber(s);
         },
         function(s) { // goats
-           for (var i=0;i<s.length;i++) {
-             var cc=s.charCodeAt(i),t=transTable[cc];
-             res+=t?t.h:s.charAt(i);
-           }
+        	var utx=decodeUnicode(s);
+        	for (var i=0;i<utx.length;i++) {
+               var cc=utx[i],t=transTable[cc];
+               res+=t?t.h:String.fromCodePoint(cc);      		
+        	}
         },
         isGeezDigit
      );

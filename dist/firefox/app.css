@@ -632,12 +632,14 @@ textarea:focus,
   align-items: center;
   gap: 10px;
   flex: 1 1 300px;
+  min-width: 0;
 }
 
 .history-select {
-  min-width: 260px;
+  min-width: 0;
   max-width: 100%;
-  flex: 1 1 260px;
+  width: 100%;
+  flex: 1 1 0;
   min-height: 36px;
   padding: 6px 10px;
   border: 1px solid var(--line-strong);

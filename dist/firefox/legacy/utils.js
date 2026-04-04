@@ -8,6 +8,67 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( http://zeevbelkin.com ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
+if (!String.fromCodePoint) {
+	(function() {
+		var defineProperty = (function() {
+			// IE 8 only supports `Object.defineProperty` on DOM elements
+			try {
+				var object = {};
+				var $defineProperty = Object.defineProperty;
+				var result = $defineProperty(object, object, object) && $defineProperty;
+			} catch(error) {}
+			return result;
+		}());
+		var stringFromCharCode = String.fromCharCode;
+		var floor = Math.floor;
+		var fromCodePoint = function() {
+			var MAX_SIZE = 0x4000;
+			var codeUnits = [];
+			var highSurrogate;
+			var lowSurrogate;
+			var index = -1;
+			var length = arguments.length;
+			if (!length) {
+				return '';
+			}
+			var result = '';
+			while (++index < length) {
+				var codePoint = Number(arguments[index]);
+				if (
+					!isFinite(codePoint) || // `NaN`, `+Infinity`, or `-Infinity`
+					codePoint < 0 || // not a valid Unicode code point
+					codePoint > 0x10FFFF || // not a valid Unicode code point
+					floor(codePoint) != codePoint // not an integer
+				) {
+					throw RangeError('Invalid code point: ' + codePoint);
+				}
+				if (codePoint <= 0xFFFF) { // BMP code point
+					codeUnits.push(codePoint);
+				} else { // Astral code point; split in surrogate halves
+					// http://mathiasbynens.be/notes/javascript-encoding#surrogate-formulae
+					codePoint -= 0x10000;
+					highSurrogate = (codePoint >> 10) + 0xD800;
+					lowSurrogate = (codePoint % 0x400) + 0xDC00;
+					codeUnits.push(highSurrogate, lowSurrogate);
+				}
+				if (index + 1 == length || codeUnits.length > MAX_SIZE) {
+					result += stringFromCharCode.apply(null, codeUnits);
+					codeUnits.length = 0;
+				}
+			}
+			return result;
+		};
+		if (defineProperty) {
+			defineProperty(String, 'fromCodePoint', {
+				'value': fromCodePoint,
+				'configurable': true,
+				'writable': true
+			});
+		} else {
+			String.fromCodePoint = fromCodePoint;
+		}
+	}());
+}
 if (!window.com) window.com={};
 if (!window.com.zeevbelkin) window.com.zeevbelkin={};
 /*if (!window.com.zeevbelkin.utils)*/ window.com.zeevbelkin.utils={
@@ -80,6 +141,9 @@ if (!window.com.zeevbelkin) window.com.zeevbelkin={};
         }
         return classobject;
     },
+    isDefined:function(x) {
+      return typeof x!='undefined';
+    },
     isObject:function(x) {
         return (typeof x)=='object';
     },
@@ -105,7 +169,14 @@ with (com.zeevbelkin.utils) {
   extend(
     "com.zeevbelkin.utils", {
         isArray:function(obj) {
+           if (Array.isArray) return Array.isArray(obj);
            return isObject(obj)&&(obj.constructor == Array);
+        },
+        isFunction:function(obj) {
+          return obj&&(typeof(obj)=='function');
+        },
+        isHtmlElement:function(obj) {
+           return isObject(obj)&&(obj instanceof HTMLElement);
         },
         containsAnyString:function(s,ss) {
           if (s) if (isArray(ss)) for (var i=0;i<ss.length;i++) {
@@ -168,8 +239,56 @@ with (com.zeevbelkin.utils) {
           }
           return s;
         },
+        decodeUnicode:function(str) {
+            var r = [], i = 0;
+            while(i < str.length) {
+                var chr = str.charCodeAt(i++);
+                if(chr >= 0xD800 && chr <= 0xDBFF) {
+                    // surrogate pair
+                    var low = str.charCodeAt(i++);
+                    r.push(0x10000 + ((chr - 0xD800) << 10) | (low - 0xDC00));
+                } else {
+                    // ordinary character
+                    r.push(chr);
+                }
+            }
+            return r;
+        },
+        encodeUnicode:function(chr) {
+            if(chr >= 0x10000) {
+                // surrogate pair
+            	chr&=0xffff;
+            	
+                var TEN_BITS = 0x3ff;
+                function u(codeUnit) {
+                    return '&#x'+codeUnit.toString(16).toUpperCase()+';';
+                }
+
+                //chr -= 0x10000;
+                
+                // Shift right to get to most significant 10 bits
+                var leadSurrogate = 0xD800 + (chr >> 10);
+
+                // Mask to get least significant 10 bits
+                var tailSurrogate = 0xDC00 + (chr & TEN_BITS);
+
+                return u(leadSurrogate) + u(tailSurrogate);
+            	
+            	
+            	
+            	//var low=(chr&0x3ff)|0xDC00, high=((chr>>10)&0x5ff)|0xD800;
+            	//return String.fromCharCode(high)+String.fromCharCode(low);
+            	/*
+                var low = str.charCodeAt(i++);
+                r.push(0x10000 + ((chr - 0xD800) << 10) | (low - 0xDC00));
+                */
+            } else {
+                // ordinary character
+            	return String.fromCharCode(chr);
+            }   	
+        },
         charcode:function(c) {
-            if (c) return ((typeof c)=='string')?c.charCodeAt(0):c;
+            if (c) return ((typeof c)=='string')?decodeUnicode(c)[0]:c;
             return false;
         },
         valuesOf:function(obj) {
@@ -305,6 +424,43 @@ with (com.zeevbelkin.utils) {
                 return r;           
         },
         html: {
+        	insertHere:function(el) {
+                var scripts = document.getElementsByTagName( 'script' );
+                var thisScript = scripts[ scripts.length - 1 ];
+                thisScript.parentNode.appendChild(el);		
+        	},
+        	setValOf:function(el, val) {
+         	   while (el.firstChild)
+         		 el.removeChild(el.firstChild);
+         	   el.appendChild(
+         			  isHtmlElement(val)
+         			    ?val
+         			    :el.ownerDocument.createTextNode(val)
+         	   );
+         	},
+        	setTextValOf:function(el, val) {
+        	   while (el.firstChild)
+        		 el.removeChild(el.firstChild);
+        	   el.appendChild(el.ownerDocument.createTextNode(val));
+        	},
+        	createElement:function(args, doc) {
+        	   if (!doc) doc=window.document;
+        	   if (isString(args)) {
+        		   //args={tag:args};
+        		   return  doc.createTextNode(args);
+        	   }
+        	   var el=doc.createElementNS("http://www.w3.org/1999/xhtml",args.tag);
+        	   if (args.style) el.setAttribute("style", args.style);
+        	   if (args._attr) for (var name in args._attr) el.setAttribute(name, args._attr[name]);
+        	   if (args.add) {
+        		  if (isArray(args.add)) {
+        			  for (var i=0;i<args.add.length;i++) 
+        				el.appendChild(isHtmlElement(args.add[i])?args.add[i]:html.createElement(args.add[i]));
+        		  } else
+        			 el.appendChild(isHtmlElement(args.add)?args.add:html.createElement(args.add));
+        	   }
+        	   return el;
+        	},
             isTextInputNode: function (aNode) {
                 var x;
                 try {
@@ -321,6 +477,18 @@ with (com.zeevbelkin.utils) {
                 } catch (x) {
                     return false;
                 }
+            },
+            getPopupWindow:function() {
+            	var p=document.popupNode;
+            	if (p) {
+            		var od=p.ownerDocument;
+            		if (od) return od.defaultView;
+            	}
+            	return undefined;
+            },
+            getPopupLocation:function() {
+            	var dv=html.getPopupWindow();
+            	return dv?dv.location:undefined;
             },
             getSelectedTextByElement:function(element) {
                if (!element) element=document.popupNode;
@@ -361,6 +529,20 @@ with (com.zeevbelkin.utils) {
                     r+="&#"+cc+";";
                 }
                 return r;
+            },
+            evaluateXPathDoc(doc, aExpr) {
+            	return html.evaluateXPath(doc.documentElement, aExpr);
+            },
+            evaluateXPath:function(aNode, aExpr) {
+            	  var xpe = new XPathEvaluator();
+            	  var nsResolver = xpe.createNSResolver(aNode.ownerDocument == null ?
+            	    aNode.documentElement : aNode.ownerDocument.documentElement);
+            	  var result = xpe.evaluate(aExpr, aNode, nsResolver, 0, null);
+            	  var found = [];
+            	  var res;
+            	  while (res = result.iterateNext())
+            	    found.push(res);
+            	  return found;
             }
         },
 //{not_for_idiots
@@ -410,11 +592,11 @@ with (com.zeevbelkin.utils) {
           if (!handleSheep) handleSheep=function() {};
           if (!handleGoat)  handleGoat=function() {};
           if (!shouldSkip) shouldSkip=function() {return false;};
-          var chunk='',sheep=false;
-          for (var i=0;i<text.length;i++) {     
-            var c=text.charAt(i);
-            if (sheep&&shouldSkip(c)) continue;
-            if (isASheep(c)) {
+          var chunk='', sheep=false, utx=decodeUnicode(text);
+          for (var i=0; i<utx.length; i++) {     
+            var cc=utx[i], c=String.fromCodePoint(cc);
+            if (sheep&&shouldSkip(c,cc)) continue;
+            if (isASheep(c,cc)) {
               if (!sheep) {
                 if (chunk) handleGoat(chunk);
                 sheep=true;chunk=''

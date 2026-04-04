@@ -21,7 +21,9 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
             return rv;
         },*/
         arStemming:function(word,filteredOnly,hasSpaces,woArticleOnly) {
-            word=expandLigatures(word);
+        	if (hasSpaces) return [word];
+        	word=firstArabicWord(expandLigatures(word));
+                      
             var w=filterOutOpts(word);
             var rv=[filteredOnly?w:word];
             for (;;) {

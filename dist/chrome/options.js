@@ -48,7 +48,8 @@
       items: [
         { id: "mima", label: "פירושים לשירים ישראלים" },
         { id: "daat", label: "דעת -- אנציקלופדיה יהודית" },
-        { id: "ehe", label: "ЭЕЭ" }
+        { id: "ehe", label: "ЭЕЭ" },
+        { id: "kitzur", label: "קיצור" }
       ]
     },
     {
@@ -139,7 +140,10 @@
             { id: "wiki_ru", label: "Russian", description: "Include Russian Wikipedia links." },
             { id: "wiki_ar", label: "Arabic", description: "Include Arabic Wikipedia links." },
             { id: "wiki_am", label: "Amharic", description: "Include Amharic Wikipedia links." },
+            { id: "wiki_syr", label: "Syriac", description: "Include Syriac Wikipedia links." },
+            { id: "wiki_lad", label: "Ladino", description: "Include Ladino Wikipedia links." },
             { id: "wiki_es", label: "Spanish", description: "Include Spanish Wikipedia links." },
+            { id: "wiki_mt", label: "Maltese", description: "Include Maltese Wikipedia links." },
             { id: "wiki_pt", label: "Portuguese", description: "Include Portuguese Wikipedia links." },
             { id: "wiki_pl", label: "Polish", description: "Include Polish Wikipedia links." },
             { id: "wiki_ja", label: "Japanese", description: "Include Japanese Wikipedia links." }
