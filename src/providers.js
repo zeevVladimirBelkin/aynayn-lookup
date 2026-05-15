@@ -1056,6 +1056,7 @@
         title: "Google Search",
         note: query,
         url: buildGoogleSearchUrl(query),
+        embedDirect: true,
         probe: {
           type: "google-search",
           queries: queryCandidates,
@@ -1067,6 +1068,7 @@
           title: "Google Search (transliteration)",
           note: model.transliteration,
           url: buildGoogleSearchUrl(model.transliteration),
+          embedDirect: true,
           probe: {
             type: "google-search",
             queries: buildQueryCandidates(model, model.transliteration),

@@ -818,6 +818,7 @@
       frame.className = "dict-browser-frame";
       frame.title = service.title;
       frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.setAttribute("sandbox", "allow-forms allow-scripts");
       frame.addEventListener("load", function () {
         service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);
@@ -904,7 +905,7 @@
       return;
     }
 
-    if (String(nextUrl || "").indexOf("data:") === 0) {
+    if (service.embedDirect || String(nextUrl || "").indexOf("data:") === 0) {
       frame.src = nextUrl;
       return;
     }

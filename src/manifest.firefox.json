@@ -12,6 +12,7 @@
   "permissions": [
     "activeTab",
     "contextMenus",
+    "declarativeNetRequest",
     "scripting",
     "storage",
     "tabs"
@@ -19,6 +20,15 @@
   "host_permissions": [
     "<all_urls>"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "google_search_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-search-frame-rules.json"
+      }
+    ]
+  },
   "background": {
     "scripts": [
       "common.js",
