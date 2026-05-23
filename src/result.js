@@ -17,6 +17,7 @@
   const BROWSER_ZOOM_STEP = 0.12;
   const SERVICE_PROBE_CONCURRENCY = 4;
   const EMBED_FETCH_TIMEOUT_MS = 7000;
+  const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts";
 
   const resultFrame = document.getElementById("result-frame");
   const lookupPanel = document.getElementById("lookup-panel");
@@ -413,19 +414,19 @@
     return title;
   }
 
+  function flattenServiceLink(group, link) {
+    return Object.assign({}, link, {
+      groupTitle: group.title,
+      chipLabel: shortLabelForService(link)
+    });
+  }
+
   function flattenServices(model) {
     const flattened = [];
 
     for (const group of model.groups) {
       for (const link of group.links) {
-        flattened.push({
-          groupTitle: group.title,
-          title: link.title,
-          note: link.note,
-          probe: link.probe || null,
-          url: link.url,
-          chipLabel: shortLabelForService(link)
-        });
+        flattened.push(flattenServiceLink(group, link));
       }
     }
 
@@ -780,10 +781,13 @@
       const currentUrl = currentFrameUrl(service.frame);
       if (isPersistableFrameUrl(currentUrl)) {
         service.currentUrl = currentUrl;
+        return service.currentUrl;
       }
     }
 
-    return service.currentUrl || service.url;
+    return isPersistableFrameUrl(service.currentUrl)
+      ? service.currentUrl
+      : service.sourceUrl || service.url;
   }
 
   function findServiceByKey(key) {
@@ -818,7 +822,7 @@
       frame.className = "dict-browser-frame";
       frame.title = service.title;
       frame.setAttribute("referrerpolicy", "no-referrer");
-      frame.setAttribute("sandbox", "allow-forms allow-scripts");
+      frame.setAttribute("sandbox", service.frameSandbox || DEFAULT_SERVICE_FRAME_SANDBOX);
       frame.addEventListener("load", function () {
         service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);
@@ -843,7 +847,7 @@
     return service.frame;
   }
 
-  function buildEmbeddedFrameUrl(html, baseUrl) {
+  function buildEmbeddedFrameUrl(html, baseUrl, scrollRule) {
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
     const injectedStyle =
       "<style>" +
@@ -852,11 +856,12 @@
       "img,svg,video,canvas,iframe,embed,object,table{max-width:100% !important;}" +
       "pre{white-space:pre-wrap;word-break:break-word;}" +
       "</style>";
+    const scrollScript = window.AynAynScrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
     const headOpenPattern = /<head([^>]*)>/i;
     const withHead = headOpenPattern.test(htmlText)
-      ? htmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle)
-      : "<html><head>" + baseTag + injectedStyle + "</head><body>" + htmlText + "</body></html>";
+      ? htmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle + scrollScript)
+      : "<html><head>" + baseTag + injectedStyle + scrollScript + "</head><body>" + htmlText + "</body></html>";
 
     return "data:text/html;charset=utf-8," + encodeURIComponent(withHead);
   }
@@ -913,7 +918,7 @@
     try {
       const embeddedDocument = await fetchServiceDocument(nextUrl);
       service.currentUrl = embeddedDocument.url || nextUrl;
-      frame.src = buildEmbeddedFrameUrl(embeddedDocument.html, service.currentUrl);
+      frame.src = buildEmbeddedFrameUrl(embeddedDocument.html, service.currentUrl, service.scrollRule);
     } catch (error) {
       frame.src = nextUrl;
     }
@@ -1030,6 +1035,10 @@
     setStatus(lookupReadyStatus());
   }
 
+  function isProbeFailureStatus(status) {
+    return status === "not_found" || status === "probe_failed";
+  }
+
   function flushResolvedServices(probeEntries, probeState) {
     while (
       probeState.nextIndex < probeEntries.length &&
@@ -1038,7 +1047,7 @@
       const service = probeEntries[probeState.nextIndex];
       probeState.nextIndex += 1;
 
-      if (service && service.probeStatus !== "not_found") {
+      if (service && !isProbeFailureStatus(service.probeStatus)) {
         appendResolvedService(service);
       }
     }
@@ -1073,7 +1082,7 @@
         } catch (error) {
           resolution = {
             query: candidate.note || "",
-            status: "unknown",
+            status: "probe_failed",
             url: candidate.url
           };
         }
@@ -1082,10 +1091,10 @@
           return;
         }
 
-        if (resolution.status === "not_found") {
+        if (isProbeFailureStatus(resolution.status)) {
           probeEntries[candidateIndex] = {
             key: createServiceKey(candidate, candidateIndex),
-            probeStatus: "not_found"
+            probeStatus: resolution.status
           };
         } else {
           probeEntries[candidateIndex] = Object.assign({}, candidate, {
@@ -1096,7 +1105,8 @@
             loaded: false,
             pane: null,
             probeStatus: resolution.status || "found",
-            resolvedQuery: resolution.query || candidate.note || ""
+            resolvedQuery: resolution.query || candidate.note || "",
+            sourceUrl: resolution.sourceUrl || candidate.sourceUrl || candidate.url
           });
         }
 

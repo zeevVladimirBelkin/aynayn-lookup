@@ -12,8 +12,10 @@ const SEARCH_WINDOW_FEATURES = {
   height: 200
 };
 const selectionCache = new Map();
+const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
+let selectionSequence = 0;
 
 function contextMenusApi() {
   return AynAyn.rawApi.contextMenus;
@@ -159,6 +161,56 @@ async function getActiveTab() {
   return tabs && tabs.length ? tabs[0] : null;
 }
 
+function frameCacheForTab(tabId) {
+  let frameCache = frameSelectionCache.get(tabId);
+  if (!frameCache) {
+    frameCache = new Map();
+    frameSelectionCache.set(tabId, frameCache);
+  }
+  return frameCache;
+}
+
+function newestSelectionForTab(tabId) {
+  const frameCache = frameSelectionCache.get(tabId);
+  let newest = null;
+
+  if (frameCache) {
+    for (const entry of frameCache.values()) {
+      if (entry.text && (!newest || entry.updatedAt > newest.updatedAt)) {
+        newest = entry;
+      }
+    }
+  }
+
+  return newest ? newest.text : "";
+}
+
+function rememberSelectionForFrame(tabId, frameId, selectionText) {
+  const normalizedSelection = AynAyn.normalizeText(selectionText);
+  const normalizedFrameId = typeof frameId === "number" ? frameId : 0;
+  const frameCache = frameCacheForTab(tabId);
+
+  selectionSequence += 1;
+  frameCache.set(normalizedFrameId, {
+    text: normalizedSelection,
+    updatedAt: selectionSequence
+  });
+
+  const newestSelection = newestSelectionForTab(tabId);
+  if (newestSelection) {
+    selectionCache.set(tabId, newestSelection);
+  } else {
+    selectionCache.delete(tabId);
+  }
+
+  return newestSelection;
+}
+
+function forgetSelectionsForTab(tabId) {
+  selectionCache.delete(tabId);
+  frameSelectionCache.delete(tabId);
+}
+
 async function extractSelectionFromTab(tabId) {
   if (!tabId) {
     return "";
@@ -297,7 +349,8 @@ async function lookupFromSelection(selectionText, fallbackTab) {
 async function lookupFromActiveTab() {
   const tab = await getActiveTab();
   const selection = tab ? await extractSelectionFromTab(tab.id) : "";
-  await lookupFromSelection(selection, tab);
+  const cachedSelection = tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : "";
+  await lookupFromSelection(selection || cachedSelection, tab);
 }
 
 async function initializePreferences() {
@@ -334,7 +387,7 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
   if (info.menuItemId !== MENU_ID) {
     return;
   }
-  lookupFromSelection(info.selectionText || "", tab);
+  lookupFromSelection(info.selectionText || (tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : ""), tab);
 });
 
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
@@ -383,9 +436,9 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
     return false;
   }
 
-  selectionCache.set(sender.tab.id, AynAyn.normalizeText(message.selection));
+  const selectedText = rememberSelectionForFrame(sender.tab.id, sender.frameId, message.selection);
   if (sender.tab.active) {
-    updateMenuTitle(message.selection).catch(function () {
+    updateMenuTitle(selectedText).catch(function () {
       return null;
     });
   }
@@ -407,12 +460,12 @@ AynAyn.rawApi.tabs.onActivated.addListener(function () {
 });
 
 AynAyn.rawApi.tabs.onRemoved.addListener(function (tabId) {
-  selectionCache.delete(tabId);
+  forgetSelectionsForTab(tabId);
 });
 
 AynAyn.rawApi.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
   if (changeInfo.status === "loading") {
-    selectionCache.delete(tabId);
+    forgetSelectionsForTab(tabId);
     if (tab && tab.active) {
       syncTitleForActiveTab();
     }

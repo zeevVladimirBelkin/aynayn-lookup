@@ -97,152 +97,8 @@
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
   const PROBE_TIMEOUT_MS = 3500;
-  const GOOGLE_SEARCH_PRESENCE_RULE = {
-    notFoundString: "did not match any documents."
-  };
-  const GOOGLE_BOOKS_PRESENCE_RULE = {
-    notFoundString: [
-      "No standard web pages containing all your search terms were found.",
-      "did not match any documents.",
-      "No results found for",
-      "did not match any book results."
-    ]
-  };
-  const GOOGLE_TRANSLATE_PRESENCE_RULE = {
-    notFoundString: [
-      "We are not yet able to translate from"
-    ]
-  };
-  const SYRIAC_STUDIES_PRESENCE_RULE = {
-    notFoundString: [
-      "to 0 of 0",
-      "Too many connections in"
-    ]
-  };
-  const ANSWERS_PRESENCE_RULE = {
-    notFoundString: [
-      "It's not in our massive collection of Answers - and we couldn't find it on the web either!",
-      "Did You Mean:",
-      "Check your spelling.",
-      "Try more general keywords."
-    ]
-  };
-  const ASK_PRESENCE_RULE = {
-    notFoundString: "did not match with any Web results."
-  };
-  const BRITANNICA_PRESENCE_RULE = {
-    notFoundString: [
-      "There are currently no results related to your search"
-    ]
-  };
-  const EOL_PRESENCE_RULE = {
-    notFoundString: [
-      "No search results were found",
-      "0 results for"
-    ]
-  };
-  const URBAN_DICTIONARY_PRESENCE_RULE = {
-    notFoundString: "isn't defined"
-  };
-  const ETYMONLINE_PRESENCE_RULE = {
-    notFoundString: "No matching terms found"
-  };
-  const THESAURUS_PRESENCE_RULE = {
-    notFoundString: [
-      "Displaying 0 match and 0 supplemental result for",
-      "Fatal error"
-    ]
-  };
-  const ETYMOLOG_PRESENCE_RULE = {
-    notFoundString: [
-      "Ничего не найдено",
-      "mysql_connect"
-    ]
-  };
-  const KRUGOSVET_PRESENCE_RULE = {
-    notFoundString: "По вашему запросу ничего не найдено"
-  };
-  const DAAT_PRESENCE_RULE = {
-    notFoundString: "עדיין אינו מופיע באנציקלופדיה"
-  };
-  const EHE_PRESENCE_RULE = {
-    foundString: "href=/article/",
-    dontHtml2text: true
-  };
-  const STATME_PRESENCE_RULE_FALLBACK = {
-    foundString: "href=\"/",
-    dontHtml2text: true
-  };
-  const WIKIZNANIE_PRESENCE_RULE = {
-    notFoundString: [
-      "Соответствий запросу не найдено.",
-      "Отображение 0-0 из 0 совпадений по запросу",
-      "Нет совпадений в названиях статей",
-      "Нет совпадений в текстах страниц",
-      "Нет совпадений в тексте статей"
-    ]
-  };
-  const AMHARIC_DICTIONARY_PRESENCE_RULE = {
-    notFoundString: [
-      "was not found.",
-      "You may log in to avoid the captchas"
-    ]
-  };
-  const ANCIENT_LEXICONS_PRESENCE_RULE = {
-    notFoundString: [
-      "var LastWord = 0;",
-      "var LastWord = -1;",
-      "This site is temporally inaccessible."
-    ]
-  };
-  const ARRU_PRESENCE_RULE = {
-    notFoundString: [
-      "Не найдено ничего",
-      "Access denied"
-    ]
-  };
-  const FASMER_PRESENCE_RULE = {
-    notFoundString: [
-      "No records found.",
-      "The database server is temporarily inaccessible.",
-      "Sorry, the server may be busy"
-    ]
-  };
-  const IRIS_PRESENCE_RULE = {
-    dontHtml2text: true,
-    foundString: "class=\"word\"",
-    notFoundString: "Nothing found."
-  };
-  const KIZUR_PRESENCE_RULE = {
-    notFoundString: "לא נמצאו קיצורים לערך"
-  };
-  const MORFIX_PRESENCE_RULE = {
-    notFoundString: [
-      "לא נמצא תרגום",
-      "מילה לא נמצאה",
-      "Word or phrase not found",
-      "Word not found.",
-      "Service Unavailable"
-    ]
-  };
-  const NASHDIDAN_PRESENCE_RULE = {
-    notFoundString: "נמצאו 0 תוצאות"
-  };
-  const PHOENICIAN_DICTIONARY_PRESENCE_RULE = {
-    notFoundString: "No matches."
-  };
-  const PSHITA_PRESENCE_RULE = {
-    notFoundString: "אין עדיין טקסט בדף זה"
-  };
-  const SDBH_PRESENCE_RULE = {
-    notFoundString: "Nothing found"
-  };
-  const SURETH_PRESENCE_RULE = {
-    notFoundString: [
-      "not found in dictionary",
-      "Erreur SQL"
-    ]
-  };
+  const GOOGLE_SEARCH_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+  const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
   const SDBH_REPLACEMENTS = [
     ["שׂ", "Zt"],
     ["שׁ", "Zs"],
@@ -349,7 +205,7 @@
   }
 
   function buildTranslateUrl(query, sourceCode, targetCode) {
-    return "https://translate.google.com/?sl=" + sourceCode + "&tl=" + targetCode + "&text=" + encodeURIComponent(query) + "&op=translate";
+    return "https://translate.google.com/m?sl=" + sourceCode + "&tl=" + targetCode + "&q=" + encodeURIComponent(query);
   }
 
   function buildSyriacStudiesUrl(query) {
@@ -510,6 +366,12 @@
     };
   }
 
+  function buildStatmeScrollRule(query) {
+    return {
+      toLinkHref: "/" + encodeURIComponent(query).replace(/%20/g, "+")
+    };
+  }
+
   function buildNashdidanRequest(query) {
     return {
       body: "search_term=" + encodeURIComponent(query),
@@ -570,6 +432,7 @@
         requestFactory: config.requestFactory,
         type: "legacy-request"
       },
+      scrollRule: config.scrollRule || null,
       title: config.title,
       url: config.displayUrlFactory
         ? config.displayUrlFactory(config.primaryQuery, initialRequest, "")
@@ -586,6 +449,7 @@
         searchUrlFactory: config.searchUrlFactory,
         type: "mediawiki"
       },
+      scrollRule: config.scrollRule || MEDIAWIKI_SCROLL_RULE,
       title: config.title,
       url: config.searchUrlFactory(config.primaryQuery)
     };
@@ -831,7 +695,12 @@
                 url: buildIrisUrl(candidate, 1)
               };
             },
-            presenceRule: IRIS_PRESENCE_RULE
+            presenceRule: {
+              dontHtml2text: true,
+              foundString: "class=\"word\"",
+              notFoundString: "Nothing found."
+            },
+            scrollRule: { zoom: 0.4 }
           })
         );
       }
@@ -847,7 +716,13 @@
               url: buildAncientLexiconsUrl(candidate, legacy)
             };
           },
-          presenceRule: ANCIENT_LEXICONS_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "var LastWord = 0;",
+              "var LastWord = -1;",
+              "This site is temporally inaccessible."
+            ]
+          }
         })
       );
 
@@ -862,7 +737,9 @@
               url: buildSdbhUrl(candidate)
             };
           },
-          presenceRule: SDBH_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "Nothing found"
+          }
         })
       );
 
@@ -877,7 +754,16 @@
               url: buildMorfixUrl(candidate)
             };
           },
-          presenceRule: MORFIX_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "לא נמצא תרגום",
+              "מילה לא נמצאה",
+              "Word or phrase not found",
+              "Word not found.",
+              "Service Unavailable"
+            ]
+          },
+          scrollRule: { right: true, toClassName: "features_menu", zoom: 0.17 }
         })
       );
 
@@ -892,7 +778,9 @@
               url: buildPshitaUrl(candidate)
             };
           },
-          presenceRule: PSHITA_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "אין עדיין טקסט בדף זה"
+          }
         })
       );
 
@@ -908,7 +796,10 @@
                 url: buildKizurUrl(candidate)
               };
             },
-            presenceRule: KIZUR_PRESENCE_RULE
+            presenceRule: {
+              notFoundString: "לא נמצאו קיצורים לערך"
+            },
+            scrollRule: { right: true, toClassName: "sr_results_title" }
           })
         );
       }
@@ -921,7 +812,12 @@
           primaryQuery: syriacQueries[0],
           queries: syriacQueries,
           requestFactory: buildSurethRequest,
-          presenceRule: SURETH_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "not found in dictionary",
+              "Erreur SQL"
+            ]
+          }
         })
       );
 
@@ -932,7 +828,9 @@
             primaryQuery: hebrewQueries[0],
             queries: hebrewQueries,
             requestFactory: buildNashdidanRequest,
-            presenceRule: NASHDIDAN_PRESENCE_RULE
+            presenceRule: {
+              notFoundString: "נמצאו 0 תוצאות"
+            }
           })
         );
       }
@@ -950,7 +848,9 @@
               url: buildPhoenicianDictionaryUrl(candidate)
             };
           },
-          presenceRule: PHOENICIAN_DICTIONARY_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "No matches."
+          }
         })
       );
     }
@@ -967,7 +867,13 @@
               url: buildAmharicDictionaryUrl(candidate)
             };
           },
-          presenceRule: AMHARIC_DICTIONARY_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "was not found.",
+              "You may log in to avoid the captchas"
+            ]
+          },
+          scrollRule: { toElementId: "adBanner", timeoutMs: 1500 }
         })
       );
     }
@@ -984,7 +890,13 @@
               url: buildArRuUrl(candidate)
             };
           },
-          presenceRule: ARRU_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "Не найдено ничего",
+              "Access denied"
+            ]
+          },
+          scrollRule: { zoom: 0.2 }
         })
       );
     }
@@ -1001,7 +913,14 @@
               url: buildFasmerUrl(candidate)
             };
           },
-          presenceRule: FASMER_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "No records found.",
+              "The database server is temporarily inaccessible.",
+              "Sorry, the server may be busy"
+            ]
+          },
+          scrollRule: { toTagName: "h3" }
         })
       );
 
@@ -1017,7 +936,12 @@
                 url: buildIrisUrl(candidate, 2)
               };
             },
-            presenceRule: IRIS_PRESENCE_RULE
+            presenceRule: {
+              dontHtml2text: true,
+              foundString: "class=\"word\"",
+              notFoundString: "Nothing found."
+            },
+            scrollRule: { zoom: 0.4 }
           })
         );
       }
@@ -1046,7 +970,16 @@
               url: buildAnswersUrl(candidate)
             };
           },
-          presenceRule: ANSWERS_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "It's not in our massive collection of Answers - and we couldn't find it on the web either!",
+              "Did You Mean:",
+              "Check your spelling.",
+              "Try more general keywords.",
+              "page not found"
+            ]
+          },
+          scrollRule: { toElementId: "resultsFor" }
         })
       );
     }
@@ -1057,10 +990,14 @@
         note: query,
         url: buildGoogleSearchUrl(query),
         embedDirect: true,
+        frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
+        scrollRule: { toElementId: "resultStats" },
         probe: {
           type: "google-search",
           queries: queryCandidates,
-          presenceRule: GOOGLE_SEARCH_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "did not match any documents."
+          }
         }
       });
       if (model.transliteration !== model.input && model.script !== "syr") {
@@ -1069,10 +1006,14 @@
           note: model.transliteration,
           url: buildGoogleSearchUrl(model.transliteration),
           embedDirect: true,
+          frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
+          scrollRule: { toElementId: "resultStats" },
           probe: {
             type: "google-search",
             queries: buildQueryCandidates(model, model.transliteration),
-            presenceRule: GOOGLE_SEARCH_PRESENCE_RULE
+            presenceRule: {
+              notFoundString: "did not match any documents."
+            }
           }
         });
       }
@@ -1086,7 +1027,14 @@
         probe: {
           type: "google-books",
           queries: queryCandidates,
-          presenceRule: GOOGLE_BOOKS_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "No standard web pages containing all your search terms were found.",
+              "did not match any documents.",
+              "No results found for",
+              "did not match any book results."
+            ]
+          }
         }
       });
     }
@@ -1103,7 +1051,10 @@
               url: buildAskUrl(candidate)
             };
           },
-          presenceRule: ASK_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "did not match with any Web results."
+          },
+          scrollRule: { toElementId: "zoomTop" }
         })
       );
     }
@@ -1113,6 +1064,7 @@
         title: "WolframAlpha",
         note: query,
         url: buildWolframUrl(query),
+        scrollRule: { toElementId: "iAssum" },
         probe: {
           type: "always"
         }
@@ -1164,7 +1116,13 @@
               url: buildThesaurusUrl(candidate)
             };
           },
-          presenceRule: THESAURUS_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "Displaying 0 match and 0 supplemental result for",
+              "Fatal error"
+            ]
+          },
+          scrollRule: { toClassName: "me-tag" }
         })
       );
     }
@@ -1181,7 +1139,10 @@
               url: buildEtymonlineUrl(candidate)
             };
           },
-          presenceRule: ETYMONLINE_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "No matching terms found"
+          },
+          scrollRule: { toElementId: "dictionary" }
         })
       );
     }
@@ -1198,7 +1159,13 @@
               url: buildEtymologUrl(candidate)
             };
           },
-          presenceRule: ETYMOLOG_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "Ничего не найдено",
+              "mysql_connect"
+            ]
+          },
+          scrollRule: { toTagName: "hr" }
         })
       );
     }
@@ -1215,7 +1182,13 @@
               url: buildUrbanDictionaryUrl(candidate)
             };
           },
-          presenceRule: URBAN_DICTIONARY_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "isn't defined",
+              "No definitions found for"
+            ]
+          },
+          scrollRule: { toClassName: "items-start" }
         })
       );
     }
@@ -1227,7 +1200,11 @@
           primaryQuery: query,
           queries: queryCandidates,
           requestFactory: buildStatmeRequest,
-          presenceRule: STATME_PRESENCE_RULE_FALLBACK
+          presenceRule: {
+            foundString: "href=\"/",
+            dontHtml2text: true
+          },
+          scrollRule: buildStatmeScrollRule(query)
         })
       );
     }
@@ -1255,7 +1232,13 @@
               url: buildEolUrl(candidate)
             };
           },
-          presenceRule: EOL_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "No search results were found",
+              "0 results for"
+            ]
+          },
+          scrollRule: { toElementId: "page-content" }
         })
       );
     }
@@ -1295,7 +1278,8 @@
           presenceRule: {
             foundString: "fact_page.php",
             dontHtml2text: true
-          }
+          },
+          scrollRule: { toLinkHref: "song_letter.php?let=%D7%AA" }
         })
       );
     }
@@ -1312,7 +1296,9 @@
               url: buildDaatUrl(candidate)
             };
           },
-          presenceRule: DAAT_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "עדיין אינו מופיע באנציקלופדיה"
+          }
         })
       );
     }
@@ -1329,7 +1315,11 @@
               url: buildEheUrl(candidate)
             };
           },
-          presenceRule: EHE_PRESENCE_RULE
+          presenceRule: {
+            foundString: "href=/article/",
+            dontHtml2text: true
+          },
+          scrollRule: { toLinkPrefix: "/letter/192" }
         })
       );
     }
@@ -1428,7 +1418,11 @@
               url: buildBritannicaUrl(candidate)
             };
           },
-          presenceRule: BRITANNICA_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "There are currently no results related to your search"
+            ]
+          }
         })
       );
     }
@@ -1445,7 +1439,10 @@
               url: buildKrugosvetUrl(candidate)
             };
           },
-          presenceRule: KRUGOSVET_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: "По вашему запросу ничего не найдено"
+          },
+          scrollRule: { toClassName: "title" }
         })
       );
     }
@@ -1462,7 +1459,16 @@
               url: buildWikiZnanieUrl(candidate)
             };
           },
-          presenceRule: WIKIZNANIE_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "Соответствий запросу не найдено.",
+              "Отображение 0-0 из 0 совпадений по запросу",
+              "Нет совпадений в названиях статей",
+              "Нет совпадений в текстах страниц",
+              "Нет совпадений в тексте статей"
+            ]
+          },
+          scrollRule: MEDIAWIKI_SCROLL_RULE
         })
       );
     }
@@ -1489,12 +1495,17 @@
           title: "Google " + source.label + ">" + target.label,
           note: source.query,
           url: buildTranslateUrl(source.query, source.code, target.code),
+          scrollRule: { toElementId: "gt-text-c", right: true },
           probe: {
             type: "google-translate",
             queries: [source.query],
             sourceCode: source.code,
             targetCode: target.code,
-            presenceRule: GOOGLE_TRANSLATE_PRESENCE_RULE
+            presenceRule: {
+              notFoundString: [
+                "We are not yet able to translate from"
+              ]
+            }
           }
         });
       }
@@ -1519,7 +1530,13 @@
               url: buildSyriacStudiesUrl(candidate)
             };
           },
-          presenceRule: SYRIAC_STUDIES_PRESENCE_RULE
+          presenceRule: {
+            notFoundString: [
+              "to 0 of 0",
+              "Too many connections in"
+            ]
+          },
+          scrollRule: { toClassName: "commend_arabic_search" }
         })
       );
     }
@@ -1541,6 +1558,7 @@
           title: wiki.label,
           note: query,
           url: buildMediaWikiSearchUrl("wikipedia.org", wiki.code, query),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wikipedia.org",
@@ -1557,6 +1575,7 @@
           title: wiki.label,
           note: query,
           url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wiktionary.org",
@@ -1573,6 +1592,7 @@
           title: wiki.label,
           note: query,
           url: buildMediaWikiSearchUrl("wikisource.org", wiki.code, query),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wikisource.org",
@@ -1589,6 +1609,7 @@
           title: wiki.label,
           note: query,
           url: buildMediaWikiSearchUrl("wikiquote.org", wiki.code, query),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wikiquote.org",
@@ -1605,6 +1626,7 @@
           title: wiki.label,
           note: query,
           url: buildMediaWikiSearchUrl("wikivoyage.org", wiki.code, query),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wikivoyage.org",
@@ -1824,19 +1846,21 @@
     }
   }
 
-  function createEmbeddedHtmlUrl(html, baseUrl) {
+  function createEmbeddedHtmlUrl(html, baseUrl, scrollRule) {
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
+    const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
     const withBase = /<head[^>]*>/i.test(htmlText)
-      ? htmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag)
-      : "<html><head>" + baseTag + "</head><body>" + htmlText + "</body></html>";
+      ? htmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
+      : "<html><head>" + baseTag + scrollScript + "</head><body>" + htmlText + "</body></html>";
 
     return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
   }
 
-  function buildProbeSuccess(service, url, query, status) {
+  function buildProbeSuccess(service, url, query, status, sourceUrl) {
     return {
       status: status || "found",
+      sourceUrl: sourceUrl || service.sourceUrl || service.url,
       url: url || service.url,
       query: query || "",
       title: service.title
@@ -1853,7 +1877,6 @@
     const queries = service.probe && service.probe.queries ? service.probe.queries : [service.note];
     const presenceRule = service.probe && service.probe.presenceRule ? service.probe.presenceRule : notFoundTexts;
     let hadResponse = false;
-    let hadError = false;
 
     for (const query of queries) {
       const url = buildUrl(query);
@@ -1866,7 +1889,7 @@
           return buildProbeSuccess(service, url, query);
         }
       } catch (error) {
-        hadError = true;
+        // Probe failures mean we cannot verify this service for the tab list.
       }
     }
 
@@ -1874,12 +1897,7 @@
       return buildProbeFailure("not_found");
     }
 
-    return buildProbeSuccess(
-      service,
-      buildUrl(queries[0] || service.note || ""),
-      queries[0] || "",
-      hadError ? "unknown" : "found"
-    );
+    return buildProbeFailure("probe_failed");
   }
 
   async function probeMediaWiki(service) {
@@ -1888,7 +1906,7 @@
     const languageCode = probe.languageCode;
     const domain = probe.domain;
     const apiBaseUrl = probe.apiBaseUrl || buildMediaWikiBaseUrl(domain, languageCode, "/w");
-    let hadError = false;
+    let hadResponse = false;
 
     for (const query of queries) {
       try {
@@ -1896,6 +1914,7 @@
           apiBaseUrl + "/api.php?format=json&action=query&titles=" + encodeURIComponent(query),
           "json"
         );
+        hadResponse = true;
         const pages = titlesData && titlesData.query ? titlesData.query.pages : null;
         const displayUrl = probe.searchUrlFactory
           ? probe.searchUrlFactory(query)
@@ -1909,7 +1928,7 @@
           }
         }
       } catch (error) {
-        hadError = true;
+        // Probe failures mean we cannot verify this service for the tab list.
       }
     }
 
@@ -1919,6 +1938,7 @@
           apiBaseUrl + "/api.php?format=json&action=query&list=search&srsearch=" + encodeURIComponent(query),
           "json"
         );
+        hadResponse = true;
         const matches = searchData && searchData.query && searchData.query.search ? searchData.query.search : [];
         const displayUrl = probe.searchUrlFactory
           ? probe.searchUrlFactory(query)
@@ -1928,21 +1948,12 @@
           return buildProbeSuccess(service, displayUrl, query);
         }
       } catch (error) {
-        hadError = true;
+        // Probe failures mean we cannot verify this service for the tab list.
       }
     }
 
-    if (hadError) {
-      const fallbackQuery = queries[0] || service.note || "";
-      const fallbackUrl = probe.searchUrlFactory
-        ? probe.searchUrlFactory(fallbackQuery)
-        : buildMediaWikiSearchUrl(domain, languageCode, fallbackQuery);
-      return buildProbeSuccess(
-        service,
-        fallbackUrl,
-        fallbackQuery,
-        "unknown"
-      );
+    if (!hadResponse) {
+      return buildProbeFailure("probe_failed");
     }
 
     return buildProbeFailure("not_found");
@@ -1951,7 +1962,6 @@
   async function probeLegacyRequest(service) {
     const probe = service.probe || {};
     const queries = probe.queries || [service.note];
-    let hadError = false;
     let hadResponse = false;
 
     for (const query of queries) {
@@ -1962,16 +1972,13 @@
         hadResponse = true;
 
         if (responseMatchesLegacyRule(text, probe.presenceRule)) {
-          const method = String(request.method || "GET").toUpperCase();
           const displayUrl = probe.displayUrlFactory
             ? probe.displayUrlFactory(query, request, text)
-            : method === "GET"
-              ? request.url
-              : createEmbeddedHtmlUrl(text, request.url);
-          return buildProbeSuccess(service, displayUrl, query);
+            : createEmbeddedHtmlUrl(text, request.url, service.scrollRule);
+          return buildProbeSuccess(service, displayUrl, query, undefined, request.url);
         }
       } catch (error) {
-        hadError = true;
+        // Probe failures mean we cannot verify this service for the tab list.
       }
     }
 
@@ -1979,17 +1986,7 @@
       return buildProbeFailure("not_found");
     }
 
-    const fallbackQuery = queries[0] || service.note || "";
-    const fallbackRequest = probe.requestFactory(fallbackQuery);
-    const fallbackDisplayUrl = probe.displayUrlFactory
-      ? probe.displayUrlFactory(fallbackQuery, fallbackRequest, "")
-      : fallbackRequest.url;
-    return buildProbeSuccess(
-      service,
-      fallbackDisplayUrl,
-      fallbackQuery,
-      hadError ? "unknown" : "found"
-    );
+    return buildProbeFailure("probe_failed");
   }
 
   async function probeGoogleTranslate(service) {
@@ -2004,7 +2001,7 @@
       }
       return buildProbeSuccess(service, url, query);
     } catch (error) {
-      return buildProbeSuccess(service, url, query, "unknown");
+      return buildProbeFailure("probe_failed");
     }
   }
 
@@ -2016,11 +2013,20 @@
     }
 
     if (probe.type === "google-search") {
-      return probeGoogleLike(service, buildGoogleSearchUrl, GOOGLE_SEARCH_PRESENCE_RULE);
+      return probeGoogleLike(service, buildGoogleSearchUrl, {
+        notFoundString: "did not match any documents."
+      });
     }
 
     if (probe.type === "google-books") {
-      return probeGoogleLike(service, buildGoogleBooksUrl, GOOGLE_BOOKS_PRESENCE_RULE);
+      return probeGoogleLike(service, buildGoogleBooksUrl, {
+        notFoundString: [
+          "No standard web pages containing all your search terms were found.",
+          "did not match any documents.",
+          "No results found for",
+          "did not match any book results."
+        ]
+      });
     }
 
     if (probe.type === "google-translate") {
