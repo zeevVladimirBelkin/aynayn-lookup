@@ -97,7 +97,7 @@
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
   const PROBE_TIMEOUT_MS = 3500;
-  const GOOGLE_SEARCH_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+  const GOOGLE_SEARCH_FRAME_SANDBOX = "allow-forms allow-scripts";
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
   const SDBH_REPLACEMENTS = [
     ["שׂ", "Zt"],
