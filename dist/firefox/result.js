@@ -858,12 +858,17 @@
       "</style>";
     const scrollScript = window.AynAynScrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
+    const safeHtmlText = stripEmbeddedScripts(htmlText);
     const headOpenPattern = /<head([^>]*)>/i;
-    const withHead = headOpenPattern.test(htmlText)
-      ? htmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle + scrollScript)
-      : "<html><head>" + baseTag + injectedStyle + scrollScript + "</head><body>" + htmlText + "</body></html>";
+    const withHead = headOpenPattern.test(safeHtmlText)
+      ? safeHtmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle + scrollScript)
+      : "<html><head>" + baseTag + injectedStyle + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
 
     return "data:text/html;charset=utf-8," + encodeURIComponent(withHead);
+  }
+
+  function stripEmbeddedScripts(html) {
+    return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   }
 
   async function fetchServiceDocument(url) {
@@ -1260,6 +1265,10 @@
   }
 
   async function initialize() {
+    if (window.AynAynScrollRules && window.AynAynScrollRules.loadLegacyUtilsSource) {
+      await window.AynAynScrollRules.loadLegacyUtilsSource();
+    }
+
     preferences = await AynAyn.loadPreferences();
     historyEntries = await AynAyn.loadLookupHistory();
 

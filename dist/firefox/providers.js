@@ -241,7 +241,7 @@
   }
 
   function buildThesaurusUrl(query) {
-    return "http://freethesaurus.net/s.php?btnM=Search&q=" + encodeURIComponent(query);
+    return "https://freethesaurus.net/s.php?q=" + encodeURIComponent(query);
   }
 
   function buildEtymologUrl(query) {
@@ -1119,6 +1119,7 @@
           presenceRule: {
             notFoundString: [
               "Displaying 0 match and 0 supplemental result for",
+              "The page is unavailable.",
               "Fatal error"
             ]
           },
@@ -1850,11 +1851,16 @@
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
     const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
-    const withBase = /<head[^>]*>/i.test(htmlText)
-      ? htmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
-      : "<html><head>" + baseTag + scrollScript + "</head><body>" + htmlText + "</body></html>";
+    const safeHtmlText = stripEmbeddedScripts(htmlText);
+    const withBase = /<head[^>]*>/i.test(safeHtmlText)
+      ? safeHtmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
+      : "<html><head>" + baseTag + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
 
     return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
+  }
+
+  function stripEmbeddedScripts(html) {
+    return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   }
 
   function buildProbeSuccess(service, url, query, status, sourceUrl) {

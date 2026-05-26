@@ -1,5 +1,79 @@
 (function (global) {
+  var legacyUtilsSource = null;
+  var legacyUtilsSourcePromise = null;
+
+  function runtimeApi() {
+    return global.browser || global.chrome;
+  }
+
+  function legacyUtilsUrl() {
+    var api = runtimeApi();
+    return api && api.runtime && api.runtime.getURL
+      ? api.runtime.getURL("legacy/utils.js")
+      : "legacy/utils.js";
+  }
+
+  function scrollRuleScriptUrl() {
+    var api = runtimeApi();
+    return api && api.runtime && api.runtime.getURL
+      ? api.runtime.getURL("scroll-rule-script.js")
+      : "scroll-rule-script.js";
+  }
+
+  function escapeScriptAttribute(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;");
+  }
+
+  function escapeInlineScript(source) {
+    return String(source || "").replace(/<\/script/gi, "<\\/script");
+  }
+
+  function loadLegacyUtilsSource() {
+    if (legacyUtilsSource !== null) {
+      return Promise.resolve(legacyUtilsSource);
+    }
+
+    if (legacyUtilsSourcePromise) {
+      return legacyUtilsSourcePromise;
+    }
+
+    if (!global.fetch) {
+      legacyUtilsSource = "";
+      return Promise.resolve(legacyUtilsSource);
+    }
+
+    legacyUtilsSourcePromise = global.fetch(legacyUtilsUrl()).then(
+      function (response) {
+        if (!response || (!response.ok && response.status !== 0)) {
+          throw new Error("Unable to load legacy/utils.js");
+        }
+        return response.text();
+      }
+    ).then(
+      function (source) {
+        legacyUtilsSource = String(source || "");
+        return legacyUtilsSource;
+      },
+      function () {
+        legacyUtilsSource = "";
+        return legacyUtilsSource;
+      }
+    );
+
+    return legacyUtilsSourcePromise;
+  }
+
+  function buildLegacyUtilsScriptTag() {
+    return "<script src=\"" + escapeScriptAttribute(legacyUtilsUrl()) + "\"><\/script>";
+  }
+
   function runScrollAndZoom(scrollRule) {
+    console.log('aynayn:runScrollAndZoom');
+    console.log({tag:'aynayn:runScrollAndZoom', scrollRule:scrollRule});
+
     var opts = {};
     var source = scrollRule || {};
     var name;
@@ -25,36 +99,8 @@
 
     var doc = document;
     var win = window;
+    var newbrowser = { _com_zeevbelkin_data: { done: false } };
     var nodeFound = true;
-
-    function startsWith(text, prefix) {
-      return Boolean(prefix) && String(text || "").indexOf(prefix) === 0;
-    }
-
-    function getElementXY(el) {
-      var x = 0;
-      var y = 0;
-      var w = el.offsetWidth || 0;
-      var h = el.offsetHeight || 0;
-      var body = el.ownerDocument ? el.ownerDocument.body : doc.body;
-      var current = el;
-
-      while (current && current !== body) {
-        x += current.offsetLeft || 0;
-        y += current.offsetTop || 0;
-        current = current.offsetParent;
-      }
-
-      if (!current && el.getBoundingClientRect) {
-        var rect = el.getBoundingClientRect();
-        x = rect.left + (win.pageXOffset || 0);
-        y = rect.top + (win.pageYOffset || 0);
-        w = rect.width || w;
-        h = rect.height || h;
-      }
-
-      return { x: x, y: y, w: w, h: h };
-    }
 
     function calcZoom(currentZoom, factor) {
       var current = Number(currentZoom);
@@ -62,7 +108,7 @@
       return next > 0 ? next : 0.5;
     }
 
-    function changeZoom(factor) {
+    function changeZoom(factor,browser) {
       var root = doc.documentElement || doc.body;
       var body = doc.body;
       var zoom = Math.round(calcZoom(1, factor) * 100) / 100;
@@ -107,28 +153,23 @@
       return Math.max(0, scrollHeight - viewportHeight);
     }
 
-    function evaluateXPath(xpath) {
-      try {
-        var xpathResult = doc.evaluate(
-          xpath,
-          doc,
-          null,
-          XPathResult.FIRST_ORDERED_NODE_TYPE,
-          null
-        );
-        return xpathResult ? xpathResult.singleNodeValue : null;
-      } catch (x) {
-        return null;
+    function hideNode(nid,counter) {
+      if (com.zeevbelkin.utils.isArray(nid)) {
+        for (var i=0; i<nid.length; i++) hideNode(nid[i]);
+        return;
       }
-    }
 
-    function hideNode(nid) {
-      var ids = Object.prototype.toString.call(nid) === "[object Array]" ? nid : [nid];
-      for (var i = 0; i < ids.length; i += 1) {
-        var el = doc.getElementById(ids[i]);
-        if (el) {
-          el.style.display = "none";
-        }
+      if (!counter) counter=0;
+      var el=doc.getElementById(nid);
+      if (el) {
+        el.style.display='none';
+      } else {
+        if (counter<10) setTimeout(
+          function() {
+            hideNode(nid,counter+1);
+          },
+          400
+        );
       }
     }
 
@@ -139,9 +180,9 @@
 
       nodeFound = true;
 
-      if (opts.zoom && !opts._zoomDone) {
-        changeZoom(opts.zoom);
-        opts._zoomDone = true;
+      if (opts.zoom&&!newbrowser._com_zeevbelkin_data.done) {
+        changeZoom(opts.zoom,newbrowser);
+        newbrowser._com_zeevbelkin_data.done=true;
       }
 
       if (opts.doNotDisplayNode) {
@@ -150,6 +191,7 @@
 
       if (opts.suppressTargetBlank) {
         aa = doc.getElementsByTagName("a");
+        nodeFound = false;
         if (aa) {
           for (i = 0; i < aa.length; i += 1) {
             el = aa[i];
@@ -161,10 +203,9 @@
       }
 
       if (opts.suppressUglyFace) {
-        el = doc.getElementById("siteNotice");
-        if (el) {
-          el.style.display = "none";
-        }
+        var face=doc.getElementById('siteNotice');
+        face.style.display='none';
+        nodeFound = false;
       }
 
       if (
@@ -175,8 +216,10 @@
         opts.scrollToClass || opts.scrollToXpath ||
         opts.scrollToName
       ) {
-        var smx = maxScrollX();
-        var smy = maxScrollY();
+        var smx=win.scrollMaxX,
+            smy=win.scrollMaxY;
+        if (typeof smx !== "number") smx = maxScrollX();
+        if (typeof smy !== "number") smy = maxScrollY();
         var x = opts.scrollRight ? smx : 0;
         var y = opts.scrollDown ? smy : 0;
 
@@ -186,7 +229,7 @@
           aa = doc.getElementsByName(opts.scrollToName);
           if (aa && aa.length > 0) {
             el = aa[0];
-            y = getElementXY(el).y;
+            y = com.zeevbelkin.utils.getElementXY(el).y;
           } else {
             nodeFound = false;
           }
@@ -195,7 +238,7 @@
         if (opts.scrollToElement) {
           el = doc.getElementById(opts.scrollToElement);
           if (el) {
-            y = getElementXY(el).y;
+            y = com.zeevbelkin.utils.getElementXY(el).y;
           } else {
             nodeFound = false;
           }
@@ -206,15 +249,12 @@
           nodeFound = false;
           if (aa) {
             for (i = 0; i < aa.length; i += 1) {
-              el = aa[i];
-              var hr = el.getAttribute("href") || "";
-              var resolved = el.href || "";
+              var el=aa[i],hr=el.getAttribute("href");
               if (
-                (opts.scrollToLink && (hr === opts.scrollToLink || resolved === opts.scrollToLink)) ||
-                startsWith(hr, opts.scrollToLinkThatBegins) ||
-                startsWith(resolved, opts.scrollToLinkThatBegins)
+                (opts.scrollToLink&&(hr==opts.scrollToLink))||
+                (com.zeevbelkin.utils.startsWith(hr,opts.scrollToLinkThatBegins))
               ) {
-                y = getElementXY(el).y;
+                y = com.zeevbelkin.utils.getElementXY(el).y;
                 nodeFound = true;
                 break;
               }
@@ -229,7 +269,7 @@
             for (i = 0; i < aa.length; i += 1) {
               el = aa[i];
               if (el.getAttribute("src") === opts.scrollToImgBottom) {
-                y = getElementXY(el).y + (el.height || el.offsetHeight || 0);
+                y = com.zeevbelkin.utils.getElementXY(el).y+el.height;
                 nodeFound = true;
                 break;
               }
@@ -240,7 +280,7 @@
         if (opts.scrolltoTag) {
           aa = doc.getElementsByTagName(opts.scrolltoTag);
           if (aa && aa.length) {
-            y = getElementXY(aa[0]).y;
+            y = com.zeevbelkin.utils.getElementXY(aa[0]).y;
             nodeFound = true;
           } else {
             nodeFound = false;
@@ -248,9 +288,10 @@
         }
 
         if (opts.scrollToXpath) {
-          el = evaluateXPath(opts.scrollToXpath);
-          if (el && el.nodeType === 1) {
-            y = getElementXY(el).y;
+          var els = com.zeevbelkin.utils.html.evaluateXPathDoc(doc, opts.scrollToXpath);
+          if (els && els.length && com.zeevbelkin.utils.isHtmlElement(els[0])) {
+            el = els[0];
+            y = com.zeevbelkin.utils.getElementXY(el).y;
           } else {
             nodeFound = false;
           }
@@ -262,7 +303,7 @@
             nodeFound = false;
             if (aa && aa.length > 0) {
               el = aa[0];
-              y = getElementXY(el).y;
+              y = com.zeevbelkin.utils.getElementXY(el).y;
               nodeFound = true;
             }
           } catch (qqqq) {
@@ -282,6 +323,7 @@
     }
 
     function handleFound(counter) {
+      nodeFound = true;
       try {
         scrollAndZoom();
       } catch (x) {
@@ -301,9 +343,11 @@
       handleFound(0);
     }
 
-    if (doc.readyState === "complete") {
-      schedule();
+    if (doc.readyState === "loading") {
+      doc.addEventListener("DOMContentLoaded", schedule, false);
+      win.addEventListener("load", schedule, false);
     } else {
+      schedule();
       win.addEventListener("load", schedule, false);
     }
   }
@@ -314,10 +358,40 @@
     }
 
     var serializedRule = JSON.stringify(scrollRule).replace(/</g, "\\u003c");
-    return "<script>(" + runScrollAndZoom.toString() + ")(" + serializedRule + ");<\/script>";
+    return buildLegacyUtilsScriptTag() +
+      "<script src=\"" + escapeScriptAttribute(scrollRuleScriptUrl()) +
+      "\" data-aynayn-scroll-runner=\"1\" data-scroll-rule=\"" +
+      escapeScriptAttribute(serializedRule) + "\"><\/script>";
+  }
+
+  function embeddedScrollRule() {
+    var doc = global.document;
+    var script = doc && doc.currentScript ? doc.currentScript : null;
+    var serializedRule;
+
+    if (!script || !script.getAttribute || script.getAttribute("data-aynayn-scroll-runner") !== "1") {
+      return null;
+    }
+
+    serializedRule = script.getAttribute("data-scroll-rule");
+    if (!serializedRule) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(serializedRule);
+    } catch (x) {
+      return null;
+    }
   }
 
   global.AynAynScrollRules = {
-    buildScrollRuleScript: buildScrollRuleScript
+    buildScrollRuleScript: buildScrollRuleScript,
+    loadLegacyUtilsSource: loadLegacyUtilsSource
   };
+
+  var scrollRule = embeddedScrollRule();
+  if (scrollRule) {
+    runScrollAndZoom(scrollRule);
+  }
 })(globalThis);
