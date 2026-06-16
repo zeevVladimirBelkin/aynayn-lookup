@@ -1024,6 +1024,8 @@
         title: "Google Books",
         note: query,
         url: buildGoogleBooksUrl(query),
+        embedDirect: true,
+        frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
         probe: {
           type: "google-books",
           queries: queryCandidates,
