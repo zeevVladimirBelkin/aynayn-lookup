@@ -557,6 +557,14 @@
     }
   }
 
+  function notifyEmbeddedOptionsAccepted() {
+    if (window === window.top || !window.parent || !window.parent.postMessage) {
+      return;
+    }
+
+    window.parent.postMessage({ type: "aynayn-options-accepted" }, "*");
+  }
+
   async function initialize() {
     const embedded = window !== window.top;
 
@@ -583,6 +591,7 @@
         savedPreferences = saved;
         applyPreferences(saved);
         setStatus("Options saved.");
+        notifyEmbeddedOptionsAccepted();
       } finally {
         saveButton.disabled = false;
       }

@@ -24,6 +24,7 @@
   const resultWindowShell = document.querySelector(".result-window-shell");
   const resultFooter = document.querySelector(".result-footer");
   const showOptionsTabButton = document.getElementById("show-options-tab");
+  const optionsFrame = document.getElementById("options-frame");
   const closeWindowButton = document.getElementById("close-window");
   const lookupStatus = document.getElementById("lookup-status");
   const historySelect = document.getElementById("history-select");
@@ -76,6 +77,10 @@
     element.classList.toggle("hidden", Boolean(hidden));
   }
 
+  function isLookupPanelActive() {
+    return !lookupPanel || lookupPanel.classList.contains("is-active");
+  }
+
   function activateTab(groupName, targetId) {
     const buttons = document.querySelectorAll("[data-tab-group=\"" + groupName + "\"]");
     const panels = document.querySelectorAll("[data-panel-group=\"" + groupName + "\"]");
@@ -97,6 +102,20 @@
         activateTab(button.getAttribute("data-tab-group"), button.getAttribute("data-tab-target"));
       });
     }
+  }
+
+  function handleOptionsAcceptedMessage(event) {
+    if (!optionsFrame || event.source !== optionsFrame.contentWindow) {
+      return;
+    }
+
+    if (!event.data || event.data.type !== "aynayn-options-accepted") {
+      return;
+    }
+
+    activateTab("main", "lookup-panel");
+    scheduleServiceStripLayout();
+    schedulePopupResize();
   }
 
   function truncateTitle(text) {
@@ -597,6 +616,10 @@
 
   async function resizePopupToContent() {
     if (!resultWindowShell || !AynAyn.getCurrentWindow || !AynAyn.sendMessage) {
+      return;
+    }
+
+    if (!isLookupPanelActive()) {
       return;
     }
 
@@ -1288,6 +1311,8 @@
     showOptionsTabButton.addEventListener("click", function () {
       activateTab("main", "options-panel");
     });
+
+    window.addEventListener("message", handleOptionsAcceptedMessage);
 
     closeWindowButton.addEventListener("click", function () {
       closeCurrentView();
