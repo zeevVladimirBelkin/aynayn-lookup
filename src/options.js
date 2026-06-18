@@ -221,17 +221,6 @@
               description: "Adds a compact Unicode code-point note to the result window."
             }
           ]
-        },
-        {
-          title: "Advertising",
-          items: [
-            {
-              id: "blockAds",
-              label: "Don't show the Advertising",
-              description: "Kept for compatibility with the old XUL preferences window."
-            }
-          ],
-          note: "(if the advertising is disabled you don't see also early notifications about found bugs and fixes sent by the Add-On developer)"
         }
       ]
     }
