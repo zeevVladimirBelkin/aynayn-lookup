@@ -58,9 +58,6 @@
   let serviceProbeRunId = 0;
   let serviceStripLayoutFrame = 0;
   let serviceStripLayoutTimers = [];
-  let popupResizeFrame = 0;
-  let popupResizeTimers = [];
-  let lastPopupOuterHeight = 0;
 
   function setStatus(message) {
     if (!lookupStatus) {
@@ -114,7 +111,6 @@
 
     activateTab("main", "lookup-panel");
     scheduleServiceStripLayout();
-    schedulePopupResize();
   }
 
   function truncateTitle(text) {
@@ -549,7 +545,6 @@
     serviceStrip.style.maxWidth = widthValue;
 
     layoutServiceStripRows(measuredWidth);
-    schedulePopupResize();
   }
 
   function layoutServiceStripRows(maxRowWidth) {
@@ -613,91 +608,6 @@
     }
   }
 
-  async function resizePopupToContent() {
-    if (!resultWindowShell || !AynAyn.getCurrentWindow || !AynAyn.sendMessage) {
-      return;
-    }
-
-    if (!isLookupPanelActive()) {
-      return;
-    }
-
-    let currentWindowInfo;
-    try {
-      currentWindowInfo = await AynAyn.getCurrentWindow({});
-    } catch (error) {
-      return;
-    }
-
-    if (!currentWindowInfo || (currentWindowInfo.type && currentWindowInfo.type !== "popup")) {
-      return;
-    }
-
-    const chromeHeight = Math.max(0, window.outerHeight - window.innerHeight);
-    const shellRect = resultWindowShell.getBoundingClientRect
-      ? resultWindowShell.getBoundingClientRect()
-      : { top: 0, bottom: resultWindowShell.offsetHeight || 0 };
-    const footerRect = resultFooter && resultFooter.getBoundingClientRect
-      ? resultFooter.getBoundingClientRect()
-      : shellRect;
-    const targetInnerHeight = Math.max(0, Math.ceil(footerRect.bottom - shellRect.top));
-    const targetOuterHeight = Math.max(320, targetInnerHeight + chromeHeight);
-
-    if (!targetOuterHeight) {
-      return;
-    }
-
-    if (Math.abs(targetOuterHeight - window.outerHeight) <= 1) {
-      lastPopupOuterHeight = targetOuterHeight;
-      return;
-    }
-
-    try {
-      const resizeResult = await AynAyn.sendMessage({
-        type: "aynayn-resize-popup",
-        height: targetOuterHeight,
-        windowId: currentWindowInfo.id
-      });
-
-      if (resizeResult && resizeResult.ok) {
-        lastPopupOuterHeight = targetOuterHeight;
-        return;
-      }
-    } catch (error) {
-      // Fall through to direct resize below.
-    }
-
-    try {
-      window.resizeTo(window.outerWidth, targetOuterHeight);
-      lastPopupOuterHeight = targetOuterHeight;
-    } catch (fallbackError) {
-      return;
-    }
-  }
-
-  function schedulePopupResize() {
-    if (!resultWindowShell) {
-      return;
-    }
-
-    if (popupResizeFrame) {
-      cancelAnimationFrame(popupResizeFrame);
-    }
-
-    while (popupResizeTimers.length) {
-      clearTimeout(popupResizeTimers.pop());
-    }
-
-    popupResizeFrame = requestAnimationFrame(function () {
-      popupResizeFrame = 0;
-      resizePopupToContent();
-    });
-
-    for (const delay of [40, 140, 320]) {
-      popupResizeTimers.push(setTimeout(resizePopupToContent, delay));
-    }
-  }
-
   function scheduleServiceStripLayout() {
     if (!serviceStrip) {
       return;
@@ -714,11 +624,15 @@
     serviceStripLayoutFrame = requestAnimationFrame(function () {
       serviceStripLayoutFrame = 0;
       syncServiceStripLayout();
-      requestAnimationFrame(syncServiceStripLayout);
+      requestAnimationFrame(function () {
+        syncServiceStripLayout();
+      });
     });
 
     for (const delay of [40, 120, 260, 520]) {
-      serviceStripLayoutTimers.push(setTimeout(syncServiceStripLayout, delay));
+      serviceStripLayoutTimers.push(setTimeout(function () {
+        syncServiceStripLayout();
+      }, delay));
     }
   }
 
@@ -1202,7 +1116,6 @@
     resetBrowserPane(message);
     renderHistory("");
     setStatus(message || "");
-    schedulePopupResize();
   }
 
   function renderModel(model, sourceDescription) {
@@ -1219,9 +1132,7 @@
       toggleHidden(previewEmpty, false);
       toggleHidden(dictPaneStack, true);
       setStatus(lookupReadyStatus() + " Some online sources could not be checked.");
-      schedulePopupResize();
     });
-    schedulePopupResize();
   }
 
   function sourceDescriptionFor(lookup, fallback) {
@@ -1304,7 +1215,6 @@
     resultFrame.addEventListener("load", function () {
       setResultContent(pendingResultMarkup);
       scheduleServiceStripLayout();
-      schedulePopupResize();
     });
 
     window.addEventListener("message", handleOptionsAcceptedMessage);
@@ -1383,12 +1293,10 @@
 
     window.addEventListener("resize", function () {
       scheduleServiceStripLayout();
-      schedulePopupResize();
     });
 
     window.addEventListener("load", function () {
       scheduleServiceStripLayout();
-      schedulePopupResize();
     });
 
     if (typeof ResizeObserver !== "undefined" && tabCaptionsBox) {

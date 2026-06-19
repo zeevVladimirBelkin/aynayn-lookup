@@ -981,6 +981,7 @@ textarea:focus,
 
 .result-page {
   padding: 0;
+  height: 100vh;
   min-height: 0;
   background: #fff;
   max-width: 100vw;
@@ -990,7 +991,8 @@ textarea:focus,
 
 .result-window-shell {
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100vh;
   min-height: 0;
   max-width: none;
   border: 0;
@@ -1001,6 +1003,8 @@ textarea:focus,
 }
 
 .result-tab-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
   min-width: 0;
   max-width: 100%;
@@ -1021,9 +1025,17 @@ textarea:focus,
   overflow-x: hidden;
 }
 
+#lookup-panel.result-tab-panel.is-active {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
 .result-layout {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
   gap: 8px;
+  min-height: 0;
   min-width: 0;
   max-width: 100%;
   overflow-x: hidden;
@@ -1065,8 +1077,11 @@ textarea:focus,
 }
 
 .dict-vbox {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   border: 1px solid #b8c1cc;
   background: #f2f2f2;
+  min-height: 0;
   min-width: 0;
   width: 100%;
   max-width: 100%;
@@ -1098,6 +1113,7 @@ textarea:focus,
 .dict-hbox {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 38px;
+  height: 100%;
   min-height: 310px;
   min-width: 0;
   width: 100%;
@@ -1110,6 +1126,7 @@ textarea:focus,
   position: relative;
   overflow: hidden;
   background: #fff;
+  height: 100%;
   min-height: 310px;
   min-width: 0;
   width: 100%;
@@ -1118,6 +1135,7 @@ textarea:focus,
 
 .dict-pane-stack {
   position: relative;
+  height: 100%;
   min-height: 310px;
   width: 100%;
   overflow: hidden;
@@ -1126,6 +1144,7 @@ textarea:focus,
 
 .dict-browser-pane {
   display: none;
+  height: 100%;
   width: 100%;
   min-height: 310px;
   position: relative;
@@ -1147,6 +1166,7 @@ textarea:focus,
 }
 
 .classic-browser-empty {
+  height: 100%;
   min-height: 310px;
   border: 0;
 }
