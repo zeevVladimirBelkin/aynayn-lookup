@@ -23,7 +23,6 @@
   const lookupPanel = document.getElementById("lookup-panel");
   const resultWindowShell = document.querySelector(".result-window-shell");
   const resultFooter = document.querySelector(".result-footer");
-  const showOptionsTabButton = document.getElementById("show-options-tab");
   const optionsFrame = document.getElementById("options-frame");
   const closeWindowButton = document.getElementById("close-window");
   const lookupStatus = document.getElementById("lookup-status");
@@ -1306,10 +1305,6 @@
       setResultContent(pendingResultMarkup);
       scheduleServiceStripLayout();
       schedulePopupResize();
-    });
-
-    showOptionsTabButton.addEventListener("click", function () {
-      activateTab("main", "options-panel");
     });
 
     window.addEventListener("message", handleOptionsAcceptedMessage);
