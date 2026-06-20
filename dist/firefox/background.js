@@ -17,6 +17,53 @@ let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let selectionSequence = 0;
 
+function isGoogleSearchFrameRequest(details) {
+  try {
+    const url = new URL(details && details.url ? details.url : "");
+    return url.hostname === "www.google.com" &&
+      url.pathname === "/search" &&
+      url.search.indexOf("?") === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
+function stripGoogleSearchFrameHeaders(details) {
+  if (!isGoogleSearchFrameRequest(details)) {
+    return {};
+  }
+
+  const responseHeaders = [];
+
+  for (const header of details.responseHeaders || []) {
+    const headerName = String(header.name || "").toLowerCase();
+    if (headerName !== "x-frame-options" && headerName !== "content-security-policy") {
+      responseHeaders.push(header);
+    }
+  }
+
+  return { responseHeaders: responseHeaders };
+}
+
+function registerFirefoxGoogleSearchFrameHeaderFallback() {
+  if (!USES_BROWSER_PROMISES || !AynAyn.rawApi.webRequest || !AynAyn.rawApi.webRequest.onHeadersReceived) {
+    return;
+  }
+
+  try {
+    AynAyn.rawApi.webRequest.onHeadersReceived.addListener(
+      stripGoogleSearchFrameHeaders,
+      {
+        urls: ["https://www.google.com/*"],
+        types: ["sub_frame"]
+      },
+      ["blocking", "responseHeaders"]
+    );
+  } catch (error) {
+    return;
+  }
+}
+
 function contextMenusApi() {
   return AynAyn.rawApi.contextMenus;
 }
@@ -448,6 +495,8 @@ AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
     syncTitleForActiveTab();
   }
 });
+
+registerFirefoxGoogleSearchFrameHeaderFallback();
 
 initializePreferences()
   .then(function () {
