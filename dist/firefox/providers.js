@@ -97,8 +97,16 @@
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
   const PROBE_TIMEOUT_MS = 3500;
-  const GOOGLE_SEARCH_FRAME_SANDBOX = null;
-  const YANDEX_SEARCH_FRAME_SANDBOX = null;
+  const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
+    id: "google_search_frame_headers",
+    regexFilter: "^https://www\\.google\\.com/search\\?.*",
+    requestFilter: "https://www.google.com/*"
+  };
+  const YANDEX_SEARCH_FRAME_HEADER_SUPPORT = {
+    id: "yandex_search_frame_headers",
+    regexFilter: "^https://yandex\\.com/search\\?.*",
+    requestFilter: "https://yandex.com/*"
+  };
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
   const SDBH_REPLACEMENTS = [
     ["שׂ", "Zt"],
@@ -187,6 +195,34 @@
       result.push(link);
     }
     return result;
+  }
+
+  function buildDirectSearchLink(options) {
+    return {
+      title: options.title,
+      note: options.note,
+      url: options.url,
+      embedDirect: true,
+      frameSandbox: options.frameSandbox,
+      requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
+      scrollRule: options.scrollRule,
+      probe: options.probe
+    };
+  }
+
+  function cloneFrameHeaderSupportRule(rule) {
+    return {
+      id: rule.id,
+      regexFilter: rule.regexFilter,
+      requestFilter: rule.requestFilter
+    };
+  }
+
+  function specialIframeSupportRules() {
+    return [
+      GOOGLE_SEARCH_FRAME_HEADER_SUPPORT,
+      YANDEX_SEARCH_FRAME_HEADER_SUPPORT
+    ].map(cloneFrameHeaderSupportRule);
   }
 
   function buildMediaWikiSearchUrl(domain, languageCode, query) {
@@ -986,60 +1022,66 @@
     }
 
     if (preferences.google_search) {
-      links.push({
-        title: "Google Search",
-        note: query,
-        url: buildGoogleSearchUrl(query),
-        embedDirect: true,
-        frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
-        scrollRule: { toElementId: "resultStats" },
-        probe: {
-          type: "google-search",
-          queries: queryCandidates,
-          presenceRule: {
-            notFoundString: "did not match any documents."
-          }
-        }
-      });
-      if (model.transliteration !== model.input && model.script !== "syr") {
-        links.push({
-          title: "Google Search (transliteration)",
-          note: model.transliteration,
-          url: buildGoogleSearchUrl(model.transliteration),
-          embedDirect: true,
-          frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
+      links.push(
+        buildDirectSearchLink({
+          title: "Google Search",
+          note: query,
+          url: buildGoogleSearchUrl(query),
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
           scrollRule: { toElementId: "resultStats" },
           probe: {
             type: "google-search",
-            queries: buildQueryCandidates(model, model.transliteration),
+            queries: queryCandidates,
             presenceRule: {
               notFoundString: "did not match any documents."
             }
           }
-        });
+        })
+      );
+      if (model.transliteration !== model.input && model.script !== "syr") {
+        links.push(
+          buildDirectSearchLink({
+            title: "Google Search (transliteration)",
+            note: model.transliteration,
+            url: buildGoogleSearchUrl(model.transliteration),
+            frameSandbox: null,
+            requiresFrameHeaderSupport: true,
+            scrollRule: { toElementId: "resultStats" },
+            probe: {
+              type: "google-search",
+              queries: buildQueryCandidates(model, model.transliteration),
+              presenceRule: {
+                notFoundString: "did not match any documents."
+              }
+            }
+          })
+        );
       }
     }
 
     if (preferences.google_books) {
-      links.push({
-        title: "Google Books",
-        note: query,
-        url: buildGoogleBooksUrl(query),
-        embedDirect: true,
-        frameSandbox: GOOGLE_SEARCH_FRAME_SANDBOX,
-        probe: {
-          type: "google-books",
-          queries: queryCandidates,
-          presenceRule: {
-            notFoundString: [
-              "No standard web pages containing all your search terms were found.",
-              "did not match any documents.",
-              "No results found for",
-              "did not match any book results."
-            ]
+      links.push(
+        buildDirectSearchLink({
+          title: "Google Books",
+          note: query,
+          url: buildGoogleBooksUrl(query),
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
+          probe: {
+            type: "google-books",
+            queries: queryCandidates,
+            presenceRule: {
+              notFoundString: [
+                "No standard web pages containing all your search terms were found.",
+                "did not match any documents.",
+                "No results found for",
+                "did not match any book results."
+              ]
+            }
           }
-        }
-      });
+        })
+      );
     }
 
     if (preferences.ask) {
@@ -1075,29 +1117,33 @@
     }
 
     if (preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west")) {
-      links.push({
-        title: "Yandex Search (Cyrillic)",
-        note: query,
-        url: buildYandexSearchUrl(query),
-        embedDirect: true,
-        frameSandbox: YANDEX_SEARCH_FRAME_SANDBOX,
-        probe: {
-          type: "always"
-        }
-      });
+      links.push(
+        buildDirectSearchLink({
+          title: "Yandex Search (Cyrillic)",
+          note: query,
+          url: buildYandexSearchUrl(query),
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
+          probe: {
+            type: "always"
+          }
+        })
+      );
     }
 
     if (preferences.yandex_search && !(preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west"))) {
-      links.push({
-        title: "Yandex Search (any language)",
-        note: query,
-        url: buildYandexSearchUrl(query),
-        embedDirect: true,
-        frameSandbox: YANDEX_SEARCH_FRAME_SANDBOX,
-        probe: {
-          type: "always"
-        }
-      });
+      links.push(
+        buildDirectSearchLink({
+          title: "Yandex Search (any language)",
+          note: query,
+          url: buildYandexSearchUrl(query),
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
+          probe: {
+            type: "always"
+          }
+        })
+      );
     }
 
     return {
@@ -2059,6 +2105,7 @@
 
   global.AynAynProviders = {
     buildModel: buildModel,
-    resolveService: resolveService
+    resolveService: resolveService,
+    specialIframeSupportRules: specialIframeSupportRules
   };
-})(window);
+})(typeof window !== "undefined" ? window : self);

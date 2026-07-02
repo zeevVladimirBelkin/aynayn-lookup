@@ -16,41 +16,54 @@ const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let selectionSequence = 0;
+const FRAME_BLOCKING_RESPONSE_HEADERS = [
+  "x-frame-options",
+  "content-security-policy"
+];
 
-function isGoogleSearchFrameRequest(details) {
+function matchesSpecialIframeSupportRule(details, rule) {
   try {
-    const url = new URL(details && details.url ? details.url : "");
-    return url.hostname === "www.google.com" &&
-      url.pathname === "/search" &&
-      url.search.indexOf("?") === 0;
+    const url = String(details && details.url ? details.url : "");
+    return Boolean(rule && rule.regexFilter && new RegExp(rule.regexFilter).test(url));
   } catch (error) {
     return false;
   }
 }
 
-function isYandexSearchFrameRequest(details) {
-  try {
-    const url = new URL(details && details.url ? details.url : "");
-    return url.hostname === "yandex.com" &&
-      url.pathname === "/search" &&
-      url.search.indexOf("?") === 0;
-  } catch (error) {
-    return false;
-  }
+function specialIframeSupportRules() {
+  return AynAynProviders.specialIframeSupportRules();
 }
 
-function stripGoogleSearchFrameHeaders(details) {
-  if (!isGoogleSearchFrameRequest(details)) {
-    if (!isYandexSearchFrameRequest(details)) {
-      return {};
+function findSpecialIframeSupportRule(details) {
+  for (const rule of specialIframeSupportRules()) {
+    if (matchesSpecialIframeSupportRule(details, rule)) {
+      return rule;
     }
   }
 
+  return null;
+}
+
+function specialIframeSupportRequestFilters() {
+  return specialIframeSupportRules().map(function (rule) {
+    return rule.requestFilter;
+  }).filter(Boolean);
+}
+
+function stripSpecialIframeResponseHeaders(details) {
+  const rule = findSpecialIframeSupportRule(details);
+  if (!rule) {
+    return {};
+  }
+
+  const headersToRemove = new Set(FRAME_BLOCKING_RESPONSE_HEADERS.map(function (headerName) {
+    return String(headerName || "").toLowerCase();
+  }));
   const responseHeaders = [];
 
   for (const header of details.responseHeaders || []) {
     const headerName = String(header.name || "").toLowerCase();
-    if (headerName !== "x-frame-options" && headerName !== "content-security-policy") {
+    if (!headersToRemove.has(headerName)) {
       responseHeaders.push(header);
     }
   }
@@ -58,16 +71,16 @@ function stripGoogleSearchFrameHeaders(details) {
   return { responseHeaders: responseHeaders };
 }
 
-function registerFirefoxGoogleSearchFrameHeaderFallback() {
+function registerSpecialIframeHeaderFallback() {
   if (!USES_BROWSER_PROMISES || !AynAyn.rawApi.webRequest || !AynAyn.rawApi.webRequest.onHeadersReceived) {
     return;
   }
 
   try {
     AynAyn.rawApi.webRequest.onHeadersReceived.addListener(
-      stripGoogleSearchFrameHeaders,
+      stripSpecialIframeResponseHeaders,
       {
-        urls: ["https://www.google.com/*", "https://yandex.com/*"],
+        urls: specialIframeSupportRequestFilters(),
         types: ["sub_frame"]
       },
       ["blocking", "responseHeaders"]
@@ -509,7 +522,7 @@ AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
   }
 });
 
-registerFirefoxGoogleSearchFrameHeaderFallback();
+registerSpecialIframeHeaderFallback();
 
 initializePreferences()
   .then(function () {
