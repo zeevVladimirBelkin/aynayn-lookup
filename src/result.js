@@ -750,6 +750,14 @@
     return pane;
   }
 
+  function serviceFrameSandbox(service) {
+    if (service && Object.prototype.hasOwnProperty.call(service, "frameSandbox")) {
+      return service.frameSandbox;
+    }
+
+    return DEFAULT_SERVICE_FRAME_SANDBOX;
+  }
+
   function ensureServiceFrame(service, options) {
     const pane = ensureServicePane(service);
 
@@ -758,7 +766,10 @@
       frame.className = "dict-browser-frame";
       frame.title = service.title;
       frame.setAttribute("referrerpolicy", "no-referrer");
-      frame.setAttribute("sandbox", service.frameSandbox || DEFAULT_SERVICE_FRAME_SANDBOX);
+      const sandbox = serviceFrameSandbox(service);
+      if (sandbox) {
+        frame.setAttribute("sandbox", sandbox);
+      }
       frame.addEventListener("load", function () {
         service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);

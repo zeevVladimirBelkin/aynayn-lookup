@@ -97,7 +97,8 @@
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
   const PROBE_TIMEOUT_MS = 3500;
-  const GOOGLE_SEARCH_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+  const GOOGLE_SEARCH_FRAME_SANDBOX = null;
+  const YANDEX_SEARCH_FRAME_SANDBOX = null;
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
   const SDBH_REPLACEMENTS = [
     ["שׂ", "Zt"],
@@ -213,7 +214,7 @@
   }
 
   function buildYandexSearchUrl(query) {
-    return "https://yandex.com/search/?text=" + encodeURIComponent(query);
+    return "https://yandex.com/search?text=" + encodeURIComponent(query);
   }
 
   function buildAskUrl(query) {
@@ -1078,6 +1079,8 @@
         title: "Yandex Search (Cyrillic)",
         note: query,
         url: buildYandexSearchUrl(query),
+        embedDirect: true,
+        frameSandbox: YANDEX_SEARCH_FRAME_SANDBOX,
         probe: {
           type: "always"
         }
@@ -1089,6 +1092,8 @@
         title: "Yandex Search (any language)",
         note: query,
         url: buildYandexSearchUrl(query),
+        embedDirect: true,
+        frameSandbox: YANDEX_SEARCH_FRAME_SANDBOX,
         probe: {
           type: "always"
         }

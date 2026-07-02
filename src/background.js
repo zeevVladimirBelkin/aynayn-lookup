@@ -28,9 +28,22 @@ function isGoogleSearchFrameRequest(details) {
   }
 }
 
+function isYandexSearchFrameRequest(details) {
+  try {
+    const url = new URL(details && details.url ? details.url : "");
+    return url.hostname === "yandex.com" &&
+      url.pathname === "/search" &&
+      url.search.indexOf("?") === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
 function stripGoogleSearchFrameHeaders(details) {
   if (!isGoogleSearchFrameRequest(details)) {
-    return {};
+    if (!isYandexSearchFrameRequest(details)) {
+      return {};
+    }
   }
 
   const responseHeaders = [];
@@ -54,7 +67,7 @@ function registerFirefoxGoogleSearchFrameHeaderFallback() {
     AynAyn.rawApi.webRequest.onHeadersReceived.addListener(
       stripGoogleSearchFrameHeaders,
       {
-        urls: ["https://www.google.com/*"],
+        urls: ["https://www.google.com/*", "https://yandex.com/*"],
         types: ["sub_frame"]
       },
       ["blocking", "responseHeaders"]
