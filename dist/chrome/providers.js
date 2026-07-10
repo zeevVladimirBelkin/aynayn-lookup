@@ -107,6 +107,11 @@
     regexFilter: "^https://yandex\\.com/search\\?.*",
     requestFilter: "https://yandex.com/*"
   };
+  const IRIS_FRAME_HEADER_SUPPORT = {
+    id: "iris_frame_headers",
+    regexFilter: "^https://www\\.slovar\\.co\\.il/translate\\.php\\?.*",
+    requestFilter: "https://www.slovar.co.il/*"
+  };
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
   const SDBH_REPLACEMENTS = [
     ["שׂ", "Zt"],
@@ -221,7 +226,8 @@
   function specialIframeSupportRules() {
     return [
       GOOGLE_SEARCH_FRAME_HEADER_SUPPORT,
-      YANDEX_SEARCH_FRAME_HEADER_SUPPORT
+      YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
+      IRIS_FRAME_HEADER_SUPPORT
     ].map(cloneFrameHeaderSupportRule);
   }
 
@@ -353,7 +359,7 @@
   }
 
   function buildIrisUrl(query, lang) {
-    return "http://www.slovar.co.il/translate.php?word=" + encodeURIComponent(query) +
+    return "https://www.slovar.co.il/translate.php?word=" + encodeURIComponent(query) +
       "&nikud=1&lang=" + String(lang || 1);
   }
 
@@ -460,7 +466,7 @@
   function buildLegacyRequestLink(config) {
     const initialRequest = config.requestFactory(config.primaryQuery);
 
-    return {
+    const link = {
       note: config.primaryQuery,
       probe: {
         displayUrlFactory: config.displayUrlFactory,
@@ -475,6 +481,40 @@
         ? config.displayUrlFactory(config.primaryQuery, initialRequest, "")
         : initialRequest.url
     };
+
+    for (const property of ["embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
+      if (Object.prototype.hasOwnProperty.call(config, property)) {
+        link[property] = config[property];
+      }
+    }
+
+    return link;
+  }
+
+  function buildIrisLink(primaryQuery, queries, lang) {
+    return buildLegacyRequestLink({
+      title: "Iris",
+      primaryQuery: primaryQuery,
+      queries: queries,
+      requestFactory: function (candidate) {
+        return {
+          method: "GET",
+          url: buildIrisUrl(candidate, lang)
+        };
+      },
+      displayUrlFactory: function (_candidate, request) {
+        return request.url;
+      },
+      embedDirect: true,
+      frameSandbox: null,
+      requiresFrameHeaderSupport: true,
+      presenceRule: {
+        dontHtml2text: true,
+        foundString: "class=\"word\"",
+        notFoundString: "Nothing found."
+      },
+      scrollRule: { zoom: 0.4 }
+    });
   }
 
   function buildCustomMediaWikiLink(config) {
@@ -722,23 +762,7 @@
     if (wantsHebrewDictionaries && hebrewQueries.length) {
       if (preferences.russianDicts) {
         links.push(
-          buildLegacyRequestLink({
-            title: "Iris",
-            primaryQuery: hebrewQueries[0],
-            queries: hebrewQueries,
-            requestFactory: function (candidate) {
-              return {
-                method: "GET",
-                url: buildIrisUrl(candidate, 1)
-              };
-            },
-            presenceRule: {
-              dontHtml2text: true,
-              foundString: "class=\"word\"",
-              notFoundString: "Nothing found."
-            },
-            scrollRule: { zoom: 0.4 }
-          })
+          buildIrisLink(hebrewQueries[0], hebrewQueries, 1)
         );
       }
 
@@ -963,23 +987,7 @@
 
       if (preferences.translateToHebrew) {
         links.push(
-          buildLegacyRequestLink({
-            title: "Iris",
-            primaryQuery: russianQueries[0],
-            queries: russianQueries,
-            requestFactory: function (candidate) {
-              return {
-                method: "GET",
-                url: buildIrisUrl(candidate, 2)
-              };
-            },
-            presenceRule: {
-              dontHtml2text: true,
-              foundString: "class=\"word\"",
-              notFoundString: "Nothing found."
-            },
-            scrollRule: { zoom: 0.4 }
-          })
+          buildIrisLink(russianQueries[0], russianQueries, 2)
         );
       }
     }

@@ -42,6 +42,11 @@
         "id": "yandex_search_frame_headers",
         "enabled": true,
         "path": "dnr/yandex-search-frame-rules.json"
+      },
+      {
+        "id": "iris_frame_headers",
+        "enabled": true,
+        "path": "dnr/iris-frame-rules.json"
       }
     ]
   },
