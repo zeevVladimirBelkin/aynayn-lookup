@@ -503,7 +503,7 @@
         };
       },
       displayUrlFactory: function (_candidate, request) {
-        return request.url;
+        return request.url + "#translation";
       },
       embedDirect: true,
       frameSandbox: null,
@@ -513,7 +513,7 @@
         foundString: "class=\"word\"",
         notFoundString: "Nothing found."
       },
-      scrollRule: { zoom: 0.4 }
+      scrollRule: { toElementId: "translation", zoom: 0.4 }
     });
   }
 
