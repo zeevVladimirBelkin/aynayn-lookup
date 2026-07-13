@@ -97,6 +97,11 @@
     if (typeof opts.scrollToName === "undefined") opts.scrollToName = opts.toName;
     if (typeof opts.scrollTimeout === "undefined") opts.scrollTimeout = opts.timeoutMs;
 
+    var targetWaitMs = Number(opts.targetWaitMs);
+    if (!isFinite(targetWaitMs) || targetWaitMs < 0) targetWaitMs = 2000;
+    var targetRetryIntervalMs = Number(opts.targetRetryIntervalMs);
+    if (!isFinite(targetRetryIntervalMs) || targetRetryIntervalMs <= 0) targetRetryIntervalMs = 200;
+
     var doc = document;
     var win = window;
     var newbrowser = { _com_zeevbelkin_data: { done: false } };
@@ -310,37 +315,40 @@
           }
         }
 
-        var scroll_t = opts.scrollTimeout ? opts.scrollTimeout : 1;
-        setTimeout(
-          function () {
-            win.scrollTo(x, y);
-          },
-          scroll_t
-        );
+        if (nodeFound) {
+          var scroll_t = opts.scrollTimeout ? opts.scrollTimeout : 1;
+          setTimeout(
+            function () {
+              win.scrollTo(x, y);
+            },
+            scroll_t
+          );
+        }
       }
 
       opts._nodeFound = nodeFound;
     }
 
-    function handleFound(counter) {
+    function handleFound(startedAt) {
       nodeFound = true;
       try {
         scrollAndZoom();
       } catch (x) {
       }
 
-      if (!opts._nodeFound && (!counter || counter < 10)) {
+      var remainingWaitMs = targetWaitMs - (Date.now() - startedAt);
+      if (!opts._nodeFound && remainingWaitMs > 0) {
         setTimeout(
           function () {
-            handleFound((counter || 0) + 1);
+            handleFound(startedAt);
           },
-          200
+          Math.min(targetRetryIntervalMs, remainingWaitMs)
         );
       }
     }
 
     function schedule() {
-      handleFound(0);
+      handleFound(Date.now());
     }
 
     if (doc.readyState === "loading") {

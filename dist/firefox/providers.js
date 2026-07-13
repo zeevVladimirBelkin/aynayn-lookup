@@ -107,6 +107,11 @@
     regexFilter: "^https://yandex\\.com/search\\?.*",
     requestFilter: "https://yandex.com/*"
   };
+  const MORFIX_FRAME_HEADER_SUPPORT = {
+    id: "morfix_frame_headers",
+    regexFilter: "^https://www\\.morfix\\.co\\.il/[^/?#]+(?:\\?.*)?$",
+    requestFilter: "https://www.morfix.co.il/*"
+  };
   const IRIS_FRAME_HEADER_SUPPORT = {
     id: "iris_frame_headers",
     regexFilter: "^https://www\\.slovar\\.co\\.il/translate\\.php\\?.*",
@@ -227,6 +232,7 @@
     return [
       GOOGLE_SEARCH_FRAME_HEADER_SUPPORT,
       YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
+      MORFIX_FRAME_HEADER_SUPPORT,
       IRIS_FRAME_HEADER_SUPPORT
     ].map(cloneFrameHeaderSupportRule);
   }
@@ -368,7 +374,7 @@
   }
 
   function buildMorfixUrl(query) {
-    return "http://www.morfix.co.il/" + encodeURIComponent(query);
+    return "https://www.morfix.co.il/" + encodeURIComponent(query);
   }
 
   function buildPhoenicianDictionaryUrl(query) {
@@ -815,6 +821,12 @@
               url: buildMorfixUrl(candidate)
             };
           },
+          displayUrlFactory: function (_candidate, request) {
+            return request.url;
+          },
+          embedDirect: true,
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
           presenceRule: {
             notFoundString: [
               "לא נמצא תרגום",
@@ -824,7 +836,7 @@
               "Service Unavailable"
             ]
           },
-          scrollRule: { right: true, toClassName: "features_menu", zoom: 0.17 }
+          scrollRule: { right: true, targetRetryIntervalMs: 50, targetTopMargin: 90, targetWaitMs: 10000, toSelector: 'article[id^="word-"] header', zoom: 0.17 }
         })
       );
 

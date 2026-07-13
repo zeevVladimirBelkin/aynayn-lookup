@@ -44,6 +44,11 @@
         "path": "dnr/yandex-search-frame-rules.json"
       },
       {
+        "id": "morfix_frame_headers",
+        "enabled": true,
+        "path": "dnr/morfix-frame-rules.json"
+      },
+      {
         "id": "iris_frame_headers",
         "enabled": true,
         "path": "dnr/iris-frame-rules.json"
@@ -72,6 +77,7 @@
       ],
       "js": [
         "common.js",
+        "direct-frame-scroll.js",
         "selection-tracker.js"
       ],
       "run_at": "document_idle",

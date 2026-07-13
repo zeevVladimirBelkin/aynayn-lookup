@@ -694,6 +694,27 @@
     }
   }
 
+  function requestDirectFrameScroll(service, frame) {
+    if (!service || !service.embedDirect || !service.scrollRule || !frame) {
+      return;
+    }
+
+    const targetUrl = currentFrameUrl(frame) || service.currentUrl || service.url;
+    if (!isPersistableFrameUrl(targetUrl)) {
+      return;
+    }
+
+    try {
+      const targetOrigin = new URL(targetUrl).origin;
+      frame.contentWindow.postMessage({
+        type: "aynayn-direct-frame-scroll",
+        scrollRule: service.scrollRule
+      }, targetOrigin);
+    } catch (error) {
+      return;
+    }
+  }
+
   function isUsableFrameUrl(url) {
     const normalized = String(url || "").trim();
     return Boolean(normalized) && normalized !== "about:blank";
@@ -776,6 +797,8 @@
         if (isPersistableFrameUrl(loadedUrl)) {
           service.currentUrl = loadedUrl;
         }
+
+        requestDirectFrameScroll(service, frame);
 
         if (selectedService && selectedService.key === service.key) {
           clearBrowserStatusTimer();
