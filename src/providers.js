@@ -107,6 +107,11 @@
     regexFilter: "^https://yandex\\.com/search\\?.*",
     requestFilter: "https://yandex.com/*"
   };
+  const MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT = {
+    id: "marble_dictionary_frame_headers",
+    regexFilter: "^https://marble\\.bible/dictionary(?:\\?.*)?$",
+    requestFilter: "https://marble.bible/*"
+  };
   const MORFIX_FRAME_HEADER_SUPPORT = {
     id: "morfix_frame_headers",
     regexFilter: "^https://www\\.morfix\\.co\\.il/[^/?#]+(?:\\?.*)?$",
@@ -118,36 +123,6 @@
     requestFilter: "https://www.slovar.co.il/*"
   };
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
-  const SDBH_REPLACEMENTS = [
-    ["שׂ", "Zt"],
-    ["שׁ", "Zs"],
-    ["א", "A"],
-    ["ב", "B"],
-    ["ג", "C"],
-    ["ד", "D"],
-    ["ה", "E"],
-    ["ו", "F"],
-    ["ז", "G"],
-    ["ח", "H"],
-    ["ט", "I"],
-    ["י", "J"],
-    ["ך", "K"],
-    ["כ", "L"],
-    ["ל", "M"],
-    ["ם", "N"],
-    ["מ", "O"],
-    ["ן", "P"],
-    ["נ", "Q"],
-    ["ס", "R"],
-    ["ע", "S"],
-    ["ף", "T"],
-    ["פ", "U"],
-    ["ץ", "V"],
-    ["צ", "W"],
-    ["ק", "X"],
-    ["ר", "Y"],
-    ["ת", "a"]
-  ];
 
   function ensureLegacyCore() {
     if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
@@ -232,6 +207,7 @@
     return [
       GOOGLE_SEARCH_FRAME_HEADER_SUPPORT,
       YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
+      MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
       MORFIX_FRAME_HEADER_SUPPORT,
       IRIS_FRAME_HEADER_SUPPORT
     ].map(cloneFrameHeaderSupportRule);
@@ -386,13 +362,8 @@
     return "http://wikimedia.cet.ac.il/mediawiki/index.php?title=" + encodeURIComponent(query);
   }
 
-  function buildSdbhUrl(query) {
-    let converted = String(query || "");
-    for (const replacement of SDBH_REPLACEMENTS) {
-      converted = converted.split(replacement[0]).join(replacement[1]);
-    }
-    return "http://www.sdbh.org/vocabula/search.php?language=en&string=" +
-      encodeURIComponent(converted) + "&selectlexical=&selectcontextual=&submit=Go";
+  function buildMarbleDictionaryUrl(query) {
+    return "https://marble.bible/dictionary?s=" + encodeURIComponent(query) + "&db=Hebrew";
   }
 
   function buildTwitterSearchUrl(query) {
@@ -458,6 +429,7 @@
         presenceRuleFactory: config.presenceRuleFactory,
         queries: config.queries,
         requestFactory: config.requestFactory,
+        reuseResponse: Boolean(config.reuseResponse),
         responseType: config.responseType || "text",
         type: "legacy-request"
       },
@@ -477,8 +449,11 @@
       probe: {
         displayUrlFactory: config.displayUrlFactory,
         presenceRule: config.presenceRule,
+        presenceRuleFactory: config.presenceRuleFactory,
         queries: config.queries,
         requestFactory: config.requestFactory,
+        reuseResponse: Boolean(config.reuseResponse),
+        responseType: config.responseType || "text",
         type: "legacy-request"
       },
       scrollRule: config.scrollRule || null,
@@ -795,18 +770,29 @@
 
       links.push(
         buildLegacyRequestLink({
-          title: "SDBH",
+          title: "MARBLE(he>en)",
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
-          requestFactory: function (candidate) {
+          requestFactory: function () {
             return {
               method: "GET",
-              url: buildSdbhUrl(candidate)
+              timeoutMs: 10000,
+              url: "https://marble.bible/searchIndex/SDBH-en-index-with-domain-gloss-pair.json"
             };
           },
+          displayUrlFactory: buildMarbleDictionaryUrl,
+          frameSandbox: null,
+          requiresFrameHeaderSupport: true,
+          responseType: "json",
+          reuseResponse: true,
           presenceRule: {
-            notFoundString: "Nothing found"
-          }
+            queryMatch: {
+              collectionPath: "",
+              valuePaths: ["word", "key", "alternateLemma"],
+              resultPath: "word"
+            }
+          },
+          embedDirect: true
         })
       );
 
@@ -1756,6 +1742,7 @@
     };
 
     const variants = buildVariants(legacy, normalizedInput, transliteration, script, preferences);
+    model.variants = variants;
     const groups = preferences.translate
       ? [
           buildQuickLinks(model, preferences),
@@ -1796,7 +1783,6 @@
 
     return Object.assign(model, {
       parts: parts,
-      variants: variants,
       groups: groups,
       notes: notes
     });
@@ -1808,12 +1794,55 @@
       : null;
   }
 
-  function responseMatchesLegacyRule(responseText, rule) {
+  function valueAtPath(value, path) {
+    if (path === undefined || path === null || path === "") {
+      return value;
+    }
+
+    const segments = Array.isArray(path) ? path : String(path).split(".");
+    let current = value;
+
+    for (const segment of segments) {
+      if (current === undefined || current === null) {
+        return undefined;
+      }
+      current = current[segment];
+    }
+
+    return current;
+  }
+
+  function findResponseQueryMatch(response, queryMatch, query) {
+    const collection = valueAtPath(response, queryMatch.collectionPath);
+    const entries = Array.isArray(collection) ? collection : [collection];
+    const valuePaths = queryMatch.valuePaths || [queryMatch.valuePath];
+
+    for (const valuePath of valuePaths) {
+      for (const entry of entries) {
+        if (valueAtPath(entry, valuePath) === query) {
+          return entry;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function responseMatchesQuery(response, queryMatch, query) {
+    return Boolean(findResponseQueryMatch(response, queryMatch, query));
+  }
+
+  function responseMatchesLegacyRule(response, rule, query) {
     if (!rule) {
       return true;
     }
 
+    if (rule.queryMatch) {
+      return responseMatchesQuery(response, rule.queryMatch, query);
+    }
+
     const utils = legacyUtils();
+    const responseText = typeof response === "string" ? response : JSON.stringify(response);
     const normalizedText = utils && utils.reduceSpaces
       ? utils.reduceSpaces(responseText)
       : String(responseText || "").replace(/\s+/g, " ").trim();
@@ -1882,11 +1911,14 @@
       },
       request || {}
     );
+    const effectiveTimeoutMs = Number.isFinite(normalizedRequest.timeoutMs) && normalizedRequest.timeoutMs > 0
+      ? normalizedRequest.timeoutMs
+      : PROBE_TIMEOUT_MS;
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timeoutId = controller
       ? setTimeout(function () {
           controller.abort();
-        }, PROBE_TIMEOUT_MS)
+        }, effectiveTimeoutMs)
       : 0;
     const headers = Object.assign({}, normalizedRequest.headers || {});
 
@@ -2041,20 +2073,53 @@
   async function probeLegacyRequest(service) {
     const probe = service.probe || {};
     const queries = probe.queries || [service.note];
+    const responseType = probe.responseType || "text";
+    const responseCache = new Map();
     let hadResponse = false;
 
     for (const query of queries) {
       const request = probe.requestFactory(query);
+      const cacheKey = JSON.stringify([
+        responseType,
+        request.method || "GET",
+        request.url || "",
+        request.body || "",
+        request.contentType || "",
+        request.headers || {}
+      ]);
 
       try {
-        const text = await fetchRequestWithTimeout(request, "text");
-        hadResponse = true;
+        let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
+        if (!responsePromise) {
+          responsePromise = fetchRequestWithTimeout(request, responseType);
+          if (probe.reuseResponse) {
+            responseCache.set(cacheKey, responsePromise);
+          }
+        }
 
-        if (responseMatchesLegacyRule(text, probe.presenceRule)) {
+        const response = await responsePromise;
+        const text = responseType === "text" ? response : "";
+        hadResponse = true;
+        const presenceRule = probe.presenceRuleFactory
+          ? probe.presenceRuleFactory(query, request, response)
+          : probe.presenceRule;
+        const queryMatch = presenceRule && presenceRule.queryMatch
+          ? findResponseQueryMatch(response, presenceRule.queryMatch, query)
+          : null;
+        const found = presenceRule && presenceRule.queryMatch
+          ? Boolean(queryMatch)
+          : responseMatchesLegacyRule(response, presenceRule, query);
+
+        if (found) {
+          const resolvedQuery = queryMatch && presenceRule.queryMatch.resultPath
+            ? valueAtPath(queryMatch, presenceRule.queryMatch.resultPath) || query
+            : query;
           const displayUrl = probe.displayUrlFactory
-            ? probe.displayUrlFactory(query, request, text)
-            : createEmbeddedHtmlUrl(text, request.url, service.scrollRule);
-          return buildProbeSuccess(service, displayUrl, query, undefined, request.url);
+            ? probe.displayUrlFactory(resolvedQuery, request, response)
+            : responseType === "text"
+              ? createEmbeddedHtmlUrl(text, request.url, service.scrollRule)
+              : request.url;
+          return buildProbeSuccess(service, displayUrl, resolvedQuery, undefined, request.url);
         }
       } catch (error) {
         // Probe failures mean we cannot verify this service for the tab list.

@@ -119,15 +119,17 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         ) {
           with (args) {
                 var w=filterOutOpts(word);
+                var pointedW=word;
                 var rv=new ArrayPlus();
                 
                 function push(s) {
                   rv.insertStringByLength(s);
                 }
                 
-                function pushword(wrd) {
+                function pushword(wrd,pointedWrd) {
                    var x;
                    push(wrd);
+                   if (pointedWrd&&(pointedWrd!=wrd)) push(pointedWrd);
                    if (!hasSpaces) {
                        var wl=wrd.length;
                        if (wl>2) try {
@@ -149,6 +151,19 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
                        }
                    }
                 }
+
+                function tailPointedWord(wrd) {
+                   var removed=false;
+                   for (var i=0;i<wrd.length;i++) {
+                      if (!filterOutOpts(wrd.charAt(i))) continue;
+                      if (!removed) {
+                         removed=true;
+                         continue;
+                      }
+                      return wrd.substr(i);
+                   }
+                   return '';
+                }
                 
                 pushword(filteredOnly?w:word);
                 if (hasSpaces) return rv;
@@ -157,7 +172,8 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
 
                     function tail() {
                         w=w.substr(1);
-                        pushword(w);
+                        pointedW=tailPointedWord(pointedW);
+                        pushword(w,pointedW);
                         return rv;
                     }
 
@@ -189,12 +205,13 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
 
                     if (!tail_if(heb.shin)) {
 
-                       var sw=w;
+                       var sw=w,spw=pointedW;
                        if (tail_if(heb.daleth)) {
                           de=true;
                           if (tillShinDalethOnly) return rv;
                           after_shin();
                           w=sw;
+                          pointedW=spw;
                        }
                     }
                     if (tillShinDalethOnly) return rv;
@@ -208,5 +225,4 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         }
     }
 );
-
 

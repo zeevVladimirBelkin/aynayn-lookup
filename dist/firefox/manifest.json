@@ -46,6 +46,11 @@
         "path": "dnr/yandex-search-frame-rules.json"
       },
       {
+        "id": "marble_dictionary_frame_headers",
+        "enabled": true,
+        "path": "dnr/marble-dictionary-frame-rules.json"
+      },
+      {
         "id": "morfix_frame_headers",
         "enabled": true,
         "path": "dnr/morfix-frame-rules.json"
