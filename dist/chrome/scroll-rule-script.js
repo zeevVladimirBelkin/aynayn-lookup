@@ -379,6 +379,7 @@
     var doc = global.document;
     var script = doc && doc.currentScript ? doc.currentScript : null;
     var extensionOrigin;
+    var lastSelection = null;
 
     if (
       !script ||
@@ -394,6 +395,87 @@
       return;
     }
     extensionOrigin = originMatch[1];
+
+    function selectedTextFromActiveElement(element) {
+      var tagName = element && element.tagName ? String(element.tagName).toLowerCase() : "";
+      var inputType = element && element.type ? String(element.type) : "";
+      var isTextInput = tagName === "textarea" ||
+        (tagName === "input" && /^(search|text|url|tel|password)$/i.test(inputType));
+
+      if (
+        isTextInput &&
+        typeof element.selectionStart === "number" &&
+        typeof element.selectionEnd === "number" &&
+        element.selectionStart !== element.selectionEnd
+      ) {
+        return String(element.value || "").substring(element.selectionStart, element.selectionEnd);
+      }
+
+      return "";
+    }
+
+    function readSelection() {
+      var activeElementSelection = selectedTextFromActiveElement(doc.activeElement);
+      var selection;
+
+      if (activeElementSelection) {
+        return activeElementSelection.replace(/\s+/g, " ").trim();
+      }
+
+      selection = global.getSelection ? global.getSelection().toString() : "";
+      return String(selection || "").replace(/\s+/g, " ").trim();
+    }
+
+    function postSelection(force) {
+      var selection = readSelection();
+
+      if (!force && selection === lastSelection) {
+        return;
+      }
+      lastSelection = selection;
+
+      try {
+        global.parent.postMessage({
+          type: "aynayn-embedded-selection",
+          selection: selection
+        }, extensionOrigin);
+      } catch (x) {
+      }
+    }
+
+    function scheduleSelection(force) {
+      if (typeof global.setTimeout === "function") {
+        global.setTimeout(function () {
+          postSelection(Boolean(force));
+        }, 0);
+        return;
+      }
+      postSelection(Boolean(force));
+    }
+
+    if (doc.addEventListener && global.parent && global.parent.postMessage) {
+      doc.addEventListener("selectionchange", function () {
+        scheduleSelection(false);
+      }, true);
+      doc.addEventListener("mouseup", function () {
+        postSelection(false);
+      }, true);
+      doc.addEventListener("keyup", function () {
+        postSelection(false);
+      }, true);
+      doc.addEventListener("mousedown", function (event) {
+        if (event && event.button === 2) {
+          postSelection(true);
+        }
+      }, true);
+      doc.addEventListener("contextmenu", function () {
+        postSelection(true);
+      }, true);
+      global.addEventListener("focus", function () {
+        scheduleSelection(true);
+      }, true);
+      postSelection(true);
+    }
 
     global.addEventListener("message", function (event) {
       var message = event.data;

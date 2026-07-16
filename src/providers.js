@@ -406,7 +406,7 @@
       body: "syriackey=" + encodeURIComponent(query) + "&stdkey=&language=syriac&search=Search",
       contentType: "application/x-www-form-urlencoded",
       method: "POST",
-      url: "http://www.assyrianlanguages.org/sureth/dosearch.php"
+      url: "https://www.assyrianlanguages.org/sureth/dosearch.php"
     };
   }
 
@@ -718,6 +718,31 @@
     return AynAyn.uniqueStrings(variants).slice(0, 12);
   }
 
+  function buildLegacySurethQueries(model, preferences, legacy) {
+    const filteredInput = legacy.filterOutOpts(model.input);
+    const directSyriacInput = legacy.anySyr(model.input);
+    const surethInput = preferences.translateHebrewAsSyriac
+      ? legacy.heb2syr(filteredInput)
+      : filteredInput;
+
+    if (!legacy.anySyr(surethInput)) {
+      return [];
+    }
+
+    const hebrewBase = directSyriacInput
+      ? legacy.filterOutOpts(legacy.transliterate(model.input, false, true))
+      : filteredInput;
+    const hebrewStems = legacy.hebStemming({
+      word: hebrewBase,
+      filteredOnly: true,
+      hasSpaces: /\s/.test(model.input),
+      tillShinDalethOnly: false,
+      aramaicAlef: true
+    });
+
+    return AynAyn.uniqueStrings(legacy.heb2syr_dup(hebrewStems));
+  }
+
   function buildClassicSourceLinks(model, preferences, legacy) {
     const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
     const hebrewQueries = ensureQueries(
@@ -732,12 +757,7 @@
       }),
       model.input
     );
-    const syriacQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
-        return legacy.anySyr(candidate);
-      }),
-      model.input
-    );
+    const surethQueries = buildLegacySurethQueries(model, preferences, legacy);
     const geezQueries = ensureQueries(
       filterQueries(allQueries, function (candidate) {
         return legacy.anyGeez(candidate);
@@ -890,12 +910,12 @@
       }
     }
 
-    if (model.script === "syr" && syriacQueries.length) {
+    if (surethQueries.length) {
       links.push(
         buildLegacyRequestLink({
-          title: "Sureth",
-          primaryQuery: syriacQueries[0],
-          queries: syriacQueries,
+          title: "Syr>En,Fr",
+          primaryQuery: surethQueries[0],
+          queries: surethQueries,
           requestFactory: buildSurethRequest,
           presenceRule: {
             notFoundString: [

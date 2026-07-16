@@ -118,6 +118,42 @@
     scheduleServiceStripLayout();
   }
 
+  function isEmbeddedServiceFrameSource(source) {
+    for (const service of services) {
+      if (service.frame && service.frame.contentWindow === source) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleEmbeddedSelectionMessage(event) {
+    const message = event.data;
+
+    if (
+      event.origin !== "null" ||
+      !message ||
+      message.type !== "aynayn-embedded-selection" ||
+      !isEmbeddedServiceFrameSource(event.source)
+    ) {
+      return;
+    }
+
+    try {
+      const maybePromise = AynAyn.rawApi.runtime.sendMessage({
+        type: "aynayn-selection",
+        selection: AynAyn.normalizeText(message.selection)
+      });
+      if (maybePromise && typeof maybePromise.catch === "function") {
+        maybePromise.catch(function () {
+          return null;
+        });
+      }
+    } catch (error) {
+      return;
+    }
+  }
+
   function truncateTitle(text) {
     const normalized = AynAyn.normalizeText(text);
     if (!normalized) {
@@ -1621,6 +1657,7 @@
     });
 
     window.addEventListener("message", handleOptionsAcceptedMessage);
+    window.addEventListener("message", handleEmbeddedSelectionMessage);
 
     closeWindowButton.addEventListener("click", function () {
       closeCurrentView();
