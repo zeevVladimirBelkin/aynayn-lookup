@@ -514,16 +514,37 @@
     };
   }
 
-  function formatUnicodeNote(text) {
-    const codePoints = Array.from(text || "").map(function (character) {
-      return "U+" + character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
-    });
-
-    if (codePoints.length > 12) {
-      return "Unicode: " + codePoints.slice(0, 12).join(" ") + " ...";
+  function buildLegacyUnicodeHtml(s) {
+    const html = legacyUtils().html;
+    var r = '<html><head><title>Unicode</title></head><body>';
+    for (var i = 0; i < s.length; i++) {
+      var cc = s.charCodeAt(i), c = s.charAt(i);
+      if (cc == 0x20) {
+        r += ' ';
+        continue;
+      }
+      var h = cc.toString(16), hh = h;
+      while (hh.length < 4) hh = '0' + hh;
+      // http://www.fileformat.info/info/unicode/char/0985/index.htm
+      r += "<a href='http://www.fileformat.info/info/unicode/char/" + hh + "'> " +
+        html.encode(c) + " " + html.encode("&x" + h + ";") + "</a>";
     }
+    r += "</body>";
+    return r;
+  }
 
-    return "Unicode: " + codePoints.join(" ");
+  function buildUnicodeLink(text) {
+    const html = buildLegacyUnicodeHtml(text);
+    const url = "data:text/html;charset=utf-8," + encodeURIComponent(html);
+
+    return {
+      backUrl: url,
+      embedDirect: true,
+      note: text,
+      probe: { type: "always" },
+      title: "Unicode",
+      url: url
+    };
   }
 
   function googleQueryFor(model) {
@@ -1766,6 +1787,13 @@
         })
       : [];
 
+    if (preferences.showUnicode) {
+      groups.unshift({
+        title: "Tools",
+        links: [buildUnicodeLink(normalizedInput)]
+      });
+    }
+
     const notes = [];
     if (script === "syr" && transliteration !== normalizedInput) {
       notes.push("Syriac web lookups use the Hebrew transliteration because most public search providers do not support Syriac search well.");
@@ -1782,10 +1810,6 @@
     if (!preferences.translate) {
       notes.push("Online lookup services are disabled in the Other options tab.");
     }
-    if (preferences.showUnicode) {
-      notes.push(formatUnicodeNote(normalizedInput));
-    }
-
     return Object.assign(model, {
       parts: parts,
       groups: groups,

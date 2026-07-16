@@ -222,6 +222,11 @@
       return;
     }
 
+    if (message.type === "aynayn-service-frame-back") {
+      window.history.back();
+      return;
+    }
+
     if (
       message.type === "aynayn-direct-frame-presence" &&
       message.presenceRule &&

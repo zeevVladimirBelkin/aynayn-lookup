@@ -218,7 +218,7 @@
             {
               id: "showUnicode",
               label: "Show unicode info (debug)",
-              description: "Adds a compact Unicode code-point note to the result window."
+              description: "Adds the legacy Unicode result tab."
             }
           ]
         }

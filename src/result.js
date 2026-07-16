@@ -1062,6 +1062,22 @@
       : service.sourceUrl || service.url;
   }
 
+  function restoreServiceBackUrl(service, frame) {
+    const backUrl = String(service && service.backUrl || "").trim();
+    if (!backUrl || !frame) {
+      return false;
+    }
+
+    service.currentUrl = backUrl;
+    service.loaded = false;
+    frame.remove();
+    service.frame = null;
+    const replacementFrame = ensureServiceFrame(service);
+    replacementFrame.src = backUrl;
+    setActiveServiceChrome();
+    return true;
+  }
+
   function findServiceByKey(key) {
     return services.find(function (service) {
       return service.key === key;
@@ -1631,14 +1647,18 @@
         return;
       }
 
-      const frame = ensureServiceFrame(selectedService);
+      const frame = selectedService.frame || ensureServiceFrame(selectedService);
 
-      try {
-        frame.contentWindow.history.back();
-        setStatus("Trying to navigate back in " + selectedService.title + ".");
-      } catch (error) {
-        setStatus("This source cannot go back from the embedded view.");
+      if (restoreServiceBackUrl(selectedService, frame)) {
+        setStatus("Returned to " + selectedService.title + ".");
+        return;
       }
+
+      setActiveServiceChrome();
+      frame.contentWindow.postMessage({
+        type: "aynayn-service-frame-back"
+      }, "*");
+      setStatus("Trying to navigate back in " + selectedService.title + ".");
     });
 
     zoomInButton.addEventListener("click", function () {

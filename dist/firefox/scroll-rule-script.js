@@ -361,15 +361,53 @@
   }
 
   function buildScrollRuleScript(scrollRule) {
-    if (!scrollRule) {
-      return "";
+    var attributes = " data-aynayn-embedded-bridge=\"1\"";
+    var prefix = "";
+
+    if (scrollRule) {
+      var serializedRule = JSON.stringify(scrollRule).replace(/</g, "\\u003c");
+      prefix = buildLegacyUtilsScriptTag();
+      attributes += " data-aynayn-scroll-runner=\"1\" data-scroll-rule=\"" +
+        escapeScriptAttribute(serializedRule) + "\"";
     }
 
-    var serializedRule = JSON.stringify(scrollRule).replace(/</g, "\\u003c");
-    return buildLegacyUtilsScriptTag() +
-      "<script src=\"" + escapeScriptAttribute(scrollRuleScriptUrl()) +
-      "\" data-aynayn-scroll-runner=\"1\" data-scroll-rule=\"" +
-      escapeScriptAttribute(serializedRule) + "\"><\/script>";
+    return prefix + "<script src=\"" + escapeScriptAttribute(scrollRuleScriptUrl()) +
+      "\"" + attributes + "><\/script>";
+  }
+
+  function installEmbeddedFrameBridge() {
+    var doc = global.document;
+    var script = doc && doc.currentScript ? doc.currentScript : null;
+    var extensionOrigin;
+
+    if (
+      !script ||
+      !script.getAttribute ||
+      script.getAttribute("data-aynayn-embedded-bridge") !== "1" ||
+      !global.addEventListener
+    ) {
+      return;
+    }
+
+    var originMatch = String(script.src || "").match(/^([a-z][a-z0-9+.-]*:\/\/[^/]+)/i);
+    if (!originMatch) {
+      return;
+    }
+    extensionOrigin = originMatch[1];
+
+    global.addEventListener("message", function (event) {
+      var message = event.data;
+      if (
+        event.source !== global.parent ||
+        event.origin !== extensionOrigin ||
+        !message ||
+        message.type !== "aynayn-service-frame-back"
+      ) {
+        return;
+      }
+
+      global.history.back();
+    }, false);
   }
 
   function embeddedScrollRule() {
@@ -397,6 +435,8 @@
     buildScrollRuleScript: buildScrollRuleScript,
     loadLegacyUtilsSource: loadLegacyUtilsSource
   };
+
+  installEmbeddedFrameBridge();
 
   var scrollRule = embeddedScrollRule();
   if (scrollRule) {
