@@ -2,6 +2,7 @@
   const rawApi = typeof browser !== "undefined" ? browser : chrome;
   const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
   let activeRunId = 0;
+  let activePresenceRunId = 0;
 
   function finiteNumber(value, fallback) {
     const number = Number(value);
@@ -98,18 +99,137 @@
     poll();
   }
 
+  function matchesSelector(selector) {
+    if (!selector) {
+      return false;
+    }
+
+    try {
+      return Boolean(document.querySelector(selector));
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function matchesText(text, expected) {
+    const candidates = Array.isArray(expected) ? expected : [expected];
+
+    for (const candidate of candidates) {
+      if (candidate && text.indexOf(String(candidate)) >= 0) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function renderedPresenceStatus(rule) {
+    const root = document.documentElement || document.body;
+    const text = String((document.body && document.body.textContent) || (root && root.textContent) || "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (matchesSelector(rule.failureSelector) || matchesText(text, rule.failureString)) {
+      return "probe_failed";
+    }
+    if (matchesSelector(rule.foundSelector) || matchesText(text, rule.foundString)) {
+      return "found";
+    }
+    if (matchesSelector(rule.notFoundSelector) || matchesText(text, rule.notFoundString)) {
+      return "not_found";
+    }
+    if (matchesSelector(rule.readySelector)) {
+      return "not_found";
+    }
+
+    return "";
+  }
+
+  function reportPresence(requestId, status) {
+    window.parent.postMessage({
+      requestId: requestId,
+      status: status,
+      type: "aynayn-direct-frame-presence-result"
+    }, extensionOrigin);
+  }
+
+  function hasExtensionParent() {
+    const ancestorOrigins = window.location && window.location.ancestorOrigins;
+    if (ancestorOrigins && ancestorOrigins.length) {
+      return String(ancestorOrigins[0]) === extensionOrigin;
+    }
+
+    const referrer = String(document.referrer || "");
+    return referrer === extensionOrigin || referrer.indexOf(extensionOrigin + "/") === 0;
+  }
+
+  function reportBridgeReady() {
+    if (
+      window.parent === window ||
+      !window.parent ||
+      typeof window.parent.postMessage !== "function" ||
+      !hasExtensionParent()
+    ) {
+      return;
+    }
+
+    window.parent.postMessage({
+      type: "aynayn-direct-frame-ready"
+    }, extensionOrigin);
+  }
+
+  function pollForRenderedPresence(rule, requestId) {
+    const runId = ++activePresenceRunId;
+    const startedAt = Date.now();
+    const retryIntervalMs = Math.max(10, finiteNumber(rule.retryIntervalMs, 100));
+    const waitMs = Math.max(0, finiteNumber(rule.waitMs, 7000));
+
+    function poll() {
+      if (runId !== activePresenceRunId) {
+        return;
+      }
+
+      const status = renderedPresenceStatus(rule);
+      if (status) {
+        reportPresence(requestId, status);
+        return;
+      }
+
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs < waitMs) {
+        setTimeout(poll, Math.min(retryIntervalMs, waitMs - elapsedMs));
+        return;
+      }
+
+      reportPresence(requestId, rule.notFoundOnTimeout ? "not_found" : "probe_failed");
+    }
+
+    poll();
+  }
+
   window.addEventListener("message", function (event) {
     const message = event.data;
     if (
       event.source !== window.parent ||
       event.origin !== extensionOrigin ||
-      !message ||
-      message.type !== "aynayn-direct-frame-scroll" ||
-      !message.scrollRule
+      !message
     ) {
       return;
     }
 
-    pollForScrollTarget(message.scrollRule);
+    if (message.type === "aynayn-direct-frame-scroll" && message.scrollRule) {
+      pollForScrollTarget(message.scrollRule);
+      return;
+    }
+
+    if (
+      message.type === "aynayn-direct-frame-presence" &&
+      message.presenceRule &&
+      message.requestId
+    ) {
+      pollForRenderedPresence(message.presenceRule, message.requestId);
+    }
   }, false);
+
+  reportBridgeReady();
 })();

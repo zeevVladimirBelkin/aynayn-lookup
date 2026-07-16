@@ -302,7 +302,7 @@
   }
 
   function buildAncientLexiconsUrl(query, legacy) {
-    return "http://www.tyndalearchive.com/2LetterLookup/HebrewLexicon.php?word=" +
+    return "https://www.2letterlookup.com/HebrewLexicon.php?word=" +
       encodeURIComponent(legacy.heb2lat(query)) + "&language=Heb";
   }
 
@@ -431,7 +431,7 @@
         requestFactory: config.requestFactory,
         reuseResponse: Boolean(config.reuseResponse),
         responseType: config.responseType || "text",
-        type: "legacy-request"
+        type: config.probeInFrame ? "direct-frame" : "legacy-request"
       },
       request: initialRequest,
       title: config.title,
@@ -454,7 +454,7 @@
         requestFactory: config.requestFactory,
         reuseResponse: Boolean(config.reuseResponse),
         responseType: config.responseType || "text",
-        type: "legacy-request"
+        type: config.probeInFrame ? "direct-frame" : "legacy-request"
       },
       scrollRule: config.scrollRule || null,
       title: config.title,
@@ -488,11 +488,12 @@
       },
       embedDirect: true,
       frameSandbox: null,
+      probeInFrame: true,
       requiresFrameHeaderSupport: true,
       presenceRule: {
-        dontHtml2text: true,
-        foundString: "class=\"word\"",
-        notFoundString: "Nothing found."
+        foundSelector: "#translation .word",
+        readySelector: "#translation .splitter",
+        waitMs: 10000
       },
       scrollRule: { toElementId: "translation", zoom: 0.4 }
     });
@@ -812,15 +813,19 @@
           },
           embedDirect: true,
           frameSandbox: null,
+          probeInFrame: true,
           requiresFrameHeaderSupport: true,
           presenceRule: {
+            foundSelector: 'article[id^="word-"]',
             notFoundString: [
               "לא נמצא תרגום",
               "מילה לא נמצאה",
               "Word or phrase not found",
-              "Word not found.",
-              "Service Unavailable"
-            ]
+              "Word not found."
+            ],
+            failureString: ["Service Unavailable", "Access denied", "HTTP ERROR 403", "Just a moment..."],
+            notFoundOnTimeout: true,
+            waitMs: 10000
           },
           scrollRule: { right: true, targetRetryIntervalMs: 50, targetTopMargin: 90, targetWaitMs: 10000, toSelector: 'article[id^="word-"] header', zoom: 0.17 }
         })

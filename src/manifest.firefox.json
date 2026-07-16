@@ -104,8 +104,17 @@
         "<all_urls>"
       ],
       "js": [
+        "direct-frame-scroll.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
         "common.js",
-        "direct-frame-scroll.js",
         "selection-tracker.js"
       ],
       "run_at": "document_idle",

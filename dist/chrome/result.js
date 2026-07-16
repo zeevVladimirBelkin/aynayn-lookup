@@ -17,6 +17,9 @@
   const BROWSER_ZOOM_STEP = 0.12;
   const SERVICE_PROBE_CONCURRENCY = 4;
   const EMBED_FETCH_TIMEOUT_MS = 7000;
+  const DIRECT_FRAME_PROBE_GRACE_MS = 1500;
+  const DIRECT_FRAME_QUERY_CONCURRENCY = 3;
+  const DIRECT_FRAME_SERVICE_TIMEOUT_MS = 20000;
   const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts";
 
   const resultFrame = document.getElementById("result-frame");
@@ -56,6 +59,8 @@
   let pendingResultMarkup = "";
   let browserStatusTimer = 0;
   let serviceProbeRunId = 0;
+  let directFrameProbeSequence = 0;
+  const activeDirectFrameProbeControllers = new Set();
   let serviceStripLayoutFrame = 0;
   let serviceStripLayoutTimers = [];
 
@@ -662,6 +667,7 @@
 
   function resetBrowserPane(message) {
     serviceProbeRunId += 1;
+    abortActiveDirectFrameProbes();
     services = [];
     selectedService = null;
     browserZoom = DEFAULT_BROWSER_ZOOM;
@@ -715,6 +721,315 @@
     }
   }
 
+  function abortActiveDirectFrameProbes() {
+    for (const controller of activeDirectFrameProbeControllers) {
+      controller.abort();
+    }
+    activeDirectFrameProbeControllers.clear();
+  }
+
+  function directFrameProbeWaitMs(rule) {
+    const waitMs = Number(rule && rule.waitMs);
+    return isFinite(waitMs) && waitMs >= 0 ? waitMs : EMBED_FETCH_TIMEOUT_MS;
+  }
+
+  function probeDirectFrameUrl(service, url, presenceRule, runId, signal) {
+    return new Promise(function (resolve) {
+      let targetOrigin;
+      try {
+        targetOrigin = new URL(url).origin;
+      } catch (error) {
+        resolve({ status: "probe_failed" });
+        return;
+      }
+
+      const pane = document.createElement("div");
+      const frame = document.createElement("iframe");
+      const requestId = "direct-frame-probe-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+      let settled = false;
+      let presenceRequested = false;
+      let timeoutId = 0;
+
+      pane.className = "direct-frame-probe-pane";
+      pane.setAttribute("aria-hidden", "true");
+      pane.style.position = "fixed";
+      pane.style.left = "-10000px";
+      pane.style.top = "0";
+      pane.style.width = "1px";
+      pane.style.height = "1px";
+      pane.style.opacity = "0";
+      pane.style.pointerEvents = "none";
+
+      frame.className = "direct-frame-probe";
+      frame.setAttribute("aria-hidden", "true");
+      frame.setAttribute("referrerpolicy", "no-referrer");
+      frame.tabIndex = -1;
+      frame.style.position = "fixed";
+      frame.style.left = "-10000px";
+      frame.style.top = "0";
+      frame.style.width = "1px";
+      frame.style.height = "1px";
+      frame.style.opacity = "0";
+      frame.style.pointerEvents = "none";
+
+      const sandbox = serviceFrameSandbox(service);
+      if (sandbox) {
+        frame.setAttribute("sandbox", sandbox);
+      }
+
+      function finish(status) {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        window.removeEventListener("message", handleMessage);
+        frame.removeEventListener("load", handleLoad);
+        if (signal) {
+          signal.removeEventListener("abort", handleAbort);
+        }
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+        const retainFrame = status === "found";
+        if (!retainFrame) {
+          pane.remove();
+        }
+        resolve({
+          frame: retainFrame ? frame : null,
+          pane: retainFrame ? pane : null,
+          status: status
+        });
+      }
+
+      function handleAbort() {
+        finish("probe_cancelled");
+      }
+
+      function requestPresence() {
+        if (settled || presenceRequested) {
+          return;
+        }
+        if (runId !== serviceProbeRunId) {
+          finish("probe_failed");
+          return;
+        }
+
+        presenceRequested = true;
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+        timeoutId = setTimeout(function () {
+          finish("probe_failed");
+        }, directFrameProbeWaitMs(presenceRule) + DIRECT_FRAME_PROBE_GRACE_MS);
+
+        try {
+          frame.contentWindow.postMessage({
+            presenceRule: presenceRule,
+            requestId: requestId,
+            type: "aynayn-direct-frame-presence"
+          }, targetOrigin);
+        } catch (error) {
+          finish("probe_failed");
+        }
+      }
+
+      function handleMessage(event) {
+        const message = event.data;
+        if (
+          event.source !== frame.contentWindow ||
+          event.origin !== targetOrigin ||
+          !message
+        ) {
+          return;
+        }
+
+        if (message.type === "aynayn-direct-frame-ready") {
+          requestPresence();
+          return;
+        }
+
+        if (
+          message.type !== "aynayn-direct-frame-presence-result" ||
+          message.requestId !== requestId ||
+          !["found", "not_found", "probe_failed"].includes(message.status)
+        ) {
+          return;
+        }
+
+        finish(message.status);
+      }
+
+      function handleLoad() {
+        requestPresence();
+      }
+
+      if (signal && signal.aborted) {
+        finish("probe_cancelled");
+        return;
+      }
+      if (signal) {
+        signal.addEventListener("abort", handleAbort, { once: true });
+      }
+
+      window.addEventListener("message", handleMessage);
+      frame.addEventListener("load", handleLoad);
+      timeoutId = setTimeout(function () {
+        finish("probe_failed");
+      }, EMBED_FETCH_TIMEOUT_MS);
+      frame.src = url;
+      pane.appendChild(frame);
+      (dictPaneStack || document.body).appendChild(pane);
+    });
+  }
+
+  function discardRetainedDirectFrameProbe(result) {
+    if (result && result.probePane) {
+      result.probePane.remove();
+      result.probePane = null;
+      result.probeFrame = null;
+      return;
+    }
+    if (result && result.probeFrame) {
+      result.probeFrame.remove();
+      result.probeFrame = null;
+    }
+  }
+
+  async function runBoundedDirectFrameQueries(queries, concurrency, controller, probeQuery) {
+    const workerCount = Math.min(concurrency, queries.length);
+    let nextQueryIndex = 0;
+    let hadResponse = false;
+    let foundResult = null;
+
+    async function worker() {
+      while (!controller.signal.aborted) {
+        const queryIndex = nextQueryIndex;
+        nextQueryIndex += 1;
+        if (queryIndex >= queries.length) {
+          return;
+        }
+
+        const query = queries[queryIndex];
+        const result = await probeQuery(query);
+
+        if (result.status === "found") {
+          foundResult = result;
+          controller.abort();
+          return;
+        }
+
+        if (result.status === "not_found") {
+          hadResponse = true;
+        }
+      }
+    }
+
+    await Promise.all(
+      Array.from({ length: workerCount }, function () {
+        return worker();
+      })
+    );
+
+    return foundResult || { status: hadResponse ? "not_found" : "probe_failed" };
+  }
+
+  async function runPrioritizedDirectFrameQueries(queries, concurrency, controller, probeQuery) {
+    if (!queries.length) {
+      return { status: "probe_failed" };
+    }
+
+    const primaryResult = await runBoundedDirectFrameQueries(
+      queries.slice(0, 1),
+      1,
+      controller,
+      probeQuery
+    );
+    if (primaryResult.status === "found" || controller.signal.aborted || queries.length === 1) {
+      return primaryResult;
+    }
+
+    const fallbackResult = await runBoundedDirectFrameQueries(
+      queries.slice(1),
+      concurrency,
+      controller,
+      probeQuery
+    );
+    if (fallbackResult.status === "found") {
+      return fallbackResult;
+    }
+
+    return {
+      status: primaryResult.status === "not_found" || fallbackResult.status === "not_found"
+        ? "not_found"
+        : "probe_failed"
+    };
+  }
+
+  async function probeDirectFrameService(service, runId) {
+    const probe = service.probe || {};
+    const queries = probe.queries || [service.note];
+    const controller = new AbortController();
+    let deadlineReached = false;
+
+    activeDirectFrameProbeControllers.add(controller);
+    const deadlineId = setTimeout(function () {
+      deadlineReached = true;
+      controller.abort();
+    }, DIRECT_FRAME_SERVICE_TIMEOUT_MS);
+
+    try {
+      const result = await runPrioritizedDirectFrameQueries(
+        queries,
+        DIRECT_FRAME_QUERY_CONCURRENCY,
+        controller,
+        async function (query) {
+          try {
+            const request = probe.requestFactory(query);
+            const url = probe.displayUrlFactory
+              ? probe.displayUrlFactory(query, request, "")
+              : request.url;
+            const probeResult = await probeDirectFrameUrl(
+              service,
+              url,
+              probe.presenceRule || {},
+              runId,
+              controller.signal
+            );
+            const status = probeResult.status;
+
+            return status === "found"
+              ? {
+                  probeFrame: probeResult.frame,
+                  probePane: probeResult.pane,
+                  query: query,
+                  sourceUrl: url,
+                  status: "found",
+                  title: service.title,
+                  url: url
+                }
+              : { status: status };
+          } catch (error) {
+            return { status: "probe_failed" };
+          }
+        }
+      );
+
+      if (result.status === "found" && !deadlineReached && runId === serviceProbeRunId) {
+        return result;
+      }
+      discardRetainedDirectFrameProbe(result);
+      if (deadlineReached || runId !== serviceProbeRunId) {
+        return { status: "probe_failed" };
+      }
+      return result;
+    } finally {
+      clearTimeout(deadlineId);
+      controller.abort();
+      activeDirectFrameProbeControllers.delete(controller);
+    }
+  }
+
   function isUsableFrameUrl(url) {
     const normalized = String(url || "").trim();
     return Boolean(normalized) && normalized !== "about:blank";
@@ -754,19 +1069,23 @@
   }
 
   function ensureServicePane(service) {
-    if (service.pane) {
-      return service.pane;
-    }
-
-    const pane = document.createElement("div");
+    const pane = service.pane || document.createElement("div");
     pane.className = "dict-browser-pane";
     pane.dataset.serviceKey = service.key;
     pane.hidden = true;
     pane.setAttribute("aria-hidden", "true");
+    pane.style.position = "";
+    pane.style.left = "";
+    pane.style.top = "";
+    pane.style.width = "";
+    pane.style.height = "";
+    pane.style.opacity = "";
     pane.style.display = "none";
     pane.style.visibility = "hidden";
     pane.style.pointerEvents = "none";
-    dictPaneStack.appendChild(pane);
+    if (pane.parentNode !== dictPaneStack) {
+      dictPaneStack.appendChild(pane);
+    }
     service.pane = pane;
     return pane;
   }
@@ -781,16 +1100,26 @@
 
   function ensureServiceFrame(service, options) {
     const pane = ensureServicePane(service);
+    const frame = service.frame || document.createElement("iframe");
 
-    if (!service.frame) {
-      const frame = document.createElement("iframe");
-      frame.className = "dict-browser-frame";
-      frame.title = service.title;
-      frame.setAttribute("referrerpolicy", "no-referrer");
-      const sandbox = serviceFrameSandbox(service);
-      if (sandbox) {
-        frame.setAttribute("sandbox", sandbox);
-      }
+    frame.className = "dict-browser-frame";
+    frame.title = service.title;
+    frame.removeAttribute("aria-hidden");
+    frame.removeAttribute("tabindex");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.style.position = "";
+    frame.style.left = "";
+    frame.style.top = "";
+    frame.style.opacity = "";
+    frame.style.pointerEvents = "";
+    const sandbox = serviceFrameSandbox(service);
+    if (sandbox) {
+      frame.setAttribute("sandbox", sandbox);
+    } else {
+      frame.removeAttribute("sandbox");
+    }
+
+    if (!frame.aynaynServiceLoadBound) {
       frame.addEventListener("load", function () {
         service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);
@@ -806,15 +1135,19 @@
           syncBrowserButtons();
         }
       });
-
-      pane.appendChild(frame);
-      service.frame = frame;
-      applyZoomToFrame(frame);
-      return frame;
+      frame.aynaynServiceLoadBound = true;
     }
 
-    applyZoomToFrame(service.frame);
-    return service.frame;
+    if (frame.parentNode !== pane) {
+      pane.appendChild(frame);
+    }
+
+    service.frame = frame;
+    applyZoomToFrame(frame);
+    if (service.loaded) {
+      requestDirectFrameScroll(service, frame);
+    }
+    return frame;
   }
 
   function buildEmbeddedFrameUrl(html, baseUrl, scrollRule) {
@@ -936,7 +1269,7 @@
     setActiveServiceChrome();
     applyBrowserZoom();
     syncBrowserButtons();
-    setStatus("Loading " + service.title + ".");
+    setStatus(service.loaded ? embeddedReadyStatus() : "Loading " + service.title + ".");
     loadServiceFrame(service, frame, options).catch(function () {
       frame.src = service.currentUrl || service.url;
     });
@@ -975,7 +1308,14 @@
     });
 
     service.button = button;
-    services.push(service);
+    const insertionIndex = services.findIndex(function (existingService) {
+      return existingService.probeOrder > service.probeOrder;
+    });
+    if (insertionIndex < 0) {
+      services.push(service);
+    } else {
+      services.splice(insertionIndex, 0, service);
+    }
     serviceStrip.appendChild(button);
     scheduleServiceStripLayout();
 
@@ -1015,12 +1355,13 @@
   }
 
   function flushResolvedServices(probeEntries, probeState) {
-    while (
-      probeState.nextIndex < probeEntries.length &&
-      typeof probeEntries[probeState.nextIndex] !== "undefined"
-    ) {
-      const service = probeEntries[probeState.nextIndex];
-      probeState.nextIndex += 1;
+    for (let index = 0; index < probeEntries.length; index += 1) {
+      const service = probeEntries[index];
+      if (typeof service === "undefined" || probeState.flushed[index]) {
+        continue;
+      }
+
+      probeState.flushed[index] = true;
 
       if (service && !isProbeFailureStatus(service.probeStatus)) {
         appendResolvedService(service);
@@ -1034,18 +1375,25 @@
     const probeEntries = new Array(candidates.length);
     const probeState = {
       completed: 0,
-      nextIndex: 0,
+      flushed: new Array(candidates.length).fill(false),
       total: candidates.length
     };
     const workerCount = Math.min(SERVICE_PROBE_CONCURRENCY, candidates.length);
-    let nextCandidateIndex = 0;
+    const candidateIndexes = candidates.map(function (_, index) {
+      return index;
+    }).sort(function (leftIndex, rightIndex) {
+      const leftIsDirectFrame = candidates[leftIndex].probe && candidates[leftIndex].probe.type === "direct-frame";
+      const rightIsDirectFrame = candidates[rightIndex].probe && candidates[rightIndex].probe.type === "direct-frame";
+      return Number(leftIsDirectFrame) - Number(rightIsDirectFrame);
+    });
+    let nextWorkIndex = 0;
 
     async function worker() {
       while (runId === serviceProbeRunId) {
-        const candidateIndex = nextCandidateIndex;
-        nextCandidateIndex += 1;
+        const candidateIndex = candidateIndexes[nextWorkIndex];
+        nextWorkIndex += 1;
 
-        if (candidateIndex >= candidates.length) {
+        if (typeof candidateIndex === "undefined") {
           return;
         }
 
@@ -1053,7 +1401,9 @@
         let resolution;
 
         try {
-          resolution = await AynAynProviders.resolveService(candidate);
+          resolution = candidate.probe && candidate.probe.type === "direct-frame"
+            ? await probeDirectFrameService(candidate, runId)
+            : await AynAynProviders.resolveService(candidate);
         } catch (error) {
           resolution = {
             query: candidate.note || "",
@@ -1063,6 +1413,7 @@
         }
 
         if (runId !== serviceProbeRunId) {
+          discardRetainedDirectFrameProbe(resolution);
           return;
         }
 
@@ -1075,10 +1426,11 @@
           probeEntries[candidateIndex] = Object.assign({}, candidate, {
             button: null,
             currentUrl: resolution.url || candidate.url,
-            frame: null,
+            frame: resolution.probeFrame || null,
             key: createServiceKey(candidate, candidateIndex),
-            loaded: false,
-            pane: null,
+            loaded: Boolean(resolution.probeFrame),
+            pane: resolution.probePane || null,
+            probeOrder: candidateIndex,
             probeStatus: resolution.status || "found",
             resolvedQuery: resolution.query || candidate.note || "",
             sourceUrl: resolution.sourceUrl || candidate.sourceUrl || candidate.url
@@ -1111,6 +1463,7 @@
   function renderServiceStrip(candidates) {
     const runId = serviceProbeRunId + 1;
     serviceProbeRunId = runId;
+    abortActiveDirectFrameProbes();
     services = [];
     selectedService = null;
     browserZoom = DEFAULT_BROWSER_ZOOM;
