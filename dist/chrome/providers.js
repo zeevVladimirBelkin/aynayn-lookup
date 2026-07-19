@@ -86,6 +86,27 @@
     { pref: "translateToPolish", code: "pl", label: "Polish" },
     { pref: "translateToMaltese", code: "mt", label: "Maltese" }
   ];
+  const WIKIPEDIA_DICTIONARY_TARGETS = [
+    { pref: "translateToAmharic", code: "am" },
+    { pref: "translateToAramaic", code: "arc" },
+    { pref: "translateToArabic", code: "ar" },
+    { pref: "translateToEnglish", code: "en" },
+    { pref: "translateToHebrew", code: "he" },
+    { pref: "translateToJapanese", code: "ja" },
+    { pref: "translateToMaltese", code: "mt" },
+    { pref: "translateToSpanish", code: "es" },
+    { pref: "translateToPortuguese", code: "pt" },
+    { pref: "translateToPolish", code: "pl" },
+    { pref: "russianDicts", code: "ru" }
+  ];
+  const WIKIPEDIA_WESTERN_SOURCES = [
+    { code: "en", label: "En" },
+    { pref: "translateFromLadino", code: "lad", label: "Lad" },
+    { pref: "translateFromPolish", code: "pl", label: "Pl" },
+    { pref: "translateFromPortuguese", code: "pt", label: "Pt" },
+    { pref: "translateFromSpanish", code: "es", label: "Es" },
+    { pref: "translateFromMaltese", code: "mt", label: "Mt" }
+  ];
   const WESTERN_SOURCE_TARGETS = [
     { pref: "translateFromEnglish", code: "en", label: "English" },
     { pref: "turkish", code: "tr", label: "Turkish" },
@@ -1653,6 +1674,95 @@
     };
   }
 
+  function wikipediaDictionarySources(model, preferences, legacy) {
+    const hasSpaces = /\s/.test(model.input);
+    const sources = [];
+
+    if (model.script === "west") {
+      for (const source of WIKIPEDIA_WESTERN_SOURCES) {
+        if (!source.pref || preferences[source.pref]) {
+          sources.push({
+            code: source.code,
+            label: source.label,
+            queries: [model.input]
+          });
+        }
+      }
+    } else if (model.script === "rus") {
+      sources.push({
+        code: "ru",
+        label: "Ru",
+        queries: [model.input]
+      });
+    } else if (model.script === "heb") {
+      const queries = AynAyn.uniqueStrings(legacy.hebStemming({
+        word: model.input,
+        filteredOnly: true,
+        hasSpaces: hasSpaces,
+        tillShinDalethOnly: true,
+        aramaicAlef: true
+      }));
+      if (queries.length) {
+        sources.push({
+          code: "he",
+          label: "He",
+          queries: queries
+        });
+      }
+    } else if (model.script === "arab" && preferences.translateFromArabic) {
+      const queries = AynAyn.uniqueStrings(legacy.arStemming(model.input, false, hasSpaces));
+      if (queries.length) {
+        sources.push({
+          code: "ar",
+          label: "Ar",
+          queries: queries
+        });
+      }
+    }
+
+    return sources;
+  }
+
+  function buildWikipediaDictionaryLinks(model, preferences, legacy) {
+    const links = [];
+
+    if (!preferences.wiki_as_adictionary) {
+      return {
+        title: "Translation",
+        links: links
+      };
+    }
+
+    const sources = wikipediaDictionarySources(model, preferences, legacy);
+    for (const source of sources) {
+      for (const target of WIKIPEDIA_DICTIONARY_TARGETS) {
+        if (!preferences[target.pref] || target.code === source.code) {
+          continue;
+        }
+
+        links.push({
+          title: "Wiki(" + source.label + ">" + target.code + ")",
+          note: source.queries[0],
+          url: buildMediaWikiSearchUrl("wikipedia.org", target.code, source.queries[0]),
+          scrollRule: MEDIAWIKI_SCROLL_RULE,
+          probe: {
+            type: "wikipedia-langlink",
+            queries: source.queries,
+            sourceLanguageCode: source.code,
+            targetLanguageCode: target.code
+          }
+        });
+      }
+    }
+
+    return {
+      title: "Translation",
+      // These share a provisional target search URL, but each source language
+      // has a distinct legacy langlink probe and must stay visible.
+      links: links
+    };
+  }
+
   function buildWikiLinks(model, preferences) {
     const query = googleQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
@@ -1801,6 +1911,7 @@
           buildFunnyLinks(model, preferences),
           buildEncyclopediaLinks(model, preferences),
           buildTranslationLinks(model, preferences),
+          buildWikipediaDictionaryLinks(model, preferences, legacy),
           buildWikiLinks(model, preferences)
         ].filter(function (group) {
           return group.links.length > 0;
@@ -2119,6 +2230,46 @@
     return buildProbeFailure("not_found");
   }
 
+  async function probeWikipediaLanglink(service) {
+    const probe = service.probe || {};
+    const queries = probe.queries || [service.note];
+    const sourceLanguageCode = probe.sourceLanguageCode;
+    const targetLanguageCode = probe.targetLanguageCode;
+    const apiBaseUrl = buildMediaWikiBaseUrl("wikipedia.org", sourceLanguageCode, "/w");
+    let hadResponse = false;
+
+    for (const query of queries) {
+      try {
+        const data = await fetchWithTimeout(
+          apiBaseUrl + "/api.php?format=json&action=query&prop=langlinks&lllimit=max&llprop=url&titles=" + encodeURIComponent(query),
+          "json"
+        );
+        hadResponse = true;
+        const pages = data && data.query ? data.query.pages : null;
+
+        if (!pages) {
+          continue;
+        }
+
+        for (const pageId in pages) {
+          if (!Object.prototype.hasOwnProperty.call(pages, pageId)) {
+            continue;
+          }
+          const langlinks = pages[pageId] && pages[pageId].langlinks ? pages[pageId].langlinks : [];
+          for (const langlink of langlinks) {
+            if (langlink && langlink.lang === targetLanguageCode && langlink.url) {
+              return buildProbeSuccess(service, langlink.url, query);
+            }
+          }
+        }
+      } catch (error) {
+        // Probe failures mean we cannot verify this service for the tab list.
+      }
+    }
+
+    return buildProbeFailure(hadResponse ? "not_found" : "probe_failed");
+  }
+
   async function probeLegacyRequest(service) {
     const probe = service.probe || {};
     const queries = probe.queries || [service.note];
@@ -2224,6 +2375,10 @@
 
     if (probe.type === "google-translate") {
       return probeGoogleTranslate(service);
+    }
+
+    if (probe.type === "wikipedia-langlink") {
+      return probeWikipediaLanglink(service);
     }
 
     if (probe.type === "mediawiki") {

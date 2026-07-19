@@ -785,6 +785,72 @@ textarea:focus,
   font-size: 0.82rem;
 }
 
+.legacy-wiki-tab-panel {
+  padding: 8px;
+}
+
+.legacy-wiki-shell {
+  min-height: 392px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px 12px 12px;
+  border: 1px solid #cfd5db;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #f4f4f4;
+}
+
+.legacy-wiki-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.legacy-wiki-group {
+  min-width: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 10px 10px 12px;
+  border: 1px solid #cfd5db;
+  background: #ffffff;
+}
+
+.legacy-wiki-group > legend {
+  padding: 0 4px;
+  color: #000000;
+  font-size: 0.92rem;
+}
+
+.legacy-wiki-list {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+}
+
+.legacy-wiki-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  color: #000000;
+  font-size: 0.95rem;
+}
+
+.legacy-wiki-item input {
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+}
+
+.legacy-wiki-label {
+  line-height: 1.3;
+}
+
+.legacy-wiki-master {
+  margin-top: 10px;
+}
+
 .legacy-translation-tab-panel {
   padding: 8px;
 }
@@ -1365,5 +1431,9 @@ textarea:focus,
   .legacy-translation-columns,
   .legacy-translation-bottom {
     grid-template-columns: 1fr;
+  }
+
+  .legacy-wiki-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

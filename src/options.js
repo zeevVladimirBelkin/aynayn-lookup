@@ -131,66 +131,69 @@
     {
       id: "wiki",
       label: "Wiki",
+      kind: "legacy-wiki",
       groups: [
         {
           title: "Wikipedia",
           items: [
-            { id: "wiki_en", label: "English", description: "Include English Wikipedia links." },
-            { id: "wiki_he", label: "Hebrew", description: "Include Hebrew Wikipedia links." },
-            { id: "wiki_ru", label: "Russian", description: "Include Russian Wikipedia links." },
-            { id: "wiki_ar", label: "Arabic", description: "Include Arabic Wikipedia links." },
-            { id: "wiki_am", label: "Amharic", description: "Include Amharic Wikipedia links." },
-            { id: "wiki_syr", label: "Syriac", description: "Include Syriac Wikipedia links." },
-            { id: "wiki_lad", label: "Ladino", description: "Include Ladino Wikipedia links." },
-            { id: "wiki_es", label: "Spanish", description: "Include Spanish Wikipedia links." },
-            { id: "wiki_mt", label: "Maltese", description: "Include Maltese Wikipedia links." },
-            { id: "wiki_pt", label: "Portuguese", description: "Include Portuguese Wikipedia links." },
-            { id: "wiki_pl", label: "Polish", description: "Include Polish Wikipedia links." },
-            { id: "wiki_ja", label: "Japanese", description: "Include Japanese Wikipedia links." }
+            { id: "wiki_am", label: "Amharic" },
+            { id: "wiki_ar", label: "Arabic" },
+            { id: "wiki_syr", label: "Aramaic" },
+            { id: "wiki_en", label: "English" },
+            { id: "wiki_ja", label: "Japanese" },
+            { id: "wiki_he", label: "Hebrew" },
+            { id: "wiki_lad", label: "Ladino" },
+            { id: "wiki_mt", label: "Maltese" },
+            { id: "wiki_es", label: "Spanish" },
+            { id: "wiki_pt", label: "Portuguese" },
+            { id: "wiki_pl", label: "Polish" },
+            { id: "wiki_ru", label: "Russian" }
           ]
         },
         {
-          title: "Wikisource",
+          title: "WikiSource",
           items: [
-            { id: "wiki_src_en", label: "English", description: "Include English Wikisource links." },
-            { id: "wiki_src_he", label: "Hebrew", description: "Include Hebrew Wikisource links." },
-            { id: "wiki_src_ru", label: "Russian", description: "Include Russian Wikisource links." },
-            { id: "wiki_src_ar", label: "Arabic", description: "Include Arabic Wikisource links." },
-            { id: "wiki_src_am", label: "Amharic", description: "Include Amharic Wikisource links." },
-            { id: "wiki_src_es", label: "Spanish", description: "Include Spanish Wikisource links." },
-            { id: "wiki_src_pt", label: "Portuguese", description: "Include Portuguese Wikisource links." },
-            { id: "wiki_src_pl", label: "Polish", description: "Include Polish Wikisource links." },
-            { id: "wiki_src_ja", label: "Japanese", description: "Include Japanese Wikisource links." }
+            { id: "wiki_src_ar", label: "Arabic" },
+            { id: "wiki_src_en", label: "English" },
+            { id: "wiki_src_ja", label: "Japanese" },
+            { id: "wiki_src_he", label: "Hebrew" },
+            { id: "wiki_src_es", label: "Spanish" },
+            { id: "wiki_src_pt", label: "Portuguese" },
+            { id: "wiki_src_pl", label: "Polish" },
+            { id: "wiki_src_ru", label: "Russian" }
           ]
         },
         {
-          title: "Wikiquote",
+          title: "WikiQuote",
           items: [
-            { id: "wiki_qt_en", label: "English", description: "Include English Wikiquote links." },
-            { id: "wiki_qt_he", label: "Hebrew", description: "Include Hebrew Wikiquote links." },
-            { id: "wiki_qt_ru", label: "Russian", description: "Include Russian Wikiquote links." },
-            { id: "wiki_qt_ar", label: "Arabic", description: "Include Arabic Wikiquote links." },
-            { id: "wiki_qt_am", label: "Amharic", description: "Include Amharic Wikiquote links." },
-            { id: "wiki_qt_es", label: "Spanish", description: "Include Spanish Wikiquote links." },
-            { id: "wiki_qt_pt", label: "Portuguese", description: "Include Portuguese Wikiquote links." },
-            { id: "wiki_qt_pl", label: "Polish", description: "Include Polish Wikiquote links." },
-            { id: "wiki_qt_ja", label: "Japanese", description: "Include Japanese Wikiquote links." }
+            { id: "wiki_qt_ar", label: "Arabic" },
+            { id: "wiki_qt_en", label: "English" },
+            { id: "wiki_qt_ja", label: "Japanese" },
+            { id: "wiki_qt_he", label: "Hebrew" },
+            { id: "wiki_qt_es", label: "Spanish" },
+            { id: "wiki_qt_pt", label: "Portuguese" },
+            { id: "wiki_qt_pl", label: "Polish" },
+            { id: "wiki_qt_ru", label: "Russian" }
           ]
         },
         {
-          title: "Wikivoyage",
+          title: "WikiTravel",
           items: [
-            { id: "wiki_t_en", label: "English", description: "Include English Wikivoyage links." },
-            { id: "wiki_t_he", label: "Hebrew", description: "Include Hebrew Wikivoyage links." },
-            { id: "wiki_t_ru", label: "Russian", description: "Include Russian Wikivoyage links." },
-            { id: "wiki_t_ar", label: "Arabic", description: "Include Arabic Wikivoyage links." },
-            { id: "wiki_t_es", label: "Spanish", description: "Include Spanish Wikivoyage links." },
-            { id: "wiki_t_pt", label: "Portuguese", description: "Include Portuguese Wikivoyage links." },
-            { id: "wiki_t_pl", label: "Polish", description: "Include Polish Wikivoyage links." },
-            { id: "wiki_t_ja", label: "Japanese", description: "Include Japanese Wikivoyage links." }
+            { id: "wiki_t_ar", label: "Arabic" },
+            { id: "wiki_t_en", label: "English" },
+            { id: "wiki_t_ja", label: "Japanese" },
+            { id: "wiki_t_he", label: "Hebrew" },
+            { id: "wiki_t_es", label: "Spanish" },
+            { id: "wiki_t_pt", label: "Portuguese" },
+            { id: "wiki_t_pl", label: "Polish" },
+            { id: "wiki_t_ru", label: "Russian" }
           ]
         }
-      ]
+      ],
+      masterOption: {
+        id: "wiki_as_adictionary",
+        label: "Use Wikipedia as a dictionary"
+      }
     },
     {
       id: "other",
@@ -383,6 +386,68 @@
     return row;
   }
 
+  function buildLegacyWikiOption(item) {
+    const row = document.createElement("label");
+    row.className = "legacy-wiki-item";
+    row.htmlFor = item.id;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = item.id;
+    checkbox.name = item.id;
+    row.appendChild(checkbox);
+
+    const copy = document.createElement("span");
+    copy.className = "legacy-wiki-label";
+    copy.textContent = item.label;
+    row.appendChild(copy);
+
+    return row;
+  }
+
+  function buildLegacyWikiGroup(group) {
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "legacy-wiki-group";
+
+    const title = document.createElement("legend");
+    title.textContent = group.title;
+    fieldset.appendChild(title);
+
+    const list = document.createElement("div");
+    list.className = "legacy-wiki-list";
+    for (const item of group.items) {
+      list.appendChild(buildLegacyWikiOption(item));
+    }
+    fieldset.appendChild(list);
+
+    return fieldset;
+  }
+
+  function buildLegacyWikiPanel(tab, active) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "tab-panel legacy-wiki-tab-panel" + (active ? " is-active" : "");
+    wrapper.setAttribute("data-panel-id", tab.id);
+    wrapper.setAttribute("role", "tabpanel");
+    wrapper.hidden = !active;
+
+    const shell = document.createElement("div");
+    shell.className = "legacy-wiki-shell";
+
+    const columns = document.createElement("div");
+    columns.className = "legacy-wiki-columns";
+    for (const group of tab.groups) {
+      columns.appendChild(buildLegacyWikiGroup(group));
+    }
+    shell.appendChild(columns);
+
+    const master = buildLegacyWikiOption(tab.masterOption);
+    master.classList.add("legacy-wiki-master");
+    shell.appendChild(master);
+
+    wrapper.appendChild(shell);
+    return wrapper;
+  }
+
   function buildLegacyTranslationGroup(titleText, items) {
     const fieldset = document.createElement("fieldset");
     fieldset.className = "legacy-translation-group";
@@ -509,6 +574,10 @@
 
     if (tab.kind === "legacy-search") {
       return buildLegacySearchPanel(tab, active);
+    }
+
+    if (tab.kind === "legacy-wiki") {
+      return buildLegacyWikiPanel(tab, active);
     }
 
     return buildStandardPanel(tab, active);

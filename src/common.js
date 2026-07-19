@@ -8,6 +8,7 @@
     replaceShadda: true,
     dontUseSofiyot: false,
     translate: true,
+    wiki_as_adictionary: true,
     showUnicode: false,
     translateSyriacAsHebrew: true,
     translateHebrewAsSyriac: true,
