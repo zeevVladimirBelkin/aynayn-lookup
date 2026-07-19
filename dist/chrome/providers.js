@@ -2182,11 +2182,14 @@
     for (const query of queries) {
       try {
         const titlesData = await fetchWithTimeout(
-          apiBaseUrl + "/api.php?format=json&action=query&titles=" + encodeURIComponent(query),
+          apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=info&inprop=url&titles=" + encodeURIComponent(query),
           "json"
         );
         hadResponse = true;
         const pages = titlesData && titlesData.query ? titlesData.query.pages : null;
+        const redirects = titlesData && titlesData.query && titlesData.query.redirects
+          ? titlesData.query.redirects
+          : [];
         const displayUrl = probe.searchUrlFactory
           ? probe.searchUrlFactory(query)
           : buildMediaWikiSearchUrl(domain, languageCode, query);
@@ -2194,7 +2197,9 @@
         if (pages) {
           for (const pageId in pages) {
             if (Object.prototype.hasOwnProperty.call(pages, pageId) && Number(pageId) >= 0) {
-              return buildProbeSuccess(service, displayUrl, query);
+              const page = pages[pageId];
+              const resolvedUrl = redirects.length && page && page.fullurl ? page.fullurl : displayUrl;
+              return buildProbeSuccess(service, resolvedUrl, query);
             }
           }
         }
@@ -2241,7 +2246,7 @@
     for (const query of queries) {
       try {
         const data = await fetchWithTimeout(
-          apiBaseUrl + "/api.php?format=json&action=query&prop=langlinks&lllimit=max&llprop=url&titles=" + encodeURIComponent(query),
+          apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=langlinks&lllimit=max&llprop=url&titles=" + encodeURIComponent(query),
           "json"
         );
         hadResponse = true;
