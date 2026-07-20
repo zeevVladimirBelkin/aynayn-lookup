@@ -85,7 +85,8 @@
       const target = scrollTarget(rule);
       if (target) {
         applyZoom(rule);
-        const x = rule.right || rule.scrollRight ? maximumScrollX() : 0;
+        const maximumX = rule.right || rule.scrollRight || rule.scrollCenter ? maximumScrollX() : 0;
+        const x = rule.scrollCenter ? maximumX / 2 : maximumX;
         window.scrollTo(x, targetPageY(target, rule));
         return;
       }

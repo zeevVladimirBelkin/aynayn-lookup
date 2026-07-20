@@ -737,7 +737,7 @@
   }
 
   function requestDirectFrameScroll(service, frame) {
-    if (!service || !service.embedDirect || !service.scrollRule || !frame) {
+    if (!service || (!service.embedDirect && !service.charset) || !service.scrollRule || !frame) {
       return;
     }
 
@@ -1263,10 +1263,17 @@
 
   async function loadServiceFrame(service, frame, options) {
     const forceReload = Boolean(options && options.forceReload);
-    const nextUrl = service.currentUrl || service.url;
+    const nextUrl = service.charset && service.sourceUrl
+      ? service.sourceUrl
+      : service.currentUrl || service.url;
     const activeUrl = service.loaded && !forceReload ? currentFrameUrl(frame) : "";
 
     if (!forceReload && isUsableFrameUrl(activeUrl)) {
+      return;
+    }
+
+    if (service.charset) {
+      frame.src = nextUrl;
       return;
     }
 

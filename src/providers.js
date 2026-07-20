@@ -293,7 +293,8 @@
   function buildEtymologUrl(query) {
     return "http://etymolog.ruslang.ru/index.php?wholeword=checked&act=search" +
       "&vasmer=checked&chernykh=checked&vinogradov=checked&wordhist=checked" +
-      "&novoe=checked&etymology=checked&word=" + encodeURIComponent(query);
+      "&novoe=checked&etymology=checked&word=" +
+        escape(legacyUtils().unicodeConverter("windows-1251").ConvertFromUnicode(query));
   }
 
   function buildTwitterUrl(query) {
@@ -446,6 +447,7 @@
     return {
       note: config.primaryQuery,
       probe: {
+        charset: config.charset,
         presenceRule: config.presenceRule,
         presenceRuleFactory: config.presenceRuleFactory,
         queries: config.queries,
@@ -468,6 +470,7 @@
     const link = {
       note: config.primaryQuery,
       probe: {
+        charset: config.charset,
         displayUrlFactory: config.displayUrlFactory,
         presenceRule: config.presenceRule,
         presenceRuleFactory: config.presenceRuleFactory,
@@ -484,7 +487,7 @@
         : initialRequest.url
     };
 
-    for (const property of ["embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
+    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
       if (Object.prototype.hasOwnProperty.call(config, property)) {
         link[property] = config[property];
       }
@@ -516,7 +519,7 @@
         readySelector: "#translation .splitter",
         waitMs: 10000
       },
-      scrollRule: { toElementId: "translation", zoom: 0.4 }
+      scrollRule: { toElementId: "translation", scrollCenter: true, zoom: 0.4 }
     });
   }
 
@@ -1254,7 +1257,7 @@
       );
     }
 
-    if (preferences.etymonline) {
+    if (preferences.etymonline && model.script === "west") {
       links.push(
         buildLegacyRequestLink({
           title: "Etymonline",
@@ -1267,7 +1270,10 @@
             };
           },
           presenceRule: {
-            notFoundString: "No matching terms found"
+            notFoundString: [
+              "No matching terms found",
+              "No results were found for"
+            ]
           },
           scrollRule: { toElementId: "dictionary" }
         })
@@ -1280,6 +1286,7 @@
           title: "Etymolog",
           primaryQuery: query,
           queries: queryCandidates,
+          charset: "windows-1251",
           requestFactory: function (candidate) {
             return {
               method: "GET",
@@ -2064,7 +2071,49 @@
     }
   }
 
-  async function fetchRequestWithTimeout(request, responseType) {
+  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      const xhr = new XMLHttpRequest();
+      let settled = false;
+
+      function finish(callback, value) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        callback(value);
+      }
+
+      xhr.open(request.method || "GET", request.url, true);
+      xhr.timeout = timeoutMs;
+      for (const headerName of Object.keys(headers)) {
+        xhr.setRequestHeader(headerName, headers[headerName]);
+      }
+      xhr.overrideMimeType("text/html; charset=" + charset);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) {
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          finish(resolve, xhr.responseText);
+        } else {
+          finish(reject, new Error("Unexpected response status " + String(xhr.status)));
+        }
+      };
+      xhr.onerror = function () {
+        finish(reject, new Error("Legacy charset request failed"));
+      };
+      xhr.ontimeout = function () {
+        finish(reject, new Error("Legacy charset request timed out"));
+      };
+      xhr.onabort = function () {
+        finish(reject, new Error("Legacy charset request aborted"));
+      };
+      xhr.send(request.body);
+    });
+  }
+
+  async function fetchRequestWithTimeout(request, responseType, charset) {
     const normalizedRequest = Object.assign(
       {
         method: "GET"
@@ -2074,17 +2123,22 @@
     const effectiveTimeoutMs = Number.isFinite(normalizedRequest.timeoutMs) && normalizedRequest.timeoutMs > 0
       ? normalizedRequest.timeoutMs
       : PROBE_TIMEOUT_MS;
+    const headers = Object.assign({}, normalizedRequest.headers || {});
+
+    if (normalizedRequest.contentType && !headers["Content-Type"]) {
+      headers["Content-Type"] = normalizedRequest.contentType;
+    }
+
+    if (responseType === "text" && charset) {
+      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs);
+    }
+
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timeoutId = controller
       ? setTimeout(function () {
           controller.abort();
         }, effectiveTimeoutMs)
       : 0;
-    const headers = Object.assign({}, normalizedRequest.headers || {});
-
-    if (normalizedRequest.contentType && !headers["Content-Type"]) {
-      headers["Content-Type"] = normalizedRequest.contentType;
-    }
 
     try {
       const response = await fetch(normalizedRequest.url, {
@@ -2279,6 +2333,7 @@
     const probe = service.probe || {};
     const queries = probe.queries || [service.note];
     const responseType = probe.responseType || "text";
+    const charset = probe.charset || "";
     const responseCache = new Map();
     let hadResponse = false;
 
@@ -2286,6 +2341,7 @@
       const request = probe.requestFactory(query);
       const cacheKey = JSON.stringify([
         responseType,
+        charset,
         request.method || "GET",
         request.url || "",
         request.body || "",
@@ -2296,7 +2352,7 @@
       try {
         let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
         if (!responsePromise) {
-          responsePromise = fetchRequestWithTimeout(request, responseType);
+          responsePromise = fetchRequestWithTimeout(request, responseType, charset);
           if (probe.reuseResponse) {
             responseCache.set(cacheKey, responsePromise);
           }
