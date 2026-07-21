@@ -1196,27 +1196,14 @@
       });
     }
 
-    const useCyrillicYandexSearch = preferences.yandex_search_cyr && model.script === "rus";
+    const useYandexSearch =
+      preferences.yandex_search ||
+      (preferences.yandex_search_cyr && model.script === "rus");
 
-    if (useCyrillicYandexSearch) {
+    if (useYandexSearch) {
       links.push(
         buildDirectSearchLink({
-          title: "Yandex Search (Cyrillic)",
-          note: query,
-          url: buildYandexSearchUrl(query),
-          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
-          requiresFrameHeaderSupport: true,
-          probe: {
-            type: "always"
-          }
-        })
-      );
-    }
-
-    if (preferences.yandex_search && !useCyrillicYandexSearch) {
-      links.push(
-        buildDirectSearchLink({
-          title: "Yandex Search (any language)",
+          title: "Yandex Search",
           note: query,
           url: buildYandexSearchUrl(query),
           frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
