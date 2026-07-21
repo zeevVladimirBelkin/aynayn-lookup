@@ -61,6 +61,11 @@
         "path": "dnr/iris-frame-rules.json"
       },
       {
+        "id": "britannica_frame_headers",
+        "enabled": true,
+        "path": "dnr/britannica-frame-rules.json"
+      },
+      {
         "id": "etymolog_frame_charset",
         "enabled": true,
         "path": "dnr/etymolog-frame-rules.json"

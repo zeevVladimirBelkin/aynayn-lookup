@@ -118,6 +118,8 @@
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
   const PROBE_TIMEOUT_MS = 3500;
+  // Live provider pages keep their own origin for cookies and scripts, but cannot navigate the add-on window.
+  const DIRECT_WEB_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
   const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "google_search_frame_headers",
     regexFilter: "^https://www\\.google\\.com/search\\?.*",
@@ -142,6 +144,11 @@
     id: "iris_frame_headers",
     regexFilter: "^https://www\\.slovar\\.co\\.il/translate\\.php\\?.*",
     requestFilter: "https://www.slovar.co.il/*"
+  };
+  const BRITANNICA_FRAME_HEADER_SUPPORT = {
+    id: "britannica_frame_headers",
+    regexFilter: "^https://www\\.britannica\\.com/.*",
+    requestFilter: "https://www.britannica.com/*"
   };
   const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
 
@@ -230,7 +237,8 @@
       YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
       MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
       MORFIX_FRAME_HEADER_SUPPORT,
-      IRIS_FRAME_HEADER_SUPPORT
+      IRIS_FRAME_HEADER_SUPPORT,
+      BRITANNICA_FRAME_HEADER_SUPPORT
     ].map(cloneFrameHeaderSupportRule);
   }
 
@@ -271,7 +279,7 @@
   }
 
   function buildBritannicaUrl(query) {
-    return "http://www.britannica.com/bps/search?searchmode=none&query=" + encodeURIComponent(query);
+    return "https://www.britannica.com/search?query=" + encodeURIComponent(query);
   }
 
   function buildEolUrl(query) {
@@ -299,10 +307,6 @@
 
   function buildTwitterUrl(query) {
     return "https://twitter.com/search?q=" + encodeURIComponent(query);
-  }
-
-  function buildKrugosvetUrl(query) {
-    return "http://www.krugosvet.ru/search-content?keys=" + encodeURIComponent(query);
   }
 
   function buildDaatUrl(query) {
@@ -511,7 +515,7 @@
         return request.url + "#translation";
       },
       embedDirect: true,
-      frameSandbox: null,
+      frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
       probeInFrame: true,
       requiresFrameHeaderSupport: true,
       presenceRule: {
@@ -847,7 +851,7 @@
             };
           },
           displayUrlFactory: buildMarbleDictionaryUrl,
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           requiresFrameHeaderSupport: true,
           responseType: "json",
           reuseResponse: true,
@@ -877,7 +881,7 @@
             return request.url;
           },
           embedDirect: true,
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           probeInFrame: true,
           requiresFrameHeaderSupport: true,
           presenceRule: {
@@ -1103,7 +1107,7 @@
           title: "Google Search",
           note: query,
           url: buildGoogleSearchUrl(query),
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           requiresFrameHeaderSupport: true,
           scrollRule: { toElementId: "resultStats" },
           probe: {
@@ -1121,7 +1125,7 @@
             title: "Google Search (transliteration)",
             note: model.transliteration,
             url: buildGoogleSearchUrl(model.transliteration),
-            frameSandbox: null,
+            frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
             requiresFrameHeaderSupport: true,
             scrollRule: { toElementId: "resultStats" },
             probe: {
@@ -1142,7 +1146,7 @@
           title: "Google Books",
           note: query,
           url: buildGoogleBooksUrl(query),
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           requiresFrameHeaderSupport: true,
           probe: {
             type: "google-books",
@@ -1192,13 +1196,15 @@
       });
     }
 
-    if (preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west")) {
+    const useCyrillicYandexSearch = preferences.yandex_search_cyr && model.script === "rus";
+
+    if (useCyrillicYandexSearch) {
       links.push(
         buildDirectSearchLink({
           title: "Yandex Search (Cyrillic)",
           note: query,
           url: buildYandexSearchUrl(query),
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           requiresFrameHeaderSupport: true,
           probe: {
             type: "always"
@@ -1207,13 +1213,13 @@
       );
     }
 
-    if (preferences.yandex_search && !(preferences.yandex_search_cyr && (model.script === "rus" || model.script === "west"))) {
+    if (preferences.yandex_search && !useCyrillicYandexSearch) {
       links.push(
         buildDirectSearchLink({
           title: "Yandex Search (any language)",
           note: query,
           url: buildYandexSearchUrl(query),
-          frameSandbox: null,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
           requiresFrameHeaderSupport: true,
           probe: {
             type: "always"
@@ -1540,7 +1546,7 @@
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
-    if (preferences.britannica) {
+    if (preferences.britannica && model.script === "west") {
       links.push(
         buildLegacyRequestLink({
           title: "Britannica",
@@ -1552,31 +1558,13 @@
               url: buildBritannicaUrl(candidate)
             };
           },
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
+          requiresFrameHeaderSupport: true,
           presenceRule: {
             notFoundString: [
               "There are currently no results related to your search"
             ]
           }
-        })
-      );
-    }
-
-    if (preferences.krugosvet) {
-      links.push(
-        buildLegacyRequestLink({
-          title: "Кругосвет",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildKrugosvetUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: "По вашему запросу ничего не найдено"
-          },
-          scrollRule: { toClassName: "title" }
         })
       );
     }

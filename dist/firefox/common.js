@@ -37,7 +37,6 @@
     google_search: true,
     google_books: true,
     kitzur: true,
-    krugosvet: false,
     lyricsWikia: false,
     lurkmore: false,
     mima: false,

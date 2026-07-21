@@ -78,7 +78,6 @@
       label: "Enc-as",
       items: [
         { id: "britannica", label: "Britannica" },
-        { id: "krugosvet", label: "Кругосвет" },
         { id: "wikiznanie", label: "ВикиЗнание" }
       ]
     }

@@ -809,9 +809,7 @@
       frame.style.pointerEvents = "none";
 
       const sandbox = serviceFrameSandbox(service);
-      if (sandbox) {
-        frame.setAttribute("sandbox", sandbox);
-      }
+      frame.setAttribute("sandbox", sandbox);
 
       function finish(status) {
         if (settled) {
@@ -1143,7 +1141,7 @@
   }
 
   function serviceFrameSandbox(service) {
-    if (service && Object.prototype.hasOwnProperty.call(service, "frameSandbox")) {
+    if (service && typeof service.frameSandbox === "string" && service.frameSandbox.trim()) {
       return service.frameSandbox;
     }
 
@@ -1165,11 +1163,7 @@
     frame.style.opacity = "";
     frame.style.pointerEvents = "";
     const sandbox = serviceFrameSandbox(service);
-    if (sandbox) {
-      frame.setAttribute("sandbox", sandbox);
-    } else {
-      frame.removeAttribute("sandbox");
-    }
+    frame.setAttribute("sandbox", sandbox);
 
     if (!frame.aynaynServiceLoadBound) {
       frame.addEventListener("load", function () {
