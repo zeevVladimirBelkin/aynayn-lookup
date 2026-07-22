@@ -405,16 +405,11 @@
     };
   }
 
-  function buildStatmeRequest(query) {
+  function buildAcademicRequest(query, srcLang, dstLang) {
     return {
       method: "GET",
-      url: "http://dictionary.statme.ru/" + encodeURIComponent(query)
-    };
-  }
-
-  function buildStatmeScrollRule(query) {
-    return {
-      toLinkHref: "/" + encodeURIComponent(query).replace(/%20/g, "+")
+      url: "https://translate.academic.ru/" + encodeURIComponent(query) +
+        "/" + srcLang + "/" + dstLang + "/"
     };
   }
 
@@ -1320,18 +1315,27 @@
       );
     }
 
-    if (preferences.eng_phraseology_rus) {
+    const academicDirection = model.script === "west"
+      ? { srcLang: "en", dstLang: "ru" }
+      : model.script === "rus"
+        ? { srcLang: "ru", dstLang: "en" }
+        : null;
+
+    if (preferences.eng_phraseology_rus && academicDirection) {
+      const srcLang = academicDirection.srcLang;
+      const dstLang = academicDirection.dstLang;
       links.push(
         buildLegacyRequestLink({
-          title: "Statme",
+          title: "Academic(" + srcLang + ">" + dstLang + ")",
           primaryQuery: query,
           queries: queryCandidates,
-          requestFactory: buildStatmeRequest,
-          presenceRule: {
-            foundString: "href=\"/",
-            dontHtml2text: true
+          requestFactory: function (candidate) {
+            return buildAcademicRequest(candidate, srcLang, dstLang);
           },
-          scrollRule: buildStatmeScrollRule(query)
+          presenceRule: {
+            notFoundString: "Ничего не найдено."
+          },
+          scrollRule: { toElementId: "article" }
         })
       );
     }
