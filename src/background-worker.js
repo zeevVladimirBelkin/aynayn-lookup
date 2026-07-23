@@ -10,7 +10,7 @@ importScripts(
   "legacy/tables.js",
   "legacy/translitWord.js",
   "legacy/alifAlef.js",
-  "provider-utils.js",
-  "providers.js",
+  "providers/provider-utils.js",
+  "providers/providers.js",
   "background.js"
 );
