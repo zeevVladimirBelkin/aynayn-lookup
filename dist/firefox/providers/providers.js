@@ -464,7 +464,7 @@
   }
 
   function buildLegacyUnicodeHtml(s) {
-    const html = legacyUtils().html;
+    const html = global.com.zeevbelkin.utils.html;
     var r = '<html><head><title>Unicode</title></head><body>';
     for (var i = 0; i < s.length; i++) {
       var cc = s.charCodeAt(i), c = s.charAt(i);
