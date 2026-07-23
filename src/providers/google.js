@@ -1,0 +1,357 @@
+(function (global) {
+  const AynAyn = global.AynAyn;
+  if (!AynAyn) {
+    throw new Error("The common AynAyn module is not available.");
+  }
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
+  const providerNetwork = global.AynAynProviderNetwork;
+  if (!providerNetwork) {
+    throw new Error("The provider network module is not available.");
+  }
+
+  const TRANSLATION_TARGETS = [
+    { pref: "translateToEnglish", code: "en", label: "English" },
+    { pref: "russianDicts", code: "ru", label: "Russian" },
+    { pref: "translateToHebrew", code: "he", label: "Hebrew" },
+    { pref: "translateToArabic", code: "ar", label: "Arabic" },
+    { pref: "translateToAmharic", code: "am", label: "Amharic" },
+    { pref: "translateToJapanese", code: "ja", label: "Japanese" },
+    { pref: "translateToSpanish", code: "es", label: "Spanish" },
+    { pref: "translateToPortuguese", code: "pt", label: "Portuguese" },
+    { pref: "translateToPolish", code: "pl", label: "Polish" },
+    { pref: "translateToMaltese", code: "mt", label: "Maltese" }
+  ];
+  const WESTERN_SOURCE_TARGETS = [
+    { pref: "translateFromEnglish", code: "en", label: "English" },
+    { pref: "turkish", code: "tr", label: "Turkish" },
+    { pref: "translateFromPolish", code: "pl", label: "Polish" },
+    { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
+    { pref: "translateFromYiddish", code: "yi", label: "Yiddish" },
+    { pref: "translateFromSpanish", code: "es", label: "Spanish" },
+    { pref: "translateFromPortuguese", code: "pt", label: "Portuguese" },
+    { pref: "translateFromLadino", code: "es", label: "Ladino" }
+  ];
+  const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
+    id: "google_search_frame_headers",
+    regexFilter: "^https://www\\.google\\.com/search\\?.*",
+    requestFilter: "https://www.google.com/*"
+  };
+
+  function buildDirectSearchLink(options) {
+    return {
+      title: options.title,
+      note: options.note,
+      url: options.url,
+      embedDirect: true,
+      frameSandbox: options.frameSandbox,
+      requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
+      scrollRule: options.scrollRule,
+      probe: options.probe
+    };
+  }
+
+  function cloneFrameHeaderSupportRule(rule) {
+    return {
+      id: rule.id,
+      regexFilter: rule.regexFilter,
+      requestFilter: rule.requestFilter
+    };
+  }
+
+  function frameHeaderSupportRules() {
+    return [
+      cloneFrameHeaderSupportRule(GOOGLE_SEARCH_FRAME_HEADER_SUPPORT)
+    ];
+  }
+
+  function buildGoogleSearchUrl(query) {
+    return "https://www.google.com/search?q=" + encodeURIComponent('"' + query + '"');
+  }
+
+  function buildGoogleBooksUrl(query) {
+    return "https://www.google.com/search?tbm=bks&q=" + encodeURIComponent('"' + query + '"');
+  }
+
+  function buildTranslateUrl(query, sourceCode, targetCode) {
+    return "https://translate.google.com/m?sl=" + sourceCode +
+      "&tl=" + targetCode + "&q=" + encodeURIComponent(query);
+  }
+
+  function dedupeTranslationSources(sources) {
+    const seen = new Set();
+    const result = [];
+
+    for (const source of sources || []) {
+      if (!source || !source.code || !source.query) {
+        continue;
+      }
+      const key = source.code + "|" + AynAyn.normalizeText(source.query);
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      result.push(source);
+    }
+
+    return result;
+  }
+
+  function translationSourcesFor(model, preferences, primaryQuery) {
+    const sources = [];
+
+    switch (model.script) {
+      case "arab":
+        if (preferences.translateFromArabic) {
+          sources.push({ code: "ar", label: "Arabic", query: primaryQuery });
+        }
+        if (preferences.translatePersian) {
+          sources.push({ code: "fa", label: "Persian", query: primaryQuery });
+        }
+        break;
+      case "heb":
+        sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
+        break;
+      case "syr":
+        if (preferences.translateSyriacAsHebrew) {
+          sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
+        }
+        break;
+      case "phoen":
+        if (preferences.translatePhoenicianAsHebrew) {
+          sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
+        }
+        break;
+      case "geez":
+        sources.push({ code: "am", label: "Amharic", query: primaryQuery });
+        break;
+      case "rus":
+        sources.push({ code: "ru", label: "Russian", query: primaryQuery });
+        break;
+      case "west":
+        sources.push({ code: "auto", label: "Auto", query: primaryQuery });
+        for (const source of WESTERN_SOURCE_TARGETS) {
+          if (preferences[source.pref]) {
+            sources.push({
+              code: source.code,
+              label: source.label,
+              query: primaryQuery
+            });
+          }
+        }
+        break;
+      default:
+        sources.push({ code: "auto", label: "Auto", query: primaryQuery });
+        break;
+    }
+
+    return dedupeTranslationSources(sources);
+  }
+
+  function buildSearchLinks(
+    model,
+    preferences,
+    primaryQuery,
+    queryCandidates,
+    frameSandbox
+  ) {
+    const links = [];
+
+    if (preferences.google_search) {
+      links.push(
+        buildDirectSearchLink({
+          title: "Google Search",
+          note: primaryQuery,
+          url: buildGoogleSearchUrl(primaryQuery),
+          frameSandbox: frameSandbox,
+          requiresFrameHeaderSupport: true,
+          scrollRule: { toElementId: "resultStats" },
+          probe: {
+            type: "google-search",
+            queries: queryCandidates,
+            presenceRule: {
+              notFoundString: "did not match any documents."
+            }
+          }
+        })
+      );
+      if (model.transliteration !== model.input && model.script !== "syr") {
+        const transliterationQueries = providerUtils.ensureQueries(
+          [model.transliteration].concat(model.variants || []),
+          model.transliteration
+        );
+        links.push(
+          buildDirectSearchLink({
+            title: "Google Search (transliteration)",
+            note: model.transliteration,
+            url: buildGoogleSearchUrl(model.transliteration),
+            frameSandbox: frameSandbox,
+            requiresFrameHeaderSupport: true,
+            scrollRule: { toElementId: "resultStats" },
+            probe: {
+              type: "google-search",
+              queries: transliterationQueries,
+              presenceRule: {
+                notFoundString: "did not match any documents."
+              }
+            }
+          })
+        );
+      }
+    }
+
+    if (preferences.google_books) {
+      links.push(
+        buildDirectSearchLink({
+          title: "Google Books",
+          note: primaryQuery,
+          url: buildGoogleBooksUrl(primaryQuery),
+          frameSandbox: frameSandbox,
+          requiresFrameHeaderSupport: true,
+          probe: {
+            type: "google-books",
+            queries: queryCandidates,
+            presenceRule: {
+              notFoundString: [
+                "No standard web pages containing all your search terms were found.",
+                "did not match any documents.",
+                "No results found for",
+                "did not match any book results."
+              ]
+            }
+          }
+        })
+      );
+    }
+
+    return links;
+  }
+
+  function buildTranslationLinks(model, preferences, primaryQuery) {
+    const links = [];
+
+    for (const source of translationSourcesFor(
+      model,
+      preferences,
+      primaryQuery
+    )) {
+      for (const target of TRANSLATION_TARGETS) {
+        if (!preferences[target.pref] || target.code === source.code) {
+          continue;
+        }
+
+        links.push({
+          title: "Google " + source.label + ">" + target.label,
+          note: source.query,
+          url: buildTranslateUrl(source.query, source.code, target.code),
+          scrollRule: { toElementId: "gt-text-c", right: true },
+          probe: {
+            type: "google-translate",
+            queries: [source.query],
+            sourceCode: source.code,
+            targetCode: target.code,
+            presenceRule: {
+              notFoundString: [
+                "We are not yet able to translate from"
+              ]
+            }
+          }
+        });
+      }
+    }
+
+    return links;
+  }
+
+  async function probeGoogleLike(service, buildUrl, notFoundTexts) {
+    const queries = service.probe && service.probe.queries
+      ? service.probe.queries
+      : [service.note];
+    const presenceRule = service.probe && service.probe.presenceRule
+      ? service.probe.presenceRule
+      : notFoundTexts;
+    let hadResponse = false;
+
+    for (const query of queries) {
+      const url = buildUrl(query);
+
+      try {
+        const text = await providerNetwork.fetchWithTimeout(url, "text");
+        hadResponse = true;
+
+        if (providerNetwork.responseMatchesLegacyRule(text, presenceRule)) {
+          return providerNetwork.buildProbeSuccess(service, url, query);
+        }
+      } catch (error) {
+        // Probe failures mean we cannot verify this service for the tab list.
+      }
+    }
+
+    if (hadResponse) {
+      return providerNetwork.buildProbeFailure("not_found");
+    }
+
+    return providerNetwork.buildProbeFailure("probe_failed");
+  }
+
+  async function probeGoogleTranslate(service) {
+    const probe = service.probe || {};
+    const query = (probe.queries && probe.queries[0]) || service.note || "";
+    const url = buildTranslateUrl(
+      query,
+      probe.sourceCode || "auto",
+      probe.targetCode || "en"
+    );
+
+    try {
+      const text = await providerNetwork.fetchWithTimeout(url, "text");
+      if (!providerNetwork.responseMatchesLegacyRule(text, probe.presenceRule)) {
+        return providerNetwork.buildProbeFailure("not_found");
+      }
+      return providerNetwork.buildProbeSuccess(service, url, query);
+    } catch (error) {
+      return providerNetwork.buildProbeFailure("probe_failed");
+    }
+  }
+
+  function handlesProbeType(type) {
+    return type === "google-search" ||
+      type === "google-books" ||
+      type === "google-translate";
+  }
+
+  async function resolveService(service) {
+    const type = service && service.probe ? service.probe.type : "";
+
+    if (type === "google-search") {
+      return probeGoogleLike(service, buildGoogleSearchUrl, {
+        notFoundString: "did not match any documents."
+      });
+    }
+    if (type === "google-books") {
+      return probeGoogleLike(service, buildGoogleBooksUrl, {
+        notFoundString: [
+          "No standard web pages containing all your search terms were found.",
+          "did not match any documents.",
+          "No results found for",
+          "did not match any book results."
+        ]
+      });
+    }
+    if (type === "google-translate") {
+      return probeGoogleTranslate(service);
+    }
+
+    throw new Error("Unsupported Google probe type: " + type);
+  }
+
+  global.AynAynGoogleProviders = {
+    buildSearchLinks: buildSearchLinks,
+    buildTranslationLinks: buildTranslationLinks,
+    frameHeaderSupportRules: frameHeaderSupportRules,
+    handlesProbeType: handlesProbeType,
+    resolveService: resolveService
+  };
+})(typeof window !== "undefined" ? window : self);

@@ -7,6 +7,18 @@
   if (!providerNetwork) {
     throw new Error("The provider network module is not available.");
   }
+  const wikiProviders = global.AynAynWikiProviders;
+  if (!wikiProviders) {
+    throw new Error("The wiki provider module is not available.");
+  }
+  const academicProviders = global.AynAynAcademicProviders;
+  if (!academicProviders) {
+    throw new Error("The Academic provider module is not available.");
+  }
+  const googleProviders = global.AynAynGoogleProviders;
+  if (!googleProviders) {
+    throw new Error("The Google provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -20,143 +32,8 @@
     other: "Mixed"
   };
 
-  const WIKIPEDIA_LANGS = [
-    { pref: "wiki_en", code: "en", label: "Wikipedia (English)" },
-    { pref: "wiki_he", code: "he", label: "Wikipedia (Hebrew)" },
-    { pref: "wiki_ru", code: "ru", label: "Wikipedia (Russian)" },
-    { pref: "wiki_ar", code: "ar", label: "Wikipedia (Arabic)" },
-    { pref: "wiki_am", code: "am", label: "Wikipedia (Amharic)" },
-    { pref: "wiki_syr", code: "arc", label: "Wikipedia (Syriac)" },
-    { pref: "wiki_lad", code: "lad", label: "Wikipedia (Ladino)" },
-    { pref: "wiki_es", code: "es", label: "Wikipedia (Spanish)" },
-    { pref: "wiki_mt", code: "mt", label: "Wikipedia (Maltese)" },
-    { pref: "wiki_pt", code: "pt", label: "Wikipedia (Portuguese)" },
-    { pref: "wiki_pl", code: "pl", label: "Wikipedia (Polish)" },
-    { pref: "wiki_ja", code: "ja", label: "Wikipedia (Japanese)" }
-  ];
-
-  const WIKTIONARY_LANGS = [
-    { enabled: function (prefs) { return prefs.translateToEnglish; }, code: "en", label: "Wiktionary (English)" },
-    { enabled: function (prefs) { return prefs.translateToHebrew; }, code: "he", label: "Wiktionary (Hebrew)" },
-    { enabled: function (prefs) { return prefs.russianDicts; }, code: "ru", label: "Wiktionary (Russian)" },
-    { enabled: function (prefs) { return prefs.translateToArabic; }, code: "ar", label: "Wiktionary (Arabic)" },
-    { enabled: function (prefs) { return prefs.translateToAmharic; }, code: "am", label: "Wiktionary (Amharic)" },
-    { enabled: function (prefs) { return prefs.translateToJapanese; }, code: "ja", label: "Wiktionary (Japanese)" },
-    { enabled: function (prefs) { return prefs.translateToMaltese; }, code: "mt", label: "Wiktionary (Maltese)" },
-    { enabled: function (prefs) { return prefs.translateToSpanish; }, code: "es", label: "Wiktionary (Spanish)" },
-    { enabled: function (prefs) { return prefs.translateToPortuguese; }, code: "pt", label: "Wiktionary (Portuguese)" },
-    { enabled: function (prefs) { return prefs.translateToPolish; }, code: "pl", label: "Wiktionary (Polish)" }
-  ];
-
-  const WIKISOURCE_LANGS = [
-    { pref: "wiki_src_en", code: "en", label: "Wikisource (English)" },
-    { pref: "wiki_src_he", code: "he", label: "Wikisource (Hebrew)" },
-    { pref: "wiki_src_ru", code: "ru", label: "Wikisource (Russian)" },
-    { pref: "wiki_src_ar", code: "ar", label: "Wikisource (Arabic)" },
-    { pref: "wiki_src_am", code: "am", label: "Wikisource (Amharic)" },
-    { pref: "wiki_src_es", code: "es", label: "Wikisource (Spanish)" },
-    { pref: "wiki_src_pt", code: "pt", label: "Wikisource (Portuguese)" },
-    { pref: "wiki_src_pl", code: "pl", label: "Wikisource (Polish)" },
-    { pref: "wiki_src_ja", code: "ja", label: "Wikisource (Japanese)" }
-  ];
-
-  const WIKIQUOTE_LANGS = [
-    { pref: "wiki_qt_en", code: "en", label: "Wikiquote (English)" },
-    { pref: "wiki_qt_he", code: "he", label: "Wikiquote (Hebrew)" },
-    { pref: "wiki_qt_ru", code: "ru", label: "Wikiquote (Russian)" },
-    { pref: "wiki_qt_ar", code: "ar", label: "Wikiquote (Arabic)" },
-    { pref: "wiki_qt_am", code: "am", label: "Wikiquote (Amharic)" },
-    { pref: "wiki_qt_es", code: "es", label: "Wikiquote (Spanish)" },
-    { pref: "wiki_qt_pt", code: "pt", label: "Wikiquote (Portuguese)" },
-    { pref: "wiki_qt_pl", code: "pl", label: "Wikiquote (Polish)" },
-    { pref: "wiki_qt_ja", code: "ja", label: "Wikiquote (Japanese)" }
-  ];
-
-  const WIKIVOYAGE_LANGS = [
-    { pref: "wiki_t_en", code: "en", label: "Wikivoyage (English)" },
-    { pref: "wiki_t_he", code: "he", label: "Wikivoyage (Hebrew)" },
-    { pref: "wiki_t_ru", code: "ru", label: "Wikivoyage (Russian)" },
-    { pref: "wiki_t_ar", code: "ar", label: "Wikivoyage (Arabic)" },
-    { pref: "wiki_t_es", code: "es", label: "Wikivoyage (Spanish)" },
-    { pref: "wiki_t_pt", code: "pt", label: "Wikivoyage (Portuguese)" },
-    { pref: "wiki_t_pl", code: "pl", label: "Wikivoyage (Polish)" },
-    { pref: "wiki_t_ja", code: "ja", label: "Wikivoyage (Japanese)" }
-  ];
-
-  const TRANSLATION_TARGETS = [
-    { pref: "translateToEnglish", code: "en", label: "English" },
-    { pref: "russianDicts", code: "ru", label: "Russian" },
-    { pref: "translateToHebrew", code: "he", label: "Hebrew" },
-    { pref: "translateToArabic", code: "ar", label: "Arabic" },
-    { pref: "translateToAmharic", code: "am", label: "Amharic" },
-    { pref: "translateToJapanese", code: "ja", label: "Japanese" },
-    { pref: "translateToSpanish", code: "es", label: "Spanish" },
-    { pref: "translateToPortuguese", code: "pt", label: "Portuguese" },
-    { pref: "translateToPolish", code: "pl", label: "Polish" },
-    { pref: "translateToMaltese", code: "mt", label: "Maltese" }
-  ];
-  const ACADEMIC_TARGETS_BY_SOURCE = {
-    en: ["ar", "he", "es", "mt", "pl", "pt", "ru", "ja"],
-    ru: ["en", "ar", "he", "es", "pl", "pt", "ja"],
-    ar: ["en", "pl", "ru"],
-    yi: ["en", "ru"],
-    es: ["en", "ru"],
-    ld: ["es"],
-    mt: [],
-    fa: ["pl", "ru"],
-    pl: ["en", "he", "ru"],
-    pt: ["en", "es", "ru"],
-    tr: ["en", "ar", "pl", "ru"],
-    he: ["en", "ru"]
-  };
-  const ACADEMIC_WESTERN_SOURCES = [
-    { pref: "translateFromEnglish", code: "en" },
-    { pref: "translateFromYiddish", code: "yi" },
-    { pref: "translateFromSpanish", code: "es" },
-    { pref: "translateFromLadino", code: "ld" },
-    { pref: "translateFromMaltese", code: "mt" },
-    { pref: "translateFromPolish", code: "pl" },
-    { pref: "translateFromPortuguese", code: "pt" },
-    { pref: "turkish", code: "tr" }
-  ];
-  const WIKIPEDIA_DICTIONARY_TARGETS = [
-    { pref: "translateToAmharic", code: "am" },
-    { pref: "translateToAramaic", code: "arc" },
-    { pref: "translateToArabic", code: "ar" },
-    { pref: "translateToEnglish", code: "en" },
-    { pref: "translateToHebrew", code: "he" },
-    { pref: "translateToJapanese", code: "ja" },
-    { pref: "translateToMaltese", code: "mt" },
-    { pref: "translateToSpanish", code: "es" },
-    { pref: "translateToPortuguese", code: "pt" },
-    { pref: "translateToPolish", code: "pl" },
-    { pref: "russianDicts", code: "ru" }
-  ];
-  const WIKIPEDIA_WESTERN_SOURCES = [
-    { code: "en", label: "En" },
-    { pref: "translateFromLadino", code: "lad", label: "Lad" },
-    { pref: "translateFromPolish", code: "pl", label: "Pl" },
-    { pref: "translateFromPortuguese", code: "pt", label: "Pt" },
-    { pref: "translateFromSpanish", code: "es", label: "Es" },
-    { pref: "translateFromMaltese", code: "mt", label: "Mt" }
-  ];
-  const WESTERN_SOURCE_TARGETS = [
-    { pref: "translateFromEnglish", code: "en", label: "English" },
-    { pref: "turkish", code: "tr", label: "Turkish" },
-    { pref: "translateFromPolish", code: "pl", label: "Polish" },
-    { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
-    { pref: "translateFromYiddish", code: "yi", label: "Yiddish" },
-    { pref: "translateFromSpanish", code: "es", label: "Spanish" },
-    { pref: "translateFromPortuguese", code: "pt", label: "Portuguese" },
-    { pref: "translateFromLadino", code: "es", label: "Ladino" }
-  ];
   // Live provider pages keep their own origin for cookies and scripts, but cannot navigate the add-on window.
   const DIRECT_WEB_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
-  const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
-    id: "google_search_frame_headers",
-    regexFilter: "^https://www\\.google\\.com/search\\?.*",
-    requestFilter: "https://www.google.com/*"
-  };
   const YANDEX_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "yandex_search_frame_headers",
     regexFilter: "^https://yandex\\.com/search\\?.*",
@@ -182,8 +59,6 @@
     regexFilter: "^https://www\\.britannica\\.com/.*",
     requestFilter: "https://www.britannica.com/*"
   };
-  const MEDIAWIKI_SCROLL_RULE = { toElementId: "firstHeading" };
-
   function ensureLegacyCore() {
     if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
       throw new Error("The legacy transliteration core is not available.");
@@ -213,34 +88,19 @@
   }
 
   function specialIframeSupportRules() {
-    return [
-      GOOGLE_SEARCH_FRAME_HEADER_SUPPORT,
-      YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
-      MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
-      MORFIX_FRAME_HEADER_SUPPORT,
-      IRIS_FRAME_HEADER_SUPPORT,
-      BRITANNICA_FRAME_HEADER_SUPPORT
-    ].map(cloneFrameHeaderSupportRule);
-  }
-
-  function buildMediaWikiSearchUrl(domain, languageCode, query) {
-    return "https://" + languageCode + "." + domain + "/wiki/Special:Search?search=" + encodeURIComponent(query);
-  }
-
-  function buildGoogleSearchUrl(query) {
-    return "https://www.google.com/search?q=" + encodeURIComponent('"' + query + '"');
-  }
-
-  function buildGoogleBooksUrl(query) {
-    return "https://www.google.com/search?tbm=bks&q=" + encodeURIComponent('"' + query + '"');
+    return googleProviders.frameHeaderSupportRules().concat(
+      [
+        YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
+        MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
+        MORFIX_FRAME_HEADER_SUPPORT,
+        IRIS_FRAME_HEADER_SUPPORT,
+        BRITANNICA_FRAME_HEADER_SUPPORT
+      ].map(cloneFrameHeaderSupportRule)
+    );
   }
 
   function buildWolframUrl(query) {
     return "https://www.wolframalpha.com/input?i=" + encodeURIComponent(query);
-  }
-
-  function buildTranslateUrl(query, sourceCode, targetCode) {
-    return "https://translate.google.com/m?sl=" + sourceCode + "&tl=" + targetCode + "&q=" + encodeURIComponent(query);
   }
 
   function buildSyriacStudiesUrl(query) {
@@ -292,11 +152,6 @@
 
   function buildDaatUrl(query) {
     return "http://www.daat.ac.il/encyclopedia/value_menu.asp?text1=" + encodeURIComponent(query);
-  }
-
-  function buildWikiZnanieUrl(query) {
-    return "http://www.wikiznanie.ru/ru-wz/index.php?title=Special%3ASearch&search=" +
-      encodeURIComponent(query) + "&go=Go";
   }
 
   function buildEheUrl(query) {
@@ -365,10 +220,6 @@
       "&search=Search&srch%5Badv%5D=all&srch%5Bby%5D=d&srch%5Bin%5D=-1&a=srch&d=18&sid=";
   }
 
-  function buildPshitaUrl(query) {
-    return "http://wikimedia.cet.ac.il/mediawiki/index.php?title=" + encodeURIComponent(query);
-  }
-
   function buildMarbleDictionaryUrl(query) {
     return "https://marble.bible/dictionary?s=" + encodeURIComponent(query) + "&db=Hebrew";
   }
@@ -383,14 +234,6 @@
       contentType: "application/x-www-form-urlencoded",
       method: "POST",
       url: "http://www.mima.co.il/search_result.php"
-    };
-  }
-
-  function buildAcademicRequest(query, srcLang, dstLang) {
-    return {
-      method: "GET",
-      url: "https://translate.academic.ru/" + encodeURIComponent(query) +
-        "/" + srcLang + "/" + dstLang + "/"
     };
   }
 
@@ -410,15 +253,6 @@
       method: "POST",
       url: "https://www.assyrianlanguages.org/sureth/dosearch.php"
     };
-  }
-
-  function buildMediaWikiBaseUrl(domain, languageCode, apiBasePath) {
-    const host = languageCode ? languageCode + "." + domain : domain;
-    return "https://" + host + (apiBasePath || "");
-  }
-
-  function buildLegacyMediaWikiSearchUrl(baseUrl, query) {
-    return baseUrl + "/index.php?title=Special%3ASearch&search=" + encodeURIComponent(query);
   }
 
   function buildIrisLink(primaryQuery, queries, lang) {
@@ -446,21 +280,6 @@
       },
       scrollRule: { toElementId: "translation", scrollCenter: true, zoom: 0.4 }
     });
-  }
-
-  function buildCustomMediaWikiLink(config) {
-    return {
-      note: config.primaryQuery,
-      probe: {
-        apiBaseUrl: config.apiBaseUrl,
-        queries: config.queries,
-        searchUrlFactory: config.searchUrlFactory,
-        type: "mediawiki"
-      },
-      scrollRule: config.scrollRule || MEDIAWIKI_SCROLL_RULE,
-      title: config.title,
-      url: config.searchUrlFactory(config.primaryQuery)
-    };
   }
 
   function buildLegacyUnicodeHtml(s) {
@@ -496,7 +315,7 @@
     };
   }
 
-  function googleQueryFor(model) {
+  function primaryQueryFor(model) {
     if (
       (model.script === "syr" || model.script === "phoen" || model.script === "impar") &&
       model.transliteration !== model.input
@@ -518,160 +337,6 @@
     }
 
     return AynAyn.uniqueStrings(variants).slice(0, 8);
-  }
-
-  function addAcademicSource(sources, code, queries, fallback) {
-    if (sources.some(function (source) { return source.code === code; })) {
-      return;
-    }
-
-    const normalizedQueries = providerUtils.ensureQueries(queries, fallback);
-    if (normalizedQueries.length) {
-      sources.push({ code: code, queries: normalizedQueries });
-    }
-  }
-
-  function academicSourcesFor(model, preferences, legacy) {
-    const query = googleQueryFor(model);
-    const ordinaryQueries = buildQueryCandidates(model, query);
-    const sources = [];
-
-    if (model.script === "west") {
-      addAcademicSource(sources, "en", ordinaryQueries, model.input);
-      for (const source of ACADEMIC_WESTERN_SOURCES) {
-        if (preferences[source.pref]) {
-          addAcademicSource(sources, source.code, ordinaryQueries, model.input);
-        }
-      }
-    } else if (model.script === "rus") {
-      addAcademicSource(sources, "ru", ordinaryQueries, model.input);
-    } else if (model.script === "arab") {
-      addAcademicSource(sources, "ar", ordinaryQueries, model.input);
-      if (preferences.translatePersian) {
-        addAcademicSource(sources, "fa", ordinaryQueries, model.input);
-      }
-    } else if (model.script === "heb") {
-      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
-        return legacy.anyHeb(candidate);
-      });
-      addAcademicSource(sources, "he", hebrewQueries, model.input);
-      if (preferences.translateFromYiddish) {
-        addAcademicSource(sources, "yi", hebrewQueries, model.input);
-      }
-    } else if (
-      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
-      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
-      model.script === "impar"
-    ) {
-      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
-        return legacy.anyHeb(candidate);
-      });
-      addAcademicSource(sources, "he", hebrewQueries, null);
-    }
-
-    return sources;
-  }
-
-  function buildAcademicLinks(model, preferences, legacy) {
-    if (!preferences.academic) {
-      return [];
-    }
-
-    const links = [];
-    for (const source of academicSourcesFor(model, preferences, legacy)) {
-      const supportedTargets = ACADEMIC_TARGETS_BY_SOURCE[source.code] || [];
-      for (const target of TRANSLATION_TARGETS) {
-        if (!preferences[target.pref] || !supportedTargets.includes(target.code)) {
-          continue;
-        }
-
-        links.push(
-          providerNetwork.buildLegacyRequestLink({
-            title: "Academic(" + source.code + ">" + target.code + ")",
-            primaryQuery: source.queries[0],
-            queries: source.queries,
-            requestFactory: function (candidate) {
-              return buildAcademicRequest(candidate, source.code, target.code);
-            },
-            presenceRule: { notFoundString: "Ничего не найдено." },
-            scrollRule: { toElementId: "article" }
-          })
-        );
-      }
-    }
-
-    return links;
-  }
-
-  function dedupeTranslationSources(sources) {
-    const seen = new Set();
-    const result = [];
-
-    for (const source of sources || []) {
-      if (!source || !source.code || !source.query) {
-        continue;
-      }
-      const key = source.code + "|" + AynAyn.normalizeText(source.query);
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      result.push(source);
-    }
-
-    return result;
-  }
-
-  function translationSourcesFor(model, preferences) {
-    const query = googleQueryFor(model);
-    const sources = [];
-
-    switch (model.script) {
-      case "arab":
-        if (preferences.translateFromArabic) {
-          sources.push({ code: "ar", label: "Arabic", query: query });
-        }
-        if (preferences.translatePersian) {
-          sources.push({ code: "fa", label: "Persian", query: query });
-        }
-        break;
-      case "heb":
-        sources.push({ code: "he", label: "Hebrew", query: query });
-        break;
-      case "syr":
-        if (preferences.translateSyriacAsHebrew) {
-          sources.push({ code: "he", label: "Hebrew", query: query });
-        }
-        break;
-      case "phoen":
-        if (preferences.translatePhoenicianAsHebrew) {
-          sources.push({ code: "he", label: "Hebrew", query: query });
-        }
-        break;
-      case "geez":
-        sources.push({ code: "am", label: "Amharic", query: query });
-        break;
-      case "rus":
-        sources.push({ code: "ru", label: "Russian", query: query });
-        break;
-      case "west":
-        sources.push({ code: "auto", label: "Auto", query: query });
-        for (const source of WESTERN_SOURCE_TARGETS) {
-          if (preferences[source.pref]) {
-            sources.push({
-              code: source.code,
-              label: source.label,
-              query: query
-            });
-          }
-        }
-        break;
-      default:
-        sources.push({ code: "auto", label: "Auto", query: query });
-        break;
-    }
-
-    return dedupeTranslationSources(sources);
   }
 
   function buildVariants(legacy, input, transliteration, script, preferences) {
@@ -897,22 +562,7 @@
         })
       );
 
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Pshita",
-          primaryQuery: hebrewQueries[0],
-          queries: hebrewQueries,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildPshitaUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: "אין עדיין טקסט בדף זה"
-          }
-        })
-      );
+      links.push.apply(links, wikiProviders.buildClassicSourceLinks(hebrewQueries));
 
       if (preferences.kitzur) {
         links.push(
@@ -1068,7 +718,7 @@
   }
 
   function buildQuickLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
@@ -1098,68 +748,16 @@
       );
     }
 
-    if (preferences.google_search) {
-      links.push(
-        buildDirectSearchLink({
-          title: "Google Search",
-          note: query,
-          url: buildGoogleSearchUrl(query),
-          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
-          requiresFrameHeaderSupport: true,
-          scrollRule: { toElementId: "resultStats" },
-          probe: {
-            type: "google-search",
-            queries: queryCandidates,
-            presenceRule: {
-              notFoundString: "did not match any documents."
-            }
-          }
-        })
-      );
-      if (model.transliteration !== model.input && model.script !== "syr") {
-        links.push(
-          buildDirectSearchLink({
-            title: "Google Search (transliteration)",
-            note: model.transliteration,
-            url: buildGoogleSearchUrl(model.transliteration),
-            frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
-            requiresFrameHeaderSupport: true,
-            scrollRule: { toElementId: "resultStats" },
-            probe: {
-              type: "google-search",
-              queries: buildQueryCandidates(model, model.transliteration),
-              presenceRule: {
-                notFoundString: "did not match any documents."
-              }
-            }
-          })
-        );
-      }
-    }
-
-    if (preferences.google_books) {
-      links.push(
-        buildDirectSearchLink({
-          title: "Google Books",
-          note: query,
-          url: buildGoogleBooksUrl(query),
-          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
-          requiresFrameHeaderSupport: true,
-          probe: {
-            type: "google-books",
-            queries: queryCandidates,
-            presenceRule: {
-              notFoundString: [
-                "No standard web pages containing all your search terms were found.",
-                "did not match any documents.",
-                "No results found for",
-                "did not match any book results."
-              ]
-            }
-          }
-        })
-      );
-    }
+    links.push.apply(
+      links,
+      googleProviders.buildSearchLinks(
+        model,
+        preferences,
+        query,
+        queryCandidates,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     if (preferences.ask) {
       links.push(
@@ -1219,7 +817,7 @@
   }
 
   function buildLanguageLinks(model, preferences, legacy) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
@@ -1317,7 +915,15 @@
       );
     }
 
-    links.push.apply(links, buildAcademicLinks(model, preferences, legacy));
+    links.push.apply(
+      links,
+      academicProviders.buildLinks(
+        model,
+        preferences,
+        legacy,
+        queryCandidates
+      )
+    );
 
     return {
       title: "Language",
@@ -1326,7 +932,7 @@
   }
 
   function buildBioLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
@@ -1353,19 +959,7 @@
       );
     }
 
-    if (preferences.wikiSpecies) {
-      links.push(
-        buildCustomMediaWikiLink({
-          title: "WiSp",
-          primaryQuery: query,
-          queries: queryCandidates,
-          apiBaseUrl: "https://species.wikimedia.org/w",
-          searchUrlFactory: function (candidate) {
-            return buildLegacyMediaWikiSearchUrl("https://species.wikimedia.org/w", candidate);
-          }
-        })
-      );
-    }
+    links.push.apply(links, wikiProviders.buildBioLinks(query, queryCandidates, preferences));
 
     return {
       title: "Bio",
@@ -1441,7 +1035,7 @@
   }
 
   function buildSocialLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const links = [];
 
     if (preferences.twitter) {
@@ -1462,23 +1056,11 @@
   }
 
   function buildLyricsLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
-    if (preferences.lyricsWikia) {
-      links.push(
-        buildCustomMediaWikiLink({
-          title: "LyricsWikia",
-          primaryQuery: query,
-          queries: queryCandidates,
-          apiBaseUrl: "https://lyrics.wikia.com",
-          searchUrlFactory: function (candidate) {
-            return buildLegacyMediaWikiSearchUrl("https://lyrics.wikia.com", candidate);
-          }
-        })
-      );
-    }
+    links.push.apply(links, wikiProviders.buildLyricsLinks(query, queryCandidates, preferences));
 
     return {
       title: "Lyrics",
@@ -1487,23 +1069,11 @@
   }
 
   function buildFunnyLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
-    if (preferences.lurkmore) {
-      links.push(
-        buildCustomMediaWikiLink({
-          title: "Lurkmore",
-          primaryQuery: query,
-          queries: queryCandidates,
-          apiBaseUrl: "https://lurkmore.to",
-          searchUrlFactory: function (candidate) {
-            return buildLegacyMediaWikiSearchUrl("https://lurkmore.to", candidate);
-          }
-        })
-      );
-    }
+    links.push.apply(links, wikiProviders.buildFunnyLinks(query, queryCandidates, preferences));
 
     return {
       title: "Funny",
@@ -1512,7 +1082,7 @@
   }
 
   function buildEncyclopediaLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
@@ -1539,31 +1109,7 @@
       );
     }
 
-    if (preferences.wikiznanie) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "ВикиЗнание",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildWikiZnanieUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: [
-              "Соответствий запросу не найдено.",
-              "Отображение 0-0 из 0 совпадений по запросу",
-              "Нет совпадений в названиях статей",
-              "Нет совпадений в текстах страниц",
-              "Нет совпадений в тексте статей"
-            ]
-          },
-          scrollRule: MEDIAWIKI_SCROLL_RULE
-        })
-      );
-    }
+    links.push.apply(links, wikiProviders.buildEncyclopediaLinks(query, queryCandidates, preferences));
 
     return {
       title: "Enc-as",
@@ -1572,36 +1118,18 @@
   }
 
   function buildTranslationLinks(model, preferences) {
-    const query = googleQueryFor(model);
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
-    const sources = translationSourcesFor(model, preferences);
     const links = [];
 
-    for (const source of sources) {
-      for (const target of TRANSLATION_TARGETS) {
-        if (!preferences[target.pref] || target.code === source.code) {
-          continue;
-        }
-
-        links.push({
-          title: "Google " + source.label + ">" + target.label,
-          note: source.query,
-          url: buildTranslateUrl(source.query, source.code, target.code),
-          scrollRule: { toElementId: "gt-text-c", right: true },
-          probe: {
-            type: "google-translate",
-            queries: [source.query],
-            sourceCode: source.code,
-            targetCode: target.code,
-            presenceRule: {
-              notFoundString: [
-                "We are not yet able to translate from"
-              ]
-            }
-          }
-        });
-      }
-    }
+    links.push.apply(
+      links,
+      googleProviders.buildTranslationLinks(
+        model,
+        preferences,
+        query
+      )
+    );
 
     if (
       preferences.translateToAramaic ||
@@ -1639,188 +1167,22 @@
     };
   }
 
-  function wikipediaDictionarySources(model, preferences, legacy) {
-    const hasSpaces = /\s/.test(model.input);
-    const sources = [];
-
-    if (model.script === "west") {
-      for (const source of WIKIPEDIA_WESTERN_SOURCES) {
-        if (!source.pref || preferences[source.pref]) {
-          sources.push({
-            code: source.code,
-            label: source.label,
-            queries: [model.input]
-          });
-        }
-      }
-    } else if (model.script === "rus") {
-      sources.push({
-        code: "ru",
-        label: "Ru",
-        queries: [model.input]
-      });
-    } else if (model.script === "heb") {
-      const queries = AynAyn.uniqueStrings(legacy.hebStemming({
-        word: model.input,
-        filteredOnly: true,
-        hasSpaces: hasSpaces,
-        tillShinDalethOnly: true,
-        aramaicAlef: true
-      }));
-      if (queries.length) {
-        sources.push({
-          code: "he",
-          label: "He",
-          queries: queries
-        });
-      }
-    } else if (model.script === "arab" && preferences.translateFromArabic) {
-      const queries = AynAyn.uniqueStrings(legacy.arStemming(model.input, false, hasSpaces));
-      if (queries.length) {
-        sources.push({
-          code: "ar",
-          label: "Ar",
-          queries: queries
-        });
-      }
-    }
-
-    return sources;
-  }
-
-  function buildWikipediaDictionaryLinks(model, preferences, legacy) {
-    const links = [];
-
-    if (!preferences.wiki_as_adictionary) {
-      return {
-        title: "Translation",
-        links: links
-      };
-    }
-
-    const sources = wikipediaDictionarySources(model, preferences, legacy);
-    for (const source of sources) {
-      for (const target of WIKIPEDIA_DICTIONARY_TARGETS) {
-        if (!preferences[target.pref] || target.code === source.code) {
-          continue;
-        }
-
-        links.push({
-          title: "Wiki(" + source.label + ">" + target.code + ")",
-          note: source.queries[0],
-          url: buildMediaWikiSearchUrl("wikipedia.org", target.code, source.queries[0]),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "wikipedia-langlink",
-            queries: source.queries,
-            sourceLanguageCode: source.code,
-            targetLanguageCode: target.code
-          }
-        });
-      }
-    }
-
+  function buildWikipediaDictionaryGroup(model, preferences, legacy) {
     return {
       title: "Translation",
-      // These share a provisional target search URL, but each source language
-      // has a distinct legacy langlink probe and must stay visible.
-      links: links
+      links: wikiProviders.buildWikipediaDictionaryLinks(model, preferences, legacy)
     };
   }
 
-  function buildWikiLinks(model, preferences) {
-    const query = googleQueryFor(model);
+  function buildWikiGroup(model, preferences) {
+    const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
-    const links = [];
-
-    for (const wiki of WIKIPEDIA_LANGS) {
-      if (preferences[wiki.pref]) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wikipedia.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wikipedia.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
-      }
-    }
-
-    for (const wiki of WIKTIONARY_LANGS) {
-      if (wiki.enabled(preferences)) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wiktionary.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
-      }
-    }
-
-    for (const wiki of WIKISOURCE_LANGS) {
-      if (preferences[wiki.pref]) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wikisource.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wikisource.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
-      }
-    }
-
-    for (const wiki of WIKIQUOTE_LANGS) {
-      if (preferences[wiki.pref]) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wikiquote.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wikiquote.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
-      }
-    }
-
-    for (const wiki of WIKIVOYAGE_LANGS) {
-      if (preferences[wiki.pref]) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wikivoyage.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wikivoyage.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
-      }
-    }
 
     return {
       title: "Wikimedia",
-      links: providerUtils.dedupeLinks(links)
+      links: providerUtils.dedupeLinks(
+        wikiProviders.buildWikiLinks(query, queryCandidates, preferences)
+      )
     };
   }
 
@@ -1876,8 +1238,8 @@
           buildFunnyLinks(model, preferences),
           buildEncyclopediaLinks(model, preferences),
           buildTranslationLinks(model, preferences),
-          buildWikipediaDictionaryLinks(model, preferences, legacy),
-          buildWikiLinks(model, preferences)
+          buildWikipediaDictionaryGroup(model, preferences, legacy),
+          buildWikiGroup(model, preferences)
         ].filter(function (group) {
           return group.links.length > 0;
         })
@@ -1913,153 +1275,6 @@
     });
   }
 
-  async function probeGoogleLike(service, buildUrl, notFoundTexts) {
-    const queries = service.probe && service.probe.queries ? service.probe.queries : [service.note];
-    const presenceRule = service.probe && service.probe.presenceRule ? service.probe.presenceRule : notFoundTexts;
-    let hadResponse = false;
-
-    for (const query of queries) {
-      const url = buildUrl(query);
-
-      try {
-        const text = await providerNetwork.fetchWithTimeout(url, "text");
-        hadResponse = true;
-
-        if (providerNetwork.responseMatchesLegacyRule(text, presenceRule)) {
-          return providerNetwork.buildProbeSuccess(service, url, query);
-        }
-      } catch (error) {
-        // Probe failures mean we cannot verify this service for the tab list.
-      }
-    }
-
-    if (hadResponse) {
-      return providerNetwork.buildProbeFailure("not_found");
-    }
-
-    return providerNetwork.buildProbeFailure("probe_failed");
-  }
-
-  async function probeMediaWiki(service) {
-    const probe = service.probe || {};
-    const queries = probe.queries || [service.note];
-    const languageCode = probe.languageCode;
-    const domain = probe.domain;
-    const apiBaseUrl = probe.apiBaseUrl || buildMediaWikiBaseUrl(domain, languageCode, "/w");
-    let hadResponse = false;
-
-    for (const query of queries) {
-      try {
-        const titlesData = await providerNetwork.fetchWithTimeout(
-          apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=info&inprop=url&titles=" + encodeURIComponent(query),
-          "json"
-        );
-        hadResponse = true;
-        const pages = titlesData && titlesData.query ? titlesData.query.pages : null;
-        const redirects = titlesData && titlesData.query && titlesData.query.redirects
-          ? titlesData.query.redirects
-          : [];
-        const displayUrl = probe.searchUrlFactory
-          ? probe.searchUrlFactory(query)
-          : buildMediaWikiSearchUrl(domain, languageCode, query);
-
-        if (pages) {
-          for (const pageId in pages) {
-            if (Object.prototype.hasOwnProperty.call(pages, pageId) && Number(pageId) >= 0) {
-              const page = pages[pageId];
-              const resolvedUrl = redirects.length && page && page.fullurl ? page.fullurl : displayUrl;
-              return providerNetwork.buildProbeSuccess(service, resolvedUrl, query);
-            }
-          }
-        }
-      } catch (error) {
-        // Probe failures mean we cannot verify this service for the tab list.
-      }
-    }
-
-    for (const query of queries) {
-      try {
-        const searchData = await providerNetwork.fetchWithTimeout(
-          apiBaseUrl + "/api.php?format=json&action=query&list=search&srsearch=" + encodeURIComponent(query),
-          "json"
-        );
-        hadResponse = true;
-        const matches = searchData && searchData.query && searchData.query.search ? searchData.query.search : [];
-        const displayUrl = probe.searchUrlFactory
-          ? probe.searchUrlFactory(query)
-          : buildMediaWikiSearchUrl(domain, languageCode, query);
-
-        if (matches.length > 0) {
-          return providerNetwork.buildProbeSuccess(service, displayUrl, query);
-        }
-      } catch (error) {
-        // Probe failures mean we cannot verify this service for the tab list.
-      }
-    }
-
-    if (!hadResponse) {
-      return providerNetwork.buildProbeFailure("probe_failed");
-    }
-
-    return providerNetwork.buildProbeFailure("not_found");
-  }
-
-  async function probeWikipediaLanglink(service) {
-    const probe = service.probe || {};
-    const queries = probe.queries || [service.note];
-    const sourceLanguageCode = probe.sourceLanguageCode;
-    const targetLanguageCode = probe.targetLanguageCode;
-    const apiBaseUrl = buildMediaWikiBaseUrl("wikipedia.org", sourceLanguageCode, "/w");
-    let hadResponse = false;
-
-    for (const query of queries) {
-      try {
-        const data = await providerNetwork.fetchWithTimeout(
-          apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=langlinks&lllimit=max&llprop=url&titles=" + encodeURIComponent(query),
-          "json"
-        );
-        hadResponse = true;
-        const pages = data && data.query ? data.query.pages : null;
-
-        if (!pages) {
-          continue;
-        }
-
-        for (const pageId in pages) {
-          if (!Object.prototype.hasOwnProperty.call(pages, pageId)) {
-            continue;
-          }
-          const langlinks = pages[pageId] && pages[pageId].langlinks ? pages[pageId].langlinks : [];
-          for (const langlink of langlinks) {
-            if (langlink && langlink.lang === targetLanguageCode && langlink.url) {
-              return providerNetwork.buildProbeSuccess(service, langlink.url, query);
-            }
-          }
-        }
-      } catch (error) {
-        // Probe failures mean we cannot verify this service for the tab list.
-      }
-    }
-
-    return providerNetwork.buildProbeFailure(hadResponse ? "not_found" : "probe_failed");
-  }
-
-  async function probeGoogleTranslate(service) {
-    const probe = service.probe || {};
-    const query = (probe.queries && probe.queries[0]) || service.note || "";
-    const url = buildTranslateUrl(query, probe.sourceCode || "auto", probe.targetCode || "en");
-
-    try {
-      const text = await providerNetwork.fetchWithTimeout(url, "text");
-      if (!providerNetwork.responseMatchesLegacyRule(text, probe.presenceRule)) {
-        return providerNetwork.buildProbeFailure("not_found");
-      }
-      return providerNetwork.buildProbeSuccess(service, url, query);
-    } catch (error) {
-      return providerNetwork.buildProbeFailure("probe_failed");
-    }
-  }
-
   async function resolveService(service) {
     const probe = service && service.probe ? service.probe : null;
 
@@ -2067,33 +1282,12 @@
       return providerNetwork.buildProbeSuccess(service, service.url, service.note || "");
     }
 
-    if (probe.type === "google-search") {
-      return probeGoogleLike(service, buildGoogleSearchUrl, {
-        notFoundString: "did not match any documents."
-      });
+    if (googleProviders.handlesProbeType(probe.type)) {
+      return googleProviders.resolveService(service);
     }
 
-    if (probe.type === "google-books") {
-      return probeGoogleLike(service, buildGoogleBooksUrl, {
-        notFoundString: [
-          "No standard web pages containing all your search terms were found.",
-          "did not match any documents.",
-          "No results found for",
-          "did not match any book results."
-        ]
-      });
-    }
-
-    if (probe.type === "google-translate") {
-      return probeGoogleTranslate(service);
-    }
-
-    if (probe.type === "wikipedia-langlink") {
-      return probeWikipediaLanglink(service);
-    }
-
-    if (probe.type === "mediawiki") {
-      return probeMediaWiki(service);
+    if (wikiProviders.handlesProbeType(probe.type)) {
+      return wikiProviders.resolveService(service);
     }
 
     if (probe.type === "legacy-request") {

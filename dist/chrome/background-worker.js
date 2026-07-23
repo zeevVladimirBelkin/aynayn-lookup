@@ -12,6 +12,9 @@ importScripts(
   "legacy/alifAlef.js",
   "providers/provider-utils.js",
   "providers/provider-network.js",
+  "providers/wiki.js",
+  "providers/academic.js",
+  "providers/google.js",
   "providers/providers.js",
   "background.js"
 );

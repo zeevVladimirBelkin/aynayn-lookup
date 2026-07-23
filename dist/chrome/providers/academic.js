@@ -1,0 +1,145 @@
+(function (global) {
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
+  const providerNetwork = global.AynAynProviderNetwork;
+  if (!providerNetwork) {
+    throw new Error("The provider network module is not available.");
+  }
+
+  const ACADEMIC_TARGETS = [
+    { pref: "translateToEnglish", code: "en" },
+    { pref: "russianDicts", code: "ru" },
+    { pref: "translateToHebrew", code: "he" },
+    { pref: "translateToArabic", code: "ar" },
+    { pref: "translateToAmharic", code: "am" },
+    { pref: "translateToJapanese", code: "ja" },
+    { pref: "translateToSpanish", code: "es" },
+    { pref: "translateToPortuguese", code: "pt" },
+    { pref: "translateToPolish", code: "pl" },
+    { pref: "translateToMaltese", code: "mt" }
+  ];
+  const ACADEMIC_TARGETS_BY_SOURCE = {
+    en: ["ar", "he", "es", "mt", "pl", "pt", "ru", "ja"],
+    ru: ["en", "ar", "he", "es", "pl", "pt", "ja"],
+    ar: ["en", "pl", "ru"],
+    yi: ["en", "ru"],
+    es: ["en", "ru"],
+    ld: ["es"],
+    mt: [],
+    fa: ["pl", "ru"],
+    pl: ["en", "he", "ru"],
+    pt: ["en", "es", "ru"],
+    tr: ["en", "ar", "pl", "ru"],
+    he: ["en", "ru"]
+  };
+  const ACADEMIC_WESTERN_SOURCES = [
+    { pref: "translateFromEnglish", code: "en" },
+    { pref: "translateFromYiddish", code: "yi" },
+    { pref: "translateFromSpanish", code: "es" },
+    { pref: "translateFromLadino", code: "ld" },
+    { pref: "translateFromMaltese", code: "mt" },
+    { pref: "translateFromPolish", code: "pl" },
+    { pref: "translateFromPortuguese", code: "pt" },
+    { pref: "turkish", code: "tr" }
+  ];
+
+  function buildAcademicRequest(query, srcLang, dstLang) {
+    return {
+      method: "GET",
+      url: "https://translate.academic.ru/" + encodeURIComponent(query) +
+        "/" + srcLang + "/" + dstLang + "/"
+    };
+  }
+
+  function addAcademicSource(sources, code, queries, fallback) {
+    if (sources.some(function (source) { return source.code === code; })) {
+      return;
+    }
+
+    const normalizedQueries = providerUtils.ensureQueries(queries, fallback);
+    if (normalizedQueries.length) {
+      sources.push({ code: code, queries: normalizedQueries });
+    }
+  }
+
+  function academicSourcesFor(model, preferences, legacy, ordinaryQueries) {
+    const sources = [];
+
+    if (model.script === "west") {
+      addAcademicSource(sources, "en", ordinaryQueries, model.input);
+      for (const source of ACADEMIC_WESTERN_SOURCES) {
+        if (preferences[source.pref]) {
+          addAcademicSource(sources, source.code, ordinaryQueries, model.input);
+        }
+      }
+    } else if (model.script === "rus") {
+      addAcademicSource(sources, "ru", ordinaryQueries, model.input);
+    } else if (model.script === "arab") {
+      addAcademicSource(sources, "ar", ordinaryQueries, model.input);
+      if (preferences.translatePersian) {
+        addAcademicSource(sources, "fa", ordinaryQueries, model.input);
+      }
+    } else if (model.script === "heb") {
+      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
+        return legacy.anyHeb(candidate);
+      });
+      addAcademicSource(sources, "he", hebrewQueries, model.input);
+      if (preferences.translateFromYiddish) {
+        addAcademicSource(sources, "yi", hebrewQueries, model.input);
+      }
+    } else if (
+      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
+      model.script === "impar"
+    ) {
+      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
+        return legacy.anyHeb(candidate);
+      });
+      addAcademicSource(sources, "he", hebrewQueries, null);
+    }
+
+    return sources;
+  }
+
+  function buildLinks(model, preferences, legacy, ordinaryQueries) {
+    if (!preferences.academic) {
+      return [];
+    }
+
+    const links = [];
+    for (const source of academicSourcesFor(
+      model,
+      preferences,
+      legacy,
+      ordinaryQueries
+    )) {
+      const supportedTargets = ACADEMIC_TARGETS_BY_SOURCE[source.code] || [];
+      for (const target of ACADEMIC_TARGETS) {
+        if (!preferences[target.pref] || !supportedTargets.includes(target.code)) {
+          continue;
+        }
+
+        links.push(
+          providerNetwork.buildLegacyRequestLink({
+            title: "Academic(" + source.code + ">" + target.code + ")",
+            primaryQuery: source.queries[0],
+            queries: source.queries,
+            requestFactory: function (candidate) {
+              return buildAcademicRequest(candidate, source.code, target.code);
+            },
+            presenceRule: { notFoundString: "Ничего не найдено." },
+            scrollRule: { toElementId: "article" }
+          })
+        );
+      }
+    }
+
+    return links;
+  }
+
+  global.AynAynAcademicProviders = {
+    buildLinks: buildLinks
+  };
+})(typeof window !== "undefined" ? window : self);
