@@ -1,4 +1,9 @@
 (function (global) {
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
+
   const SCRIPT_LABELS = {
     arab: "Arabic",
     syr: "Syriac",
@@ -86,6 +91,30 @@
     { pref: "translateToPolish", code: "pl", label: "Polish" },
     { pref: "translateToMaltese", code: "mt", label: "Maltese" }
   ];
+  const ACADEMIC_TARGETS_BY_SOURCE = {
+    en: ["ar", "he", "es", "mt", "pl", "pt", "ru", "ja"],
+    ru: ["en", "ar", "he", "es", "pl", "pt", "ja"],
+    ar: ["en", "pl", "ru"],
+    yi: ["en", "ru"],
+    es: ["en", "ru"],
+    ld: ["es"],
+    mt: [],
+    fa: ["pl", "ru"],
+    pl: ["en", "he", "ru"],
+    pt: ["en", "es", "ru"],
+    tr: ["en", "ar", "pl", "ru"],
+    he: ["en", "ru"]
+  };
+  const ACADEMIC_WESTERN_SOURCES = [
+    { pref: "translateFromEnglish", code: "en" },
+    { pref: "translateFromYiddish", code: "yi" },
+    { pref: "translateFromSpanish", code: "es" },
+    { pref: "translateFromLadino", code: "ld" },
+    { pref: "translateFromMaltese", code: "mt" },
+    { pref: "translateFromPolish", code: "pl" },
+    { pref: "translateFromPortuguese", code: "pt" },
+    { pref: "turkish", code: "tr" }
+  ];
   const WIKIPEDIA_DICTIONARY_TARGETS = [
     { pref: "translateToAmharic", code: "am" },
     { pref: "translateToAramaic", code: "arc" },
@@ -157,57 +186,6 @@
       throw new Error("The legacy transliteration core is not available.");
     }
     return global.com.zeevbelkin.alifAlef;
-  }
-
-  function hasPhoenician(text) {
-    for (const character of String(text || "")) {
-      const codePoint = character.codePointAt(0);
-      if (codePoint >= 0x10900 && codePoint <= 0x1091f) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function detectScript(metrics, input) {
-    if (hasPhoenician(input)) {
-      return "phoen";
-    }
-    if (metrics.syr > 0) {
-      return "syr";
-    }
-    if (metrics.arab > 0) {
-      return "arab";
-    }
-    if (metrics.heb > 0) {
-      return "heb";
-    }
-    if (metrics.impar > 0) {
-      return "impar";
-    }
-    if (metrics.geez > 0) {
-      return "geez";
-    }
-    if (metrics.rus > 0) {
-      return "rus";
-    }
-    if (metrics.west > 0) {
-      return "west";
-    }
-    return "other";
-  }
-
-  function dedupeLinks(links) {
-    const seen = new Set();
-    const result = [];
-    for (const link of links) {
-      if (!link || !link.url || seen.has(link.url)) {
-        continue;
-      }
-      seen.add(link.url);
-      result.push(link);
-    }
-    return result;
   }
 
   function buildDirectSearchLink(options) {
@@ -594,20 +572,87 @@
     return AynAyn.uniqueStrings(variants).slice(0, 8);
   }
 
-  function ensureQueries(candidates, fallback) {
-    const list = AynAyn.uniqueStrings((candidates && candidates.length ? candidates : [fallback]).filter(Boolean));
-    return list.slice(0, 8);
+  function addAcademicSource(sources, code, queries, fallback) {
+    if (sources.some(function (source) { return source.code === code; })) {
+      return;
+    }
+
+    const normalizedQueries = providerUtils.ensureQueries(queries, fallback);
+    if (normalizedQueries.length) {
+      sources.push({ code: code, queries: normalizedQueries });
+    }
   }
 
-  function filterQueries(candidates, predicate) {
-    const matches = [];
-    for (const candidate of candidates || []) {
-      const text = AynAyn.normalizeText(candidate);
-      if (text && predicate(text)) {
-        matches.push(text);
+  function academicSourcesFor(model, preferences, legacy) {
+    const query = googleQueryFor(model);
+    const ordinaryQueries = buildQueryCandidates(model, query);
+    const sources = [];
+
+    if (model.script === "west") {
+      addAcademicSource(sources, "en", ordinaryQueries, model.input);
+      for (const source of ACADEMIC_WESTERN_SOURCES) {
+        if (preferences[source.pref]) {
+          addAcademicSource(sources, source.code, ordinaryQueries, model.input);
+        }
+      }
+    } else if (model.script === "rus") {
+      addAcademicSource(sources, "ru", ordinaryQueries, model.input);
+    } else if (model.script === "arab") {
+      addAcademicSource(sources, "ar", ordinaryQueries, model.input);
+      if (preferences.translatePersian) {
+        addAcademicSource(sources, "fa", ordinaryQueries, model.input);
+      }
+    } else if (model.script === "heb") {
+      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
+        return legacy.anyHeb(candidate);
+      });
+      addAcademicSource(sources, "he", hebrewQueries, model.input);
+      if (preferences.translateFromYiddish) {
+        addAcademicSource(sources, "yi", hebrewQueries, model.input);
+      }
+    } else if (
+      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
+      model.script === "impar"
+    ) {
+      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
+        return legacy.anyHeb(candidate);
+      });
+      addAcademicSource(sources, "he", hebrewQueries, null);
+    }
+
+    return sources;
+  }
+
+  function buildAcademicLinks(model, preferences, legacy) {
+    if (!preferences.academic) {
+      return [];
+    }
+
+    const links = [];
+    for (const source of academicSourcesFor(model, preferences, legacy)) {
+      const supportedTargets = ACADEMIC_TARGETS_BY_SOURCE[source.code] || [];
+      for (const target of TRANSLATION_TARGETS) {
+        if (!preferences[target.pref] || !supportedTargets.includes(target.code)) {
+          continue;
+        }
+
+        links.push(
+          buildLegacyRequestLink({
+            title: "Academic(" + source.code + ">" + target.code + ")",
+            primaryQuery: source.queries[0],
+            queries: source.queries,
+            requestFactory: function (candidate) {
+              return buildAcademicRequest(candidate, source.code, target.code);
+            },
+            presenceRule: { notFoundString: "Ничего не найдено." },
+            scrollRule: { toElementId: "article" }
+          })
+        );
       }
     }
-    return AynAyn.uniqueStrings(matches);
+
+    return links;
   }
 
   function dedupeTranslationSources(sources) {
@@ -733,7 +778,16 @@
         variants.push.apply(variants, hebrewStems);
       }
     } else if (script === "impar") {
-      variants.push(legacy.filterOutOpts(transliteration));
+      const hebrewBase = legacy.filterOutOpts(transliteration);
+      const hebrewStems = legacy.hebStemming({
+        word: hebrewBase,
+        filteredOnly: true,
+        hasSpaces: hasSpaces,
+        tillShinDalethOnly: false,
+        aramaicAlef: true
+      });
+      variants.push(hebrewBase);
+      variants.push.apply(variants, hebrewStems);
     } else if (script === "geez" && preferences.translateToAmharic) {
       variants.push(legacy.filterOutOpts(transliteration));
     }
@@ -768,33 +822,33 @@
 
   function buildClassicSourceLinks(model, preferences, legacy) {
     const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
-    const hebrewQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
+    const hebrewQueries = providerUtils.ensureQueries(
+      providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyHeb(candidate);
       }),
       model.transliteration
     );
-    const arabicQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
+    const arabicQueries = providerUtils.ensureQueries(
+      providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyHejazi(candidate);
       }),
       model.input
     );
     const surethQueries = buildLegacySurethQueries(model, preferences, legacy);
-    const geezQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
+    const geezQueries = providerUtils.ensureQueries(
+      providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyGeez(candidate);
       }),
       model.input
     );
-    const phoenicianQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
-        return hasPhoenician(candidate) || (legacy.anyPhoe && legacy.anyPhoe(candidate));
+    const phoenicianQueries = providerUtils.ensureQueries(
+      providerUtils.filterQueries(allQueries, function (candidate) {
+        return providerUtils.hasPhoenician(candidate) || (legacy.anyPhoe && legacy.anyPhoe(candidate));
       }),
       model.input
     );
-    const russianQueries = ensureQueries(
-      filterQueries(allQueries, function (candidate) {
+    const russianQueries = providerUtils.ensureQueries(
+      providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyRus(candidate);
       }),
       model.input
@@ -1061,7 +1115,7 @@
 
     return {
       title: "Classic Sources",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1212,11 +1266,11 @@
 
     return {
       title: "Quick Links",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
-  function buildLanguageLinks(model, preferences) {
+  function buildLanguageLinks(model, preferences, legacy) {
     const query = googleQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
@@ -1315,34 +1369,11 @@
       );
     }
 
-    const academicDirection = model.script === "west"
-      ? { srcLang: "en", dstLang: "ru" }
-      : model.script === "rus"
-        ? { srcLang: "ru", dstLang: "en" }
-        : null;
-
-    if (preferences.eng_phraseology_rus && academicDirection) {
-      const srcLang = academicDirection.srcLang;
-      const dstLang = academicDirection.dstLang;
-      links.push(
-        buildLegacyRequestLink({
-          title: "Academic(" + srcLang + ">" + dstLang + ")",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return buildAcademicRequest(candidate, srcLang, dstLang);
-          },
-          presenceRule: {
-            notFoundString: "Ничего не найдено."
-          },
-          scrollRule: { toElementId: "article" }
-        })
-      );
-    }
+    links.push.apply(links, buildAcademicLinks(model, preferences, legacy));
 
     return {
       title: "Language",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1390,7 +1421,7 @@
 
     return {
       title: "Bio",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1457,7 +1488,7 @@
 
     return {
       title: "Heb/Isr",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1478,7 +1509,7 @@
 
     return {
       title: "Social",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1503,7 +1534,7 @@
 
     return {
       title: "Lyrics",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1528,7 +1559,7 @@
 
     return {
       title: "Funny",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1588,7 +1619,7 @@
 
     return {
       title: "Enc-as",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1656,7 +1687,7 @@
 
     return {
       title: "Translation",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1841,7 +1872,7 @@
 
     return {
       title: "Wikimedia",
-      links: dedupeLinks(links)
+      links: providerUtils.dedupeLinks(links)
     };
   }
 
@@ -1849,7 +1880,7 @@
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const metrics = legacy.calcTextMetrics(normalizedInput);
-    const script = detectScript(metrics, normalizedInput);
+    const script = providerUtils.detectScript(metrics);
     const transliteration = legacy.anyTransliterable(normalizedInput)
       ? legacy.transliterate(
           normalizedInput,
@@ -1888,7 +1919,7 @@
     const groups = preferences.translate
       ? [
           buildQuickLinks(model, preferences),
-          buildLanguageLinks(model, preferences),
+          buildLanguageLinks(model, preferences, legacy),
           buildBioLinks(model, preferences),
           buildHebrewLinks(model, preferences),
           buildClassicSourceLinks(model, preferences, legacy),
@@ -1940,51 +1971,13 @@
       : null;
   }
 
-  function valueAtPath(value, path) {
-    if (path === undefined || path === null || path === "") {
-      return value;
-    }
-
-    const segments = Array.isArray(path) ? path : String(path).split(".");
-    let current = value;
-
-    for (const segment of segments) {
-      if (current === undefined || current === null) {
-        return undefined;
-      }
-      current = current[segment];
-    }
-
-    return current;
-  }
-
-  function findResponseQueryMatch(response, queryMatch, query) {
-    const collection = valueAtPath(response, queryMatch.collectionPath);
-    const entries = Array.isArray(collection) ? collection : [collection];
-    const valuePaths = queryMatch.valuePaths || [queryMatch.valuePath];
-
-    for (const valuePath of valuePaths) {
-      for (const entry of entries) {
-        if (valueAtPath(entry, valuePath) === query) {
-          return entry;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  function responseMatchesQuery(response, queryMatch, query) {
-    return Boolean(findResponseQueryMatch(response, queryMatch, query));
-  }
-
   function responseMatchesLegacyRule(response, rule, query) {
     if (!rule) {
       return true;
     }
 
     if (rule.queryMatch) {
-      return responseMatchesQuery(response, rule.queryMatch, query);
+      return providerUtils.responseMatchesQuery(response, rule.queryMatch, query);
     }
 
     const utils = legacyUtils();
@@ -2149,16 +2142,12 @@
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
     const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
-    const safeHtmlText = stripEmbeddedScripts(htmlText);
+    const safeHtmlText = providerUtils.stripEmbeddedScripts(htmlText);
     const withBase = /<head[^>]*>/i.test(safeHtmlText)
       ? safeHtmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
       : "<html><head>" + baseTag + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
 
     return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
-  }
-
-  function stripEmbeddedScripts(html) {
-    return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   }
 
   function buildProbeSuccess(service, url, query, status, sourceUrl) {
@@ -2344,7 +2333,7 @@
           ? probe.presenceRuleFactory(query, request, response)
           : probe.presenceRule;
         const queryMatch = presenceRule && presenceRule.queryMatch
-          ? findResponseQueryMatch(response, presenceRule.queryMatch, query)
+          ? providerUtils.findResponseQueryMatch(response, presenceRule.queryMatch, query)
           : null;
         const found = presenceRule && presenceRule.queryMatch
           ? Boolean(queryMatch)
@@ -2352,7 +2341,7 @@
 
         if (found) {
           const resolvedQuery = queryMatch && presenceRule.queryMatch.resultPath
-            ? valueAtPath(queryMatch, presenceRule.queryMatch.resultPath) || query
+            ? providerUtils.valueAtPath(queryMatch, presenceRule.queryMatch.resultPath) || query
             : query;
           const displayUrl = probe.displayUrlFactory
             ? probe.displayUrlFactory(resolvedQuery, request, response)

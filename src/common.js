@@ -29,7 +29,7 @@
     britannica: false,
     daat: false,
     ehe: true,
-    eng_phraseology_rus: true,
+    academic: true,
     etymolog: false,
     etymonline: false,
     eolife: false,
@@ -102,6 +102,24 @@
     return JSON.parse(JSON.stringify(DEFAULT_PREFERENCES));
   }
 
+  const LEGACY_ACADEMIC_PREFERENCE = "eng_phraseology_rus";
+
+  function normalizePreferences(preferences) {
+    const supplied = Object.assign({}, preferences || {});
+    const hasAcademic = Object.prototype.hasOwnProperty.call(supplied, "academic");
+    const hasLegacyAcademic = Object.prototype.hasOwnProperty.call(
+      supplied,
+      LEGACY_ACADEMIC_PREFERENCE
+    );
+
+    if (!hasAcademic && hasLegacyAcademic) {
+      supplied.academic = Boolean(supplied[LEGACY_ACADEMIC_PREFERENCE]);
+    }
+
+    delete supplied[LEGACY_ACADEMIC_PREFERENCE];
+    return Object.assign(cloneDefaults(), supplied);
+  }
+
   function chromeLastError() {
     return global.chrome && global.chrome.runtime ? global.chrome.runtime.lastError : null;
   }
@@ -168,11 +186,11 @@
 
   async function loadPreferences() {
     const stored = await storageGet("sync", "preferences");
-    return Object.assign(cloneDefaults(), stored.preferences || {});
+    return normalizePreferences(stored.preferences);
   }
 
   async function savePreferences(preferences) {
-    const merged = Object.assign(cloneDefaults(), preferences || {});
+    const merged = normalizePreferences(preferences);
     await storageSet("sync", { preferences: merged });
     return merged;
   }
