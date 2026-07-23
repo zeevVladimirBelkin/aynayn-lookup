@@ -3,6 +3,10 @@
   if (!providerUtils) {
     throw new Error("The provider utilities module is not available.");
   }
+  const providerNetwork = global.AynAynProviderNetwork;
+  if (!providerNetwork) {
+    throw new Error("The provider network module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -146,7 +150,6 @@
     { pref: "translateFromPortuguese", code: "pt", label: "Portuguese" },
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
-  const PROBE_TIMEOUT_MS = 3500;
   // Live provider pages keep their own origin for cookies and scripts, but cannot navigate the add-on window.
   const DIRECT_WEB_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
   const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
@@ -280,7 +283,7 @@
     return "http://etymolog.ruslang.ru/index.php?wholeword=checked&act=search" +
       "&vasmer=checked&chernykh=checked&vinogradov=checked&wordhist=checked" +
       "&novoe=checked&etymology=checked&word=" +
-        escape(legacyUtils().unicodeConverter("windows-1251").ConvertFromUnicode(query));
+        escape(global.com.zeevbelkin.utils.unicodeConverter("windows-1251").ConvertFromUnicode(query));
   }
 
   function buildTwitterUrl(query) {
@@ -418,63 +421,8 @@
     return baseUrl + "/index.php?title=Special%3ASearch&search=" + encodeURIComponent(query);
   }
 
-  function buildLegacyRequestService(config) {
-    const initialRequest = config.requestFactory(config.primaryQuery);
-
-    return {
-      note: config.primaryQuery,
-      probe: {
-        charset: config.charset,
-        presenceRule: config.presenceRule,
-        presenceRuleFactory: config.presenceRuleFactory,
-        queries: config.queries,
-        requestFactory: config.requestFactory,
-        reuseResponse: Boolean(config.reuseResponse),
-        responseType: config.responseType || "text",
-        type: config.probeInFrame ? "direct-frame" : "legacy-request"
-      },
-      request: initialRequest,
-      title: config.title,
-      url: config.displayUrlFactory
-        ? config.displayUrlFactory(config.primaryQuery, initialRequest)
-        : initialRequest.url
-    };
-  }
-
-  function buildLegacyRequestLink(config) {
-    const initialRequest = config.requestFactory(config.primaryQuery);
-
-    const link = {
-      note: config.primaryQuery,
-      probe: {
-        charset: config.charset,
-        displayUrlFactory: config.displayUrlFactory,
-        presenceRule: config.presenceRule,
-        presenceRuleFactory: config.presenceRuleFactory,
-        queries: config.queries,
-        requestFactory: config.requestFactory,
-        reuseResponse: Boolean(config.reuseResponse),
-        responseType: config.responseType || "text",
-        type: config.probeInFrame ? "direct-frame" : "legacy-request"
-      },
-      scrollRule: config.scrollRule || null,
-      title: config.title,
-      url: config.displayUrlFactory
-        ? config.displayUrlFactory(config.primaryQuery, initialRequest, "")
-        : initialRequest.url
-    };
-
-    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
-      if (Object.prototype.hasOwnProperty.call(config, property)) {
-        link[property] = config[property];
-      }
-    }
-
-    return link;
-  }
-
   function buildIrisLink(primaryQuery, queries, lang) {
-    return buildLegacyRequestLink({
+    return providerNetwork.buildLegacyRequestLink({
       title: "Iris",
       primaryQuery: primaryQuery,
       queries: queries,
@@ -638,7 +586,7 @@
         }
 
         links.push(
-          buildLegacyRequestLink({
+          providerNetwork.buildLegacyRequestLink({
             title: "Academic(" + source.code + ">" + target.code + ")",
             primaryQuery: source.queries[0],
             queries: source.queries,
@@ -867,7 +815,7 @@
       }
 
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Ancient Lexicons",
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
@@ -888,7 +836,7 @@
       );
 
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "MARBLE(he>en)",
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
@@ -916,7 +864,7 @@
       );
 
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Morfix",
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
@@ -950,7 +898,7 @@
       );
 
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Pshita",
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
@@ -968,7 +916,7 @@
 
       if (preferences.kitzur) {
         links.push(
-          buildLegacyRequestLink({
+          providerNetwork.buildLegacyRequestLink({
             title: "Kitzur",
             primaryQuery: hebrewQueries[0],
             queries: hebrewQueries,
@@ -989,7 +937,7 @@
 
     if (surethQueries.length) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Syr>En,Fr",
           primaryQuery: surethQueries[0],
           queries: surethQueries,
@@ -1005,7 +953,7 @@
 
       if (preferences.translateSyriacAsHebrew && hebrewQueries.length) {
         links.push(
-          buildLegacyRequestLink({
+          providerNetwork.buildLegacyRequestLink({
             title: "Nashdidan",
             primaryQuery: hebrewQueries[0],
             queries: hebrewQueries,
@@ -1020,7 +968,7 @@
 
     if (model.script === "phoen" && phoenicianQueries.length) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Phoenician",
           primaryQuery: phoenicianQueries[0],
           queries: phoenicianQueries,
@@ -1039,7 +987,7 @@
 
     if (model.script === "geez" && geezQueries.length) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Amharic(E)",
           primaryQuery: geezQueries[0],
           queries: geezQueries,
@@ -1062,7 +1010,7 @@
 
     if (model.script === "arab" && preferences.russianDicts && arabicQueries.length) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "ar-ru",
           primaryQuery: arabicQueries[0],
           queries: arabicQueries,
@@ -1085,7 +1033,7 @@
 
     if (model.script === "rus" && russianQueries.length) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Fasmer",
           primaryQuery: russianQueries[0],
           queries: russianQueries,
@@ -1126,7 +1074,7 @@
 
     if (preferences.answers_com) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Answers",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1215,7 +1163,7 @@
 
     if (preferences.ask) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Ask",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1277,7 +1225,7 @@
 
     if (preferences.thesaurus) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Thesaurus",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1301,7 +1249,7 @@
 
     if (preferences.etymonline && model.script === "west") {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Etymonline",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1324,7 +1272,7 @@
 
     if (preferences.etymolog) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Etymolog",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1348,7 +1296,7 @@
 
     if (preferences.urbandictionary) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "U.D.",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1384,7 +1332,7 @@
 
     if (preferences.eolife) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "EOL",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1432,7 +1380,7 @@
 
     if (preferences.mima) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "מימה",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1448,7 +1396,7 @@
 
     if (preferences.daat) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "דעת",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1467,7 +1415,7 @@
 
     if (preferences.ehe) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "ЭЕЭ",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1570,7 +1518,7 @@
 
     if (preferences.britannica && model.script === "west") {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "Britannica",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1593,7 +1541,7 @@
 
     if (preferences.wikiznanie) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "ВикиЗнание",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1664,7 +1612,7 @@
       (model.script === "west" && (preferences.translateToArabic || preferences.translateToAramaic))
     ) {
       links.push(
-        buildLegacyRequestLink({
+        providerNetwork.buildLegacyRequestLink({
           title: "SyriacStudiesDic",
           primaryQuery: query,
           queries: queryCandidates,
@@ -1965,207 +1913,6 @@
     });
   }
 
-  function legacyUtils() {
-    return global.com && global.com.zeevbelkin && global.com.zeevbelkin.utils
-      ? global.com.zeevbelkin.utils
-      : null;
-  }
-
-  function responseMatchesLegacyRule(response, rule, query) {
-    if (!rule) {
-      return true;
-    }
-
-    if (rule.queryMatch) {
-      return providerUtils.responseMatchesQuery(response, rule.queryMatch, query);
-    }
-
-    const utils = legacyUtils();
-    const responseText = typeof response === "string" ? response : JSON.stringify(response);
-    const normalizedText = utils && utils.reduceSpaces
-      ? utils.reduceSpaces(responseText)
-      : String(responseText || "").replace(/\s+/g, " ").trim();
-
-    let found = rule.notFoundString || !rule.foundString;
-
-    if (rule.notFoundString) {
-      if (typeof rule.notFoundString === "string") {
-        found = normalizedText.indexOf(rule.notFoundString) < 0;
-      } else {
-        for (let index = 0; index < rule.notFoundString.length; index += 1) {
-          found = normalizedText.indexOf(rule.notFoundString[index]) < 0;
-          if (!found) {
-            break;
-          }
-        }
-      }
-    }
-
-    if (!found && rule.foundString) {
-      const textForFound = rule.dontHtml2text || !utils || !utils.html2text
-        ? normalizedText
-        : utils.html2text(normalizedText);
-
-      found = textForFound.indexOf(rule.foundString) >= 0;
-    }
-
-    return found;
-  }
-
-  async function fetchWithTimeout(url, responseType) {
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutId = controller
-      ? setTimeout(function () {
-          controller.abort();
-        }, PROBE_TIMEOUT_MS)
-      : 0;
-
-    try {
-      const response = await fetch(url, {
-        credentials: "omit",
-        redirect: "follow",
-        signal: controller ? controller.signal : undefined
-      });
-
-      if (!response.ok) {
-        throw new Error("Unexpected response status " + String(response.status));
-      }
-
-      if (responseType === "json") {
-        return response.json();
-      }
-
-      return response.text();
-    } finally {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    }
-  }
-
-  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs) {
-    return new Promise(function (resolve, reject) {
-      const xhr = new XMLHttpRequest();
-      let settled = false;
-
-      function finish(callback, value) {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        callback(value);
-      }
-
-      xhr.open(request.method || "GET", request.url, true);
-      xhr.timeout = timeoutMs;
-      for (const headerName of Object.keys(headers)) {
-        xhr.setRequestHeader(headerName, headers[headerName]);
-      }
-      xhr.overrideMimeType("text/html; charset=" + charset);
-      xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4) {
-          return;
-        }
-        if (xhr.status >= 200 && xhr.status < 300) {
-          finish(resolve, xhr.responseText);
-        } else {
-          finish(reject, new Error("Unexpected response status " + String(xhr.status)));
-        }
-      };
-      xhr.onerror = function () {
-        finish(reject, new Error("Legacy charset request failed"));
-      };
-      xhr.ontimeout = function () {
-        finish(reject, new Error("Legacy charset request timed out"));
-      };
-      xhr.onabort = function () {
-        finish(reject, new Error("Legacy charset request aborted"));
-      };
-      xhr.send(request.body);
-    });
-  }
-
-  async function fetchRequestWithTimeout(request, responseType, charset) {
-    const normalizedRequest = Object.assign(
-      {
-        method: "GET"
-      },
-      request || {}
-    );
-    const effectiveTimeoutMs = Number.isFinite(normalizedRequest.timeoutMs) && normalizedRequest.timeoutMs > 0
-      ? normalizedRequest.timeoutMs
-      : PROBE_TIMEOUT_MS;
-    const headers = Object.assign({}, normalizedRequest.headers || {});
-
-    if (normalizedRequest.contentType && !headers["Content-Type"]) {
-      headers["Content-Type"] = normalizedRequest.contentType;
-    }
-
-    if (responseType === "text" && charset) {
-      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs);
-    }
-
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutId = controller
-      ? setTimeout(function () {
-          controller.abort();
-        }, effectiveTimeoutMs)
-      : 0;
-
-    try {
-      const response = await fetch(normalizedRequest.url, {
-        body: normalizedRequest.body,
-        credentials: "omit",
-        headers: headers,
-        method: normalizedRequest.method || "GET",
-        redirect: "follow",
-        signal: controller ? controller.signal : undefined
-      });
-
-      if (!response.ok) {
-        throw new Error("Unexpected response status " + String(response.status));
-      }
-
-      if (responseType === "json") {
-        return response.json();
-      }
-
-      return response.text();
-    } finally {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    }
-  }
-
-  function createEmbeddedHtmlUrl(html, baseUrl, scrollRule) {
-    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
-    const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
-    const htmlText = String(html || "");
-    const safeHtmlText = providerUtils.stripEmbeddedScripts(htmlText);
-    const withBase = /<head[^>]*>/i.test(safeHtmlText)
-      ? safeHtmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
-      : "<html><head>" + baseTag + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
-
-    return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
-  }
-
-  function buildProbeSuccess(service, url, query, status, sourceUrl) {
-    return {
-      status: status || "found",
-      sourceUrl: sourceUrl || service.sourceUrl || service.url,
-      url: url || service.url,
-      query: query || "",
-      title: service.title
-    };
-  }
-
-  function buildProbeFailure(status) {
-    return {
-      status: status
-    };
-  }
-
   async function probeGoogleLike(service, buildUrl, notFoundTexts) {
     const queries = service.probe && service.probe.queries ? service.probe.queries : [service.note];
     const presenceRule = service.probe && service.probe.presenceRule ? service.probe.presenceRule : notFoundTexts;
@@ -2175,11 +1922,11 @@
       const url = buildUrl(query);
 
       try {
-        const text = await fetchWithTimeout(url, "text");
+        const text = await providerNetwork.fetchWithTimeout(url, "text");
         hadResponse = true;
 
-        if (responseMatchesLegacyRule(text, presenceRule)) {
-          return buildProbeSuccess(service, url, query);
+        if (providerNetwork.responseMatchesLegacyRule(text, presenceRule)) {
+          return providerNetwork.buildProbeSuccess(service, url, query);
         }
       } catch (error) {
         // Probe failures mean we cannot verify this service for the tab list.
@@ -2187,10 +1934,10 @@
     }
 
     if (hadResponse) {
-      return buildProbeFailure("not_found");
+      return providerNetwork.buildProbeFailure("not_found");
     }
 
-    return buildProbeFailure("probe_failed");
+    return providerNetwork.buildProbeFailure("probe_failed");
   }
 
   async function probeMediaWiki(service) {
@@ -2203,7 +1950,7 @@
 
     for (const query of queries) {
       try {
-        const titlesData = await fetchWithTimeout(
+        const titlesData = await providerNetwork.fetchWithTimeout(
           apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=info&inprop=url&titles=" + encodeURIComponent(query),
           "json"
         );
@@ -2221,7 +1968,7 @@
             if (Object.prototype.hasOwnProperty.call(pages, pageId) && Number(pageId) >= 0) {
               const page = pages[pageId];
               const resolvedUrl = redirects.length && page && page.fullurl ? page.fullurl : displayUrl;
-              return buildProbeSuccess(service, resolvedUrl, query);
+              return providerNetwork.buildProbeSuccess(service, resolvedUrl, query);
             }
           }
         }
@@ -2232,7 +1979,7 @@
 
     for (const query of queries) {
       try {
-        const searchData = await fetchWithTimeout(
+        const searchData = await providerNetwork.fetchWithTimeout(
           apiBaseUrl + "/api.php?format=json&action=query&list=search&srsearch=" + encodeURIComponent(query),
           "json"
         );
@@ -2243,7 +1990,7 @@
           : buildMediaWikiSearchUrl(domain, languageCode, query);
 
         if (matches.length > 0) {
-          return buildProbeSuccess(service, displayUrl, query);
+          return providerNetwork.buildProbeSuccess(service, displayUrl, query);
         }
       } catch (error) {
         // Probe failures mean we cannot verify this service for the tab list.
@@ -2251,10 +1998,10 @@
     }
 
     if (!hadResponse) {
-      return buildProbeFailure("probe_failed");
+      return providerNetwork.buildProbeFailure("probe_failed");
     }
 
-    return buildProbeFailure("not_found");
+    return providerNetwork.buildProbeFailure("not_found");
   }
 
   async function probeWikipediaLanglink(service) {
@@ -2267,7 +2014,7 @@
 
     for (const query of queries) {
       try {
-        const data = await fetchWithTimeout(
+        const data = await providerNetwork.fetchWithTimeout(
           apiBaseUrl + "/api.php?format=json&action=query&redirects=1&prop=langlinks&lllimit=max&llprop=url&titles=" + encodeURIComponent(query),
           "json"
         );
@@ -2285,7 +2032,7 @@
           const langlinks = pages[pageId] && pages[pageId].langlinks ? pages[pageId].langlinks : [];
           for (const langlink of langlinks) {
             if (langlink && langlink.lang === targetLanguageCode && langlink.url) {
-              return buildProbeSuccess(service, langlink.url, query);
+              return providerNetwork.buildProbeSuccess(service, langlink.url, query);
             }
           }
         }
@@ -2294,72 +2041,7 @@
       }
     }
 
-    return buildProbeFailure(hadResponse ? "not_found" : "probe_failed");
-  }
-
-  async function probeLegacyRequest(service) {
-    const probe = service.probe || {};
-    const queries = probe.queries || [service.note];
-    const responseType = probe.responseType || "text";
-    const charset = probe.charset || "";
-    const responseCache = new Map();
-    let hadResponse = false;
-
-    for (const query of queries) {
-      const request = probe.requestFactory(query);
-      const cacheKey = JSON.stringify([
-        responseType,
-        charset,
-        request.method || "GET",
-        request.url || "",
-        request.body || "",
-        request.contentType || "",
-        request.headers || {}
-      ]);
-
-      try {
-        let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
-        if (!responsePromise) {
-          responsePromise = fetchRequestWithTimeout(request, responseType, charset);
-          if (probe.reuseResponse) {
-            responseCache.set(cacheKey, responsePromise);
-          }
-        }
-
-        const response = await responsePromise;
-        const text = responseType === "text" ? response : "";
-        hadResponse = true;
-        const presenceRule = probe.presenceRuleFactory
-          ? probe.presenceRuleFactory(query, request, response)
-          : probe.presenceRule;
-        const queryMatch = presenceRule && presenceRule.queryMatch
-          ? providerUtils.findResponseQueryMatch(response, presenceRule.queryMatch, query)
-          : null;
-        const found = presenceRule && presenceRule.queryMatch
-          ? Boolean(queryMatch)
-          : responseMatchesLegacyRule(response, presenceRule, query);
-
-        if (found) {
-          const resolvedQuery = queryMatch && presenceRule.queryMatch.resultPath
-            ? providerUtils.valueAtPath(queryMatch, presenceRule.queryMatch.resultPath) || query
-            : query;
-          const displayUrl = probe.displayUrlFactory
-            ? probe.displayUrlFactory(resolvedQuery, request, response)
-            : responseType === "text"
-              ? createEmbeddedHtmlUrl(text, request.url, service.scrollRule)
-              : request.url;
-          return buildProbeSuccess(service, displayUrl, resolvedQuery, undefined, request.url);
-        }
-      } catch (error) {
-        // Probe failures mean we cannot verify this service for the tab list.
-      }
-    }
-
-    if (hadResponse) {
-      return buildProbeFailure("not_found");
-    }
-
-    return buildProbeFailure("probe_failed");
+    return providerNetwork.buildProbeFailure(hadResponse ? "not_found" : "probe_failed");
   }
 
   async function probeGoogleTranslate(service) {
@@ -2368,13 +2050,13 @@
     const url = buildTranslateUrl(query, probe.sourceCode || "auto", probe.targetCode || "en");
 
     try {
-      const text = await fetchWithTimeout(url, "text");
-      if (!responseMatchesLegacyRule(text, probe.presenceRule)) {
-        return buildProbeFailure("not_found");
+      const text = await providerNetwork.fetchWithTimeout(url, "text");
+      if (!providerNetwork.responseMatchesLegacyRule(text, probe.presenceRule)) {
+        return providerNetwork.buildProbeFailure("not_found");
       }
-      return buildProbeSuccess(service, url, query);
+      return providerNetwork.buildProbeSuccess(service, url, query);
     } catch (error) {
-      return buildProbeFailure("probe_failed");
+      return providerNetwork.buildProbeFailure("probe_failed");
     }
   }
 
@@ -2382,7 +2064,7 @@
     const probe = service && service.probe ? service.probe : null;
 
     if (!probe || probe.type === "always") {
-      return buildProbeSuccess(service, service.url, service.note || "");
+      return providerNetwork.buildProbeSuccess(service, service.url, service.note || "");
     }
 
     if (probe.type === "google-search") {
@@ -2415,10 +2097,10 @@
     }
 
     if (probe.type === "legacy-request") {
-      return probeLegacyRequest(service);
+      return providerNetwork.probeLegacyRequest(service);
     }
 
-    return buildProbeSuccess(service, service.url, service.note || "", "unknown");
+    return providerNetwork.buildProbeSuccess(service, service.url, service.note || "", "unknown");
   }
 
   global.AynAynProviders = {

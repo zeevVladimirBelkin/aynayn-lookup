@@ -1,0 +1,339 @@
+(function (global) {
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
+
+  const PROBE_TIMEOUT_MS = 3500;
+
+  function buildLegacyRequestService(config) {
+    const initialRequest = config.requestFactory(config.primaryQuery);
+
+    return {
+      note: config.primaryQuery,
+      probe: {
+        charset: config.charset,
+        presenceRule: config.presenceRule,
+        presenceRuleFactory: config.presenceRuleFactory,
+        queries: config.queries,
+        requestFactory: config.requestFactory,
+        reuseResponse: Boolean(config.reuseResponse),
+        responseType: config.responseType || "text",
+        type: config.probeInFrame ? "direct-frame" : "legacy-request"
+      },
+      request: initialRequest,
+      title: config.title,
+      url: config.displayUrlFactory
+        ? config.displayUrlFactory(config.primaryQuery, initialRequest)
+        : initialRequest.url
+    };
+  }
+
+  function buildLegacyRequestLink(config) {
+    const initialRequest = config.requestFactory(config.primaryQuery);
+
+    const link = {
+      note: config.primaryQuery,
+      probe: {
+        charset: config.charset,
+        displayUrlFactory: config.displayUrlFactory,
+        presenceRule: config.presenceRule,
+        presenceRuleFactory: config.presenceRuleFactory,
+        queries: config.queries,
+        requestFactory: config.requestFactory,
+        reuseResponse: Boolean(config.reuseResponse),
+        responseType: config.responseType || "text",
+        type: config.probeInFrame ? "direct-frame" : "legacy-request"
+      },
+      scrollRule: config.scrollRule || null,
+      title: config.title,
+      url: config.displayUrlFactory
+        ? config.displayUrlFactory(config.primaryQuery, initialRequest, "")
+        : initialRequest.url
+    };
+
+    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
+      if (Object.prototype.hasOwnProperty.call(config, property)) {
+        link[property] = config[property];
+      }
+    }
+
+    return link;
+  }
+
+  function legacyUtils() {
+    return global.com && global.com.zeevbelkin && global.com.zeevbelkin.utils
+      ? global.com.zeevbelkin.utils
+      : null;
+  }
+
+  function responseMatchesLegacyRule(response, rule, query) {
+    if (!rule) {
+      return true;
+    }
+
+    if (rule.queryMatch) {
+      return providerUtils.responseMatchesQuery(response, rule.queryMatch, query);
+    }
+
+    const utils = legacyUtils();
+    const responseText = typeof response === "string" ? response : JSON.stringify(response);
+    const normalizedText = utils && utils.reduceSpaces
+      ? utils.reduceSpaces(responseText)
+      : String(responseText || "").replace(/\s+/g, " ").trim();
+
+    let found = rule.notFoundString || !rule.foundString;
+
+    if (rule.notFoundString) {
+      if (typeof rule.notFoundString === "string") {
+        found = normalizedText.indexOf(rule.notFoundString) < 0;
+      } else {
+        for (let index = 0; index < rule.notFoundString.length; index += 1) {
+          found = normalizedText.indexOf(rule.notFoundString[index]) < 0;
+          if (!found) {
+            break;
+          }
+        }
+      }
+    }
+
+    if (!found && rule.foundString) {
+      const textForFound = rule.dontHtml2text || !utils || !utils.html2text
+        ? normalizedText
+        : utils.html2text(normalizedText);
+
+      found = textForFound.indexOf(rule.foundString) >= 0;
+    }
+
+    return found;
+  }
+
+  async function fetchWithTimeout(url, responseType) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, PROBE_TIMEOUT_MS)
+      : 0;
+
+    try {
+      const response = await fetch(url, {
+        credentials: "omit",
+        redirect: "follow",
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error("Unexpected response status " + String(response.status));
+      }
+
+      if (responseType === "json") {
+        return response.json();
+      }
+
+      return response.text();
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      const xhr = new XMLHttpRequest();
+      let settled = false;
+
+      function finish(callback, value) {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        callback(value);
+      }
+
+      xhr.open(request.method || "GET", request.url, true);
+      xhr.timeout = timeoutMs;
+      for (const headerName of Object.keys(headers)) {
+        xhr.setRequestHeader(headerName, headers[headerName]);
+      }
+      xhr.overrideMimeType("text/html; charset=" + charset);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) {
+          return;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          finish(resolve, xhr.responseText);
+        } else {
+          finish(reject, new Error("Unexpected response status " + String(xhr.status)));
+        }
+      };
+      xhr.onerror = function () {
+        finish(reject, new Error("Legacy charset request failed"));
+      };
+      xhr.ontimeout = function () {
+        finish(reject, new Error("Legacy charset request timed out"));
+      };
+      xhr.onabort = function () {
+        finish(reject, new Error("Legacy charset request aborted"));
+      };
+      xhr.send(request.body);
+    });
+  }
+
+  async function fetchRequestWithTimeout(request, responseType, charset) {
+    const normalizedRequest = Object.assign(
+      {
+        method: "GET"
+      },
+      request || {}
+    );
+    const effectiveTimeoutMs = Number.isFinite(normalizedRequest.timeoutMs) && normalizedRequest.timeoutMs > 0
+      ? normalizedRequest.timeoutMs
+      : PROBE_TIMEOUT_MS;
+    const headers = Object.assign({}, normalizedRequest.headers || {});
+
+    if (normalizedRequest.contentType && !headers["Content-Type"]) {
+      headers["Content-Type"] = normalizedRequest.contentType;
+    }
+
+    if (responseType === "text" && charset) {
+      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs);
+    }
+
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timeoutId = controller
+      ? setTimeout(function () {
+          controller.abort();
+        }, effectiveTimeoutMs)
+      : 0;
+
+    try {
+      const response = await fetch(normalizedRequest.url, {
+        body: normalizedRequest.body,
+        credentials: "omit",
+        headers: headers,
+        method: normalizedRequest.method || "GET",
+        redirect: "follow",
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        throw new Error("Unexpected response status " + String(response.status));
+      }
+
+      if (responseType === "json") {
+        return response.json();
+      }
+
+      return response.text();
+    } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  function createEmbeddedHtmlUrl(html, baseUrl, scrollRule) {
+    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
+    const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
+    const htmlText = String(html || "");
+    const safeHtmlText = providerUtils.stripEmbeddedScripts(htmlText);
+    const withBase = /<head[^>]*>/i.test(safeHtmlText)
+      ? safeHtmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
+      : "<html><head>" + baseTag + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
+
+    return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
+  }
+
+  function buildProbeSuccess(service, url, query, status, sourceUrl) {
+    return {
+      status: status || "found",
+      sourceUrl: sourceUrl || service.sourceUrl || service.url,
+      url: url || service.url,
+      query: query || "",
+      title: service.title
+    };
+  }
+
+  function buildProbeFailure(status) {
+    return {
+      status: status
+    };
+  }
+
+  async function probeLegacyRequest(service) {
+    const probe = service.probe || {};
+    const queries = probe.queries || [service.note];
+    const responseType = probe.responseType || "text";
+    const charset = probe.charset || "";
+    const responseCache = new Map();
+    let hadResponse = false;
+
+    for (const query of queries) {
+      const request = probe.requestFactory(query);
+      const cacheKey = JSON.stringify([
+        responseType,
+        charset,
+        request.method || "GET",
+        request.url || "",
+        request.body || "",
+        request.contentType || "",
+        request.headers || {}
+      ]);
+
+      try {
+        let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
+        if (!responsePromise) {
+          responsePromise = fetchRequestWithTimeout(request, responseType, charset);
+          if (probe.reuseResponse) {
+            responseCache.set(cacheKey, responsePromise);
+          }
+        }
+
+        const response = await responsePromise;
+        const text = responseType === "text" ? response : "";
+        hadResponse = true;
+        const presenceRule = probe.presenceRuleFactory
+          ? probe.presenceRuleFactory(query, request, response)
+          : probe.presenceRule;
+        const queryMatch = presenceRule && presenceRule.queryMatch
+          ? providerUtils.findResponseQueryMatch(response, presenceRule.queryMatch, query)
+          : null;
+        const found = presenceRule && presenceRule.queryMatch
+          ? Boolean(queryMatch)
+          : responseMatchesLegacyRule(response, presenceRule, query);
+
+        if (found) {
+          const resolvedQuery = queryMatch && presenceRule.queryMatch.resultPath
+            ? providerUtils.valueAtPath(queryMatch, presenceRule.queryMatch.resultPath) || query
+            : query;
+          const displayUrl = probe.displayUrlFactory
+            ? probe.displayUrlFactory(resolvedQuery, request, response)
+            : responseType === "text"
+              ? createEmbeddedHtmlUrl(text, request.url, service.scrollRule)
+              : request.url;
+          return buildProbeSuccess(service, displayUrl, resolvedQuery, undefined, request.url);
+        }
+      } catch (error) {
+        // Probe failures mean we cannot verify this service for the tab list.
+      }
+    }
+
+    if (hadResponse) {
+      return buildProbeFailure("not_found");
+    }
+
+    return buildProbeFailure("probe_failed");
+  }
+
+  global.AynAynProviderNetwork = {
+    buildLegacyRequestLink: buildLegacyRequestLink,
+    buildLegacyRequestService: buildLegacyRequestService,
+    buildProbeFailure: buildProbeFailure,
+    buildProbeSuccess: buildProbeSuccess,
+    fetchWithTimeout: fetchWithTimeout,
+    probeLegacyRequest: probeLegacyRequest,
+    responseMatchesLegacyRule: responseMatchesLegacyRule
+  };
+})(typeof window !== "undefined" ? window : self);

@@ -11,6 +11,7 @@ importScripts(
   "legacy/translitWord.js",
   "legacy/alifAlef.js",
   "providers/provider-utils.js",
+  "providers/provider-network.js",
   "providers/providers.js",
   "background.js"
 );
