@@ -1,4 +1,8 @@
 (function (global) {
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
   const providerNetwork = global.AynAynProviderNetwork;
   if (!providerNetwork) {
     throw new Error("The provider network module is not available.");
@@ -241,23 +245,25 @@
     const sources = [];
 
     if (model.script === "west") {
-      const defaultSource = WIKIPEDIA_WESTERN_SOURCES.find(function (source) {
-        return source.code === model.sourceLanguageCode;
-      });
-      if (defaultSource) {
-        sources.push({
-          code: defaultSource.code,
-          label: defaultSource.label,
-          queries: [model.input]
+      const forcedCodes = WIKIPEDIA_WESTERN_SOURCES
+        .filter(function (source) {
+          return preferences[source.pref];
+        })
+        .map(function (source) {
+          return source.code;
         });
-      }
-      for (const source of WIKIPEDIA_WESTERN_SOURCES) {
-        if (
-          preferences[source.pref] &&
-          !sources.some(function (candidate) {
-            return candidate.code === source.code;
-          })
-        ) {
+      const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
+        model,
+        WIKIPEDIA_WESTERN_SOURCES.map(function (source) {
+          return source.code;
+        }),
+        forcedCodes
+      );
+      for (const sourceCode of sourceCodes) {
+        const source = WIKIPEDIA_WESTERN_SOURCES.find(function (candidate) {
+          return candidate.code === sourceCode;
+        });
+        if (source) {
           sources.push({
             code: source.code,
             label: source.label,

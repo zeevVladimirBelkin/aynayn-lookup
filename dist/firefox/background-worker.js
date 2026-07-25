@@ -10,6 +10,7 @@ importScripts(
   "legacy/tables.js",
   "legacy/translitWord.js",
   "legacy/alifAlef.js",
+  "providers/wordlists/english.js",
   "providers/provider-utils.js",
   "providers/provider-network.js",
   "providers/wiki.js",

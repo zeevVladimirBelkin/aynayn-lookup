@@ -143,20 +143,24 @@
         sources.push({ code: "ru", label: "Russian", query: primaryQuery });
         break;
       case "west": {
-        const defaultSourceCode = model.sourceLanguageCode || "auto";
-        sources.push({
-          code: defaultSourceCode,
-          label: sourceLanguageLabel(defaultSourceCode),
-          query: primaryQuery
-        });
-        for (const source of WESTERN_SOURCE_TARGETS) {
-          if (preferences[source.pref]) {
-            sources.push({
-              code: source.code,
-              label: source.label,
-              query: primaryQuery
-            });
-          }
+        const forcedCodes = WESTERN_SOURCE_TARGETS
+          .filter(function (source) {
+            return preferences[source.pref];
+          })
+          .map(function (source) {
+            return source.code;
+          });
+        const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
+          model,
+          null,
+          forcedCodes
+        );
+        for (const sourceCode of sourceCodes) {
+          sources.push({
+            code: sourceCode,
+            label: sourceLanguageLabel(sourceCode),
+            query: primaryQuery
+          });
         }
         break;
       }

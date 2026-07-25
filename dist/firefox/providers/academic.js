@@ -68,18 +68,25 @@
     const sources = [];
 
     if (model.script === "west") {
-      if (ACADEMIC_TARGETS_BY_SOURCE[model.sourceLanguageCode]) {
+      const forcedCodes = ACADEMIC_WESTERN_SOURCES
+        .filter(function (source) {
+          return preferences[source.pref];
+        })
+        .map(function (source) {
+          return source.code;
+        });
+      const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
+        model,
+        Object.keys(ACADEMIC_TARGETS_BY_SOURCE),
+        forcedCodes
+      );
+      for (const sourceCode of sourceCodes) {
         addAcademicSource(
           sources,
-          model.sourceLanguageCode,
+          sourceCode,
           ordinaryQueries,
           model.input
         );
-      }
-      for (const source of ACADEMIC_WESTERN_SOURCES) {
-        if (preferences[source.pref]) {
-          addAcademicSource(sources, source.code, ordinaryQueries, model.input);
-        }
       }
     } else if (model.script === "rus") {
       addAcademicSource(sources, "ru", ordinaryQueries, model.input);

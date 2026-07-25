@@ -1,4 +1,23 @@
 (function (global) {
+  const LEGACY_ENGLISH_RULES = [
+    [/.+'s$/, 1],
+    [/.+some$/, 1],
+    [/.+side/, 1],
+    [/.+less$/, 0.95],
+    [/.+ing$/, 0.95],
+    [/.+ight$/, 0.8],
+    [/.+ed$/, 0.6],
+    [/.+tion$/, 0.3],
+    [/.+ssion$/, 0.3],
+    [/.+ly$/, 0.3],
+    [/.+ty$/, 0.3],
+    [/.+er$/, 0.3],
+    [/.+ist$/, 0.3],
+    [/.+en$/, 0.2],
+    [/.+es$/, 0.1],
+    [/.+s$/, 0.05]
+  ];
+
   function hasPhoenician(text) {
     for (const character of String(text || "")) {
       const codePoint = character.codePointAt(0);
@@ -25,6 +44,161 @@
       return metrics.prev;
     }
     return "other";
+  }
+
+  function legacyEnglishWeight(text) {
+    const wordlist = global.AynAynEnglishWordlist || {};
+    let weight = 0;
+    let count = 0;
+
+    for (const token of String(text || "").toLowerCase().split(/\s+/)) {
+      const word = token.replace(/\W+[^']{1}$/, "");
+      if (!/^\w+(-\w+)?('\w*)?$/.test(word)) {
+        continue;
+      }
+
+      count += 1;
+      if (wordlist[word]) {
+        weight += Number(wordlist[word]) || 0;
+        continue;
+      }
+      for (const rule of LEGACY_ENGLISH_RULES) {
+        if (rule[0].test(word)) {
+          weight += rule[1];
+          break;
+        }
+      }
+    }
+
+    return count ? weight / count : 0;
+  }
+
+  function normalizedLanguageCode(language) {
+    const code = String(language || "").trim().toLowerCase();
+    return code && code !== "und" ? code : "";
+  }
+
+  function combineLanguageDetection(text, browserDetection) {
+    const languages = [];
+    const seen = new Set();
+
+    if (legacyEnglishWeight(text) > 0.33) {
+      languages.push({
+        language: "en",
+        percentage: 100,
+        isReliable: true,
+        source: "legacy"
+      });
+      seen.add("en");
+    }
+
+    const browserLanguages = browserDetection &&
+      Array.isArray(browserDetection.languages)
+      ? browserDetection.languages
+      : [];
+    for (const candidate of browserLanguages) {
+      const code = normalizedLanguageCode(candidate && candidate.language);
+      if (!code || seen.has(code)) {
+        continue;
+      }
+      const percentage = Number(candidate && candidate.percentage);
+      languages.push({
+        language: code,
+        percentage: Number.isFinite(percentage) ? percentage : 100,
+        isReliable: Boolean(browserDetection && browserDetection.isReliable),
+        source: "browser"
+      });
+      seen.add(code);
+    }
+
+    return {
+      isReliable: languages.some(function (candidate) {
+        return candidate.isReliable;
+      }),
+      languages: languages
+    };
+  }
+
+  function sourceLanguageCodesFor(languageDetection) {
+    const languages = languageDetection && Array.isArray(languageDetection.languages)
+      ? languageDetection.languages
+      : [];
+    const codes = [];
+
+    for (const candidate of languages) {
+      const code = normalizedLanguageCode(candidate && candidate.language);
+      const percentage = Number(candidate && candidate.percentage);
+      if (
+        !code ||
+        (Number.isFinite(percentage) && percentage < 50) ||
+        codes.includes(code)
+      ) {
+        continue;
+      }
+      codes.push(code);
+    }
+
+    return codes;
+  }
+
+  function sourceLanguageCodeFor(languageDetection) {
+    return sourceLanguageCodesFor(languageDetection)[0] || "auto";
+  }
+
+  function providerSourceLanguageCodesFor(model, supportedCodes, forcedCodes) {
+    const supported = Array.isArray(supportedCodes)
+      ? new Set(supportedCodes)
+      : null;
+    const result = [];
+
+    function add(code) {
+      const normalized = normalizedLanguageCode(code);
+      if (
+        !normalized ||
+        (supported && !supported.has(normalized)) ||
+        result.includes(normalized)
+      ) {
+        return;
+      }
+      result.push(normalized);
+    }
+
+    const detectedCodes = model &&
+      Array.isArray(model.sourceLanguageCodes) &&
+      model.sourceLanguageCodes.length
+      ? model.sourceLanguageCodes
+      : [model && model.sourceLanguageCode];
+    for (const code of detectedCodes) {
+      add(code);
+    }
+
+    const candidates = model && Array.isArray(model.sourceLanguageCandidates)
+      ? model.sourceLanguageCandidates
+      : [];
+    const legacyDetectedEnglish = candidates.some(function (candidate) {
+      return candidate &&
+        candidate.source === "legacy" &&
+        normalizedLanguageCode(candidate.language) === "en";
+    });
+    const browserCandidates = candidates.filter(function (candidate) {
+      return candidate && candidate.source === "browser";
+    });
+    if (
+      !legacyDetectedEnglish &&
+      browserCandidates.length === 1 &&
+      browserCandidates[0].isReliable === false &&
+      supported &&
+      supported.has("en") &&
+      !supported.has(normalizedLanguageCode(browserCandidates[0].language))
+    ) {
+      add("en");
+    }
+
+    for (const code of forcedCodes || []) {
+      add(code);
+    }
+
+    return result;
   }
 
   function dedupeLinks(links) {
@@ -101,13 +275,17 @@
   }
 
   global.AynAynProviderUtils = {
+    combineLanguageDetection: combineLanguageDetection,
     dedupeLinks: dedupeLinks,
     detectScript: detectScript,
     ensureQueries: ensureQueries,
     filterQueries: filterQueries,
     findResponseQueryMatch: findResponseQueryMatch,
     hasPhoenician: hasPhoenician,
+    providerSourceLanguageCodesFor: providerSourceLanguageCodesFor,
     responseMatchesQuery: responseMatchesQuery,
+    sourceLanguageCodeFor: sourceLanguageCodeFor,
+    sourceLanguageCodesFor: sourceLanguageCodesFor,
     stripEmbeddedScripts: stripEmbeddedScripts,
     valueAtPath: valueAtPath
   };

@@ -1165,16 +1165,6 @@
     };
   }
 
-  function sourceLanguageCodeFor(languageDetection) {
-    const languages = languageDetection && Array.isArray(languageDetection.languages)
-      ? languageDetection.languages
-      : [];
-    const language = languages.length
-      ? String(languages[0] && languages[0].language || "").trim().toLowerCase()
-      : "";
-    return language && language !== "und" ? language : "auto";
-  }
-
   function buildModel(input, preferences, languageDetection) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
@@ -1205,12 +1195,19 @@
         };
       });
 
+    const combinedLanguageDetection =
+      providerUtils.combineLanguageDetection(normalizedInput, languageDetection);
+    const sourceLanguageCodes =
+      providerUtils.sourceLanguageCodesFor(combinedLanguageDetection);
     const model = {
       input: normalizedInput,
       transliteration: transliteration,
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
-      sourceLanguageCode: sourceLanguageCodeFor(languageDetection),
+      sourceLanguageCode:
+        providerUtils.sourceLanguageCodeFor(combinedLanguageDetection),
+      sourceLanguageCodes: sourceLanguageCodes,
+      sourceLanguageCandidates: combinedLanguageDetection.languages,
       direction: metrics.rtl ? "rtl" : "ltr"
     };
 

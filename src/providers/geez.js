@@ -3,15 +3,22 @@
   if (!AynAyn) {
     throw new Error("AynAyn common helpers must load before Ge'ez providers.");
   }
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("Provider utilities must load before Ge'ez providers.");
+  }
 
   const ABYSSINICA_BASE_URL = "https://dictionary.abyssinica.com/";
+  const ABYSSINICA_ROUTE_BY_SOURCE = {
+    de: "de/",
+    fr: "fr/",
+    gez: "ge/",
+    it: "it/"
+  };
+  const ABYSSINICA_WESTERN_SOURCE_CODES = ["de", "en", "fr", "it"];
 
   function buildPublicUrl(query, sourceLanguage) {
-    let prefix = "";
-    if (sourceLanguage === "gez") {
-      prefix = "ge/";
-    }
-
+    const prefix = ABYSSINICA_ROUTE_BY_SOURCE[sourceLanguage] || "";
     const path = AynAyn.normalizeText(query).replace(/\s+/g, "-");
     return ABYSSINICA_BASE_URL + prefix + encodeURIComponent(path);
   }
@@ -85,14 +92,22 @@
       return [];
     }
 
-    return [
-      buildDirectLink(
+    const forcedCodes = preferences.translateFromEnglish ? ["en"] : [];
+    const sourceLanguageCodes =
+      providerUtils.providerSourceLanguageCodesFor(
+        model,
+        ABYSSINICA_WESTERN_SOURCE_CODES,
+        forcedCodes
+      );
+
+    return sourceLanguageCodes.map(function (sourceLanguageCode) {
+      return buildDirectLink(
         query,
-        "Abyssinica(en>)",
-        "en",
+        "Abyssinica(" + sourceLanguageCode + ">)",
+        sourceLanguageCode,
         frameSandbox
-      )
-    ];
+      );
+    });
   }
 
   global.AynAynGeezProviders = {
