@@ -3,6 +3,14 @@
   const MAX_ATTEMPTS = 40;
   const PRESENCE_ATTRIBUTE =
     "data-aynayn-abyssinica-presence";
+  const SOURCE_LANGUAGE_BY_ROUTE = {
+    am: "Amharic",
+    de: "German",
+    en: "English",
+    fr: "French",
+    ge: "Geez",
+    it: "Italian"
+  };
   let attempts = 0;
 
   function lookupFromPath() {
@@ -10,17 +18,10 @@
       String(global.location.pathname || "")
     );
     const segments = path.split("/").filter(Boolean);
-    let sourceLanguage = "";
     const routeLanguage = String(segments[0] || "").toLowerCase();
-
-    if (routeLanguage === "ge") {
-      sourceLanguage = "Geez";
-      segments.shift();
-    } else if (routeLanguage === "am") {
-      sourceLanguage = "Amharic";
-      segments.shift();
-    } else if (routeLanguage === "en") {
-      sourceLanguage = "English";
+    let sourceLanguage =
+      SOURCE_LANGUAGE_BY_ROUTE[routeLanguage] || "";
+    if (sourceLanguage) {
       segments.shift();
     }
 
