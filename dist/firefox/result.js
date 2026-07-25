@@ -1589,7 +1589,11 @@
       return;
     }
 
-    const model = AynAynProviders.buildModel(normalized, preferences);
+    const model =
+      await AynAynProviders.buildModelWithLanguageDetection(
+        normalized,
+        preferences
+      );
     const sourceDescription = sourceDescriptionFor(lookup, fallbackDescription);
     renderModel(model, sourceDescription);
 

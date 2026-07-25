@@ -19,6 +19,10 @@
   if (!googleProviders) {
     throw new Error("The Google provider module is not available.");
   }
+  const geezProviders = global.AynAynGeezProviders;
+  if (!geezProviders) {
+    throw new Error("The Ge'ez provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -156,11 +160,6 @@
 
   function buildEheUrl(query) {
     return "https://www.eleven.co.il/?mode=search&query=" + encodeURIComponent(query);
-  }
-
-  function buildAmharicDictionaryUrl(query) {
-    return "http://www.amharicdictionary.com/index.aspx?EnglishText=&SearchEnglish=Search&AmharicText=" +
-      encodeURIComponent(query);
   }
 
   function buildAncientLexiconsUrl(query, legacy) {
@@ -448,12 +447,6 @@
       model.input
     );
     const surethQueries = buildLegacySurethQueries(model, preferences, legacy);
-    const geezQueries = providerUtils.ensureQueries(
-      providerUtils.filterQueries(allQueries, function (candidate) {
-        return legacy.anyGeez(candidate);
-      }),
-      model.input
-    );
     const phoenicianQueries = providerUtils.ensureQueries(
       providerUtils.filterQueries(allQueries, function (candidate) {
         return providerUtils.hasPhoenician(candidate) || (legacy.anyPhoe && legacy.anyPhoe(candidate));
@@ -635,28 +628,14 @@
       );
     }
 
-    if (model.script === "geez" && geezQueries.length) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Amharic(E)",
-          primaryQuery: geezQueries[0],
-          queries: geezQueries,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildAmharicDictionaryUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: [
-              "was not found.",
-              "You may log in to avoid the captchas"
-            ]
-          },
-          scrollRule: { toElementId: "adBanner", timeoutMs: 1500 }
-        })
-      );
-    }
+    links.push.apply(
+      links,
+      geezProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     if (model.script === "arab" && preferences.russianDicts && arabicQueries.length) {
       links.push(
@@ -1186,7 +1165,17 @@
     };
   }
 
-  function buildModel(input, preferences) {
+  function sourceLanguageCodeFor(languageDetection) {
+    const languages = languageDetection && Array.isArray(languageDetection.languages)
+      ? languageDetection.languages
+      : [];
+    const language = languages.length
+      ? String(languages[0] && languages[0].language || "").trim().toLowerCase()
+      : "";
+    return language && language !== "und" ? language : "auto";
+  }
+
+  function buildModel(input, preferences, languageDetection) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const metrics = legacy.calcTextMetrics(normalizedInput);
@@ -1221,6 +1210,7 @@
       transliteration: transliteration,
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
+      sourceLanguageCode: sourceLanguageCodeFor(languageDetection),
       direction: metrics.rtl ? "rtl" : "ltr"
     };
 
@@ -1275,6 +1265,17 @@
     });
   }
 
+  async function buildModelWithLanguageDetection(input, preferences) {
+    const normalizedInput = AynAyn.normalizeText(input);
+    let languageDetection = null;
+    try {
+      languageDetection = await AynAyn.detectLanguage(normalizedInput);
+    } catch (error) {
+      languageDetection = null;
+    }
+    return buildModel(normalizedInput, preferences, languageDetection);
+  }
+
   async function resolveService(service) {
     const probe = service && service.probe ? service.probe : null;
 
@@ -1299,6 +1300,7 @@
 
   global.AynAynProviders = {
     buildModel: buildModel,
+    buildModelWithLanguageDetection: buildModelWithLanguageDetection,
     resolveService: resolveService,
     specialIframeSupportRules: specialIframeSupportRules
   };

@@ -99,6 +99,18 @@
     return result;
   }
 
+  function sourceLanguageLabel(code) {
+    if (code === "auto") {
+      return "Auto";
+    }
+    const configured = WESTERN_SOURCE_TARGETS.find(function (source) {
+      return source.code === code;
+    });
+    return configured
+      ? configured.label
+      : code.charAt(0).toUpperCase() + code.slice(1);
+  }
+
   function translationSourcesFor(model, preferences, primaryQuery) {
     const sources = [];
 
@@ -130,8 +142,13 @@
       case "rus":
         sources.push({ code: "ru", label: "Russian", query: primaryQuery });
         break;
-      case "west":
-        sources.push({ code: "auto", label: "Auto", query: primaryQuery });
+      case "west": {
+        const defaultSourceCode = model.sourceLanguageCode || "auto";
+        sources.push({
+          code: defaultSourceCode,
+          label: sourceLanguageLabel(defaultSourceCode),
+          query: primaryQuery
+        });
         for (const source of WESTERN_SOURCE_TARGETS) {
           if (preferences[source.pref]) {
             sources.push({
@@ -142,6 +159,7 @@
           }
         }
         break;
+      }
       default:
         sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         break;

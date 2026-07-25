@@ -68,7 +68,14 @@
     const sources = [];
 
     if (model.script === "west") {
-      addAcademicSource(sources, "en", ordinaryQueries, model.input);
+      if (ACADEMIC_TARGETS_BY_SOURCE[model.sourceLanguageCode]) {
+        addAcademicSource(
+          sources,
+          model.sourceLanguageCode,
+          ordinaryQueries,
+          model.input
+        );
+      }
       for (const source of ACADEMIC_WESTERN_SOURCES) {
         if (preferences[source.pref]) {
           addAcademicSource(sources, source.code, ordinaryQueries, model.input);

@@ -23,6 +23,7 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "providers/injectable/abyssinica-frame-main.js",
         "legacy/utils.js",
         "scroll-rule-script.js"
       ],
@@ -86,6 +87,16 @@
     "open_in_tab": true
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://dictionary.abyssinica.com/*"
+      ],
+      "js": [
+        "providers/injectable/abyssinica-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
     {
       "matches": [
         "<all_urls>"

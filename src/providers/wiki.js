@@ -82,7 +82,7 @@
   ];
 
   const WIKIPEDIA_WESTERN_SOURCES = [
-    { code: "en", label: "En" },
+    { pref: "translateFromEnglish", code: "en", label: "En" },
     { pref: "translateFromLadino", code: "lad", label: "Lad" },
     { pref: "translateFromPolish", code: "pl", label: "Pl" },
     { pref: "translateFromPortuguese", code: "pt", label: "Pt" },
@@ -241,8 +241,23 @@
     const sources = [];
 
     if (model.script === "west") {
+      const defaultSource = WIKIPEDIA_WESTERN_SOURCES.find(function (source) {
+        return source.code === model.sourceLanguageCode;
+      });
+      if (defaultSource) {
+        sources.push({
+          code: defaultSource.code,
+          label: defaultSource.label,
+          queries: [model.input]
+        });
+      }
       for (const source of WIKIPEDIA_WESTERN_SOURCES) {
-        if (!source.pref || preferences[source.pref]) {
+        if (
+          preferences[source.pref] &&
+          !sources.some(function (candidate) {
+            return candidate.code === source.code;
+          })
+        ) {
           sources.push({
             code: source.code,
             label: source.label,

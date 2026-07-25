@@ -15,6 +15,7 @@
     translatePhoenicianAsHebrew: false,
     translateFromArabic: true,
     translateFromEnglish: false,
+    translateFromGeez: false,
     translateFromYiddish: false,
     translateFromSpanish: false,
     translateFromLadino: false,
@@ -318,6 +319,16 @@
     return chromeCall(rawApi.runtime, "sendMessage", [message]);
   }
 
+  function detectLanguage(text) {
+    if (!rawApi || !rawApi.i18n || typeof rawApi.i18n.detectLanguage !== "function") {
+      return Promise.resolve(null);
+    }
+    if (usesPromiseApis) {
+      return rawApi.i18n.detectLanguage(text);
+    }
+    return chromeCall(rawApi.i18n, "detectLanguage", [text]);
+  }
+
   global.AynAyn = {
     rawApi: rawApi,
     DEFAULT_PREFERENCES: DEFAULT_PREFERENCES,
@@ -340,6 +351,7 @@
     updateWindow: updateWindow,
     executeScript: executeScript,
     openOptionsPage: openOptionsPage,
-    sendMessage: sendMessage
+    sendMessage: sendMessage,
+    detectLanguage: detectLanguage
   };
 })(globalThis);

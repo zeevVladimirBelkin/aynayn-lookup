@@ -15,6 +15,7 @@ importScripts(
   "providers/wiki.js",
   "providers/academic.js",
   "providers/google.js",
+  "providers/geez.js",
   "providers/providers.js",
   "background.js"
 );

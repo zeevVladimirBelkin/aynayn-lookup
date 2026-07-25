@@ -86,6 +86,7 @@
   const LEGACY_TRANSLATION_SOURCE_ITEMS = [
     { id: "translateFromArabic", label: "Arabic" },
     { id: "translateFromEnglish", label: "English" },
+    { id: "translateFromGeez", label: "Ge'ez" },
     { id: "translateFromYiddish", label: "Yiddish" },
     { id: "translateFromSpanish", label: "Spanish" },
     { id: "translateFromLadino", label: "Ladino" },
