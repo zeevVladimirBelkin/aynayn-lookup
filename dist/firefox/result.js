@@ -26,7 +26,6 @@
   const lookupPanel = document.getElementById("lookup-panel");
   const resultWindowShell = document.querySelector(".result-window-shell");
   const resultFooter = document.querySelector(".result-footer");
-  const optionsFrame = document.getElementById("options-frame");
   const closeWindowButton = document.getElementById("close-window");
   const lookupStatus = document.getElementById("lookup-status");
   const historySelect = document.getElementById("history-select");
@@ -103,19 +102,6 @@
         activateTab(button.getAttribute("data-tab-group"), button.getAttribute("data-tab-target"));
       });
     }
-  }
-
-  function handleOptionsAcceptedMessage(event) {
-    if (!optionsFrame || event.source !== optionsFrame.contentWindow) {
-      return;
-    }
-
-    if (!event.data || event.data.type !== "aynayn-options-accepted") {
-      return;
-    }
-
-    activateTab("main", "lookup-panel");
-    scheduleServiceStripLayout();
   }
 
   function isEmbeddedServiceFrameSource(source) {
@@ -1661,7 +1647,6 @@
       scheduleServiceStripLayout();
     });
 
-    window.addEventListener("message", handleOptionsAcceptedMessage);
     window.addEventListener("message", handleEmbeddedSelectionMessage);
 
     closeWindowButton.addEventListener("click", function () {

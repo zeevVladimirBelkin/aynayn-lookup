@@ -32,6 +32,8 @@
     ehe: true,
     academic: true,
     glosbe: true,
+    google_translate: true,
+    wiktionary: true,
     etymolog: false,
     etymonline: false,
     eolife: false,

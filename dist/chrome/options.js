@@ -2,12 +2,13 @@
   const form = document.getElementById("options-form");
   const tablist = document.getElementById("options-tablist");
   const panelsRoot = document.getElementById("options-panels");
-  const saveButton = document.getElementById("save-button");
+  const optionsFooter = document.querySelector(".window-footer");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
-  const pageTitle = document.querySelector(".window-title");
 
   let savedPreferences = AynAyn.cloneDefaults();
+  let saveQueue = Promise.resolve();
+  let latestSaveRequest = 0;
 
   const LEGACY_SEARCH_SUBTABS = [
     {
@@ -32,7 +33,9 @@
         { id: "etymolog", label: "etymolog.ruslang.ru" },
         { id: "urbandictionary", label: "Urban Dictionary" },
         { id: "academic", label: "Academic" },
-        { id: "glosbe", label: "Glosbe" }
+        { id: "glosbe", label: "Glosbe" },
+        { id: "google_translate", label: "Google Translate" },
+        { id: "wiktionary", label: "Wiktionary" }
       ]
     },
     {
@@ -616,12 +619,28 @@
     }
   }
 
-  function notifyEmbeddedOptionsAccepted() {
-    if (window === window.top || !window.parent || !window.parent.postMessage) {
-      return;
-    }
+  function queuePreferenceSave(preferences, messages) {
+    const requestId = ++latestSaveRequest;
+    const snapshot = Object.assign({}, preferences);
+    setStatus(messages.saving);
 
-    window.parent.postMessage({ type: "aynayn-options-accepted" }, "*");
+    saveQueue = saveQueue.then(async function () {
+      try {
+        const saved = await AynAyn.savePreferences(snapshot);
+        savedPreferences = saved;
+        if (requestId === latestSaveRequest) {
+          applyPreferences(saved);
+          setStatus(messages.saved);
+        }
+      } catch (error) {
+        if (requestId === latestSaveRequest) {
+          applyPreferences(savedPreferences);
+          setStatus("Unable to save options.");
+        }
+      }
+    });
+
+    return saveQueue;
   }
 
   async function initialize() {
@@ -629,11 +648,7 @@
 
     if (embedded) {
       document.body.classList.add("embedded-view");
-      if (pageTitle) {
-        pageTitle.textContent = "Options";
-      }
-      saveButton.textContent = "OK";
-      resetButton.textContent = "Cancel";
+      optionsFooter.classList.add("hidden");
     }
 
     renderForm();
@@ -642,32 +657,27 @@
     applyPreferences(savedPreferences);
     setStatus("Options loaded.");
 
-    form.addEventListener("submit", async function (event) {
-      event.preventDefault();
-      saveButton.disabled = true;
-      try {
-        const saved = await AynAyn.savePreferences(readForm());
-        savedPreferences = saved;
-        applyPreferences(saved);
-        setStatus("Options saved.");
-        notifyEmbeddedOptionsAccepted();
-      } finally {
-        saveButton.disabled = false;
-      }
-    });
-
-    resetButton.addEventListener("click", async function () {
-      if (embedded) {
-        applyPreferences(savedPreferences);
-        setStatus("Changes discarded.");
+    form.addEventListener("change", function (event) {
+      if (!event.target || event.target.type !== "checkbox") {
         return;
       }
 
-      const defaults = AynAyn.cloneDefaults();
-      applyPreferences(defaults);
-      await AynAyn.savePreferences(defaults);
-      setStatus("Defaults restored.");
+      queuePreferenceSave(readForm(), {
+        saving: "Saving options...",
+        saved: "Options saved."
+      });
     });
+
+    if (!embedded) {
+      resetButton.addEventListener("click", function () {
+        const defaults = AynAyn.cloneDefaults();
+        applyPreferences(defaults);
+        queuePreferenceSave(defaults, {
+          saving: "Restoring defaults...",
+          saved: "Defaults restored."
+        });
+      });
+    }
   }
 
   initialize();

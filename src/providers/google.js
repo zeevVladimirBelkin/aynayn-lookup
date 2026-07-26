@@ -252,6 +252,10 @@
   }
 
   function buildTranslationLinks(model, preferences, primaryQuery) {
+    if (!preferences.google_translate) {
+      return [];
+    }
+
     const links = [];
 
     for (const source of translationSourcesFor(

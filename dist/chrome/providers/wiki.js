@@ -360,20 +360,22 @@
       }
     }
 
-    for (const wiki of WIKTIONARY_LANGS) {
-      if (wiki.enabled(preferences)) {
-        links.push({
-          title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
-          scrollRule: MEDIAWIKI_SCROLL_RULE,
-          probe: {
-            type: "mediawiki",
-            domain: "wiktionary.org",
-            languageCode: wiki.code,
-            queries: queryCandidates
-          }
-        });
+    if (preferences.wiktionary) {
+      for (const wiki of WIKTIONARY_LANGS) {
+        if (wiki.enabled(preferences)) {
+          links.push({
+            title: wiki.label,
+            note: query,
+            url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
+            scrollRule: MEDIAWIKI_SCROLL_RULE,
+            probe: {
+              type: "mediawiki",
+              domain: "wiktionary.org",
+              languageCode: wiki.code,
+              queries: queryCandidates
+            }
+          });
+        }
       }
     }
 
