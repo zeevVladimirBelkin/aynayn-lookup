@@ -23,6 +23,10 @@
   if (!geezProviders) {
     throw new Error("The Ge'ez provider module is not available.");
   }
+  const glosbeProviders = global.AynAynGlosbeProviders;
+  if (!glosbeProviders) {
+    throw new Error("The Glosbe provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -93,6 +97,7 @@
 
   function specialIframeSupportRules() {
     return googleProviders.frameHeaderSupportRules().concat(
+      glosbeProviders.frameHeaderSupportRules(),
       [
         YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
         MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
@@ -893,6 +898,15 @@
         })
       );
     }
+
+    links.push.apply(
+      links,
+      glosbeProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     links.push.apply(
       links,

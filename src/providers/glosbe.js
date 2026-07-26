@@ -1,0 +1,180 @@
+(function (global) {
+  const AynAyn = global.AynAyn;
+  if (!AynAyn) {
+    throw new Error("The common AynAyn module is not available.");
+  }
+  const providerUtils = global.AynAynProviderUtils;
+  if (!providerUtils) {
+    throw new Error("The provider utilities module is not available.");
+  }
+
+  const TARGETS = [
+    { pref: "translateToAmharic", code: "am" },
+    { pref: "translateToAramaic", code: "arc" },
+    { pref: "translateToArabic", code: "ar" },
+    { pref: "translateToEnglish", code: "en" },
+    { pref: "translateToHebrew", code: "he" },
+    { pref: "translateToJapanese", code: "ja" },
+    { pref: "translateToMaltese", code: "mt" },
+    { pref: "translateToSpanish", code: "es" },
+    { pref: "translateToPortuguese", code: "pt" },
+    { pref: "translateToPolish", code: "pl" },
+    { pref: "russianDicts", code: "ru" }
+  ];
+  const WESTERN_SOURCES = [
+    { pref: "translateFromEnglish", code: "en" },
+    { pref: "translateFromYiddish", code: "yi" },
+    { pref: "translateFromSpanish", code: "es" },
+    { pref: "translateFromLadino", code: "lad" },
+    { pref: "translateFromMaltese", code: "mt" },
+    { pref: "translateFromPolish", code: "pl" },
+    { pref: "translateFromPortuguese", code: "pt" },
+    { pref: "turkish", code: "tr" }
+  ];
+  const GLOSBE_FRAME_HEADER_SUPPORT = {
+    id: "glosbe_frame_headers",
+    regexFilter:
+      "^https://glosbe\\.com/[a-z0-9-]+/[a-z0-9-]+/.*",
+    requestFilter: "https://glosbe.com/*"
+  };
+
+  function frameHeaderSupportRules() {
+    return [{
+      id: GLOSBE_FRAME_HEADER_SUPPORT.id,
+      regexFilter: GLOSBE_FRAME_HEADER_SUPPORT.regexFilter,
+      requestFilter: GLOSBE_FRAME_HEADER_SUPPORT.requestFilter
+    }];
+  }
+
+  function buildPublicUrl(query, sourceCode, targetCode) {
+    return "https://glosbe.com/" + sourceCode + "/" + targetCode + "/" +
+      encodeURIComponent(query);
+  }
+
+  function sourceLanguageCodesFor(model, preferences) {
+    const result = [];
+
+    function add(code) {
+      const normalizedCode = String(code || "").trim().toLowerCase();
+      if (
+        !normalizedCode ||
+        normalizedCode === "auto" ||
+        result.includes(normalizedCode)
+      ) {
+        return;
+      }
+      result.push(normalizedCode);
+    }
+
+    switch (model.script) {
+      case "west": {
+        const forcedCodes = WESTERN_SOURCES
+          .filter(function (source) {
+            return preferences[source.pref];
+          })
+          .map(function (source) {
+            return source.code;
+          });
+        const selectedCodes = providerUtils.providerSourceLanguageCodesFor(
+          model,
+          null,
+          forcedCodes
+        );
+        for (const code of selectedCodes) {
+          add(code);
+        }
+        break;
+      }
+      case "heb":
+        add("he");
+        break;
+      case "arab":
+        if (preferences.translateFromArabic) {
+          add("ar");
+        }
+        if (preferences.translatePersian) {
+          add("fa");
+        }
+        break;
+      case "rus":
+        add("ru");
+        break;
+      case "geez":
+        add("am");
+        if (preferences.translateFromGeez) {
+          add("gez");
+        }
+        break;
+      case "syr":
+        add("syr");
+        break;
+      case "phoen":
+        add("phn");
+        break;
+      case "impar":
+        add("arc");
+        break;
+    }
+
+    return result;
+  }
+
+  function buildLink(query, sourceCode, targetCode, frameSandbox) {
+    return {
+      title: "Glosbe(" + sourceCode + ">" + targetCode + ")",
+      note: query,
+      url: buildPublicUrl(query, sourceCode, targetCode),
+      embedDirect: true,
+      frameSandbox: frameSandbox,
+      requiresFrameHeaderSupport: true,
+      scrollRule: { toElementId: "dictionary-content" },
+      probe: {
+        type: "direct-frame",
+        requestFactory: function (candidate) {
+          return {
+            method: "GET",
+            url: buildPublicUrl(candidate, sourceCode, targetCode)
+          };
+        },
+        presenceRule: {
+          foundSelector: '[id^="translation__"]',
+          notFoundString: "Currently, we have no translations for",
+          waitMs: 10000
+        }
+      }
+    };
+  }
+
+  function buildLinks(model, preferences, frameSandbox) {
+    if (!preferences.glosbe) {
+      return [];
+    }
+
+    const query = AynAyn.normalizeText(model.input);
+    if (!query) {
+      return [];
+    }
+
+    const links = [];
+    for (const sourceCode of sourceLanguageCodesFor(model, preferences)) {
+      for (const target of TARGETS) {
+        if (!preferences[target.pref] || target.code === sourceCode) {
+          continue;
+        }
+        links.push(buildLink(
+          query,
+          sourceCode,
+          target.code,
+          frameSandbox
+        ));
+      }
+    }
+
+    return links;
+  }
+
+  global.AynAynGlosbeProviders = {
+    buildLinks: buildLinks,
+    frameHeaderSupportRules: frameHeaderSupportRules
+  };
+})(typeof window !== "undefined" ? window : self);

@@ -17,6 +17,7 @@ importScripts(
   "providers/academic.js",
   "providers/google.js",
   "providers/geez.js",
+  "providers/glosbe.js",
   "providers/providers.js",
   "background.js"
 );

@@ -31,7 +31,8 @@
         { id: "etymonline", label: "Etymonline" },
         { id: "etymolog", label: "etymolog.ruslang.ru" },
         { id: "urbandictionary", label: "Urban Dictionary" },
-        { id: "academic", label: "Academic" }
+        { id: "academic", label: "Academic" },
+        { id: "glosbe", label: "Glosbe" }
       ]
     },
     {

@@ -31,6 +31,7 @@
     daat: false,
     ehe: true,
     academic: true,
+    glosbe: true,
     etymolog: false,
     etymonline: false,
     eolife: false,
