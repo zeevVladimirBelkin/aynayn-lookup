@@ -164,7 +164,7 @@
   }
 
   function buildDaatUrl(query) {
-    return "http://www.daat.ac.il/encyclopedia/value_menu.asp?text1=" + encodeURIComponent(query);
+    return "http://www.daat.ac.il/encyclopedia/value_menu.asp?text1=" + escape(query);
   }
 
   function buildEheUrl(query) {
@@ -999,6 +999,7 @@
         providerNetwork.buildLegacyRequestLink({
           title: "דעת",
           primaryQuery: query,
+          charset:'windows-1255',
           queries: queryCandidates,
           requestFactory: function (candidate) {
             return {
@@ -1007,7 +1008,10 @@
             };
           },
           presenceRule: {
-            notFoundString: "עדיין אינו מופיע באנציקלופדיה"
+            notFoundString: [
+                "אין ערכים המתאימים למילה",
+                "עדיין אינו מופיע באנציקלופדיה"
+            ]
           }
         })
       );
