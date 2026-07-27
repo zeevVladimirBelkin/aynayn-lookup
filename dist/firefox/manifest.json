@@ -47,6 +47,11 @@
         "path": "dnr/yandex-search-frame-rules.json"
       },
       {
+        "id": "answers_frame_headers",
+        "enabled": true,
+        "path": "dnr/answers-frame-rules.json"
+      },
+      {
         "id": "marble_dictionary_frame_headers",
         "enabled": true,
         "path": "dnr/marble-dictionary-frame-rules.json"

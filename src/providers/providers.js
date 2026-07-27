@@ -51,6 +51,11 @@
     regexFilter: "^https://yandex\\.com/search\\?.*",
     requestFilter: "https://yandex.com/*"
   };
+  const ANSWERS_FRAME_HEADER_SUPPORT = {
+    id: "answers_frame_headers",
+    regexFilter: "^https://www\\.answers\\.com/search\\?.*",
+    requestFilter: "https://www.answers.com/*"
+  };
   const MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT = {
     id: "marble_dictionary_frame_headers",
     regexFilter: "^https://marble\\.bible/dictionary(?:\\?.*)?$",
@@ -104,6 +109,7 @@
       glosbeProviders.frameHeaderSupportRules(),
       [
         YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
+        ANSWERS_FRAME_HEADER_SUPPORT,
         MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
         MORFIX_FRAME_HEADER_SUPPORT,
         IRIS_FRAME_HEADER_SUPPORT,
@@ -129,7 +135,7 @@
   }
 
   function buildAnswersUrl(query) {
-    return "http://www.answers.com/main/ntquery?s=" + encodeURIComponent(query) + "&gwp=13";
+    return "https://www.answers.com/search?q=" + encodeURIComponent(query);
   }
 
   function buildBritannicaUrl(query) {
@@ -722,16 +728,16 @@
               url: buildAnswersUrl(candidate)
             };
           },
+          embedDirect: true,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
+          probeInFrame: true,
+          requiresFrameHeaderSupport: true,
           presenceRule: {
-            notFoundString: [
-              "It's not in our massive collection of Answers - and we couldn't find it on the web either!",
-              "Did You Mean:",
-              "Check your spelling.",
-              "Try more general keywords.",
-              "page not found"
-            ]
+            foundSelector: ".between-results a[href]",
+            notFoundString: "Hmm... looks like we couldn’t find an answer.",
+            waitMs: 10000
           },
-          scrollRule: { toElementId: "resultsFor" }
+          scrollRule: { toSelector: ".between-results" }
         })
       );
     }
