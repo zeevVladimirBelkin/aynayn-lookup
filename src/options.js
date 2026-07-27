@@ -34,6 +34,7 @@
         { id: "urbandictionary", label: "Urban Dictionary" },
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
+        { id: "qamoos", label: "Qamoos" },
         { id: "google_translate", label: "Google Translate" },
         { id: "wiktionary", label: "Wiktionary" }
       ]

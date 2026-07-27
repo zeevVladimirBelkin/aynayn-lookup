@@ -27,6 +27,10 @@
   if (!glosbeProviders) {
     throw new Error("The Glosbe provider module is not available.");
   }
+  const qamoosProviders = global.AynAynQamoosProviders;
+  if (!qamoosProviders) {
+    throw new Error("The Qamoos provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -910,6 +914,15 @@
 
     links.push.apply(
       links,
+      qamoosProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
+
+    links.push.apply(
+      links,
       academicProviders.buildLinks(
         model,
         preferences,
@@ -1300,6 +1313,10 @@
 
     if (wikiProviders.handlesProbeType(probe.type)) {
       return wikiProviders.resolveService(service);
+    }
+
+    if (qamoosProviders.handlesProbeType(probe.type)) {
+      return qamoosProviders.resolveService(service);
     }
 
     if (probe.type === "legacy-request") {

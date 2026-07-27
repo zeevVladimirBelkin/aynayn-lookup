@@ -18,6 +18,7 @@ importScripts(
   "providers/google.js",
   "providers/geez.js",
   "providers/glosbe.js",
+  "providers/qamoos.js",
   "providers/providers.js",
   "background.js"
 );
