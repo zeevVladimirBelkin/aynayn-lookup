@@ -1625,6 +1625,18 @@
   }
 
   async function initialize() {
+    let resultWindowAllowed = false;
+    try {
+      resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
+    } catch (error) {
+      resultWindowAllowed = false;
+    }
+
+    if (!resultWindowAllowed) {
+      await closeCurrentView();
+      return;
+    }
+
     if (window.AynAynScrollRules && window.AynAynScrollRules.loadLegacyUtilsSource) {
       await window.AynAynScrollRules.loadLegacyUtilsSource();
     }
@@ -1794,6 +1806,7 @@
         return;
       }
 
+      activateTab("main", "lookup-panel");
       currentLookupStamp = changes.currentLookup.newValue.updatedAt || "";
       applyLookupRecord(changes.currentLookup.newValue, "", { remember: true }).catch(function () {
         return null;

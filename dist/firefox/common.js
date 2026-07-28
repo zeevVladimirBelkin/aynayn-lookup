@@ -2,6 +2,7 @@
   const rawApi = typeof global.browser !== "undefined" ? global.browser : global.chrome;
   const usesPromiseApis = typeof global.browser !== "undefined";
   const LOOKUP_HISTORY_LIMIT = 12;
+  const RESULT_WINDOW_SESSION_KEY = "resultWindowAllowed";
 
   const DEFAULT_PREFERENCES = {
     debug: false,
@@ -159,6 +160,17 @@
       return storageArea(areaName).set(value);
     }
     return chromeCall(storageArea(areaName), "set", [value]);
+  }
+
+  async function allowResultWindowForSession() {
+    await storageSet("session", {
+      [RESULT_WINDOW_SESSION_KEY]: true
+    });
+  }
+
+  async function isResultWindowAllowedForSession() {
+    const stored = await storageGet("session", RESULT_WINDOW_SESSION_KEY);
+    return stored[RESULT_WINDOW_SESSION_KEY] === true;
   }
 
   function normalizeText(text) {
@@ -345,6 +357,8 @@
     saveLookup: saveLookup,
     loadLookupHistory: loadLookupHistory,
     saveLookupHistory: saveLookupHistory,
+    allowResultWindowForSession: allowResultWindowForSession,
+    isResultWindowAllowedForSession: isResultWindowAllowedForSession,
     createTab: createTab,
     queryTabs: queryTabs,
     removeTab: removeTab,

@@ -345,6 +345,7 @@ async function openLookup(text, sourceTab) {
       : null
   });
 
+  await AynAyn.allowResultWindowForSession();
   await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES);
 }
 
@@ -410,6 +411,23 @@ async function requestSearchTerms() {
   await openPopupPage(SEARCH_TERMS_PAGE, SEARCH_WINDOW_FEATURES);
 }
 
+async function closeRestoredResultWindows() {
+  const tabs = await AynAyn.queryTabs({
+    url: pageUrl(RESULT_PAGE)
+  });
+  const resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
+
+  if (resultWindowAllowed) {
+    return;
+  }
+
+  await Promise.all((tabs || []).filter(function (tab) {
+    return typeof tab.id !== "undefined";
+  }).map(function (tab) {
+    return AynAyn.removeTab(tab.id);
+  }));
+}
+
 async function lookupFromSelection(selectionText, fallbackTab) {
   const normalizedSelection = AynAyn.normalizeText(selectionText);
   if (normalizedSelection) {
@@ -453,6 +471,9 @@ AynAyn.rawApi.runtime.onInstalled.addListener(function () {
   createMenus();
 });
 AynAyn.rawApi.runtime.onStartup.addListener(function () {
+  closeRestoredResultWindows().catch(function () {
+    return null;
+  });
   initializePreferences();
   createMenus();
 });
