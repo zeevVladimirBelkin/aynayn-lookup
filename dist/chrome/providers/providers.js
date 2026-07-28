@@ -243,7 +243,7 @@
       body: "search=" + encodeURIComponent(query),
       contentType: "application/x-www-form-urlencoded",
       method: "POST",
-      url: "http://www.mima.co.il/search_result.php"
+      url: "https://www.mima.co.il/search_result.php"
     };
   }
 
