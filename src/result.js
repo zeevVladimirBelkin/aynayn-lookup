@@ -409,9 +409,6 @@
     if (title === "Answers.com") {
       return "Answers";
     }
-    if (title === "Ask.com") {
-      return "Ask";
-    }
     if (title.indexOf("Yandex Search") === 0) {
       return "Yandex";
     }

@@ -130,10 +130,6 @@
     return "https://yandex.com/search?text=" + encodeURIComponent(query);
   }
 
-  function buildAskUrl(query) {
-    return "http://www.ask.com/web?q=" + encodeURIComponent('"' + query + '"');
-  }
-
   function buildAnswersUrl(query) {
     return "https://www.answers.com/search?q=" + encodeURIComponent(query);
   }
@@ -174,7 +170,7 @@
   }
 
   function buildEheUrl(query) {
-    return "https://www.eleven.co.il/?mode=search&query=" + encodeURIComponent(query);
+    return "https://eleven.co.il/search/?q=" + encodeURIComponent(query);
   }
 
   function buildAncientLexiconsUrl(query, legacy) {
@@ -753,26 +749,6 @@
       )
     );
 
-    if (preferences.ask) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Ask",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildAskUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: "did not match with any Web results."
-          },
-          scrollRule: { toElementId: "zoomTop" }
-        })
-      );
-    }
-
     if (preferences.wolframalpha) {
       links.push({
         title: "WolframAlpha",
@@ -1028,21 +1004,25 @@
         providerNetwork.buildLegacyRequestLink({
           title: "ЭЕЭ",
           primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildEheUrl(candidate)
-            };
-          },
-          presenceRule: {
-            foundString: "href=/article/",
-            dontHtml2text: true
-          },
-          scrollRule: { toLinkPrefix: "/letter/192" }
-        })
-      );
-    }
+      queries: queryCandidates,
+      requestFactory: function (candidate) {
+        return {
+          method: "GET",
+          url: buildEheUrl(candidate)
+        };
+      },
+      embedDirect: true,
+      frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
+      probeInFrame: true,
+      presenceRule: {
+        foundSelector: ".gsc-webResult.gsc-result .gs-title a[href]",
+        notFoundSelector: ".gs-no-results-result",
+        waitMs: 10000
+      },
+      scrollRule: { toSelector: ".gsc-results" }
+    })
+  );
+}
 
     return {
       title: "Heb/Isr",

@@ -26,7 +26,6 @@
     turkish: false,
     translateToEnglish: true,
     answers_com: true,
-    ask: false,
     britannica: false,
     daat: false,
     ehe: true,

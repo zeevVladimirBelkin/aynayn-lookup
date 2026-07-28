@@ -20,8 +20,7 @@
         { id: "google_books", label: "Google Books" },
         { id: "google_search", label: "Google Search" },
         { id: "yandex_search_cyr", label: "Yandex Search (Cyrillic)" },
-        { id: "yandex_search", label: "Yandex Search (any language)" },
-        { id: "ask", label: "Ask.com" }
+        { id: "yandex_search", label: "Yandex Search (any language)" }
       ]
     },
     {
