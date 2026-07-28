@@ -42,7 +42,6 @@
       id: "bio",
       label: "Bio",
       items: [
-        { id: "eolife", label: "Encyclopedia of Life" },
         { id: "wikiSpecies", label: "Wiki Species" }
       ]
     },

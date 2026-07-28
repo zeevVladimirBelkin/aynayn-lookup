@@ -37,7 +37,6 @@
     wiktionary: true,
     etymolog: false,
     etymonline: false,
-    eolife: false,
     google: false,
     google_search: true,
     google_books: true,

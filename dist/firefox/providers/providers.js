@@ -138,10 +138,6 @@
     return "https://www.britannica.com/search?query=" + encodeURIComponent(query);
   }
 
-  function buildEolUrl(query) {
-    return "http://www.eol.org/search?search_type=text&q=" + encodeURIComponent(query);
-  }
-
   function buildUrbanDictionaryUrl(query) {
     return "http://www.urbandictionary.com/define.php?term=" + encodeURIComponent(query);
   }
@@ -923,29 +919,6 @@
     const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
-
-    if (preferences.eolife) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "EOL",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildEolUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: [
-              "No search results were found",
-              "0 results for"
-            ]
-          },
-          scrollRule: { toElementId: "page-content" }
-        })
-      );
-    }
 
     links.push.apply(links, wikiProviders.buildBioLinks(query, queryCandidates, preferences));
 
