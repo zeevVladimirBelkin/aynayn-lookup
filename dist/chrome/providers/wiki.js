@@ -100,10 +100,6 @@
     return "https://" + languageCode + "." + domain + "/wiki/Special:Search?search=" + encodeURIComponent(query);
   }
 
-  function buildWikiZnanieUrl(query) {
-    return "https://www.wikiznanie.ru/wikipedia/index.php/" + encodeURIComponent(query);
-  }
-
   function buildPshitaUrl(query) {
     return "http://wikimedia.cet.ac.il/mediawiki/index.php?title=" + encodeURIComponent(query);
   }
@@ -201,9 +197,9 @@
         title: "Lurkmore",
         primaryQuery: query,
         queries: queryCandidates,
-        apiBaseUrl: "https://lurkmore.to",
+        apiBaseUrl: "https://lurkmore.media",
         searchUrlFactory: function (candidate) {
-          return buildLegacyMediaWikiSearchUrl("https://lurkmore.to", candidate);
+          return buildLegacyMediaWikiSearchUrl("https://lurkmore.media", candidate);
         }
       })
     ];
@@ -215,26 +211,14 @@
     }
 
     return [
-      providerNetwork.buildLegacyRequestLink({
+      buildCustomMediaWikiLink({
         title: "ВикиЗнание",
         primaryQuery: query,
         queries: queryCandidates,
-        requestFactory: function (candidate) {
-          return {
-            method: "GET",
-            url: buildWikiZnanieUrl(candidate)
-          };
-        },
-        presenceRule: {
-          notFoundString: [
-            "Соответствий запросу не найдено.",
-            "Отображение 0-0 из 0 совпадений по запросу",
-            "Нет совпадений в названиях статей",
-            "Нет совпадений в текстах страниц",
-            "Нет совпадений в тексте статей"
-          ]
-        },
-        scrollRule: MEDIAWIKI_SCROLL_RULE
+        apiBaseUrl: "https://www.wikiznanie.ru/wikipedia",
+        searchUrlFactory: function (candidate) {
+          return buildLegacyMediaWikiSearchUrl("https://www.wikiznanie.ru/wikipedia", candidate);
+        }
       })
     ];
   }
