@@ -115,14 +115,28 @@
     const sources = [];
 
     switch (model.script) {
-      case "arab":
-        if (preferences.translateFromArabic) {
-          sources.push({ code: "ar", label: "Arabic", query: primaryQuery });
-        }
+      case "arab": {
         if (preferences.translatePersian) {
-          sources.push({ code: "fa", label: "Persian", query: primaryQuery });
+          sources.push({
+            code: "fa",
+            label: "Persian",
+            query: primaryQuery,
+            forcedSourceCode: "fa"
+          });
+        }
+        if (preferences.translateFromArabic) {
+          sources.push({
+            code: "ar",
+            label: "Arabic",
+            query: primaryQuery,
+            forcedSourceCode: "ar"
+          });
+        }
+        if (!sources.length) {
+          sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         }
         break;
+      }
       case "heb":
         sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
         break;
@@ -199,29 +213,34 @@
           }
         })
       );
-      if (model.transliteration !== model.input && model.script !== "syr") {
-        const transliterationQueries = providerUtils.ensureQueries(
-          [model.transliteration].concat(model.variants || []),
-          model.transliteration
-        );
-        links.push(
-          buildDirectSearchLink({
-            title: "Google Search (transliteration)",
-            note: model.transliteration,
-            url: buildGoogleSearchUrl(model.transliteration),
-            frameSandbox: frameSandbox,
-            requiresFrameHeaderSupport: true,
-            scrollRule: { toElementId: "resultStats" },
-            probe: {
-              type: "google-search",
-              queries: transliterationQueries,
-              presenceRule: {
-                notFoundString: "did not match any documents."
-              }
+    }
+
+    if (
+      preferences.google_search_transliteration &&
+      model.transliteration !== model.input &&
+      model.script !== "syr"
+    ) {
+      const transliterationQueries = providerUtils.ensureQueries(
+        [model.transliteration].concat(model.variants || []),
+        model.transliteration
+      );
+      links.push(
+        buildDirectSearchLink({
+          title: "Google Search (transliteration)",
+          note: model.transliteration,
+          url: buildGoogleSearchUrl(model.transliteration),
+          frameSandbox: frameSandbox,
+          requiresFrameHeaderSupport: true,
+          scrollRule: { toElementId: "resultStats" },
+          probe: {
+            type: "google-search",
+            queries: transliterationQueries,
+            presenceRule: {
+              notFoundString: "did not match any documents."
             }
-          })
-        );
-      }
+          }
+        })
+      );
     }
 
     if (preferences.google_books) {
@@ -263,6 +282,7 @@
       preferences,
       primaryQuery
     )) {
+      const requestSourceCode = source.forcedSourceCode || "auto";
       for (const target of TRANSLATION_TARGETS) {
         if (!preferences[target.pref] || target.code === source.code) {
           continue;
@@ -271,12 +291,13 @@
         links.push({
           title: "Google " + source.label + ">" + target.label,
           note: source.query,
-          url: buildTranslateUrl(source.query, source.code, target.code),
+          url: buildTranslateUrl(source.query, requestSourceCode, target.code),
           scrollRule: { toElementId: "gt-text-c", right: true },
           probe: {
             type: "google-translate",
             queries: [source.query],
-            sourceCode: source.code,
+            sourceCode: requestSourceCode,
+            forcedSourceCode: source.forcedSourceCode || "",
             targetCode: target.code,
             presenceRule: {
               notFoundString: [
@@ -325,9 +346,13 @@
   async function probeGoogleTranslate(service) {
     const probe = service.probe || {};
     const query = (probe.queries && probe.queries[0]) || service.note || "";
+    const sourceCode =
+      probe.forcedSourceCode === "ar" || probe.forcedSourceCode === "fa"
+        ? probe.forcedSourceCode
+        : "auto";
     const url = buildTranslateUrl(
       query,
-      probe.sourceCode || "auto",
+      sourceCode,
       probe.targetCode || "en"
     );
 

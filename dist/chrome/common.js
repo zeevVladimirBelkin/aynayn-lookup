@@ -39,6 +39,7 @@
     etymonline: false,
     google: false,
     google_search: true,
+    google_search_transliteration: false,
     google_books: true,
     kitzur: true,
     lyricsWikia: false,

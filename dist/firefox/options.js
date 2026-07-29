@@ -19,6 +19,7 @@
         { id: "wolframalpha", label: "WolframAlpha" },
         { id: "google_books", label: "Google Books" },
         { id: "google_search", label: "Google Search" },
+        { id: "google_search_transliteration", label: "Google Search (transliteration)" },
         { id: "yandex_search_cyr", label: "Yandex Search (Cyrillic)" },
         { id: "yandex_search", label: "Yandex Search (any language)" }
       ]

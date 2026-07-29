@@ -93,6 +93,7 @@
     }
 
     const browserLanguages = browserDetection &&
+      browserDetection.isReliable === true &&
       Array.isArray(browserDetection.languages)
       ? browserDetection.languages
       : [];
