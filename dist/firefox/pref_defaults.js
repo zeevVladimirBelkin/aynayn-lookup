@@ -86,6 +86,8 @@
     lyricsWikia: false,
     // Enable Lurkmore results.
     lurkmore: false,
+    // Enable Urbanculture results.
+    urbanculture: false,
     // Enable Mima song-interpretation results.
     mima: false,
     // Enable Free Online Thesaurus results.

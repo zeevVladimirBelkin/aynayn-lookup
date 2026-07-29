@@ -109,24 +109,55 @@
     return "https://" + host + (apiBasePath || "");
   }
 
-  function buildLegacyMediaWikiSearchUrl(baseUrl, query) {
-    return baseUrl + "/index.php?title=Special%3ASearch&search=" + encodeURIComponent(query);
-  }
-
-  function buildCustomMediaWikiLink(config) {
-    return {
-      note: config.primaryQuery,
-      probe: {
-        apiBaseUrl: config.apiBaseUrl,
-        queries: config.queries,
-        searchUrlFactory: config.searchUrlFactory,
-        type: "mediawiki"
-      },
-      scrollRule: config.scrollRule || MEDIAWIKI_SCROLL_RULE,
-      title: config.title,
-      url: config.searchUrlFactory(config.primaryQuery)
+  function createLegacyMediaWikiSearchUrlFactory(baseUrl) {
+    return function (candidate) {
+      return baseUrl + "/index.php?title=Special%3ASearch&search=" + encodeURIComponent(candidate);
     };
   }
+
+  class LegacyMediaWikiProvider {
+    constructor(title, apiBaseUrl) {
+      this.title = title;
+      this.apiBaseUrl = apiBaseUrl;
+      this.searchUrlFactory = createLegacyMediaWikiSearchUrlFactory(apiBaseUrl);
+    }
+
+    buildLink(primaryQuery, queries) {
+      return {
+        note: primaryQuery,
+        probe: {
+          apiBaseUrl: this.apiBaseUrl,
+          queries: queries,
+          searchUrlFactory: this.searchUrlFactory,
+          type: "mediawiki"
+        },
+        scrollRule: MEDIAWIKI_SCROLL_RULE,
+        title: this.title,
+        url: this.searchUrlFactory(primaryQuery)
+      };
+    }
+  }
+
+  const WIKI_SPECIES_PROVIDER = new LegacyMediaWikiProvider(
+    "WiSp",
+    "https://species.wikimedia.org/w"
+  );
+  const LYRICS_WIKIA_PROVIDER = new LegacyMediaWikiProvider(
+    "LyricsWikia",
+    "https://lyrics.wikia.com"
+  );
+  const LURKMORE_PROVIDER = new LegacyMediaWikiProvider(
+    "Lurkmore",
+    "https://lurkmore.media"
+  );
+  const URBAN_CULTURE_PROVIDER = new LegacyMediaWikiProvider(
+    "Urbanculture",
+    "https://urbanculture.wiki"
+  );
+  const WIKI_ZNANIE_PROVIDER = new LegacyMediaWikiProvider(
+    "ВикиЗнание",
+    "https://www.wikiznanie.ru/wikipedia"
+  );
 
   function buildClassicSourceLinks(queries) {
     if (!queries.length) {
@@ -156,17 +187,7 @@
       return [];
     }
 
-    return [
-      buildCustomMediaWikiLink({
-        title: "WiSp",
-        primaryQuery: query,
-        queries: queryCandidates,
-        apiBaseUrl: "https://species.wikimedia.org/w",
-        searchUrlFactory: function (candidate) {
-          return buildLegacyMediaWikiSearchUrl("https://species.wikimedia.org/w", candidate);
-        }
-      })
-    ];
+    return [WIKI_SPECIES_PROVIDER.buildLink(query, queryCandidates)];
   }
 
   function buildLyricsLinks(query, queryCandidates, preferences) {
@@ -174,35 +195,21 @@
       return [];
     }
 
-    return [
-      buildCustomMediaWikiLink({
-        title: "LyricsWikia",
-        primaryQuery: query,
-        queries: queryCandidates,
-        apiBaseUrl: "https://lyrics.wikia.com",
-        searchUrlFactory: function (candidate) {
-          return buildLegacyMediaWikiSearchUrl("https://lyrics.wikia.com", candidate);
-        }
-      })
-    ];
+    return [LYRICS_WIKIA_PROVIDER.buildLink(query, queryCandidates)];
   }
 
   function buildFunnyLinks(query, queryCandidates, preferences) {
-    if (!preferences.lurkmore) {
-      return [];
+    const links = [];
+
+    if (preferences.lurkmore) {
+      links.push(LURKMORE_PROVIDER.buildLink(query, queryCandidates));
     }
 
-    return [
-      buildCustomMediaWikiLink({
-        title: "Lurkmore",
-        primaryQuery: query,
-        queries: queryCandidates,
-        apiBaseUrl: "https://lurkmore.media",
-        searchUrlFactory: function (candidate) {
-          return buildLegacyMediaWikiSearchUrl("https://lurkmore.media", candidate);
-        }
-      })
-    ];
+    if (preferences.urbanculture) {
+      links.push(URBAN_CULTURE_PROVIDER.buildLink(query, queryCandidates));
+    }
+
+    return links;
   }
 
   function buildEncyclopediaLinks(query, queryCandidates, preferences) {
@@ -210,17 +217,7 @@
       return [];
     }
 
-    return [
-      buildCustomMediaWikiLink({
-        title: "ВикиЗнание",
-        primaryQuery: query,
-        queries: queryCandidates,
-        apiBaseUrl: "https://www.wikiznanie.ru/wikipedia",
-        searchUrlFactory: function (candidate) {
-          return buildLegacyMediaWikiSearchUrl("https://www.wikiznanie.ru/wikipedia", candidate);
-        }
-      })
-    ];
+    return [WIKI_ZNANIE_PROVIDER.buildLink(query, queryCandidates)];
   }
 
   function wikipediaDictionarySources(model, preferences, legacy) {

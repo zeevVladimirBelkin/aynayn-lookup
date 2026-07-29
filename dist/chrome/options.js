@@ -67,7 +67,8 @@
       id: "funny",
       label: "Funny",
       items: [
-        { id: "lurkmore", label: "Lurkmore (rus)" }
+        { id: "lurkmore", label: "Lurkmore (rus)" },
+        { id: "urbanculture", label: "Urbanculture (rus)" }
       ]
     },
     {
