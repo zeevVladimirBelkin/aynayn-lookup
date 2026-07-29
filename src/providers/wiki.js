@@ -101,8 +101,7 @@
   }
 
   function buildWikiZnanieUrl(query) {
-    return "http://www.wikiznanie.ru/ru-wz/index.php?title=Special%3ASearch&search=" +
-      encodeURIComponent(query) + "&go=Go";
+    return "https://www.wikiznanie.ru/wikipedia/index.php/" + encodeURIComponent(query);
   }
 
   function buildPshitaUrl(query) {
