@@ -122,6 +122,7 @@
         "<all_urls>"
       ],
       "js": [
+        "pref_defaults.js",
         "common.js",
         "selection-tracker.js"
       ],

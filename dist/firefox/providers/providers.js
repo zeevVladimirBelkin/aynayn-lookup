@@ -157,10 +157,6 @@
         escape(global.com.zeevbelkin.utils.unicodeConverter("windows-1251").ConvertFromUnicode(query));
   }
 
-  function buildTwitterUrl(query) {
-    return "https://twitter.com/search?q=" + encodeURIComponent(query);
-  }
-
   function buildDaatUrl(query) {
     return "http://www.daat.ac.il/encyclopedia/value_menu.asp?text1=" + escape(query);
   }
@@ -228,10 +224,6 @@
 
   function buildMarbleDictionaryUrl(query) {
     return "https://marble.bible/dictionary?s=" + encodeURIComponent(query) + "&db=Hebrew";
-  }
-
-  function buildTwitterSearchUrl(query) {
-    return "https://twitter.com/search?q=" + encodeURIComponent(query);
   }
 
   function buildMimaRequest(query) {
@@ -1003,27 +995,6 @@
     };
   }
 
-  function buildSocialLinks(model, preferences) {
-    const query = primaryQueryFor(model);
-    const links = [];
-
-    if (preferences.twitter) {
-      links.push({
-        title: "Twitter",
-        note: query,
-        url: buildTwitterSearchUrl(query),
-        probe: {
-          type: "always"
-        }
-      });
-    }
-
-    return {
-      title: "Social",
-      links: providerUtils.dedupeLinks(links)
-    };
-  }
-
   function buildLyricsLinks(model, preferences) {
     const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
@@ -1210,7 +1181,6 @@
           buildBioLinks(model, preferences),
           buildHebrewLinks(model, preferences),
           buildClassicSourceLinks(model, preferences, legacy),
-          buildSocialLinks(model, preferences),
           buildLyricsLinks(model, preferences),
           buildFunnyLinks(model, preferences),
           buildEncyclopediaLinks(model, preferences),

@@ -57,13 +57,6 @@
       ]
     },
     {
-      id: "social",
-      label: "Social",
-      items: [
-        { id: "twitter", label: "Twitter" }
-      ]
-    },
-    {
       id: "lyrics",
       label: "Lyrics",
       items: [

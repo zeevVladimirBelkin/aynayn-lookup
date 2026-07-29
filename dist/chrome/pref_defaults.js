@@ -1,0 +1,209 @@
+(function (global) {
+  const AynAyn = global.AynAyn || {};
+
+  AynAyn.DEFAULT_PREFERENCES = {
+    // Enable diagnostic behavior intended for development and troubleshooting.
+    debug: false,
+
+    // Replace Arabic shadda according to the legacy transliteration behavior.
+    replaceShadda: true,
+    // Avoid Hebrew final-letter forms in generated transliterations.
+    dontUseSofiyot: false,
+
+    // Enable the lower pane of online dictionary and research services.
+    translate: true,
+    // Use Wikipedia language links as dictionary results.
+    wiki_as_adictionary: true,
+    // Show the Unicode information tool in result windows.
+    showUnicode: false,
+
+    // Search Hebrew-compatible providers for Syriac input.
+    translateSyriacAsHebrew: true,
+    // Search Syriac-compatible providers for Hebrew input.
+    translateHebrewAsSyriac: true,
+    // Search Hebrew-compatible providers for Phoenician input.
+    translatePhoenicianAsHebrew: false,
+
+    // Enable Arabic as a source language for provider routing.
+    translateFromArabic: true,
+    // Enable English as a source language for provider routing.
+    translateFromEnglish: false,
+    // Enable Ge'ez as a source language for provider routing.
+    translateFromGeez: false,
+    // Enable Yiddish as a source language for provider routing.
+    translateFromYiddish: false,
+    // Enable Spanish as a source language for provider routing.
+    translateFromSpanish: false,
+    // Enable Ladino as a source language for provider routing.
+    translateFromLadino: false,
+    // Enable Maltese as a source language for provider routing.
+    translateFromMaltese: false,
+    // Enable Portuguese as a source language for provider routing.
+    translateFromPortuguese: false,
+    // Enable Polish as a source language for provider routing.
+    translateFromPolish: false,
+    // Enable Persian as a source language for provider routing.
+    translatePersian: false,
+    // Enable Turkish as a source language for provider routing.
+    turkish: false,
+
+    // Enable English as a translation target.
+    translateToEnglish: true,
+
+    // Enable Answers.com results.
+    answers_com: true,
+    // Enable Britannica results.
+    britannica: false,
+    // Enable Daat encyclopedia results.
+    daat: false,
+    // Enable ЭЕЭ results.
+    ehe: true,
+    // Enable Academic dictionary results.
+    academic: true,
+    // Enable Glosbe results.
+    glosbe: true,
+    // Enable Qamoos results.
+    qamoos: true,
+    // Enable Google Translate results.
+    google_translate: true,
+    // Enable Wiktionary results.
+    wiktionary: true,
+    // Enable etymolog.ruslang.ru results.
+    etymolog: false,
+    // Enable Etymonline results.
+    etymonline: false,
+    // Retain the legacy Google provider preference for stored-setting compatibility.
+    google: false,
+    // Enable Google Search results.
+    google_search: true,
+    // Enable a separate Google Search result for the transliterated query.
+    google_search_transliteration: false,
+    // Enable Google Books results.
+    google_books: true,
+    // Enable Kitzur results.
+    kitzur: true,
+    // Enable Lyrics Wiki results.
+    lyricsWikia: false,
+    // Enable Lurkmore results.
+    lurkmore: false,
+    // Enable Mima song-interpretation results.
+    mima: false,
+    // Enable Free Online Thesaurus results.
+    thesaurus: true,
+    // Enable Urban Dictionary results.
+    urbandictionary: true,
+    // Enable ВикиЗнание results.
+    wikiznanie: false,
+    // Enable Wikispecies results.
+    wikiSpecies: false,
+    // Enable WolframAlpha results.
+    wolframalpha: true,
+    // Enable Yandex Search automatically for Cyrillic input.
+    yandex_search_cyr: true,
+    // Enable Yandex Search for input in any script.
+    yandex_search: false,
+
+    // Enable Russian dictionaries as a translation target.
+    russianDicts: true,
+    // Enable Aramaic as a translation target.
+    translateToAramaic: false,
+    // Enable Hebrew as a translation target.
+    translateToHebrew: true,
+    // Enable Arabic as a translation target.
+    translateToArabic: true,
+    // Enable Amharic as a translation target.
+    translateToAmharic: true,
+    // Enable Japanese as a translation target.
+    translateToJapanese: false,
+    // Enable Spanish as a translation target.
+    translateToSpanish: false,
+    // Enable Portuguese as a translation target.
+    translateToPortuguese: false,
+    // Enable Polish as a translation target.
+    translateToPolish: false,
+    // Enable Maltese as a translation target.
+    translateToMaltese: false,
+
+    // Enable English Wikipedia results.
+    wiki_en: true,
+    // Enable Hebrew Wikipedia results.
+    wiki_he: true,
+    // Enable Russian Wikipedia results.
+    wiki_ru: true,
+    // Enable Arabic Wikipedia results.
+    wiki_ar: false,
+    // Enable Amharic Wikipedia results.
+    wiki_am: false,
+    // Enable Syriac Wikipedia results.
+    wiki_syr: false,
+    // Enable Ladino Wikipedia results.
+    wiki_lad: false,
+    // Enable Spanish Wikipedia results.
+    wiki_es: false,
+    // Enable Maltese Wikipedia results.
+    wiki_mt: false,
+    // Enable Portuguese Wikipedia results.
+    wiki_pt: false,
+    // Enable Polish Wikipedia results.
+    wiki_pl: false,
+    // Enable Japanese Wikipedia results.
+    wiki_ja: false,
+
+    // Enable English Wikisource results.
+    wiki_src_en: true,
+    // Enable Hebrew Wikisource results.
+    wiki_src_he: true,
+    // Enable Russian Wikisource results.
+    wiki_src_ru: true,
+    // Enable Arabic Wikisource results.
+    wiki_src_ar: false,
+    // Retain the unsupported Amharic Wikisource preference for compatibility.
+    wiki_src_am: false,
+    // Enable Spanish Wikisource results.
+    wiki_src_es: false,
+    // Enable Portuguese Wikisource results.
+    wiki_src_pt: false,
+    // Enable Polish Wikisource results.
+    wiki_src_pl: false,
+    // Enable Japanese Wikisource results.
+    wiki_src_ja: false,
+
+    // Enable English Wikiquote results.
+    wiki_qt_en: true,
+    // Enable Hebrew Wikiquote results.
+    wiki_qt_he: false,
+    // Enable Russian Wikiquote results.
+    wiki_qt_ru: false,
+    // Enable Arabic Wikiquote results.
+    wiki_qt_ar: false,
+    // Retain the unsupported Amharic Wikiquote preference for compatibility.
+    wiki_qt_am: false,
+    // Enable Spanish Wikiquote results.
+    wiki_qt_es: false,
+    // Enable Portuguese Wikiquote results.
+    wiki_qt_pt: false,
+    // Enable Polish Wikiquote results.
+    wiki_qt_pl: false,
+    // Enable Japanese Wikiquote results.
+    wiki_qt_ja: false,
+
+    // Enable English Wikivoyage results.
+    wiki_t_en: true,
+    // Enable Hebrew Wikivoyage results.
+    wiki_t_he: true,
+    // Enable Russian Wikivoyage results.
+    wiki_t_ru: true,
+    // Enable Arabic Wikivoyage results.
+    wiki_t_ar: false,
+    // Enable Spanish Wikivoyage results.
+    wiki_t_es: false,
+    // Enable Portuguese Wikivoyage results.
+    wiki_t_pt: false,
+    // Enable Polish Wikivoyage results.
+    wiki_t_pl: false,
+    // Enable Japanese Wikivoyage results.
+    wiki_t_ja: false
+  };
+
+  global.AynAyn = AynAyn;
+})(globalThis);

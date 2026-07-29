@@ -4,6 +4,7 @@ self.alert = function () {
 };
 
 importScripts(
+  "pref_defaults.js",
   "common.js",
   "legacy/utils.js",
   "legacy-shim.js",
