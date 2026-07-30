@@ -725,7 +725,13 @@
     }
 
     const targetUrl = currentFrameUrl(frame) || service.currentUrl || service.url;
-    const embeddedFrame = String(targetUrl || "").indexOf("data:") === 0;
+    const embeddedFrame =
+      String(targetUrl || "").indexOf("data:") === 0 ||
+      String(targetUrl || "") === "about:srcdoc" ||
+      (
+        typeof frame.hasAttribute === "function" &&
+        frame.hasAttribute("srcdoc")
+      );
     if (!embeddedFrame && !isPersistableFrameUrl(targetUrl)) {
       return;
     }
@@ -1196,7 +1202,7 @@
     return frame;
   }
 
-  function buildEmbeddedFrameUrl(html, baseUrl, scrollRule) {
+  function buildEmbeddedFrameDocument(html, baseUrl, scrollRule) {
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
     const injectedStyle =
       "<style>" +
@@ -1214,7 +1220,7 @@
       ? safeHtmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle + scrollScript)
       : "<html><head>" + baseTag + injectedStyle + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
 
-    return "data:text/html;charset=utf-8," + encodeURIComponent(withHead);
+    return withHead;
   }
 
   function stripEmbeddedScripts(html) {
@@ -1261,18 +1267,25 @@
     const nextUrl = service.charset && service.sourceUrl
       ? service.sourceUrl
       : service.currentUrl || service.url;
-    const activeUrl = service.loaded && !forceReload ? currentFrameUrl(frame) : "";
+    const hasEmbeddedDocument =
+      typeof frame.hasAttribute === "function" &&
+      frame.hasAttribute("srcdoc");
+    const activeUrl = service.loaded && !forceReload && !hasEmbeddedDocument
+      ? currentFrameUrl(frame)
+      : "";
 
-    if (!forceReload && isUsableFrameUrl(activeUrl)) {
+    if (!forceReload && (hasEmbeddedDocument || isUsableFrameUrl(activeUrl))) {
       return;
     }
 
     if (service.charset) {
+      frame.removeAttribute("srcdoc");
       frame.src = nextUrl;
       return;
     }
 
     if (service.embedDirect || String(nextUrl || "").indexOf("data:") === 0) {
+      frame.removeAttribute("srcdoc");
       frame.src = nextUrl;
       return;
     }
@@ -1280,8 +1293,14 @@
     try {
       const embeddedDocument = await fetchServiceDocument(nextUrl);
       service.currentUrl = embeddedDocument.url || nextUrl;
-      frame.src = buildEmbeddedFrameUrl(embeddedDocument.html, service.currentUrl, service.scrollRule);
+      frame.removeAttribute("src");
+      frame.srcdoc = buildEmbeddedFrameDocument(
+        embeddedDocument.html,
+        service.currentUrl,
+        service.scrollRule
+      );
     } catch (error) {
+      frame.removeAttribute("srcdoc");
       frame.src = nextUrl;
     }
   }
