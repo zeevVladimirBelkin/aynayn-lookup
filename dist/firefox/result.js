@@ -720,21 +720,38 @@
   }
 
   function requestDirectFrameScroll(service, frame) {
-    if (!service || (!service.embedDirect && !service.charset) || !service.scrollRule || !frame) {
+    if (!service || !service.scrollRule || !frame) {
       return;
     }
 
     const targetUrl = currentFrameUrl(frame) || service.currentUrl || service.url;
-    if (!isPersistableFrameUrl(targetUrl)) {
+    const embeddedFrame = String(targetUrl || "").indexOf("data:") === 0;
+    if (!embeddedFrame && !isPersistableFrameUrl(targetUrl)) {
       return;
     }
 
     try {
-      const targetOrigin = new URL(targetUrl).origin;
-      frame.contentWindow.postMessage({
-        type: "aynayn-direct-frame-scroll",
-        scrollRule: service.scrollRule
-      }, targetOrigin);
+      let message = {
+        type: "aynayn-embedded-frame-scroll"
+      };
+      let targetOrigin = "*";
+
+      if (!embeddedFrame) {
+        const urlOrigin = new URL(targetUrl).origin;
+        const sandbox = typeof frame.getAttribute === "function"
+          ? frame.getAttribute("sandbox")
+          : null;
+        targetOrigin = sandbox !== null &&
+          String(sandbox).split(/\s+/).indexOf("allow-same-origin") < 0
+          ? "*"
+          : urlOrigin;
+        message = {
+          type: "aynayn-direct-frame-scroll",
+          scrollRule: service.scrollRule
+        };
+      }
+
+      frame.contentWindow.postMessage(message, targetOrigin);
     } catch (error) {
       return;
     }
@@ -1183,7 +1200,8 @@
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
     const injectedStyle =
       "<style>" +
-      "html,body{margin:0;max-width:100%;overflow-x:auto;background:#fff;}" +
+      "html{margin:0;max-width:100%;overflow-x:auto;background:#fff;}" +
+      "body{margin:0;max-width:100%;background:#fff;}" +
       "*,*::before,*::after{box-sizing:border-box;}" +
       "img,svg,video,canvas,iframe,embed,object,table{max-width:100% !important;}" +
       "pre{white-space:pre-wrap;word-break:break-word;}" +
@@ -1303,6 +1321,9 @@
     clearBrowserStatusTimer();
     const frame = ensureServiceFrame(service, options);
     setActiveServiceChrome();
+    if (service.loaded) {
+      requestDirectFrameScroll(service, frame);
+    }
     applyBrowserZoom();
     syncBrowserButtons();
     setStatus(service.loaded ? embeddedReadyStatus() : "Loading " + service.title + ".");

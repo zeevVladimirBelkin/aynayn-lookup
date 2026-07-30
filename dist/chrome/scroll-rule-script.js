@@ -375,7 +375,7 @@
       "\"" + attributes + "><\/script>";
   }
 
-  function installEmbeddedFrameBridge() {
+  function installEmbeddedFrameBridge(onScroll) {
     var doc = global.document;
     var script = doc && doc.currentScript ? doc.currentScript : null;
     var extensionOrigin;
@@ -482,13 +482,22 @@
       if (
         event.source !== global.parent ||
         event.origin !== extensionOrigin ||
-        !message ||
-        message.type !== "aynayn-service-frame-back"
+        !message
       ) {
         return;
       }
 
-      global.history.back();
+      if (message.type === "aynayn-service-frame-back") {
+        global.history.back();
+        return;
+      }
+
+      if (
+        message.type === "aynayn-embedded-frame-scroll" &&
+        typeof onScroll === "function"
+      ) {
+        onScroll();
+      }
     }, false);
   }
 
@@ -518,9 +527,13 @@
     loadLegacyUtilsSource: loadLegacyUtilsSource
   };
 
-  installEmbeddedFrameBridge();
-
   var scrollRule = embeddedScrollRule();
+  installEmbeddedFrameBridge(function () {
+    if (scrollRule) {
+      runScrollAndZoom(scrollRule);
+    }
+  });
+
   if (scrollRule) {
     runScrollAndZoom(scrollRule);
   }
