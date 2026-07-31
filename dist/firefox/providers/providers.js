@@ -1067,7 +1067,8 @@
       googleProviders.buildTranslationLinks(
         model,
         preferences,
-        query
+        query,
+        DIRECT_WEB_FRAME_SANDBOX
       )
     );
 

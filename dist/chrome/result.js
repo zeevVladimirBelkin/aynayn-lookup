@@ -391,6 +391,20 @@
     return LANGUAGE_ABBREVIATIONS[match[1]] || match[1].slice(0, 2);
   }
 
+  function googleTranslationCaption(title, titlePrefix, captionPrefix) {
+    const pieces = title.slice(titlePrefix.length).split(">");
+    if (pieces.length !== 2) {
+      return "";
+    }
+    const source = (
+      LANGUAGE_ABBREVIATIONS[pieces[0]] || pieces[0].slice(0, 2)
+    ).toLowerCase();
+    const target = (
+      LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)
+    ).toLowerCase();
+    return captionPrefix + "(" + source + ">" + target + ")";
+  }
+
   function shortLabelForService(service) {
     const title = service.title;
 
@@ -413,13 +427,15 @@
       return "Yandex";
     }
 
+    if (
+      title.indexOf("Google AI trans ") === 0 &&
+      title.indexOf(">") > 0
+    ) {
+      return googleTranslationCaption(title, "Google AI trans ", "GAiTr");
+    }
+
     if (title.indexOf("Google ") === 0 && title.indexOf(">") > 0) {
-      const pieces = title.slice("Google ".length).split(">");
-      if (pieces.length === 2) {
-        const source = (LANGUAGE_ABBREVIATIONS[pieces[0]] || pieces[0].slice(0, 2)).toLowerCase();
-        const target = (LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)).toLowerCase();
-        return "GTr(" + source + ">" + target + ")";
-      }
+      return googleTranslationCaption(title, "Google ", "GTr");
     }
 
     if (title.indexOf("Google Translate -> ") === 0) {

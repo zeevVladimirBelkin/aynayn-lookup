@@ -80,6 +80,32 @@
       "&tl=" + targetCode + "&q=" + encodeURIComponent(query);
   }
 
+  function normalizedTranslationWordCount(query) {
+    const normalized = AynAyn.normalizeText(query);
+    return normalized ? normalized.split(" ").length : 0;
+  }
+
+  function useGoogleAiTranslation(query) {
+    const wordCount = normalizedTranslationWordCount(query);
+    return wordCount > 0 && wordCount <= 3;
+  }
+
+  function buildGoogleAiTranslationPrompt(query, source, target) {
+    const quotedQuery = JSON.stringify(AynAyn.normalizeText(query));
+    const sourceClause = source.forcedSourceCode
+      ? " from " + source.label
+      : "";
+    return "translate " + quotedQuery + sourceClause +
+      " to " + target.label +
+      " with extended dictionary, reply in " + target.label;
+  }
+
+  function buildGoogleAiTranslationUrl(query, source, target) {
+    return "https://www.google.com/ai?q=" + encodeURIComponent(
+      buildGoogleAiTranslationPrompt(query, source, target)
+    );
+  }
+
   function dedupeTranslationSources(sources) {
     const seen = new Set();
     const result = [];
@@ -270,12 +296,18 @@
     return links;
   }
 
-  function buildTranslationLinks(model, preferences, primaryQuery) {
+  function buildTranslationLinks(
+    model,
+    preferences,
+    primaryQuery,
+    frameSandbox
+  ) {
     if (!preferences.google_translate) {
       return [];
     }
 
     const links = [];
+    const useAi = useGoogleAiTranslation(primaryQuery);
 
     for (const source of translationSourcesFor(
       model,
@@ -288,11 +320,30 @@
           continue;
         }
 
+        if (useAi) {
+          links.push(
+            buildDirectSearchLink({
+              title: "Google AI trans " + source.label + ">" + target.label,
+              note: source.query,
+              url: buildGoogleAiTranslationUrl(source.query, source, target),
+              frameSandbox: frameSandbox,
+              requiresFrameHeaderSupport: true,
+              scrollRule: {
+                toSelector: 'main, [role="main"]',
+                targetRetryIntervalMs: 100,
+                targetWaitMs: 10000
+              },
+              probe: { type: "always" }
+            })
+          );
+          continue;
+        }
+
         links.push({
           title: "Google " + source.label + ">" + target.label,
           note: source.query,
           url: buildTranslateUrl(source.query, requestSourceCode, target.code),
-          scrollRule: { toElementId: "gt-text-c", right: true },
+          scrollRule: { toClassName: "result-container" },
           probe: {
             type: "google-translate",
             queries: [source.query],

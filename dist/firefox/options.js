@@ -35,7 +35,7 @@
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
         { id: "qamoos", label: "Qamoos" },
-        { id: "google_translate", label: "Google Translate" },
+        { id: "google_translate", label: "Google (AI) translate" },
         { id: "wiktionary", label: "Wiktionary" }
       ]
     },

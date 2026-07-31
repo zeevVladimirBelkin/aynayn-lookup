@@ -64,7 +64,7 @@
     glosbe: true,
     // Enable Qamoos results.
     qamoos: true,
-    // Enable Google Translate results.
+    // Enable Google AI/mobile translation results.
     google_translate: true,
     // Enable Wiktionary results.
     wiktionary: true,
