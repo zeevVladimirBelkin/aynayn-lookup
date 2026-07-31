@@ -329,9 +329,12 @@
               frameSandbox: frameSandbox,
               requiresFrameHeaderSupport: true,
               scrollRule: {
-                toSelector: 'main, [role="main"]',
+                toSelector: 'div[data-subtree="aimc"]',
                 targetRetryIntervalMs: 100,
-                targetWaitMs: 10000
+                targetTopMargin: 90,
+                targetTextRequired: true,
+                targetTextStableMs: 2000,
+                targetWaitMs: 30000
               },
               probe: { type: "always" }
             })

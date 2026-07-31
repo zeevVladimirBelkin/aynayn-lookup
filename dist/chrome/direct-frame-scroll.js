@@ -71,11 +71,27 @@
     return Math.max(0, rect.top + pageY - topMargin);
   }
 
+  function scrollTargetText(target) {
+    return target
+      ? String(target.textContent || "").replace(/\s+/g, " ").trim()
+      : "";
+  }
+
+  function scrollTargetIsReady(target, rule) {
+    return Boolean(target) && (
+      !rule.targetTextRequired ||
+      Boolean(scrollTargetText(target))
+    );
+  }
+
   function pollForScrollTarget(rule) {
     const runId = ++activeRunId;
     const startedAt = Date.now();
     const retryIntervalMs = Math.max(10, finiteNumber(rule.targetRetryIntervalMs, 200));
+    const targetTextStableMs = Math.max(0, finiteNumber(rule.targetTextStableMs, 0));
     const waitMs = Math.max(0, finiteNumber(rule.targetWaitMs, 2000));
+    let lastTargetText = "";
+    let targetTextStableSince = 0;
 
     function poll() {
       if (runId !== activeRunId) {
@@ -83,13 +99,30 @@
       }
 
       const target = scrollTarget(rule);
-      if (target) {
+      if (scrollTargetIsReady(target, rule)) {
+        const elapsedMs = Date.now() - startedAt;
+        if (rule.targetTextRequired && targetTextStableMs > 0) {
+          const currentTargetText = scrollTargetText(target);
+          if (currentTargetText !== lastTargetText) {
+            lastTargetText = currentTargetText;
+            targetTextStableSince = Date.now();
+          }
+
+          if (Date.now() - targetTextStableSince < targetTextStableMs && elapsedMs < waitMs) {
+            setTimeout(poll, Math.min(retryIntervalMs, waitMs - elapsedMs));
+            return;
+          }
+        }
+
         applyZoom(rule);
         const maximumX = rule.right || rule.scrollRight || rule.scrollCenter ? maximumScrollX() : 0;
         const x = rule.scrollCenter ? maximumX / 2 : maximumX;
         window.scrollTo(x, targetPageY(target, rule));
         return;
       }
+
+      lastTargetText = "";
+      targetTextStableSince = 0;
 
       const elapsedMs = Date.now() - startedAt;
       if (elapsedMs < waitMs) {
