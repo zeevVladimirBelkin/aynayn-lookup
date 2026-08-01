@@ -15,8 +15,8 @@ const selectionCache = new Map();
 const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
+let currentMenuTitle = BASE_MENU_TITLE;
 let selectionSequence = 0;
-let shownMenuSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
   "content-security-policy"
@@ -137,27 +137,27 @@ function registerShownMenuTitleUpdates() {
       return;
     }
 
-    const menuSequence = ++shownMenuSequence;
     const hasSelection = Boolean(info && Array.isArray(info.contexts) && info.contexts.indexOf("selection") >= 0);
     const selectedText = hasSelection && info.selectionText
       ? rememberSelectionForFrame(tab && tab.id, info.frameId, info.selectionText)
       : "";
+    const title = buildMenuTitle(selectedText);
+    currentMenuTitle = title;
 
-    updateMenuTitle(selectedText).then(function () {
-      if (menuSequence !== shownMenuSequence) {
-        return null;
+    try {
+      const updateResult = api.update(MENU_ID, {
+        title: title
+      });
+      if (updateResult && typeof updateResult.catch === "function") {
+        updateResult.catch(function () {
+          return null;
+        });
       }
-      return refreshContextMenu();
-    }).catch(function () {
-      return null;
-    });
+      refreshContextMenu();
+    } catch (error) {
+      return;
+    }
   });
-
-  if (api.onHidden && typeof api.onHidden.addListener === "function") {
-    api.onHidden.addListener(function () {
-      shownMenuSequence += 1;
-    });
-  }
 }
 
 function legacyCore() {
@@ -284,6 +284,7 @@ function buildMenuTitle(selectionText) {
 
 function updateMenuTitle(selectionText) {
   const title = buildMenuTitle(selectionText);
+  currentMenuTitle = title;
   return queueMenuOperation(function () {
     return ensureMenu(title);
   });
@@ -291,7 +292,7 @@ function updateMenuTitle(selectionText) {
 
 async function createMenus() {
   return queueMenuOperation(function () {
-    return ensureMenu(BASE_MENU_TITLE);
+    return ensureMenu(currentMenuTitle);
   });
 }
 
