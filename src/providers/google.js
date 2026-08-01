@@ -101,7 +101,7 @@
   }
 
   function buildGoogleAiTranslationUrl(query, source, target) {
-    return "https://www.google.com/ai?q=" + encodeURIComponent(
+    return "https://www.google.com/search?udm=50&aep=11&q=" + encodeURIComponent(
       buildGoogleAiTranslationPrompt(query, source, target)
     );
   }

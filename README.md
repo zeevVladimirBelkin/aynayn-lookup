@@ -7,7 +7,7 @@ Ayn Ayn is a browser extension for researching Semitic text. It can capture the 
 - `src/` contains the source files and browser-specific manifest templates.
 - `dist/chrome/` contains the Chrome-ready build output.
 - `dist/firefox/` contains the Firefox-ready build output.
-- `build.ps1` rebuilds the browser-specific `dist/` folders from `src/`.
+- `build.ps1` rebuilds the browser-specific `dist/` folders from `src/` and creates release packages.
 
 ## Build
 
@@ -15,6 +15,18 @@ Run the PowerShell build script from the repository root:
 
 ```powershell
 .\build.ps1
+```
+
+This creates:
+
+- `dist/aynayn.xpi` for Firefox.
+- `dist/aynayn.crx` for Chrome.
+- `dist/aynayn.pem` on the first Chrome build. Keep this private key safe: reuse it for every later CRX release so Chrome retains the extension identity.
+
+To use a signing key stored elsewhere, pass its path explicitly:
+
+```powershell
+.\build.ps1 -ChromeKeyPath 'D:\release-keys\aynayn.pem'
 ```
 
 ## Load the Extension

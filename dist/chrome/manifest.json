@@ -70,6 +70,11 @@
         "path": "dnr/britannica-frame-rules.json"
       },
       {
+        "id": "wolfram_alpha_frame_headers",
+        "enabled": true,
+        "path": "dnr/wolfram-alpha-frame-rules.json"
+      },
+      {
         "id": "glosbe_frame_headers",
         "enabled": true,
         "path": "dnr/glosbe-frame-rules.json"

@@ -16,6 +16,7 @@ const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let selectionSequence = 0;
+let shownMenuSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
   "content-security-policy"
@@ -92,6 +93,71 @@ function registerSpecialIframeHeaderFallback() {
 
 function contextMenusApi() {
   return AynAyn.rawApi.contextMenus;
+}
+
+function requestRequiredHostAccess() {
+  const api = AynAyn.rawApi.permissions;
+
+  if (!USES_BROWSER_PROMISES || !api || typeof api.request !== "function") {
+    return Promise.resolve(true);
+  }
+
+  try {
+    return Promise.resolve(api.request({ origins: ["<all_urls>"] })).catch(function () {
+      return false;
+    });
+  } catch (error) {
+    return Promise.resolve(false);
+  }
+}
+
+function refreshContextMenu() {
+  const api = contextMenusApi();
+
+  if (!api || typeof api.refresh !== "function") {
+    return Promise.resolve();
+  }
+
+  try {
+    return Promise.resolve(api.refresh());
+  } catch (error) {
+    return Promise.resolve();
+  }
+}
+
+function registerShownMenuTitleUpdates() {
+  const api = contextMenusApi();
+
+  if (!USES_BROWSER_PROMISES || !api || !api.onShown || typeof api.onShown.addListener !== "function") {
+    return;
+  }
+
+  api.onShown.addListener(function (info, tab) {
+    if (info && Array.isArray(info.menuIds) && info.menuIds.indexOf(MENU_ID) < 0) {
+      return;
+    }
+
+    const menuSequence = ++shownMenuSequence;
+    const hasSelection = Boolean(info && Array.isArray(info.contexts) && info.contexts.indexOf("selection") >= 0);
+    const selectedText = hasSelection && info.selectionText
+      ? rememberSelectionForFrame(tab && tab.id, info.frameId, info.selectionText)
+      : "";
+
+    updateMenuTitle(selectedText).then(function () {
+      if (menuSequence !== shownMenuSequence) {
+        return null;
+      }
+      return refreshContextMenu();
+    }).catch(function () {
+      return null;
+    });
+  });
+
+  if (api.onHidden && typeof api.onHidden.addListener === "function") {
+    api.onHidden.addListener(function () {
+      shownMenuSequence += 1;
+    });
+  }
 }
 
 function legacyCore() {
@@ -481,7 +547,14 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
   if (info.menuItemId !== MENU_ID) {
     return;
   }
-  lookupFromSelection(info.selectionText || (tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : ""), tab);
+  requestRequiredHostAccess().then(function () {
+    return lookupFromSelection(
+      info.selectionText || (tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : ""),
+      tab
+    );
+  }).catch(function () {
+    return null;
+  });
 });
 
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
@@ -510,12 +583,20 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
 });
 
 AynAyn.rawApi.action.onClicked.addListener(function () {
-  lookupFromActiveTab();
+  requestRequiredHostAccess().then(function () {
+    return lookupFromActiveTab();
+  }).catch(function () {
+    return null;
+  });
 });
 
 AynAyn.rawApi.commands.onCommand.addListener(function (command) {
   if (command === "lookup-selection") {
-    lookupFromActiveTab();
+    requestRequiredHostAccess().then(function () {
+      return lookupFromActiveTab();
+    }).catch(function () {
+      return null;
+    });
   }
 });
 
@@ -544,6 +625,7 @@ AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
 });
 
 registerSpecialIframeHeaderFallback();
+registerShownMenuTitleUpdates();
 
 initializePreferences()
   .then(function () {

@@ -1,8 +1,16 @@
-param()
+[CmdletBinding()]
+param(
+  [string]$ChromeExecutable,
+  [string]$ChromeKeyPath
+)
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root "src"
 $dist = Join-Path $root "dist"
+
+if (-not $ChromeKeyPath) {
+  $ChromeKeyPath = Join-Path $dist "aynayn.pem"
+}
 
 function Publish-BrowserBuild {
   param(
@@ -25,8 +33,158 @@ function Publish-BrowserBuild {
   Remove-Item -Path (Join-Path $target "manifest.firefox.json") -Force -ErrorAction SilentlyContinue
 }
 
+function Resolve-ChromeExecutable {
+  param(
+    [string]$ConfiguredPath
+  )
+
+  if ($ConfiguredPath) {
+    if (-not (Test-Path -LiteralPath $ConfiguredPath -PathType Leaf)) {
+      throw "Chrome executable was not found at $ConfiguredPath."
+    }
+
+    return (Resolve-Path -LiteralPath $ConfiguredPath).Path
+  }
+
+  $candidates = @()
+  foreach ($basePath in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
+    if ($basePath) {
+      $candidates += Join-Path $basePath "Google\\Chrome\\Application\\chrome.exe"
+    }
+  }
+
+  $chrome = $candidates | Where-Object {
+    Test-Path -LiteralPath $_ -PathType Leaf
+  } | Select-Object -First 1
+
+  if (-not $chrome) {
+    throw "Google Chrome was not found. Install Chrome or pass -ChromeExecutable with its chrome.exe path."
+  }
+
+  return (Resolve-Path -LiteralPath $chrome).Path
+}
+
+function New-XpiPackage {
+  param(
+    [string]$FirefoxBuildPath,
+    [string]$PackagePath
+  )
+
+  Remove-Item -LiteralPath $PackagePath -Force -ErrorAction SilentlyContinue
+  Add-Type -AssemblyName System.IO.Compression
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $packageStream = [System.IO.File]::Open(
+    $PackagePath,
+    [System.IO.FileMode]::CreateNew,
+    [System.IO.FileAccess]::Write,
+    [System.IO.FileShare]::None
+  )
+  $archive = [System.IO.Compression.ZipArchive]::new(
+    $packageStream,
+    [System.IO.Compression.ZipArchiveMode]::Create,
+    $false
+  )
+
+  try {
+    Get-ChildItem -LiteralPath $FirefoxBuildPath -Recurse -File | ForEach-Object {
+      $relativePath = $_.FullName.Substring($FirefoxBuildPath.Length).TrimStart("\", "/")
+      $entry = $archive.CreateEntry(
+        $relativePath.Replace("\", "/"),
+        [System.IO.Compression.CompressionLevel]::Optimal
+      )
+      $sourceStream = [System.IO.File]::OpenRead($_.FullName)
+      $entryStream = $entry.Open()
+
+      try {
+        $sourceStream.CopyTo($entryStream)
+      }
+      finally {
+        $entryStream.Dispose()
+        $sourceStream.Dispose()
+      }
+    }
+  }
+  finally {
+    $archive.Dispose()
+    $packageStream.Dispose()
+  }
+}
+
+function New-CrxPackage {
+  param(
+    [string]$ChromeBuildPath,
+    [string]$PackagePath,
+    [string]$SigningKeyPath,
+    [string]$ChromePath
+  )
+
+  $stage = Join-Path $dist (".tmp-aynayn-crx-" + [Guid]::NewGuid().ToString("N"))
+  $stagedExtension = Join-Path $stage "aynayn"
+  $hasSigningKey = Test-Path -LiteralPath $SigningKeyPath -PathType Leaf
+
+  try {
+    New-Item -ItemType Directory -Path $stagedExtension -Force | Out-Null
+    Copy-Item -Path (Join-Path $ChromeBuildPath "*") -Destination $stagedExtension -Recurse
+
+    $chromeArguments = @(
+      "--pack-extension=$stagedExtension",
+      "--user-data-dir=$(Join-Path $stage 'profile')",
+      "--no-first-run",
+      "--disable-background-networking",
+      "--disable-crash-reporter"
+    )
+    if ($hasSigningKey) {
+      $chromeArguments += "--pack-extension-key=$SigningKeyPath"
+    }
+
+    $processStartInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $processStartInfo.FileName = $ChromePath
+    $processStartInfo.Arguments = (($chromeArguments | ForEach-Object { '"' + $_ + '"' }) -join " ")
+    $processStartInfo.UseShellExecute = $false
+    $chromeProcess = [System.Diagnostics.Process]::Start($processStartInfo)
+    $chromeProcess.WaitForExit()
+    if ($chromeProcess.ExitCode -ne 0) {
+      throw "Chrome failed to create the CRX package (exit code $($chromeProcess.ExitCode))."
+    }
+
+    $stagedPackage = "$stagedExtension.crx"
+    if (-not (Test-Path -LiteralPath $stagedPackage -PathType Leaf)) {
+      throw "Chrome did not create a CRX package."
+    }
+
+    Remove-Item -LiteralPath $PackagePath -Force -ErrorAction SilentlyContinue
+    Move-Item -LiteralPath $stagedPackage -Destination $PackagePath -Force
+
+    if (-not $hasSigningKey) {
+      $generatedKey = "$stagedExtension.pem"
+      if (-not (Test-Path -LiteralPath $generatedKey -PathType Leaf)) {
+        throw "Chrome did not create a signing key."
+      }
+
+      $keyDirectory = Split-Path -Parent $SigningKeyPath
+      New-Item -ItemType Directory -Path $keyDirectory -Force | Out-Null
+      Move-Item -LiteralPath $generatedKey -Destination $SigningKeyPath -Force
+      Write-Host "Created Chrome signing key at $SigningKeyPath"
+    }
+  }
+  finally {
+    if (Test-Path -LiteralPath $stage) {
+      Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
 Publish-BrowserBuild -BrowserName "chrome"
 Publish-BrowserBuild -BrowserName "firefox"
 
+$firefoxPackage = Join-Path $dist "aynayn.xpi"
+$chromePackage = Join-Path $dist "aynayn.crx"
+$resolvedChromePath = Resolve-ChromeExecutable -ConfiguredPath $ChromeExecutable
+
+New-XpiPackage -FirefoxBuildPath (Join-Path $dist "firefox") -PackagePath $firefoxPackage
+New-CrxPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $chromePackage -SigningKeyPath $ChromeKeyPath -ChromePath $resolvedChromePath
+
 Write-Host "Built Chrome extension at $dist\\chrome"
 Write-Host "Built Firefox extension at $dist\\firefox"
+Write-Host "Created Chrome package at $chromePackage"
+Write-Host "Created Firefox package at $firefoxPackage"

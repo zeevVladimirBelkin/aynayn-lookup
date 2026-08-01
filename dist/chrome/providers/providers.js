@@ -76,6 +76,11 @@
     regexFilter: "^https://www\\.britannica\\.com/.*",
     requestFilter: "https://www.britannica.com/*"
   };
+  const WOLFRAM_ALPHA_FRAME_HEADER_SUPPORT = {
+    id: "wolfram_alpha_frame_headers",
+    regexFilter: "^https://www\\.wolframalpha\\.com/input(?:\\?.*)?$",
+    requestFilter: "https://www.wolframalpha.com/*"
+  };
   function ensureLegacyCore() {
     if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
       throw new Error("The legacy transliteration core is not available.");
@@ -113,7 +118,8 @@
         MARBLE_DICTIONARY_FRAME_HEADER_SUPPORT,
         MORFIX_FRAME_HEADER_SUPPORT,
         IRIS_FRAME_HEADER_SUPPORT,
-        BRITANNICA_FRAME_HEADER_SUPPORT
+        BRITANNICA_FRAME_HEADER_SUPPORT,
+        WOLFRAM_ALPHA_FRAME_HEADER_SUPPORT
       ].map(cloneFrameHeaderSupportRule)
     );
   }
@@ -737,16 +743,26 @@
       )
     );
 
-    if (preferences.wolframalpha) {
-      links.push({
+    if (
+      preferences.wolframalpha &&
+      (model.script === "west" || model.script === "heb")
+    ) {
+      links.push(buildDirectSearchLink({
         title: "WolframAlpha",
         note: query,
         url: buildWolframUrl(query),
-        scrollRule: { toElementId: "iAssum" },
+        frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
+        requiresFrameHeaderSupport: true,
+        scrollRule: {
+          toSelector: 'main:has(textarea[aria-label="WolframAlpha input field"]) > div:last-child',
+          targetRetryIntervalMs: 100,
+          targetTextRequired: true,
+          targetWaitMs: 30000
+        },
         probe: {
           type: "always"
         }
-      });
+      }));
     }
 
     const useYandexSearch =
