@@ -155,6 +155,9 @@ function New-CrxPackage {
     Remove-Item -LiteralPath $PackagePath -Force -ErrorAction SilentlyContinue
     Move-Item -LiteralPath $stagedPackage -Destination $PackagePath -Force
 
+    $zipPackagePath = [System.IO.Path]::ChangeExtension($PackagePath, ".zip")
+    Copy-Item -LiteralPath $PackagePath -Destination $zipPackagePath -Force
+
     if (-not $hasSigningKey) {
       $generatedKey = "$stagedExtension.pem"
       if (-not (Test-Path -LiteralPath $generatedKey -PathType Leaf)) {
@@ -187,4 +190,5 @@ New-CrxPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $chromeP
 Write-Host "Built Chrome extension at $dist\\chrome"
 Write-Host "Built Firefox extension at $dist\\firefox"
 Write-Host "Created Chrome package at $chromePackage"
+Write-Host "Copied Chrome package to $([System.IO.Path]::ChangeExtension($chromePackage, ".zip"))"
 Write-Host "Created Firefox package at $firefoxPackage"

@@ -9,12 +9,14 @@
   <body class="doc-page">
     <main class="doc-copy">
       <h1>Privacy</h1>
-      <p>The web extension performs transliteration locally in the browser. It stores the current lookup and recent lookup history in extension storage so the window can restore your work between openings.</p>
+      <p>The web extension performs transliteration locally in the browser. It stores preferences in browser sync storage when available, and stores the current lookup and a limited recent lookup history in local extension storage so the window can restore your work between openings.</p>
 
       <ol>
-        <li>No browsing history is collected by the extension.</li>
-        <li>Selected text is not sent anywhere automatically just because it was selected.</li>
-        <li>Third-party services only receive query text when you choose to open one of the generated links.</li>
+        <li>Selecting text alone does not send it to the developer or to a third-party service. The selection is passed within the browser to the extension so the context-menu and lookup actions can use it.</li>
+        <li>When you start a lookup, the entered or selected text may be sent automatically to enabled third-party dictionary, translation, search, encyclopedia, and other reference services to check availability and load results. Opening a generated link also sends the query to its destination.</li>
+        <li>Third-party services receive the query and standard connection information, and may use their own cookies or browser storage. Their handling of this information is governed by their respective privacy policies.</li>
+        <li>The extension does not collect or build your browsing history. It may store the title and URL of the page from which a lookup was started as local source context for that lookup.</li>
+        <li>The developer does not receive or sell lookup text, browsing information, or extension preferences. This information is used only to provide the requested lookup features.</li>
       </ol>
 
       <p>This page is an HTML replacement for the classic privacy tab and describes the behavior of the current browser-extension version.</p>

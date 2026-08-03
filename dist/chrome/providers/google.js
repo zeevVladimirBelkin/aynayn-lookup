@@ -47,6 +47,7 @@
       url: options.url,
       embedDirect: true,
       frameSandbox: options.frameSandbox,
+      frameCredentialless: Boolean(options.frameCredentialless),
       requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
       scrollRule: options.scrollRule,
       probe: options.probe
@@ -327,6 +328,7 @@
               note: source.query,
               url: buildGoogleAiTranslationUrl(source.query, source, target),
               frameSandbox: frameSandbox,
+              frameCredentialless: true,
               requiresFrameHeaderSupport: true,
               scrollRule: {
                 toSelector: 'div[data-subtree="aimc"]',

@@ -1186,6 +1186,11 @@
     frame.style.pointerEvents = "";
     const sandbox = serviceFrameSandbox(service);
     frame.setAttribute("sandbox", sandbox);
+    if (service.frameCredentialless) {
+      frame.setAttribute("credentialless", "");
+    } else {
+      frame.removeAttribute("credentialless");
+    }
 
     if (!frame.aynaynServiceLoadBound) {
       frame.addEventListener("load", function () {
