@@ -52,7 +52,9 @@
   let services = [];
   let selectedService = null;
   let activeLookup = null;
+  let translitPaneLookup = null;
   let activeSourceDescription = "";
+  let activeLookupPreservesTranslitPane = false;
   let currentLookupStamp = "";
   let browserZoom = DEFAULT_BROWSER_ZOOM;
   let pendingResultMarkup = "";
@@ -206,13 +208,13 @@
 
   function attachPartHandlers() {
     const container = getResultContainer();
-    if (!container || !activeLookup) {
+    if (!container || !translitPaneLookup) {
       return;
     }
 
     for (const node of container.querySelectorAll(".translit-word")) {
       const partId = Number(node.getAttribute("data-part-id"));
-      const part = activeLookup.parts.find(function (candidate) {
+      const part = translitPaneLookup.parts.find(function (candidate) {
         return candidate.id === partId;
       });
 
@@ -222,7 +224,9 @@
 
       node.addEventListener("click", function () {
         markActivePart(partId);
-        saveAndApplyLookup(part.src, "Derived from word breakdown").catch(function () {
+        saveAndApplyLookup(part.src, "Derived from word breakdown", {
+          preserveTranslitPane: true
+        }).catch(function () {
           return null;
         });
       });
@@ -487,11 +491,11 @@
   }
 
   function hasClickableWords() {
-    if (!activeLookup) {
+    if (!translitPaneLookup) {
       return false;
     }
 
-    return activeLookup.parts.filter(function (part) {
+    return translitPaneLookup.parts.filter(function (part) {
       return part.isword;
     }).length > 1;
   }
@@ -1585,7 +1589,9 @@
 
   function clearLookupView(message) {
     activeLookup = null;
+    translitPaneLookup = null;
     activeSourceDescription = "";
+    activeLookupPreservesTranslitPane = false;
     updateWindowTitle("");
     if (notes) {
       notes.innerHTML = "";
@@ -1601,13 +1607,20 @@
     setStatus(message || "");
   }
 
-  function renderModel(model, sourceDescription) {
+  function renderModel(model, sourceDescription, options) {
+    const preserveTranslitPane = Boolean(
+      options && options.preserveTranslitPane && translitPaneLookup
+    );
     activeLookup = model;
     activeSourceDescription = sourceDescription || "";
+    activeLookupPreservesTranslitPane = preserveTranslitPane;
     updateWindowTitle(model.input);
     renderNotes(model, activeSourceDescription);
     renderVariants(model);
-    setResultContent(prepareTransliteratedContent(model));
+    if (!preserveTranslitPane) {
+      translitPaneLookup = model;
+      setResultContent(prepareTransliteratedContent(model));
+    }
     renderHistory(model.input);
 
     renderServiceStrip(flattenServices(model)).catch(function () {
@@ -1638,25 +1651,28 @@
         preferences
       );
     const sourceDescription = sourceDescriptionFor(lookup, fallbackDescription);
-    renderModel(model, sourceDescription);
+    renderModel(model, sourceDescription, options);
 
     if (!options || options.remember !== false) {
       await rememberHistory(model, sourceDescription);
     }
   }
 
-  async function saveAndApplyLookup(text, sourceDescription) {
+  async function saveAndApplyLookup(text, sourceDescription, options) {
     const normalized = AynAyn.normalizeText(text);
     if (!normalized) {
       return;
     }
 
+    const lookupStamp = new Date().toISOString();
+    currentLookupStamp = lookupStamp;
     const lookup = await AynAyn.saveLookup({
       text: normalized,
-      source: null
+      source: null,
+      updatedAt: lookupStamp
     });
-    currentLookupStamp = lookup.updatedAt || "";
-    await applyLookupRecord(lookup, sourceDescription);
+    currentLookupStamp = lookup.updatedAt || lookupStamp;
+    await applyLookupRecord(lookup, sourceDescription, options);
   }
 
   async function closeCurrentView() {
@@ -1841,7 +1857,10 @@
           applyLookupRecord(
             { text: activeLookup.input, source: null },
             activeSourceDescription,
-            { remember: false }
+            {
+              remember: false,
+              preserveTranslitPane: activeLookupPreservesTranslitPane
+            }
           ).catch(function () {
             return null;
           });

@@ -123,7 +123,7 @@
     const lookup = {
       text: normalizeText(payload && payload.text),
       source: payload && payload.source ? payload.source : null,
-      updatedAt: new Date().toISOString()
+      updatedAt: payload && payload.updatedAt ? payload.updatedAt : new Date().toISOString()
     };
     await storageSet("local", { currentLookup: lookup });
     return lookup;
