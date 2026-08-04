@@ -395,10 +395,10 @@ async function extractSelectionFromTab(tabId) {
   }
 }
 
-async function openLookup(text, sourceTab) {
+async function openLookup(text, sourceTab, sourceWindowId) {
   const normalizedText = AynAyn.normalizeText(text);
   if (!normalizedText) {
-    await requestSearchTerms();
+    await requestSearchTerms(sourceTab);
     return;
   }
 
@@ -413,7 +413,10 @@ async function openLookup(text, sourceTab) {
   });
 
   await AynAyn.allowResultWindowForSession();
-  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES);
+  const parentWindowId = Number.isInteger(sourceWindowId)
+    ? sourceWindowId
+    : sourceTab && sourceTab.windowId;
+  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES, parentWindowId);
 }
 
 function pageUrl(pageName) {
@@ -427,7 +430,34 @@ async function findPopupTab(pageName) {
   return tabs && tabs.length ? tabs[0] : null;
 }
 
-async function focusPopupTab(tab, size) {
+async function popupPositionForSourceWindow(sourceWindowId, size) {
+  if (!Number.isInteger(sourceWindowId)) {
+    return {};
+  }
+
+  try {
+    const sourceWindow = await AynAyn.getWindow(sourceWindowId);
+    if (
+      !sourceWindow ||
+      sourceWindow.state !== "maximized" ||
+      !Number.isFinite(sourceWindow.left) ||
+      !Number.isFinite(sourceWindow.top) ||
+      !Number.isFinite(sourceWindow.width) ||
+      !Number.isFinite(sourceWindow.height)
+    ) {
+      return {};
+    }
+
+    return {
+      left: sourceWindow.left + Math.floor((sourceWindow.width - size.width) / 2),
+      top: sourceWindow.top + Math.floor((sourceWindow.height - size.height) / 2)
+    };
+  } catch (error) {
+    return {};
+  }
+}
+
+async function focusPopupTab(tab, size, position) {
   if (!tab) {
     return null;
   }
@@ -437,11 +467,11 @@ async function focusPopupTab(tab, size) {
       await AynAyn.updateTab(tab.id, { active: true });
     }
     if (typeof tab.windowId !== "undefined") {
-      await AynAyn.updateWindow(tab.windowId, {
+      await AynAyn.updateWindow(tab.windowId, Object.assign({
         focused: true,
         width: size.width,
         height: size.height
-      });
+      }, position));
     }
   } catch (error) {
     return null;
@@ -450,22 +480,23 @@ async function focusPopupTab(tab, size) {
   return tab;
 }
 
-async function openPopupPage(pageName, size) {
+async function openPopupPage(pageName, size, sourceWindowId) {
+  const position = await popupPositionForSourceWindow(sourceWindowId, size);
   const existingTab = await findPopupTab(pageName);
   if (existingTab) {
-    const focusedTab = await focusPopupTab(existingTab, size);
+    const focusedTab = await focusPopupTab(existingTab, size, position);
     if (focusedTab) {
       return focusedTab;
     }
   }
 
-  const popupWindow = await AynAyn.createWindow({
+  const popupWindow = await AynAyn.createWindow(Object.assign({
     url: pageUrl(pageName),
     type: "popup",
     focused: true,
     width: size.width,
     height: size.height
-  });
+  }, position));
 
   if (popupWindow && popupWindow.tabs && popupWindow.tabs.length) {
     return popupWindow.tabs[0];
@@ -474,8 +505,14 @@ async function openPopupPage(pageName, size) {
   return null;
 }
 
-async function requestSearchTerms() {
-  await openPopupPage(SEARCH_TERMS_PAGE, SEARCH_WINDOW_FEATURES);
+async function requestSearchTerms(sourceTab) {
+  const sourceWindowId = sourceTab && Number.isInteger(sourceTab.windowId)
+    ? sourceTab.windowId
+    : null;
+  const pageName = sourceWindowId === null
+    ? SEARCH_TERMS_PAGE
+    : SEARCH_TERMS_PAGE + "?sourceWindowId=" + encodeURIComponent(String(sourceWindowId));
+  await openPopupPage(pageName, SEARCH_WINDOW_FEATURES);
 }
 
 async function closeRestoredResultWindows() {
@@ -501,7 +538,7 @@ async function lookupFromSelection(selectionText, fallbackTab) {
     await openLookup(normalizedSelection, fallbackTab);
     return;
   }
-  await requestSearchTerms();
+  await requestSearchTerms(fallbackTab);
 }
 
 async function lookupFromActiveTab() {
@@ -564,7 +601,7 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
   }
 
   if (message.type === "aynayn-search-terms") {
-    openLookup(message.text || "", null).catch(function () {
+    openLookup(message.text || "", null, Number(message.sourceWindowId)).catch(function () {
       return null;
     });
     return false;

@@ -2,13 +2,19 @@
   const rawApi = typeof browser !== "undefined" ? browser : chrome;
   const form = document.getElementById("search-term-form");
   const textarea = document.getElementById("search-terms");
+  const sourceWindowIdText = new URLSearchParams(window.location.search).get("sourceWindowId");
+  const sourceWindowId = sourceWindowIdText === null ? null : Number(sourceWindowIdText);
 
   function sendSearchTerms(text) {
     try {
-      const result = rawApi.runtime.sendMessage({
+      const message = {
         type: "aynayn-search-terms",
         text: text
-      });
+      };
+      if (Number.isInteger(sourceWindowId)) {
+        message.sourceWindowId = sourceWindowId;
+      }
+      const result = rawApi.runtime.sendMessage(message);
 
       if (result && typeof result.then === "function") {
         return result.catch(function () {

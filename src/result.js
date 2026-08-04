@@ -269,15 +269,14 @@
   function buildHistoryLabel(entry) {
     const label = AynAyn.normalizeText(entry && entry.label);
     const text = AynAyn.normalizeText(entry && entry.text);
-    const script = AynAyn.normalizeText(entry && entry.scriptLabel);
     const visibleLabel = truncateHistoryText(label);
     const visibleText = truncateHistoryText(text);
 
     if (!label || label === text) {
-      return script ? script + " - " + visibleText : visibleText;
+      return visibleText;
     }
 
-    return script ? visibleLabel + " - " + script : visibleLabel;
+    return visibleLabel;
   }
 
   function renderHistory(selectedText) {

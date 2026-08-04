@@ -209,6 +209,13 @@
     return chromeCall(rawApi.windows, "update", [windowId, details]);
   }
 
+  function getWindow(windowId, details) {
+    if (usesPromiseApis) {
+      return rawApi.windows.get(windowId, details);
+    }
+    return chromeCall(rawApi.windows, "get", [windowId, details || {}]);
+  }
+
   function getCurrentWindow(details) {
     if (usesPromiseApis) {
       return rawApi.windows.getCurrent(details);
@@ -267,6 +274,7 @@
     removeTab: removeTab,
     updateTab: updateTab,
     createWindow: createWindow,
+    getWindow: getWindow,
     getCurrentWindow: getCurrentWindow,
     updateWindow: updateWindow,
     executeScript: executeScript,
