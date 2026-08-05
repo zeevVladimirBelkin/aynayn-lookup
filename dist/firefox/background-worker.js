@@ -21,6 +21,7 @@ importScripts(
   "providers/glosbe.js",
   "providers/qamoos.js",
   "providers/phoe.js",
+  "providers/syr.js",
   "providers/providers.js",
   "background.js"
 );

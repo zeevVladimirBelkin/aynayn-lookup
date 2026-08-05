@@ -35,6 +35,10 @@
   if (!phoeProviders) {
     throw new Error("The Phoenician provider module is not available.");
   }
+  const syrProviders = global.AynAynSyriacProviders;
+  if (!syrProviders) {
+    throw new Error("The Syriac provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -130,10 +134,6 @@
 
   function buildWolframUrl(query) {
     return "https://www.wolframalpha.com/input?i=" + encodeURIComponent(query);
-  }
-
-  function buildSyriacStudiesUrl(query) {
-    return "http://www.assyrianlanguages.org/sureth/words.php?searchbox=" + encodeURIComponent(query) + "&option=3";
   }
 
   function buildYandexSearchUrl(query) {
@@ -237,24 +237,6 @@
       contentType: "application/x-www-form-urlencoded",
       method: "POST",
       url: "https://www.mima.co.il/search_result.php"
-    };
-  }
-
-  function buildNashdidanRequest(query) {
-    return {
-      body: "search_term=" + encodeURIComponent(query),
-      contentType: "application/x-www-form-urlencoded",
-      method: "POST",
-      url: "http://lishan.nashdidan.co.il/main/search.php"
-    };
-  }
-
-  function buildSurethRequest(query) {
-    return {
-      body: "syriackey=" + encodeURIComponent(query) + "&stdkey=&language=syriac&search=Search",
-      contentType: "application/x-www-form-urlencoded",
-      method: "POST",
-      url: "https://www.assyrianlanguages.org/sureth/dosearch.php"
     };
   }
 
@@ -411,31 +393,6 @@
     return AynAyn.uniqueStrings(variants).slice(0, 12);
   }
 
-  function buildLegacySurethQueries(model, preferences, legacy) {
-    const filteredInput = legacy.filterOutOpts(model.input);
-    const directSyriacInput = legacy.anySyr(model.input);
-    const surethInput = preferences.translateHebrewAsSyriac
-      ? legacy.heb2syr(filteredInput)
-      : filteredInput;
-
-    if (!legacy.anySyr(surethInput)) {
-      return [];
-    }
-
-    const hebrewBase = directSyriacInput
-      ? legacy.filterOutOpts(legacy.transliterate(model.input, false, true))
-      : filteredInput;
-    const hebrewStems = legacy.hebStemming({
-      word: hebrewBase,
-      filteredOnly: true,
-      hasSpaces: /\s/.test(model.input),
-      tillShinDalethOnly: false,
-      aramaicAlef: true
-    });
-
-    return AynAyn.uniqueStrings(legacy.heb2syr_dup(hebrewStems));
-  }
-
   function buildClassicSourceLinks(model, preferences, legacy) {
     const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
     const hebrewQueries = providerUtils.ensureQueries(
@@ -450,7 +407,6 @@
       }),
       model.input
     );
-    const surethQueries = buildLegacySurethQueries(model, preferences, legacy);
     const russianQueries = providerUtils.ensureQueries(
       providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyRus(candidate);
@@ -576,36 +532,15 @@
       }
     }
 
-    if (surethQueries.length) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Syr>En,Fr",
-          primaryQuery: surethQueries[0],
-          queries: surethQueries,
-          requestFactory: buildSurethRequest,
-          presenceRule: {
-            notFoundString: [
-              "not found in dictionary",
-              "Erreur SQL"
-            ]
-          }
-        })
-      );
-
-      if (preferences.translateSyriacAsHebrew && hebrewQueries.length) {
-        links.push(
-          providerNetwork.buildLegacyRequestLink({
-            title: "Nashdidan",
-            primaryQuery: hebrewQueries[0],
-            queries: hebrewQueries,
-            requestFactory: buildNashdidanRequest,
-            presenceRule: {
-              notFoundString: "נמצאו 0 תוצאות"
-            }
-          })
-        );
-      }
-    }
+    links.push.apply(
+      links,
+      syrProviders.buildClassicSourceLinks(
+        model,
+        preferences,
+        legacy,
+        hebrewQueries
+      )
+    );
 
     links.push.apply(
       links,
@@ -1072,35 +1007,15 @@
       )
     );
 
-    if (
-      preferences.translateToAramaic ||
-      model.script === "syr" ||
-      model.script === "arab" ||
-      (model.script === "heb" && preferences.translateHebrewAsSyriac) ||
-      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
-      (model.script === "west" && (preferences.translateToArabic || preferences.translateToAramaic))
-    ) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "SyriacStudiesDic",
-          primaryQuery: query,
-          queries: queryCandidates,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildSyriacStudiesUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: [
-              "to 0 of 0",
-              "Too many connections in"
-            ]
-          },
-          scrollRule: { toClassName: "commend_arabic_search" }
-        })
-      );
-    }
+    links.push.apply(
+      links,
+      syrProviders.buildTranslationLinks(
+        model,
+        preferences,
+        query,
+        queryCandidates
+      )
+    );
 
     return {
       title: "Translation",
