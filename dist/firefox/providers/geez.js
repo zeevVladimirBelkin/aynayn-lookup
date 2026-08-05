@@ -8,15 +8,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const AynAyn = global.AynAyn;
-  if (!AynAyn) {
-    throw new Error("AynAyn common helpers must load before Ge'ez providers.");
-  }
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("Provider utilities must load before Ge'ez providers.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerUtils from "./provider-utils.js";
 
   const ABYSSINICA_BASE_URL = "https://dictionary.abyssinica.com/";
   const ABYSSINICA_ROUTE_BY_SOURCE = {
@@ -120,7 +113,4 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     });
   }
 
-  global.AynAynGeezProviders = {
-    buildLinks: buildLinks
-  };
-})(typeof window !== "undefined" ? window : self);
+export { buildLinks };

@@ -8,12 +8,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.utils) {
-    return;
-  }
-
-  const utils = global.com.zeevbelkin.utils;
+const global = globalThis;
   const singleByteEncoderCache = new Map();
   const multibyteEncodings = new Set([
     "big5",
@@ -104,28 +99,23 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return result;
   }
 
-  utils.extend("com.zeevbelkin.utils", {
-    uses_mod: function () {
-      return null;
-    },
-    debug: {
-      enabled: false,
-      write: function () {
-        return null;
-      }
-    },
-    unicodeConverter: function (charset) {
-      const decoder = createDecoder(charset);
+export const debug = Object.freeze({
+  enabled: false,
+  write: function () {
+    return null;
+  }
+});
 
-      return {
-        charset: decoder.encoding,
-        ConvertFromUnicode: function (text) {
-          return convertFromUnicode(decoder, text);
-        },
-        ConvertToUnicode: function (binaryText) {
-          return decoder.decode(binaryStringToBytes(binaryText));
-        }
-      };
+export function unicodeConverter(charset) {
+  const decoder = createDecoder(charset);
+
+  return {
+    charset: decoder.encoding,
+    ConvertFromUnicode: function (text) {
+      return convertFromUnicode(decoder, text);
+    },
+    ConvertToUnicode: function (binaryText) {
+      return decoder.decode(binaryStringToBytes(binaryText));
     }
-  });
-})(window);
+  };
+}

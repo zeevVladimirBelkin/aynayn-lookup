@@ -8,15 +8,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const AynAyn = global.AynAyn;
-  if (!AynAyn) {
-    throw new Error("AynAyn common helpers must load before Syriac providers.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("Provider network helpers must load before Syriac providers.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerNetwork from "./provider-network.js";
 
   function buildSyriacStudiesUrl(query) {
     return "http://www.assyrianlanguages.org/sureth/words.php?searchbox=" +
@@ -162,8 +155,4 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     ];
   }
 
-  global.AynAynSyriacProviders = {
-    buildClassicSourceLinks: buildClassicSourceLinks,
-    buildTranslationLinks: buildTranslationLinks
-  };
-})(typeof window !== "undefined" ? window : self);
+export { buildClassicSourceLinks, buildTranslationLinks };

@@ -8,6 +8,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
+import { AynAyn } from "./common-module.js";
+
 (function () {
   const rawApi = typeof browser !== "undefined" ? browser : chrome;
   const form = document.getElementById("search-term-form");

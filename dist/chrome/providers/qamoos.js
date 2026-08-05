@@ -8,15 +8,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const AynAyn = global.AynAyn;
-  if (!AynAyn) {
-    throw new Error("The common AynAyn module is not available.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("The provider network module is not available.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerNetwork from "./provider-network.js";
 
   const BASE_URL = "https://dictionary.alsharekh.org/";
   const ARABIC_MARKS =
@@ -164,9 +157,4 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     );
   }
 
-  global.AynAynQamoosProviders = {
-    buildLinks: buildLinks,
-    handlesProbeType: handlesProbeType,
-    resolveService: resolveService
-  };
-})(typeof window !== "undefined" ? window : self);
+export { buildLinks, handlesProbeType, resolveService };

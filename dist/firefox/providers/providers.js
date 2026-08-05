@@ -8,47 +8,19 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("The provider utilities module is not available.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("The provider network module is not available.");
-  }
-  const wikiProviders = global.AynAynWikiProviders;
-  if (!wikiProviders) {
-    throw new Error("The wiki provider module is not available.");
-  }
-  const academicProviders = global.AynAynAcademicProviders;
-  if (!academicProviders) {
-    throw new Error("The Academic provider module is not available.");
-  }
-  const googleProviders = global.AynAynGoogleProviders;
-  if (!googleProviders) {
-    throw new Error("The Google provider module is not available.");
-  }
-  const geezProviders = global.AynAynGeezProviders;
-  if (!geezProviders) {
-    throw new Error("The Ge'ez provider module is not available.");
-  }
-  const glosbeProviders = global.AynAynGlosbeProviders;
-  if (!glosbeProviders) {
-    throw new Error("The Glosbe provider module is not available.");
-  }
-  const qamoosProviders = global.AynAynQamoosProviders;
-  if (!qamoosProviders) {
-    throw new Error("The Qamoos provider module is not available.");
-  }
-  const phoeProviders = global.AynAynPhoenicianProviders;
-  if (!phoeProviders) {
-    throw new Error("The Phoenician provider module is not available.");
-  }
-  const syrProviders = global.AynAynSyriacProviders;
-  if (!syrProviders) {
-    throw new Error("The Syriac provider module is not available.");
-  }
+import * as providerUtils from "./provider-utils.js";
+import * as providerNetwork from "./provider-network.js";
+import * as wikiProviders from "./wiki.js";
+import * as academicProviders from "./academic.js";
+import * as googleProviders from "./google.js";
+import * as geezProviders from "./geez.js";
+import * as glosbeProviders from "./glosbe.js";
+import * as qamoosProviders from "./qamoos.js";
+import * as phoeProviders from "./phoe.js";
+import * as syrProviders from "./syr.js";
+import { legacyCore } from "../legacy/index.js";
+import { unicodeConverter } from "../legacy-shim.js";
+import { legacyUtils } from "../legacy/utils-module.js";
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -100,10 +72,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     requestFilter: "https://www.wolframalpha.com/*"
   };
   function ensureLegacyCore() {
-    if (!global.com || !global.com.zeevbelkin || !global.com.zeevbelkin.alifAlef) {
-      throw new Error("The legacy transliteration core is not available.");
-    }
-    return global.com.zeevbelkin.alifAlef;
+    return legacyCore;
   }
 
   function buildDirectSearchLink(options) {
@@ -174,7 +143,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return "http://etymolog.ruslang.ru/index.php?wholeword=checked&act=search" +
       "&vasmer=checked&chernykh=checked&vinogradov=checked&wordhist=checked" +
       "&novoe=checked&etymology=checked&word=" +
-        escape(global.com.zeevbelkin.utils.unicodeConverter("windows-1251").ConvertFromUnicode(query));
+        escape(unicodeConverter("windows-1251").ConvertFromUnicode(query));
   }
 
   function buildDaatUrl(query) {
@@ -278,7 +247,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
   }
 
   function buildLegacyUnicodeHtml(s) {
-    const html = global.com.zeevbelkin.utils.html;
+    const html = legacyUtils.html;
     var r = '<html><head><title>Unicode</title></head><body>';
     for (var i = 0; i < s.length; i++) {
       var cc = s.charCodeAt(i), c = s.charAt(i);
@@ -1185,10 +1154,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return providerNetwork.buildProbeSuccess(service, service.url, service.note || "", "unknown");
   }
 
-  global.AynAynProviders = {
-    buildModel: buildModel,
-    buildModelWithLanguageDetection: buildModelWithLanguageDetection,
-    resolveService: resolveService,
-    specialIframeSupportRules: specialIframeSupportRules
-  };
-})(typeof window !== "undefined" ? window : self);
+export {
+  buildModel, buildModelWithLanguageDetection, resolveService,
+  specialIframeSupportRules
+};

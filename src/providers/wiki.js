@@ -8,15 +8,9 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("The provider utilities module is not available.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("The provider network module is not available.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerUtils from "./provider-utils.js";
+import * as providerNetwork from "./provider-network.js";
 
   const WIKIPEDIA_LANGS = [
     { pref: "wiki_en", code: "en", label: "Wikipedia (English)" },
@@ -268,7 +262,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
         queries: [model.input]
       });
     } else if (model.script === "heb") {
-      const queries = global.AynAyn.uniqueStrings(legacy.hebStemming({
+      const queries = AynAyn.uniqueStrings(legacy.hebStemming({
         word: model.input,
         filteredOnly: true,
         hasSpaces: hasSpaces,
@@ -283,7 +277,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
         });
       }
     } else if (model.script === "arab" && preferences.translateFromArabic) {
-      const queries = global.AynAyn.uniqueStrings(legacy.arStemming(model.input, false, hasSpaces));
+      const queries = AynAyn.uniqueStrings(legacy.arStemming(model.input, false, hasSpaces));
       if (queries.length) {
         sources.push({
           code: "ar",
@@ -545,15 +539,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     throw new Error("Unsupported wiki probe type: " + type);
   }
 
-  global.AynAynWikiProviders = {
-    buildBioLinks: buildBioLinks,
-    buildClassicSourceLinks: buildClassicSourceLinks,
-    buildEncyclopediaLinks: buildEncyclopediaLinks,
-    buildFunnyLinks: buildFunnyLinks,
-    buildLyricsLinks: buildLyricsLinks,
-    buildWikipediaDictionaryLinks: buildWikipediaDictionaryLinks,
-    buildWikiLinks: buildWikiLinks,
-    handlesProbeType: handlesProbeType,
-    resolveService: resolveService
-  };
-})(typeof window !== "undefined" ? window : self);
+export {
+  buildBioLinks, buildClassicSourceLinks, buildEncyclopediaLinks,
+  buildFunnyLinks, buildLyricsLinks, buildWikipediaDictionaryLinks,
+  buildWikiLinks, handlesProbeType, resolveService
+};

@@ -69,11 +69,11 @@ if (!String.fromCodePoint) {
 		}
 	}());
 }
-if (!window.com) window.com={};
-if (!window.com.zeevbelkin) window.com.zeevbelkin={};
-/*if (!window.com.zeevbelkin.utils)*/ window.com.zeevbelkin.utils={
+if (!globalThis.com) globalThis.com={};
+if (!globalThis.com.zeevbelkin) globalThis.com.zeevbelkin={};
+/*if (!globalThis.com.zeevbelkin.utils)*/ globalThis.com.zeevbelkin.utils={
     defobject:function(objname,ns,init) {
-        if (!ns) ns=window;
+        if (!ns) ns=globalThis;
         var obj=ns[objname];
         if (!obj) {
             var i=objname.indexOf('.');
@@ -88,7 +88,7 @@ if (!window.com.zeevbelkin) window.com.zeevbelkin={};
         return obj;
     },
     findobject:function(objname,ns) {
-        if (!ns) ns=window;
+        if (!ns) ns=globalThis;
         var obj=ns[objname];
         if (!obj) {
             var i=objname.indexOf('.');
@@ -133,7 +133,7 @@ if (!window.com.zeevbelkin) window.com.zeevbelkin={};
             classobject.prototype._className=classname;
             var j=classname.lastIndexOf('.');
 
-            if (j<0) { window[classname]=classobject; } else {
+            if (j<0) { globalThis[classname]=classobject; } else {
               var env=this.defobject(classname.substring(0,j));
               env[classname.substr(j+1)]=classobject;
             }
@@ -165,21 +165,22 @@ if (!window.com.zeevbelkin) window.com.zeevbelkin={};
     }
 };
 
-with (com.zeevbelkin.utils) {
-  extend(
+{
+  var legacyUtils = com.zeevbelkin.utils;
+  legacyUtils.extend(
     "com.zeevbelkin.utils", {
         isArray:function(obj) {
            if (Array.isArray) return Array.isArray(obj);
-           return isObject(obj)&&(obj.constructor == Array);
+           return legacyUtils.isObject(obj)&&(obj.constructor == Array);
         },
         isFunction:function(obj) {
           return obj&&(typeof(obj)=='function');
         },
         isHtmlElement:function(obj) {
-           return isObject(obj)&&(obj instanceof HTMLElement);
+           return legacyUtils.isObject(obj)&&(obj instanceof HTMLElement);
         },
         containsAnyString:function(s,ss) {
-          if (s) if (isArray(ss)) for (var i=0;i<ss.length;i++) {
+          if (s) if (legacyUtils.isArray(ss)) for (var i=0;i<ss.length;i++) {
             if (s.indexOf(ss[i])>=0) return true;
           } else
             if (s.indexOf(ss)>=0) return true;              
@@ -207,12 +208,12 @@ with (com.zeevbelkin.utils) {
                if (a) {
                  if (!context) context=null;
                  for (var i=0;i<a.length;i++) try {
-                    if (isArray(a[i])) {
+                    if (legacyUtils.isArray(a[i])) {
                       var f=a[i][0],obj=a[i][1];
-                      if (isValidObject(obj))
+                      if (legacyUtils.isValidObject(obj))
                          rv=f.apply(obj,args)
                     } else {
-                       if (isValidObject(a[i]))
+                       if (legacyUtils.isValidObject(a[i]))
                          rv=a[i].apply(context,args)
                     }
                  } catch(x) {
@@ -288,7 +289,7 @@ with (com.zeevbelkin.utils) {
             }   	
         },
         charcode:function(c) {
-            if (c) return ((typeof c)=='string')?decodeUnicode(c)[0]:c;
+            if (c) return ((typeof c)=='string')?legacyUtils.decodeUnicode(c)[0]:c;
             return false;
         },
         valuesOf:function(obj) {
@@ -308,7 +309,7 @@ with (com.zeevbelkin.utils) {
                return r;
             };
             try {
-                if (isArray(a)) {
+                if (legacyUtils.isArray(a)) {
                     for (var i=0;i<a.length;i++) this[a[i]]=true;
                     return;
                 }
@@ -341,14 +342,14 @@ with (com.zeevbelkin.utils) {
         },
         rx_space:new RegExp("^\s+$"),
         isSpace:function(s) {
-            if (isString(s)) {
+            if (legacyUtils.isString(s)) {
                 var a=s.match(this.rx_space);
                 return a;
             }
             return false;
         },
         hasSpace:function(s) {
-            if (isString(s)) {
+            if (legacyUtils.isString(s)) {
                 var a=s.match(/\s/);
                 return a;
             }
@@ -357,7 +358,7 @@ with (com.zeevbelkin.utils) {
         _rx_reduceSpaces:  new RegExp("\\s+",'g'),
         reduceSpaces:function(s) {
           if (!s) return '';
-          return trim(s).replace(this._rx_reduceSpaces," ");
+          return legacyUtils.trim(s).replace(this._rx_reduceSpaces," ");
         },
         capitalizeFirst:function(s) {
           if (s&&(s.length>1)) {
@@ -366,8 +367,8 @@ with (com.zeevbelkin.utils) {
           return s;
         },
         bind:function(obj,id) {
-            if (isArray(id)) for (var i=0;i<id.length;i++) {
-                bind(obj,id[i]);
+            if (legacyUtils.isArray(id)) for (var i=0;i<id.length;i++) {
+                legacyUtils.bind(obj,id[i]);
             } else {
                var el=window.document.getElementById(id);
                if (el) obj[id]=el;
@@ -382,7 +383,7 @@ with (com.zeevbelkin.utils) {
            }
            a.push(s); return a;
         },
-        ArrayPlus:inheritFromInstance(
+        ArrayPlus:legacyUtils.inheritFromInstance(
           {
                insertStringByLength:function(s) {
                    com.zeevbelkin.utils.insertStringByLength(this,s);
@@ -406,7 +407,7 @@ with (com.zeevbelkin.utils) {
             if (!a) a='';if (!b) b='';
             var aa=a.split('.'),bb=b.split('.');
             for (var i=0;i<Math.min(aa.length,bb.length);i++) {
-                var strcmp=!(isDecimalString(aa[i])&&isDecimalString(bb[i]));
+                var strcmp=!(legacyUtils.isDecimalString(aa[i])&&legacyUtils.isDecimalString(bb[i]));
                 var x=parseInt(aa[i]), y=parseInt(bb[i]);
                 var xx=strcmp?aa[i]:x,yy=strcmp?bb[i]:y;
                 
@@ -433,7 +434,7 @@ with (com.zeevbelkin.utils) {
          	   while (el.firstChild)
          		 el.removeChild(el.firstChild);
          	   el.appendChild(
-         			  isHtmlElement(val)
+                  legacyUtils.isHtmlElement(val)
          			    ?val
          			    :el.ownerDocument.createTextNode(val)
          	   );
@@ -445,7 +446,7 @@ with (com.zeevbelkin.utils) {
         	},
         	createElement:function(args, doc) {
         	   if (!doc) doc=window.document;
-        	   if (isString(args)) {
+             if (legacyUtils.isString(args)) {
         		   //args={tag:args};
         		   return  doc.createTextNode(args);
         	   }
@@ -453,11 +454,11 @@ with (com.zeevbelkin.utils) {
         	   if (args.style) el.setAttribute("style", args.style);
         	   if (args._attr) for (var name in args._attr) el.setAttribute(name, args._attr[name]);
         	   if (args.add) {
-        		  if (isArray(args.add)) {
+              if (legacyUtils.isArray(args.add)) {
         			  for (var i=0;i<args.add.length;i++) 
-        				el.appendChild(isHtmlElement(args.add[i])?args.add[i]:html.createElement(args.add[i]));
+                el.appendChild(legacyUtils.isHtmlElement(args.add[i])?args.add[i]:legacyUtils.html.createElement(args.add[i]));
         		  } else
-        			 el.appendChild(isHtmlElement(args.add)?args.add:html.createElement(args.add));
+               el.appendChild(legacyUtils.isHtmlElement(args.add)?args.add:legacyUtils.html.createElement(args.add));
         	   }
         	   return el;
         	},
@@ -487,7 +488,7 @@ with (com.zeevbelkin.utils) {
             	return undefined;
             },
             getPopupLocation:function() {
-            	var dv=html.getPopupWindow();
+                var dv=legacyUtils.html.getPopupWindow();
             	return dv?dv.location:undefined;
             },
             getSelectedTextByElement:function(element) {
@@ -531,7 +532,7 @@ with (com.zeevbelkin.utils) {
                 return r;
             },
             evaluateXPathDoc(doc, aExpr) {
-            	return html.evaluateXPath(doc.documentElement, aExpr);
+                return legacyUtils.html.evaluateXPath(doc.documentElement, aExpr);
             },
             evaluateXPath:function(aNode, aExpr) {
             	  var xpe = new XPathEvaluator();
@@ -568,7 +569,7 @@ with (com.zeevbelkin.utils) {
               if (giveUp) giveUp(x);
             } else setTimeout(
               function() {
-                tryNtimes(n,interval,doIt,giveUp,_time+1)
+                legacyUtils.tryNtimes(n,interval,doIt,giveUp,_time+1)
               },
               interval
             );
@@ -592,7 +593,7 @@ with (com.zeevbelkin.utils) {
           if (!handleSheep) handleSheep=function() {};
           if (!handleGoat)  handleGoat=function() {};
           if (!shouldSkip) shouldSkip=function() {return false;};
-          var chunk='', sheep=false, utx=decodeUnicode(text);
+          var chunk='', sheep=false, utx=legacyUtils.decodeUnicode(text);
           for (var i=0; i<utx.length; i++) {     
             var cc=utx[i], c=String.fromCodePoint(cc);
             if (sheep&&shouldSkip(c,cc)) continue;
@@ -623,7 +624,7 @@ with (com.zeevbelkin.utils) {
         getTime:function() {
           return new Date().getTime();
         },
-        Sequence:defclass(
+        Sequence:legacyUtils.defclass(
           null,null, {
             counter:0,
             get:function() {
@@ -634,7 +635,7 @@ with (com.zeevbelkin.utils) {
             }
           }
         ),
-        ActionInvoker:defclass(
+        ActionInvoker:legacyUtils.defclass(
           null,null, {
              handler:null,
              killTimer:function() {
@@ -648,11 +649,11 @@ with (com.zeevbelkin.utils) {
              },
              invokeAfter:function(ms) {
                var _this=this;
-               this.t=getTime()+ms;
+               this.t=legacyUtils.getTime()+ms;
                if (!this.intervalID) {
                    this.intervalID = setInterval(
                      function() {
-                        if (_this.t<getTime()) {
+                        if (_this.t<legacyUtils.getTime()) {
                           _this.killTimer();
                           _this.invokeHandler();
                         }

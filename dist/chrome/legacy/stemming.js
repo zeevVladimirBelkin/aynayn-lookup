@@ -8,8 +8,15 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-with (com.zeevbelkin) with(utils) with(alifAlef) extend(
-    "com.zeevbelkin.alifAlef", {
+import { legacyUtils as utils } from "./utils-module.js";
+import { debug } from "../legacy-shim.js";
+import { heb } from "./tables.js";
+import { getAttribute, firstArabicWord, filterOutOpts, expandLigatures } from "./alifAlef.js";
+
+const { isArray, lastChar, woLastChar, insertStringByLength, ArrayPlus } = utils;
+let arStemming, _yudmem, hebStemming;
+
+({ arStemming, _yudmem, hebStemming } = {
         /*
         syrStemming:function(word,filteredOnly,hasSpaces) {
             var rv=[word];
@@ -117,7 +124,10 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
           //word,filteredOnly,hasSpaces,tillShinDalethOnly,
           // aramaicAlef
         ) {
-          with (args) {
+                var word=args.word;
+                var filteredOnly=args.filteredOnly;
+                var hasSpaces=args.hasSpaces;
+                var tillShinDalethOnly=args.tillShinDalethOnly;
                 var w=filterOutOpts(word);
                 var pointedW=word;
                 var rv=new ArrayPlus();
@@ -221,8 +231,8 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
                 }
                 debug.write("stemming_forms:", rv);
                 return rv;
-           }
         }
     }
 );
 
+export { arStemming, _yudmem, hebStemming };

@@ -8,13 +8,33 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-with (com.zeevbelkin.utils) {
-  uses_mod("tables.js");
-  uses_mod("translitWord.js");
-}
+import { legacyUtils as utils } from "./utils-module.js";
+import { debug } from "../legacy-shim.js";
+import {
+  heb, ar, syr, et, patchHebTransTab, heb2lat_tab, isHeb,
+  isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
+  isSyr, allHejazi, anyTransliterable, isWordLetter, hebLetters,
+  transTable, isGeezDigit
+} from "./tables.js";
+import { transliterate_word } from "./translitWord.js";
+import {
+  hebConsonants, niqud, vowelNiqud, hebWordPunctuation,
+  _makeSofit, _makeSofitMenuqad, makeSofit, anyVowel,
+  longA_accusative, shortA_accusative, concat
+} from "./word-helpers.js";
 
-with (com.zeevbelkin) with(utils) with(alifAlef) extend(
-  "com.zeevbelkin.alifAlef", {
+const { charcode, decodeUnicode, sheepsAndGoats } = utils;
+let heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe;
+let heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute;
+let hebFilterable, firstArabicWord, firstWord, filterOutOpts;
+let signsToSkip;
+let removeFromChunk, firstPath, transliterate2, transliterate;
+let converGeezNumber, transliterate_none_word, expandLigatures;
+
+({
+  heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe,
+  heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute
+} = {
      heb2syr_tab: (
       (function() {
         var tab={};
@@ -118,124 +138,12 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
   }
 );
 
-with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
- "com.zeevbelkin.alifAlef", {
-  hebConsonants:new utils.HashSet(
-    [
-        heb.alef,
-        heb.beth,
-        heb.gimel,
-        heb.daleth,
-        heb.hey,
-        heb.waw,
-        heb.zayn,
-        heb.heth,
-        heb.teth,
-        heb.yud,
-        heb.kaf,
-        heb.kaf_sofit,
-        heb.lamed,
-        heb.mem,
-        heb.mem_sofit,
-        heb.nun,
-        heb.nun_sofit,
-        heb.samekh,
-        heb.ayn,
-        heb.pey,
-        heb.pey_sofit,
-        heb.tsadi,
-        heb.tsadi_sofit,
-        heb.quf,
-        heb.reysh,
-        heb.shin,
-        heb.tab
-    ]
-  ),
-  niqud:new utils.HashSet(
-    [
-       heb.shva,
-       heb.patah,
-       heb.qamats,
-       heb.kubuts,
-       heb.hiriq,
-       heb.hataf_qamats,
-       heb.hataf_patah,
-       heb.hataf_segol,
-       heb.tzeyre,
-       heb.segol,
-       heb.holam,
-       heb.dagesh,
-       ar.shadda
-    ]
-  ),
-  vowelNiqud:new utils.HashSet(
-    [
-       heb.shva,
-       heb.patah,
-       heb.qamats,
-       heb.kubuts,
-       heb.hiriq,
-       heb.hataf_qamats,
-       heb.hataf_patah,
-       heb.hataf_segol,
-       heb.tzeyre,
-       heb.segol,
-       heb.holam
-    ]
-  ),
-  hebWordPunctuation:new utils.HashSet(
-    [
-        heb.geresh, heb.gershayim
-    ]
-  )    
- }
-);
-
-with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
- "com.zeevbelkin.alifAlef",
- {
-  _makeSofit:function(c) {
-    switch (c) {
-      case heb.mem:return heb.mem_sofit;
-      case heb.nun:return heb.nun_sofit;
-      case heb.pey:return heb.pey_sofit;
-      case heb.tsadi:return heb.tsadi_sofit;
-      case heb.kaf:return heb.kaf_sofit;
-    }
-    return c;
-  },
-  _makeSofitMenuqad:function(c) {
-    switch (c) {
-      case heb.mem:return heb.mem_sofit;
-      case heb.pey:return heb.pey_sofit;
-      case heb.kaf:return heb.kaf_sofit;
-    }
-    return c;
-  },
-  makeSofit:function(text,dontUseSofiyot) {
-    if (text) {
-       debug.write(text);
-       var nq=false;
-       for (var i=text.length-1;i>=0;i--) {
-          var c=text.charAt(i);
-          
-          if (!isHeb(c)) return text;
-       
-          if (hebConsonants[c]) {
-             var t=text.substr(i+1);
-             debug.write("makeSofit "+nq+" "+c+" tl:"+t.length+" txl:"+text.length);
-             return text.substring(0,i)+(nq?_makeSofitMenuqad:_makeSofit)(c)+t;
-          } else if (!dontUseSofiyot) {
-        	 nq=vowelNiqud[c];
-          }
-       }
-    }
-    return text;
-  },
-  anyVowel:function(s) {
-    if (s) for (var i=0;i<s.length;i++) if (vowelNiqud[s.charAt(i)]) return s.charAt(i);
-    return false;
-  },
+({
+  hebFilterable, firstArabicWord, firstWord, filterOutOpts,
+  signsToSkip,
+  removeFromChunk, firstPath, transliterate2, transliterate,
+  converGeezNumber, transliterate_none_word, expandLigatures
+} = {
   hebFilterable:hebConsonants.or(hebWordPunctuation),
   firstArabicWord:function(text) {
 	var r=false;
@@ -293,23 +201,6 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
       r+=c;
     }
     return r;
-  },
-  longA_accusative:heb.qamats+heb.nun_sofit,
-  shortA_accusative:heb.patah+heb.nun_sofit,
-  concat:function(a,b) {
-    if ((a.length>1)&&b) {
-        var aLast=a.charAt(a.length-1),bFirst=b.charAt(0);
-        if (vowelNiqud[bFirst]) {
-            var aPreLast=a.charAt(a.length-2);
-            if (!vowelNiqud[aPreLast]&&(b==this.shortA_accusative)&&(aLast==heb.alef)) {
-                  return this.concat(a.substr(0,a.length-1),this.longA_accusative);
-            }
-            if (aLast==heb.geresh) {
-               return a.slice(0,a.length-1)+bFirst+aLast+b.slice(1);
-            }
-        }
-    }
-    return a+b;
   },
   signsToSkip:function(cc) {// U+06D6 to U+06ED encode Qur'anic annotation signs
      if (cc=='’') return false;
@@ -405,8 +296,8 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
     if (text) {
     	var utx=decodeUnicode(text);
     	for (var i=0;i<utx.length;i++) {
-    		var c0=utx[i];
-    		    c=String.fromCodePoint(c0),
+		var c0=utx[i],
+		    c=String.fromCodePoint(c0),
     		    t=transTable[c0],
     		    lit=t&&t.h&&!(t.opt||t.nol);
     		
@@ -444,7 +335,7 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
     			}
     			if (shuruk) {
     				//res+=this.removeFromChunk(chunk,'damma');
-    				addendChunk(this.removeFromChunk(chunk,'damma'));
+				addendChunk(removeFromChunk(chunk,'damma'));
     				chunk=c+heb.dagesh;
     			} else {
     				//res+=chunk;
@@ -635,3 +526,14 @@ with (com.zeevbelkin)  with(utils) with(alifAlef) utils.extend(
   }
 }
 );
+
+export {
+  heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe,
+  heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute,
+  hebConsonants, niqud, vowelNiqud, hebWordPunctuation,
+  _makeSofit, _makeSofitMenuqad, makeSofit, anyVowel,
+  hebFilterable, firstArabicWord, firstWord, filterOutOpts,
+  longA_accusative, shortA_accusative, concat, signsToSkip,
+  removeFromChunk, firstPath, transliterate2, transliterate,
+  converGeezNumber, transliterate_none_word, expandLigatures
+};

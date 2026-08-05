@@ -8,6 +8,10 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
+import { AynAyn } from "./common-module.js";
+import * as AynAynProviders from "./providers/providers.js";
+import { scrollRules } from "./scroll-rules-module.js";
+
 (function () {
   const LANGUAGE_ABBREVIATIONS = {
     English: "En",
@@ -1246,7 +1250,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       "img,svg,video,canvas,iframe,embed,object,table{max-width:100% !important;}" +
       "pre{white-space:pre-wrap;word-break:break-word;}" +
       "</style>";
-    const scrollScript = window.AynAynScrollRules.buildScrollRuleScript(scrollRule);
+    const scrollScript = scrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
     const safeHtmlText = stripEmbeddedScripts(htmlText);
     const headOpenPattern = /<head([^>]*)>/i;
@@ -1723,8 +1727,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       return;
     }
 
-    if (window.AynAynScrollRules && window.AynAynScrollRules.loadLegacyUtilsSource) {
-      await window.AynAynScrollRules.loadLegacyUtilsSource();
+    if (scrollRules && scrollRules.loadLegacyUtilsSource) {
+      await scrollRules.loadLegacyUtilsSource();
     }
 
     preferences = await AynAyn.loadPreferences();

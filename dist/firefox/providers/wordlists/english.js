@@ -8,8 +8,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  global.AynAynEnglishWordlist = {
+export const englishWordlist = {
       "the":1,
       "and":1,
       "to":1,
@@ -1011,5 +1010,4 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       "fallen":1,
       "supper":1,
       "emblem":1
-  };
-})(typeof window !== "undefined" ? window : self);
+};

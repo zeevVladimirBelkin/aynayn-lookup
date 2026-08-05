@@ -8,19 +8,9 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const AynAyn = global.AynAyn;
-  if (!AynAyn) {
-    throw new Error("AynAyn common helpers must load before Phoenician providers.");
-  }
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("Provider utilities must load before Phoenician providers.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("Provider network helpers must load before Phoenician providers.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerUtils from "./provider-utils.js";
+import * as providerNetwork from "./provider-network.js";
 
   const PUNIC_DICTIONARY_URL =
     "https://pmp1.co.uk/subjects/latin/javascript/" +
@@ -105,7 +95,4 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     ];
   }
 
-  global.AynAynPhoenicianProviders = {
-    buildLinks: buildLinks
-  };
-})(typeof window !== "undefined" ? window : self);
+export { buildLinks };

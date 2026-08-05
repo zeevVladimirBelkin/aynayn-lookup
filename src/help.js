@@ -8,14 +8,16 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
+import { transTable } from "./legacy/tables.js";
+
 (function () {
   const mappingBody = document.getElementById("mapping-body");
 
-  if (!mappingBody || !window.com || !window.com.zeevbelkin || !window.com.zeevbelkin.alifAlef) {
+  if (!mappingBody) {
     return;
   }
 
-  const table = window.com.zeevbelkin.alifAlef.transTable;
+  const table = transTable;
   const keys = Object.keys(table).map(function (key) {
     return Number(key);
   }).sort(function (a, b) {

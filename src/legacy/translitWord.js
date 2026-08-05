@@ -8,12 +8,20 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-with (com.zeevbelkin.utils) {
-  uses_mod("tables.js");
-}
+import { legacyUtils as utils } from "./utils-module.js";
+import { heb, ar, isUnicodeLetters, transTable } from "./tables.js";
+import { concat, makeSofit } from "./word-helpers.js";
 
-with (com.zeevbelkin) with(utils) with(alifAlef) extend(
-  "com.zeevbelkin.alifAlef", {
+const { charcode, decodeUnicode } = utils;
+let transliterate_word, alef2, alef2_rp, alef3, alef3_rp;
+let allah0, allah1, rx_ala, rp_ala, rx1, rx2, rx3, rx4;
+let rp4, rx01, rp01, rx02, rp02;
+
+({
+  transliterate_word, alef2, alef2_rp, alef3, alef3_rp,
+  allah0, allah1, rx_ala, rp_ala, rx1, rx2, rx3, rx4,
+  rp4, rx01, rp01, rx02, rp02
+} = {
       /*
       wordlength:function(text) {
           var len=0;
@@ -108,15 +116,15 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
         	 }
          }
          if (res.length>1) res=makeSofit(res,dontUseSofiyot);
-         res=res.replace(this.rx01,rp01,'g')
-                .replace(this.rx02,rp02,'g')
-                .replace(this.rx3,'$1')
-                .replace(this.rx1,heb.patah,'g')
-                .replace(this.rx2,heb.qamats,'g')
-                .replace(this.rx4,rp4,'g')
-                .replace(this.rx_ala,rp_ala)
-                .replace(this.alef2,alef2_rp)
-                .replace(this.alef3,alef3_rp)
+         res=res.replace(rx01,rp01,'g')
+                .replace(rx02,rp02,'g')
+                .replace(rx3,'$1')
+                .replace(rx1,heb.patah,'g')
+                .replace(rx2,heb.qamats,'g')
+                .replace(rx4,rp4,'g')
+                .replace(rx_ala,rp_ala)
+                .replace(alef2,alef2_rp)
+                .replace(alef3,alef3_rp)
          ;
 
          if (res==allah0) return allah1;
@@ -150,3 +158,9 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
       rp02:heb.shva+'$1'+heb.alef+heb.shva
   }
 );
+
+export {
+  transliterate_word, alef2, alef2_rp, alef3, alef3_rp,
+  allah0, allah1, rx_ala, rp_ala, rx1, rx2, rx3, rx4,
+  rp4, rx01, rp01, rx02, rp02
+};

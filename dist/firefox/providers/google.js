@@ -8,19 +8,9 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const AynAyn = global.AynAyn;
-  if (!AynAyn) {
-    throw new Error("The common AynAyn module is not available.");
-  }
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("The provider utilities module is not available.");
-  }
-  const providerNetwork = global.AynAynProviderNetwork;
-  if (!providerNetwork) {
-    throw new Error("The provider network module is not available.");
-  }
+import { AynAyn } from "../common-module.js";
+import * as providerUtils from "./provider-utils.js";
+import * as providerNetwork from "./provider-network.js";
 
   const TRANSLATION_TARGETS = [
     { pref: "translateToEnglish", code: "en", label: "English" },
@@ -464,11 +454,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     throw new Error("Unsupported Google probe type: " + type);
   }
 
-  global.AynAynGoogleProviders = {
-    buildSearchLinks: buildSearchLinks,
-    buildTranslationLinks: buildTranslationLinks,
-    frameHeaderSupportRules: frameHeaderSupportRules,
-    handlesProbeType: handlesProbeType,
-    resolveService: resolveService
-  };
-})(typeof window !== "undefined" ? window : self);
+export {
+  buildSearchLinks, buildTranslationLinks, frameHeaderSupportRules,
+  handlesProbeType, resolveService
+};

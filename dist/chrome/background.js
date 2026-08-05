@@ -8,6 +8,10 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
+import { AynAyn } from "./common-module.js";
+import * as AynAynProviders from "./providers/providers.js";
+import { legacyCore as legacyCoreApi } from "./legacy/index.js";
+
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
 const BASE_MENU_TITLE = "Ayn Ayn ...";
@@ -171,7 +175,7 @@ function registerShownMenuTitleUpdates() {
 }
 
 function legacyCore() {
-  return self.com.zeevbelkin.alifAlef;
+  return legacyCoreApi;
 }
 
 function queueMenuOperation(operation) {

@@ -8,7 +8,9 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
+import { AynAyn } from "../common-module.js";
+import { englishWordlist } from "./wordlists/english.js";
+
   const LEGACY_ENGLISH_RULES = [
     [/.+'s$/, 1],
     [/.+some$/, 1],
@@ -57,7 +59,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
   }
 
   function legacyEnglishWeight(text) {
-    const wordlist = global.AynAynEnglishWordlist || {};
+    const wordlist = englishWordlist;
     let weight = 0;
     let count = 0;
 
@@ -226,7 +228,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
   }
 
   function ensureQueries(candidates, fallback) {
-    const list = global.AynAyn.uniqueStrings(
+    const list = AynAyn.uniqueStrings(
       (candidates && candidates.length ? candidates : [fallback]).filter(Boolean)
     );
     return list.slice(0, 8);
@@ -235,12 +237,12 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
   function filterQueries(candidates, predicate) {
     const matches = [];
     for (const candidate of candidates || []) {
-      const text = global.AynAyn.normalizeText(candidate);
+      const text = AynAyn.normalizeText(candidate);
       if (text && predicate(text)) {
         matches.push(text);
       }
     }
-    return global.AynAyn.uniqueStrings(matches);
+    return AynAyn.uniqueStrings(matches);
   }
 
   function valueAtPath(value, path) {
@@ -285,19 +287,10 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
   }
 
-  global.AynAynProviderUtils = {
-    combineLanguageDetection: combineLanguageDetection,
-    dedupeLinks: dedupeLinks,
-    detectScript: detectScript,
-    ensureQueries: ensureQueries,
-    filterQueries: filterQueries,
-    findResponseQueryMatch: findResponseQueryMatch,
-    hasPhoenician: hasPhoenician,
-    providerSourceLanguageCodesFor: providerSourceLanguageCodesFor,
-    responseMatchesQuery: responseMatchesQuery,
-    sourceLanguageCodeFor: sourceLanguageCodeFor,
-    sourceLanguageCodesFor: sourceLanguageCodesFor,
-    stripEmbeddedScripts: stripEmbeddedScripts,
-    valueAtPath: valueAtPath
-  };
-})(typeof window !== "undefined" ? window : self);
+export {
+  combineLanguageDetection, dedupeLinks, detectScript, ensureQueries,
+  filterQueries, findResponseQueryMatch, hasPhoenician,
+  providerSourceLanguageCodesFor, responseMatchesQuery,
+  sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
+  valueAtPath
+};

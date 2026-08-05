@@ -8,8 +8,20 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-com.zeevbelkin.utils.extend(
- "com.zeevbelkin.alifAlef", {
+import { legacyUtils as utils } from "./utils-module.js";
+
+const { charcode, decodeUnicode, html } = utils;
+let phoe, heb, ar, syr, et, patchHebTransTab, heb2lat_tab;
+let reUnicodeLetterRanges, inWordSupplement, isInWordSupplement;
+let isUnicodeLetters, isRus, isWestern, anyRus, anyWestern;
+let isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb;
+let isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark;
+let isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi;
+let isGeez, anyGeez, anyTransliterable, isHan, isWordLetter;
+let calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable;
+let isGeezDigit, fillMappingTable;
+
+({ phoe, heb, ar, syr, et } = {
 	phoe: {
 		alef:   String.fromCharCode(0x10900), //	PHOENICIAN LETTER ALF
 		beth:   String.fromCharCode(0x10901), //	PHOENICIAN LETTER BET
@@ -129,8 +141,7 @@ com.zeevbelkin.utils.extend(
  }
 );
 
-with (com.zeevbelkin) with(utils) with(alifAlef) extend(
-   "com.zeevbelkin.alifAlef", {
+({ patchHebTransTab } = {
       patchHebTransTab:function(tab) {
           tab[heb.nun_sofit]=tab[heb.nun];
           tab[heb.tsadi_sofit]=tab[heb.tsadi];
@@ -143,8 +154,16 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
    }
 );
 
-with (com.zeevbelkin) with(utils) with(alifAlef) extend(
- "com.zeevbelkin.alifAlef", {
+({
+  heb2lat_tab, reUnicodeLetterRanges, inWordSupplement,
+  isInWordSupplement, isUnicodeLetters, isRus, isWestern, anyRus,
+  anyWestern, isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb,
+  isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
+  isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi,
+  isGeez, anyGeez, anyTransliterable, isHan, isWordLetter,
+  calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable,
+  isGeezDigit, fillMappingTable
+} = {
   heb2lat_tab: patchHebTransTab(
       {
         "\u05D0" : "A",
@@ -984,8 +1003,8 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
   },
   fillMappingTable:function() {
     var prevHeb='';
-    for (var i in this.transTable) if (this.transTable[i].h&&!this.transTable[i].scpd) {
-      var c=String.fromCodePoint(i),t=this.transTable[i],h=t.h,dsc=t.dsc,href=t.href;
+    for (var i in transTable) if (transTable[i].h&&!transTable[i].scpd) {
+      var c=String.fromCodePoint(i),t=transTable[i],h=t.h,dsc=t.dsc,href=t.href;
       if ((c!=h&&prevHeb!=h)||dsc) {
         if (!dsc) dsc='\u00A0'; // nbsp        
         if (href) dsc=html.createElement({
@@ -1048,3 +1067,15 @@ with (com.zeevbelkin) with(utils) with(alifAlef) extend(
   }
  }
 );
+
+export {
+  phoe, heb, ar, syr, et, patchHebTransTab, heb2lat_tab,
+  reUnicodeLetterRanges, inWordSupplement, isInWordSupplement,
+  isUnicodeLetters, isRus, isWestern, anyRus, anyWestern,
+  isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb,
+  isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
+  isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi,
+  isGeez, anyGeez, anyTransliterable, isHan, isWordLetter,
+  calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable,
+  isGeezDigit, fillMappingTable
+};

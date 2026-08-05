@@ -8,11 +8,9 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-(function (global) {
-  const providerUtils = global.AynAynProviderUtils;
-  if (!providerUtils) {
-    throw new Error("The provider utilities module is not available.");
-  }
+import * as providerUtils from "./provider-utils.js";
+import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
+import { scrollRules } from "../scroll-rules-module.js";
 
   const PROBE_TIMEOUT_MS = 3500;
 
@@ -72,9 +70,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
   }
 
   function legacyUtils() {
-    return global.com && global.com.zeevbelkin && global.com.zeevbelkin.utils
-      ? global.com.zeevbelkin.utils
-      : null;
+    return legacyUtilsApi;
   }
 
   function responseMatchesLegacyRule(response, rule, query) {
@@ -246,7 +242,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
 
   function createEmbeddedHtmlUrl(html, baseUrl, scrollRule) {
     const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
-    const scrollScript = global.AynAynScrollRules.buildScrollRuleScript(scrollRule);
+    const scrollScript = scrollRules.buildScrollRuleScript(scrollRule);
     const htmlText = String(html || "");
     const safeHtmlText = providerUtils.stripEmbeddedScripts(htmlText);
     const withBase = /<head[^>]*>/i.test(safeHtmlText)
@@ -337,13 +333,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return buildProbeFailure("probe_failed");
   }
 
-  global.AynAynProviderNetwork = {
-    buildLegacyRequestLink: buildLegacyRequestLink,
-    buildLegacyRequestService: buildLegacyRequestService,
-    buildProbeFailure: buildProbeFailure,
-    buildProbeSuccess: buildProbeSuccess,
-    fetchWithTimeout: fetchWithTimeout,
-    probeLegacyRequest: probeLegacyRequest,
-    responseMatchesLegacyRule: responseMatchesLegacyRule
-  };
-})(typeof window !== "undefined" ? window : self);
+export {
+  buildLegacyRequestLink, buildLegacyRequestService, buildProbeFailure,
+  buildProbeSuccess, fetchWithTimeout, probeLegacyRequest,
+  responseMatchesLegacyRule
+};
