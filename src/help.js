@@ -1,3 +1,13 @@
+/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
+© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
+ **/
 (function () {
   const mappingBody = document.getElementById("mapping-body");
 
