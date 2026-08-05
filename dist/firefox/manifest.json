@@ -106,6 +106,7 @@
       "providers/geez.js",
       "providers/glosbe.js",
       "providers/qamoos.js",
+      "providers/phoe.js",
       "providers/providers.js",
       "background.js"
     ]
@@ -141,6 +142,16 @@
       ],
       "js": [
         "providers/injectable/abyssinica-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://pmp1.co.uk/subjects/latin/javascript/Vocabulary%20List%20PMP/Punic_sortable_list.html*"
+      ],
+      "js": [
+        "providers/injectable/phoe-frame.js"
       ],
       "run_at": "document_idle",
       "all_frames": true

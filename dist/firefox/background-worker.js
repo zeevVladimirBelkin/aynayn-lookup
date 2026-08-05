@@ -20,6 +20,7 @@ importScripts(
   "providers/geez.js",
   "providers/glosbe.js",
   "providers/qamoos.js",
+  "providers/phoe.js",
   "providers/providers.js",
   "background.js"
 );

@@ -114,6 +114,16 @@
     },
     {
       "matches": [
+        "https://pmp1.co.uk/subjects/latin/javascript/Vocabulary%20List%20PMP/Punic_sortable_list.html*"
+      ],
+      "js": [
+        "providers/injectable/phoe-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
         "<all_urls>"
       ],
       "js": [

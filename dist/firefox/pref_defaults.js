@@ -23,6 +23,8 @@
     translateHebrewAsSyriac: true,
     // Search Hebrew-compatible providers for Phoenician input.
     translatePhoenicianAsHebrew: false,
+    // Search Phoenician-compatible providers for Hebrew input.
+    translateHebrewAsPhoenician: false,
 
     // Enable Arabic as a source language for provider routing.
     translateFromArabic: true,

@@ -31,6 +31,10 @@
   if (!qamoosProviders) {
     throw new Error("The Qamoos provider module is not available.");
   }
+  const phoeProviders = global.AynAynPhoenicianProviders;
+  if (!phoeProviders) {
+    throw new Error("The Phoenician provider module is not available.");
+  }
 
   const SCRIPT_LABELS = {
     arab: "Arabic",
@@ -221,11 +225,6 @@
 
   function buildMorfixUrl(query) {
     return "https://www.morfix.co.il/" + encodeURIComponent(query);
-  }
-
-  function buildPhoenicianDictionaryUrl(query) {
-    return "http://canaanite.org/dictionary/index.php?q=" + encodeURIComponent(query) +
-      "&search=Search&srch%5Badv%5D=all&srch%5Bby%5D=d&srch%5Bin%5D=-1&a=srch&d=18&sid=";
   }
 
   function buildMarbleDictionaryUrl(query) {
@@ -452,12 +451,6 @@
       model.input
     );
     const surethQueries = buildLegacySurethQueries(model, preferences, legacy);
-    const phoenicianQueries = providerUtils.ensureQueries(
-      providerUtils.filterQueries(allQueries, function (candidate) {
-        return providerUtils.hasPhoenician(candidate) || (legacy.anyPhoe && legacy.anyPhoe(candidate));
-      }),
-      model.input
-    );
     const russianQueries = providerUtils.ensureQueries(
       providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyRus(candidate);
@@ -614,24 +607,15 @@
       }
     }
 
-    if (model.script === "phoen" && phoenicianQueries.length) {
-      links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Phoenician",
-          primaryQuery: phoenicianQueries[0],
-          queries: phoenicianQueries,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildPhoenicianDictionaryUrl(candidate)
-            };
-          },
-          presenceRule: {
-            notFoundString: "No matches."
-          }
-        })
-      );
-    }
+    links.push.apply(
+      links,
+      phoeProviders.buildLinks(
+        model,
+        preferences,
+        legacy,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     links.push.apply(
       links,

@@ -112,7 +112,8 @@
   const LEGACY_TRANSLATION_COMPATIBILITY_ITEMS = [
     { id: "translateSyriacAsHebrew", label: "Translate Syriac with Hebrew dictionaries" },
     { id: "translateHebrewAsSyriac", label: "Translate Hebrew text with Syriac dictionaries" },
-    { id: "translatePhoenicianAsHebrew", label: "Translate Phoenician with Hebrew dictionaries" }
+    { id: "translatePhoenicianAsHebrew", label: "Translate Phoenician with Hebrew dictionaries" },
+    { id: "translateHebrewAsPhoenician", label: "Translate  Hebrew  with Phoenician dictionaries" }
   ];
 
   const TABS = [
