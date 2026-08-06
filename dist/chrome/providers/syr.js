@@ -18,10 +18,8 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildNashdidanRequest(query) {
     return {
-      body: "search_term=" + encodeURIComponent(query),
-      contentType: "application/x-www-form-urlencoded",
-      method: "POST",
-      url: "http://lishan.nashdidan.co.il/main/search.php"
+      method: "GET",
+      url: "https://nashdidan.co.il/?s=" + encodeURIComponent(query)
     };
   }
 
@@ -104,8 +102,9 @@ import * as providerNetwork from "./provider-network.js";
           queries: hebrewQueries,
           requestFactory: buildNashdidanRequest,
           presenceRule: {
-            notFoundString: "נמצאו 0 תוצאות"
-          }
+            notFoundString: "לא נמצא כלום"
+          },
+          scrollRule: { toTagName: "article" }
         })
       );
     }
