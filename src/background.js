@@ -584,6 +584,23 @@ async function syncTitleForActiveTab() {
   }
 }
 
+function isRedirectableDocumentLink(url) {
+  if (typeof url !== "string" || /[<>"']/.test(url)) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(url);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      /^[a-zA-Z]/.test(parsed.hostname) &&
+      parsed.hostname.toLowerCase() !== "localhost"
+    );
+  } catch (error) {
+    return false;
+  }
+}
+
 AynAyn.rawApi.runtime.onInstalled.addListener(function () {
   initializePreferences();
   createMenus();
@@ -611,6 +628,16 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
 
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message) {
+    return false;
+  }
+
+  if (message.type === "aynayn-open-link") {
+    if (!isRedirectableDocumentLink(message.url)) {
+      return false;
+    }
+    AynAyn.createTab({ url: message.url, active: true }).catch(function () {
+      return null;
+    });
     return false;
   }
 
