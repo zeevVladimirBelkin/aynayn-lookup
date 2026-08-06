@@ -1026,7 +1026,12 @@ import { legacyUtils } from "../legacy/utils-module.js";
     return {
       title: "Wikimedia",
       links: providerUtils.dedupeLinks(
-        wikiProviders.buildWikiLinks(query, queryCandidates, preferences)
+        wikiProviders.buildWikiLinks(
+          query,
+          queryCandidates,
+          preferences,
+          model.sourceLanguageCodes
+        )
       )
     };
   }

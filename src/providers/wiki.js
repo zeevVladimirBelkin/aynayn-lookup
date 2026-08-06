@@ -29,6 +29,7 @@ import * as providerNetwork from "./provider-network.js";
 
   const WIKTIONARY_LANGS = [
     { enabled: function (prefs) { return prefs.translateToEnglish; }, code: "en", label: "Wiktionary (English)" },
+    { enabled: function (_prefs, sourceCodes) { return sourceCodes.includes("el"); }, code: "el", label: "Wiktionary (Greek)" },
     { enabled: function (prefs) { return prefs.translateToHebrew; }, code: "he", label: "Wiktionary (Hebrew)" },
     { enabled: function (prefs) { return prefs.russianDicts; }, code: "ru", label: "Wiktionary (Russian)" },
     { enabled: function (prefs) { return prefs.translateToArabic; }, code: "ar", label: "Wiktionary (Arabic)" },
@@ -324,8 +325,11 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
-  function buildWikiLinks(query, queryCandidates, preferences) {
+  function buildWikiLinks(query, queryCandidates, preferences, sourceLanguageCodes) {
     const links = [];
+    const detectedSourceLanguageCodes = Array.isArray(sourceLanguageCodes)
+      ? sourceLanguageCodes
+      : [];
 
     for (const wiki of WIKIPEDIA_LANGS) {
       if (preferences[wiki.pref]) {
@@ -346,7 +350,7 @@ import * as providerNetwork from "./provider-network.js";
 
     if (preferences.wiktionary) {
       for (const wiki of WIKTIONARY_LANGS) {
-        if (wiki.enabled(preferences)) {
+        if (wiki.enabled(preferences, detectedSourceLanguageCodes)) {
           links.push({
             title: wiki.label,
             note: query,

@@ -121,6 +121,15 @@ import * as providerUtils from "./provider-utils.js";
       case "impar":
         add("arc");
         break;
+      case "other":
+        for (const code of providerUtils.providerSourceLanguageCodesFor(
+          model,
+          ["el"],
+          []
+        )) {
+          add(code);
+        }
+        break;
     }
 
     return result;
