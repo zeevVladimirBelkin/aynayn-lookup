@@ -16,6 +16,7 @@ import * as googleProviders from "./google.js";
 import * as geezProviders from "./geez.js";
 import * as glosbeProviders from "./glosbe.js";
 import * as qamoosProviders from "./qamoos.js";
+import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
 import * as syrProviders from "./syr.js";
 import { legacyCore } from "../legacy/index.js";
@@ -510,6 +511,15 @@ import { legacyUtils } from "../legacy/utils-module.js";
         );
       }
     }
+
+    links.push.apply(
+      links,
+      yidictProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     links.push.apply(
       links,
@@ -1145,6 +1155,10 @@ import { legacyUtils } from "../legacy/utils-module.js";
 
     if (qamoosProviders.handlesProbeType(probe.type)) {
       return qamoosProviders.resolveService(service);
+    }
+
+    if (yidictProviders.handlesProbeType(probe.type)) {
+      return yidictProviders.resolveService(service);
     }
 
     if (probe.type === "legacy-request") {

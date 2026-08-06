@@ -44,6 +44,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     translateFromGeez: false,
     // Enable Yiddish as a source language for provider routing.
     translateFromYiddish: false,
+    // Enable Yiddish as a translation target.
+    translateToYiddish: false,
     // Enable Spanish as a source language for provider routing.
     translateFromSpanish: false,
     // Enable Ladino as a source language for provider routing.

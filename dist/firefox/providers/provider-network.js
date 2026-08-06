@@ -335,6 +335,6 @@ import { scrollRules } from "../scroll-rules-module.js";
 
 export {
   buildLegacyRequestLink, buildLegacyRequestService, buildProbeFailure,
-  buildProbeSuccess, fetchWithTimeout, probeLegacyRequest,
+  buildProbeSuccess, fetchRequestWithTimeout, fetchWithTimeout, probeLegacyRequest,
   responseMatchesLegacyRule
 };

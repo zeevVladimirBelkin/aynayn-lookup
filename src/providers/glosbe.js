@@ -22,7 +22,8 @@ import * as providerUtils from "./provider-utils.js";
     { pref: "translateToSpanish", code: "es" },
     { pref: "translateToPortuguese", code: "pt" },
     { pref: "translateToPolish", code: "pl" },
-    { pref: "russianDicts", code: "ru" }
+    { pref: "russianDicts", code: "ru" },
+    { pref: "translateToYiddish", code: "yi" }
   ];
   const WESTERN_SOURCES = [
     { pref: "translateFromEnglish", code: "en" },
@@ -90,6 +91,9 @@ import * as providerUtils from "./provider-utils.js";
       }
       case "heb":
         add("he");
+        if (preferences.translateFromYiddish) {
+          add("yi");
+        }
         break;
       case "arab":
         if (preferences.translateFromArabic) {

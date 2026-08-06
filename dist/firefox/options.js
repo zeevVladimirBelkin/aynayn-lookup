@@ -118,7 +118,8 @@ import { AynAyn } from "./common-module.js";
     { id: "translateToSpanish", label: "Spanish" },
     { id: "translateToPortuguese", label: "Portuguese" },
     { id: "translateToPolish", label: "Polish" },
-    { id: "russianDicts", label: "Russian" }
+    { id: "russianDicts", label: "Russian" },
+    { id: "translateToYiddish", label: "Yiddish" }
   ];
 
   const LEGACY_TRANSLATION_COMPATIBILITY_ITEMS = [
