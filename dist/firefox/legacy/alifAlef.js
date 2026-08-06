@@ -113,7 +113,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
     heb2lat:function(text) {
       var r='';
       if (text) for (var i=0;i<text.length;i++) {
-         var c=text.charAt(i),lat=heb2lat_tab[text.charAt(i)];
+         var c=text.charAt(i);
+         if (niqud[c]) continue;
+         var lat=heb2lat_tab[c];
          if (lat) c=lat;
          r+=c;
       }
