@@ -8,7 +8,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
  **/
-import { transTable } from "./legacy/tables.js";
+import { transTable } from "../../legacy/tables.js";
 
 (function () {
   const mappingBody = document.getElementById("mapping-body");

@@ -40,6 +40,26 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     return null;
   }
 
+  function sendRedirect(event, url) {
+    var runtime = runtimeApi();
+    if (!isUrlSane(url) || !runtime || typeof runtime.sendMessage !== "function") {
+      return false;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    var result = runtime.sendMessage({
+      type: "aynayn-open-link",
+      url: url
+    });
+    if (result && typeof result.catch === "function") {
+      result.catch(function () {
+        return null;
+      });
+    }
+    return true;
+  }
+
   function redirectLink(event) {
     if (event.button !== 0) {
       return;
@@ -55,23 +75,36 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       element = element.parentNode;
     }
 
-    var runtime = runtimeApi();
-    if (!isUrlSane(url) || !runtime || typeof runtime.sendMessage !== "function") {
-      return;
+    sendRedirect(event, url);
+  }
+
+  function formUrl(form) {
+    if (!form || typeof form.getAttribute !== "function" || form.getAttribute("data-native-tab") !== "true") {
+      return null;
     }
 
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    var result = runtime.sendMessage({
-      type: "aynayn-open-link",
-      url: url
-    });
-    if (result && typeof result.catch === "function") {
-      result.catch(function () {
-        return null;
+    var action = form.getAttribute("action");
+    if (!isUrlSane(action)) {
+      return null;
+    }
+
+    try {
+      var destination = new URL(action);
+      new FormData(form).forEach(function (value, name) {
+        if (typeof value === "string") {
+          destination.searchParams.append(name, value);
+        }
       });
+      return destination.href;
+    } catch (error) {
+      return null;
     }
   }
 
+  function redirectFormSubmit(event) {
+    sendRedirect(event, formUrl(event.target));
+  }
+
   document.addEventListener("click", redirectLink, true);
+  document.addEventListener("submit", redirectFormSubmit, true);
 })();
