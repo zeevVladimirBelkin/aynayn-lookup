@@ -408,7 +408,12 @@ import { scrollRules } from "./scroll-rules-module.js";
     return LANGUAGE_ABBREVIATIONS[match[1]] || match[1].slice(0, 2);
   }
 
-  function googleTranslationCaption(title, titlePrefix, captionPrefix) {
+  function googleTranslationCaption(
+    title,
+    titlePrefix,
+    captionPrefix,
+    includeSource
+  ) {
     const pieces = title.slice(titlePrefix.length).split(">");
     if (pieces.length !== 2) {
       return "";
@@ -419,6 +424,9 @@ import { scrollRules } from "./scroll-rules-module.js";
     const target = (
       LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)
     ).toLowerCase();
+    if (includeSource === false) {
+      return captionPrefix + "(" + target + ")";
+    }
     return captionPrefix + "(" + source + ">" + target + ")";
   }
 
@@ -448,7 +456,12 @@ import { scrollRules } from "./scroll-rules-module.js";
       title.indexOf("Google AI trans ") === 0 &&
       title.indexOf(">") > 0
     ) {
-      return googleTranslationCaption(title, "Google AI trans ", "GAiTr");
+      return googleTranslationCaption(
+        title,
+        "Google AI trans ",
+        "GAiTr",
+        false
+      );
     }
 
     if (title.indexOf("Google ") === 0 && title.indexOf(">") > 0) {
