@@ -409,19 +409,28 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   function googleTranslationCaption(
-    title,
+    service,
     titlePrefix,
     captionPrefix
   ) {
+    const title = service.title;
     const pieces = title.slice(titlePrefix.length).split(">");
     if (pieces.length !== 2) {
       return "";
     }
-    const automaticSource = pieces[0].trim().toLowerCase() === "auto";
-    const source = (
+    const explicitSourceCode = String(
+      service.translationSourceCode || ""
+    ).trim().toLowerCase();
+    const explicitTargetCode = String(
+      service.translationTargetCode || ""
+    ).trim().toLowerCase();
+    const automaticSource = explicitSourceCode
+      ? explicitSourceCode === "auto"
+      : pieces[0].trim().toLowerCase() === "auto";
+    const source = explicitSourceCode || (
       LANGUAGE_ABBREVIATIONS[pieces[0]] || pieces[0].slice(0, 2)
     ).toLowerCase();
-    const target = (
+    const target = explicitTargetCode || (
       LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)
     ).toLowerCase();
     if (automaticSource) {
@@ -457,14 +466,14 @@ import { scrollRules } from "./scroll-rules-module.js";
       title.indexOf(">") > 0
     ) {
       return googleTranslationCaption(
-        title,
+        service,
         "Google AI trans ",
         "GAiTr"
       );
     }
 
     if (title.indexOf("Google ") === 0 && title.indexOf(">") > 0) {
-      return googleTranslationCaption(title, "Google ", "GTr");
+      return googleTranslationCaption(service, "Google ", "GTr");
     }
 
     if (title.indexOf("Google Translate -> ") === 0) {

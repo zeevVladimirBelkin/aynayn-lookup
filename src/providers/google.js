@@ -35,6 +35,21 @@ import * as providerNetwork from "./provider-network.js";
     { pref: "translateFromPortuguese", code: "pt", label: "Portuguese" },
     { pref: "translateFromLadino", code: "es", label: "Ladino" }
   ];
+  // Intl.DisplayNames handles Google's standard language codes. These fallbacks
+  // guarantee the reported scripts and Google-specific codes missing from ICU.
+  const GOOGLE_LANGUAGE_LABEL_FALLBACKS = {
+    ka: "Georgian",
+    hy: "Armenian",
+    th: "Thai",
+    alz: "Alur",
+    btx: "Batak Karo",
+    bts: "Batak Simalungun",
+    dov: "Dombe",
+    cnh: "Hakha Chin",
+    hrx: "Hunsrik",
+    ktu: "Kituba",
+    yua: "Yucatec Maya"
+  };
   const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "google_search_frame_headers",
     regexFilter: "^https://www\\.google\\.com/search\\?.*",
@@ -50,6 +65,8 @@ import * as providerNetwork from "./provider-network.js";
       frameSandbox: options.frameSandbox,
       frameCredentialless: Boolean(options.frameCredentialless),
       requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
+      translationSourceCode: options.translationSourceCode,
+      translationTargetCode: options.translationTargetCode,
       scrollRule: options.scrollRule,
       probe: options.probe
     };
@@ -142,9 +159,26 @@ import * as providerNetwork from "./provider-network.js";
     if (code === "la") {
       return "Latin";
     }
-    return configured
-      ? configured.label
-      : code.charAt(0).toUpperCase() + code.slice(1);
+    if (configured) {
+      return configured.label;
+    }
+    const googleLabel = GOOGLE_LANGUAGE_LABEL_FALLBACKS[code];
+    if (googleLabel) {
+      return googleLabel;
+    }
+    try {
+      if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+        const displayName = new Intl.DisplayNames(["en"], {
+          type: "language"
+        }).of(code);
+        if (displayName && displayName !== code) {
+          return displayName;
+        }
+      }
+    } catch (error) {
+      // Fall back to the legacy code label for malformed or unsupported codes.
+    }
+    return code.charAt(0).toUpperCase() + code.slice(1);
   }
 
   function translationSourcesFor(model, preferences, primaryQuery) {
@@ -368,6 +402,8 @@ import * as providerNetwork from "./provider-network.js";
               url: buildGoogleAiTranslationUrl(source.query, effectiveSource, target),
               frameSandbox: frameSandbox,
               requiresFrameHeaderSupport: true,
+              translationSourceCode: effectiveSource.code,
+              translationTargetCode: target.code,
               scrollRule: {
                 toSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-ready="true"]',
                 targetRetryIntervalMs: 100,
@@ -386,6 +422,8 @@ import * as providerNetwork from "./provider-network.js";
           title: "Google " + effectiveSource.label + ">" + target.label,
           note: source.query,
           url: buildTranslateUrl(source.query, requestSourceCode, target.code),
+          translationSourceCode: effectiveSource.code,
+          translationTargetCode: target.code,
           scrollRule: { toClassName: "result-container" },
           probe: {
             type: "google-translate",
