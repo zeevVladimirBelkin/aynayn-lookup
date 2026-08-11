@@ -40,6 +40,8 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     translateFromArabic: true,
     // Enable English as a source language for provider routing.
     translateFromEnglish: false,
+    // Enable Latin as a source language for provider routing.
+    translateFromLatin: false,
     // Enable Ge'ez as a source language for provider routing.
     translateFromGeez: false,
     // Enable Yiddish as a source language for provider routing.

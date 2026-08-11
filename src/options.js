@@ -96,6 +96,7 @@ import { AynAyn } from "./common-module.js";
   const LEGACY_TRANSLATION_SOURCE_ITEMS = [
     { id: "translateFromArabic", label: "Arabic" },
     { id: "translateFromEnglish", label: "English" },
+    { id: "translateFromLatin", label: "Latin" },
     { id: "translateFromGeez", label: "Ge'ez" },
     { id: "translateFromYiddish", label: "Yiddish" },
     { id: "translateFromSpanish", label: "Spanish" },

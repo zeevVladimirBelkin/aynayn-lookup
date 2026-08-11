@@ -27,6 +27,7 @@ import * as providerUtils from "./provider-utils.js";
   ];
   const WESTERN_SOURCES = [
     { pref: "translateFromEnglish", code: "en" },
+    { pref: "translateFromLatin", code: "la" },
     { pref: "translateFromYiddish", code: "yi" },
     { pref: "translateFromSpanish", code: "es" },
     { pref: "translateFromLadino", code: "lad" },

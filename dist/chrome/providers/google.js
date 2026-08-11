@@ -26,6 +26,7 @@ import * as providerNetwork from "./provider-network.js";
   ];
   const WESTERN_SOURCE_TARGETS = [
     { pref: "translateFromEnglish", code: "en", label: "English" },
+    { pref: "translateFromLatin", code: "la", label: "Latin" },
     { pref: "turkish", code: "tr", label: "Turkish" },
     { pref: "translateFromPolish", code: "pl", label: "Polish" },
     { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
@@ -224,26 +225,26 @@ import * as providerNetwork from "./provider-network.js";
     return dedupeTranslationSources(sources);
   }
 
-  function googleAiTranslationSource(model, source) {
+  function googleTranslationSource(model, source) {
     if (source.code !== "auto") {
       return source;
     }
-    const detectedCode = model.sourceLanguageCode &&
-      model.sourceLanguageCode !== "auto"
-      ? model.sourceLanguageCode
-      : "";
-    const scriptCode = model.script === "west"
-      ? "la"
-      : model.script === "arab"
-        ? "ar"
-        : "";
-    const sourceCode = detectedCode || scriptCode;
-    if (!sourceCode) {
+    const detectedCodes = Array.isArray(model.sourceLanguageCodes)
+      ? model.sourceLanguageCodes
+      : [];
+    const detectedCode = detectedCodes.find(function (code) {
+      return code && code !== "auto";
+    }) || (
+      model.sourceLanguageCode && model.sourceLanguageCode !== "auto"
+        ? model.sourceLanguageCode
+        : ""
+    );
+    if (!detectedCode) {
       return source;
     }
     return Object.assign({}, source, {
-      code: sourceCode,
-      label: sourceLanguageLabel(sourceCode)
+      code: detectedCode,
+      label: sourceLanguageLabel(detectedCode)
     });
   }
 
@@ -343,24 +344,18 @@ import * as providerNetwork from "./provider-network.js";
 
     const links = [];
     const useAi = useGoogleAiTranslation(primaryQuery);
-    const detectedEnglish = model.sourceLanguageCode === "en" ||
-      (Array.isArray(model.sourceLanguageCodes) &&
-        model.sourceLanguageCodes.includes("en"));
 
     for (const source of translationSourcesFor(
       model,
       preferences,
       primaryQuery
     )) {
-      const aiSource = googleAiTranslationSource(model, source);
-      const requestSourceCode = source.forcedSourceCode || "auto";
+      const effectiveSource = googleTranslationSource(model, source);
+      const requestSourceCode = effectiveSource.code;
       for (const target of TRANSLATION_TARGETS) {
         if (
           !preferences[target.pref] ||
-          target.code === (useAi ? aiSource.code : source.code) ||
-          (detectedEnglish &&
-            target.code === "en" &&
-            !source.forcedSourceCode)
+          target.code === effectiveSource.code
         ) {
           continue;
         }
@@ -368,9 +363,9 @@ import * as providerNetwork from "./provider-network.js";
         if (useAi) {
           links.push(
             buildDirectSearchLink({
-              title: "Google AI trans " + aiSource.label + ">" + target.label,
+              title: "Google AI trans " + effectiveSource.label + ">" + target.label,
               note: source.query,
-              url: buildGoogleAiTranslationUrl(source.query, aiSource, target),
+              url: buildGoogleAiTranslationUrl(source.query, effectiveSource, target),
               frameSandbox: frameSandbox,
               requiresFrameHeaderSupport: true,
               scrollRule: {
@@ -388,7 +383,7 @@ import * as providerNetwork from "./provider-network.js";
         }
 
         links.push({
-          title: "Google " + source.label + ">" + target.label,
+          title: "Google " + effectiveSource.label + ">" + target.label,
           note: source.query,
           url: buildTranslateUrl(source.query, requestSourceCode, target.code),
           scrollRule: { toClassName: "result-container" },
@@ -445,7 +440,7 @@ import * as providerNetwork from "./provider-network.js";
   async function probeGoogleTranslate(service) {
     const probe = service.probe || {};
     const query = (probe.queries && probe.queries[0]) || service.note || "";
-    const sourceCode = probe.forcedSourceCode || "auto";
+    const sourceCode = probe.sourceCode || "auto";
     const url = buildTranslateUrl(
       query,
       sourceCode,

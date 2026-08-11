@@ -92,6 +92,7 @@ import * as providerNetwork from "./provider-network.js";
 
   const WIKIPEDIA_WESTERN_SOURCES = [
     { pref: "translateFromEnglish", code: "en", label: "En" },
+    { pref: "translateFromLatin", code: "la", label: "La" },
     { pref: "translateFromLadino", code: "lad", label: "Lad" },
     { pref: "translateFromPolish", code: "pl", label: "Pl" },
     { pref: "translateFromPortuguese", code: "pt", label: "Pt" },

@@ -411,20 +411,20 @@ import { scrollRules } from "./scroll-rules-module.js";
   function googleTranslationCaption(
     title,
     titlePrefix,
-    captionPrefix,
-    includeSource
+    captionPrefix
   ) {
     const pieces = title.slice(titlePrefix.length).split(">");
     if (pieces.length !== 2) {
       return "";
     }
+    const automaticSource = pieces[0].trim().toLowerCase() === "auto";
     const source = (
       LANGUAGE_ABBREVIATIONS[pieces[0]] || pieces[0].slice(0, 2)
     ).toLowerCase();
     const target = (
       LANGUAGE_ABBREVIATIONS[pieces[1]] || pieces[1].slice(0, 2)
     ).toLowerCase();
-    if (includeSource === false) {
+    if (automaticSource) {
       return captionPrefix + "(" + target + ")";
     }
     return captionPrefix + "(" + source + ">" + target + ")";

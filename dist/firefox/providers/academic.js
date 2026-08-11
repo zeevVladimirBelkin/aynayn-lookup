@@ -25,6 +25,7 @@ import * as providerNetwork from "./provider-network.js";
   ];
   const ACADEMIC_TARGETS_BY_SOURCE = {
     en: ["ar", "he", "es", "mt", "pl", "pt", "ru", "ja"],
+    la: ["en", "ru"],
     ru: ["en", "ar", "he", "es", "pl", "pt", "ja"],
     ar: ["en", "pl", "ru"],
     yi: ["en", "ru"],
@@ -39,6 +40,7 @@ import * as providerNetwork from "./provider-network.js";
   };
   const ACADEMIC_WESTERN_SOURCES = [
     { pref: "translateFromEnglish", code: "en" },
+    { pref: "translateFromLatin", code: "la" },
     { pref: "translateFromYiddish", code: "yi" },
     { pref: "translateFromSpanish", code: "es" },
     { pref: "translateFromLadino", code: "ld" },
