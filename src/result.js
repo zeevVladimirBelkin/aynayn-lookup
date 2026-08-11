@@ -459,8 +459,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       return googleTranslationCaption(
         title,
         "Google AI trans ",
-        "GAiTr",
-        false
+        "GAiTr"
       );
     }
 

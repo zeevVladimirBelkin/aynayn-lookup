@@ -93,9 +93,9 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildGoogleAiTranslationPrompt(query, source, target) {
     const quotedQuery = JSON.stringify(AynAyn.normalizeText(query));
-    const sourceClause = source.forcedSourceCode
-      ? " from " + source.label
-      : "";
+    const sourceClause = source.code === "auto"
+      ? ""
+      : " from " + source.label;
     return "translate " + quotedQuery + sourceClause +
       " to " + target.label +
       " with extended dictionary, reply in " + target.label;
@@ -130,9 +130,17 @@ import * as providerNetwork from "./provider-network.js";
     if (code === "auto") {
       return "Auto";
     }
-    const configured = WESTERN_SOURCE_TARGETS.find(function (source) {
-      return source.code === code;
-    });
+    const configured = WESTERN_SOURCE_TARGETS
+      .concat(TRANSLATION_TARGETS)
+      .find(function (source) {
+        return source.code === code;
+      });
+    if (code === "fa") {
+      return "Persian";
+    }
+    if (code === "la") {
+      return "Latin";
+    }
     return configured
       ? configured.label
       : code.charAt(0).toUpperCase() + code.slice(1);
@@ -184,13 +192,13 @@ import * as providerNetwork from "./provider-network.js";
         sources.push({ code: "ru", label: "Russian", query: primaryQuery });
         break;
       case "west": {
-        const forcedCodes = WESTERN_SOURCE_TARGETS
+        const forcedSources = WESTERN_SOURCE_TARGETS
           .filter(function (source) {
             return preferences[source.pref];
-          })
-          .map(function (source) {
-            return source.code;
           });
+        const forcedCodes = forcedSources.map(function (source) {
+          return source.code;
+        });
         const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
           model,
           null,
@@ -200,7 +208,10 @@ import * as providerNetwork from "./provider-network.js";
           sources.push({
             code: sourceCode,
             label: sourceLanguageLabel(sourceCode),
-            query: primaryQuery
+            query: primaryQuery,
+            forcedSourceCode: forcedCodes.includes(sourceCode)
+              ? sourceCode
+              : ""
           });
         }
         break;
@@ -211,6 +222,29 @@ import * as providerNetwork from "./provider-network.js";
     }
 
     return dedupeTranslationSources(sources);
+  }
+
+  function googleAiTranslationSource(model, source) {
+    if (source.code !== "auto") {
+      return source;
+    }
+    const detectedCode = model.sourceLanguageCode &&
+      model.sourceLanguageCode !== "auto"
+      ? model.sourceLanguageCode
+      : "";
+    const scriptCode = model.script === "west"
+      ? "la"
+      : model.script === "arab"
+        ? "ar"
+        : "";
+    const sourceCode = detectedCode || scriptCode;
+    if (!sourceCode) {
+      return source;
+    }
+    return Object.assign({}, source, {
+      code: sourceCode,
+      label: sourceLanguageLabel(sourceCode)
+    });
   }
 
   function buildSearchLinks(
@@ -309,24 +343,34 @@ import * as providerNetwork from "./provider-network.js";
 
     const links = [];
     const useAi = useGoogleAiTranslation(primaryQuery);
+    const detectedEnglish = model.sourceLanguageCode === "en" ||
+      (Array.isArray(model.sourceLanguageCodes) &&
+        model.sourceLanguageCodes.includes("en"));
 
     for (const source of translationSourcesFor(
       model,
       preferences,
       primaryQuery
     )) {
+      const aiSource = googleAiTranslationSource(model, source);
       const requestSourceCode = source.forcedSourceCode || "auto";
       for (const target of TRANSLATION_TARGETS) {
-        if (!preferences[target.pref] || target.code === source.code) {
+        if (
+          !preferences[target.pref] ||
+          target.code === (useAi ? aiSource.code : source.code) ||
+          (detectedEnglish &&
+            target.code === "en" &&
+            !source.forcedSourceCode)
+        ) {
           continue;
         }
 
         if (useAi) {
           links.push(
             buildDirectSearchLink({
-              title: "Google AI trans " + source.label + ">" + target.label,
+              title: "Google AI trans " + aiSource.label + ">" + target.label,
               note: source.query,
-              url: buildGoogleAiTranslationUrl(source.query, source, target),
+              url: buildGoogleAiTranslationUrl(source.query, aiSource, target),
               frameSandbox: frameSandbox,
               requiresFrameHeaderSupport: true,
               scrollRule: {
@@ -401,10 +445,7 @@ import * as providerNetwork from "./provider-network.js";
   async function probeGoogleTranslate(service) {
     const probe = service.probe || {};
     const query = (probe.queries && probe.queries[0]) || service.note || "";
-    const sourceCode =
-      probe.forcedSourceCode === "ar" || probe.forcedSourceCode === "fa"
-        ? probe.forcedSourceCode
-        : "auto";
+    const sourceCode = probe.forcedSourceCode || "auto";
     const url = buildTranslateUrl(
       query,
       sourceCode,
