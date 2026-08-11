@@ -102,9 +102,9 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function buildGoogleAiTranslationUrl(query, source, target) {
-    return "https://www.google.com/search?udm=50&aep=11&q=" + encodeURIComponent(
+    return "https://www.google.com/search?q=" + encodeURIComponent(
       buildGoogleAiTranslationPrompt(query, source, target)
-    );
+    ) + "#aynayn-gaitr";
   }
 
   function dedupeTranslationSources(sources) {
@@ -328,7 +328,6 @@ import * as providerNetwork from "./provider-network.js";
               note: source.query,
               url: buildGoogleAiTranslationUrl(source.query, source, target),
               frameSandbox: frameSandbox,
-              frameCredentialless: true,
               requiresFrameHeaderSupport: true,
               scrollRule: {
                 toSelector: 'div[data-subtree="aimc"]',

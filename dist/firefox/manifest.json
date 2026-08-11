@@ -141,6 +141,16 @@
     },
     {
       "matches": [
+        "https://www.google.com/*"
+      ],
+      "js": [
+        "providers/injectable/google-ai-overview-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
         "<all_urls>"
       ],
       "js": [
