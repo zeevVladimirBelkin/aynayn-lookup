@@ -409,7 +409,6 @@ import * as providerNetwork from "./provider-network.js";
                 targetRetryIntervalMs: 100,
                 targetTopMargin: 90,
                 targetTextRequired: true,
-                targetTextStableMs: 2000,
                 targetWaitMs: 30000
               },
               probe: { type: "always" }

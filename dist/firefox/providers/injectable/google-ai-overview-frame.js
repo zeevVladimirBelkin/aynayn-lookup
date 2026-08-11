@@ -58,11 +58,24 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       control.disabled ||
       (typeof control.closest === "function" && control.closest("a[href]")) ||
       (typeof control.getAttribute === "function" &&
-        control.getAttribute("href") !== null)
+        (control.getAttribute("href") !== null ||
+          control.getAttribute("aria-expanded") === "true"))
     ) {
       return null;
     }
     return control;
+  }
+
+  function showMoreIsExpanded(root) {
+    if (!root || typeof root.querySelector !== "function") {
+      return false;
+    }
+    const control = global.document.querySelector(SHOW_MORE_SELECTOR);
+    return Boolean(
+      control &&
+      typeof control.getAttribute === "function" &&
+      control.getAttribute("aria-expanded") === "true"
+    );
   }
 
   function markReady(root) {
@@ -172,6 +185,10 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
       if (retryScheduled) {
         retryGeneration += 1;
         retryScheduled = false;
+      }
+      if (clickAttempts > 0 && showMoreIsExpanded(root)) {
+        markReady(root);
+        return;
       }
       scheduleSettledReadiness();
       return;
