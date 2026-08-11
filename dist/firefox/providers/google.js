@@ -330,7 +330,7 @@ import * as providerNetwork from "./provider-network.js";
               frameSandbox: frameSandbox,
               requiresFrameHeaderSupport: true,
               scrollRule: {
-                toSelector: 'div[data-subtree="aimc"]',
+                toSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-ready="true"]',
                 targetRetryIntervalMs: 100,
                 targetTopMargin: 90,
                 targetTextRequired: true,
