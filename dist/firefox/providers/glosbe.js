@@ -11,6 +11,7 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "../common-module.js";
 import * as providerUtils from "./provider-utils.js";
 
+  const translateToRussian = "russianDicts";
   const TARGETS = [
     { pref: "translateToAmharic", code: "am" },
     { pref: "translateToAramaic", code: "arc" },
@@ -22,7 +23,7 @@ import * as providerUtils from "./provider-utils.js";
     { pref: "translateToSpanish", code: "es" },
     { pref: "translateToPortuguese", code: "pt" },
     { pref: "translateToPolish", code: "pl" },
-    { pref: "russianDicts", code: "ru" },
+    { pref: translateToRussian, code: "ru" },
     { pref: "translateToYiddish", code: "yi" }
   ];
   const WESTERN_SOURCES = [

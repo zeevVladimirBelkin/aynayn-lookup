@@ -11,9 +11,10 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
 import * as providerUtils from "./provider-utils.js";
 import * as providerNetwork from "./provider-network.js";
 
+  const translateToRussian = "russianDicts";
   const ACADEMIC_TARGETS = [
     { pref: "translateToEnglish", code: "en" },
-    { pref: "russianDicts", code: "ru" },
+    { pref: translateToRussian, code: "ru" },
     { pref: "translateToHebrew", code: "he" },
     { pref: "translateToArabic", code: "ar" },
     { pref: "translateToAmharic", code: "am" },

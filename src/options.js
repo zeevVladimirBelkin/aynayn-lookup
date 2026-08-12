@@ -17,6 +17,7 @@ import { AynAyn } from "./common-module.js";
   const optionsFooter = document.querySelector(".window-footer");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
+  const translateToRussian = "russianDicts";
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
@@ -119,7 +120,7 @@ import { AynAyn } from "./common-module.js";
     { id: "translateToSpanish", label: "Spanish" },
     { id: "translateToPortuguese", label: "Portuguese" },
     { id: "translateToPolish", label: "Polish" },
-    { id: "russianDicts", label: "Russian" },
+    { id: translateToRussian, label: "Russian" },
     { id: "translateToYiddish", label: "Yiddish" }
   ];
 
@@ -138,7 +139,7 @@ import { AynAyn } from "./common-module.js";
     },
     {
       id: "search",
-      label: "Search",
+      label: "Lookup Sources",
       kind: "legacy-search"
     },
     {

@@ -23,6 +23,7 @@ import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 
+  const translateToRussian = "russianDicts";
   const SCRIPT_LABELS = {
     arab: "Arabic",
     syr: "Syriac",
@@ -400,7 +401,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       (model.script === "phoen" && preferences.translatePhoenicianAsHebrew);
 
     if (wantsHebrewDictionaries && hebrewQueries.length) {
-      if (preferences.russianDicts) {
+      if (preferences[translateToRussian]) {
         links.push(
           buildIrisLink(hebrewQueries[0], hebrewQueries, 1)
         );
@@ -550,7 +551,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       )
     );
 
-    if (model.script === "arab" && preferences.russianDicts && arabicQueries.length) {
+    if (model.script === "arab" && preferences[translateToRussian] && arabicQueries.length) {
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "ar-ru",

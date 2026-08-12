@@ -12,9 +12,10 @@ import { AynAyn } from "../common-module.js";
 import * as providerUtils from "./provider-utils.js";
 import * as providerNetwork from "./provider-network.js";
 
+  const translateToRussian = "russianDicts";
   const TRANSLATION_TARGETS = [
     { pref: "translateToEnglish", code: "en", label: "English" },
-    { pref: "russianDicts", code: "ru", label: "Russian" },
+    { pref: translateToRussian, code: "ru", label: "Russian" },
     { pref: "translateToHebrew", code: "he", label: "Hebrew" },
     { pref: "translateToArabic", code: "ar", label: "Arabic" },
     { pref: "translateToAmharic", code: "am", label: "Amharic" },

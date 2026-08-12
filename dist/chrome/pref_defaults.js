@@ -32,12 +32,12 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     // Search Syriac-compatible providers for Hebrew input.
     translateHebrewAsSyriac: true,
     // Search Hebrew-compatible providers for Phoenician input.
-    translatePhoenicianAsHebrew: false,
+    translatePhoenicianAsHebrew: true,
     // Search Phoenician-compatible providers for Hebrew input.
     translateHebrewAsPhoenician: false,
 
     // Enable Arabic as a source language for provider routing.
-    translateFromArabic: true,
+    translateFromArabic: false,
     // Enable English as a source language for provider routing.
     translateFromEnglish: false,
     // Enable Latin as a source language for provider routing.
@@ -67,13 +67,13 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     translateToEnglish: true,
 
     // Enable Answers.com results.
-    answers_com: true,
+    answers_com: false,
     // Enable Britannica results.
     britannica: false,
     // Enable Daat encyclopedia results.
-    daat: false,
+    daat: true,
     // Enable ЭЕЭ results.
-    ehe: true,
+    ehe: false,
     // Enable Academic dictionary results.
     academic: true,
     // Enable Glosbe results.
@@ -87,15 +87,15 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     // Enable etymolog.ruslang.ru results.
     etymolog: false,
     // Enable Etymonline results.
-    etymonline: false,
+    etymonline: true,
     // Retain the legacy Google provider preference for stored-setting compatibility.
     google: false,
     // Enable Google Search results.
-    google_search: true,
+    google_search: false,
     // Enable a separate Google Search result for the transliterated query.
     google_search_transliteration: false,
     // Enable Google Books results.
-    google_books: true,
+    google_books: false,
     // Enable Kitzur results.
     kitzur: true,
     // Enable Lyrics Wiki results.
@@ -109,19 +109,19 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     // Enable Free Online Thesaurus results.
     thesaurus: true,
     // Enable Urban Dictionary results.
-    urbandictionary: true,
+    urbandictionary: false,
     // Enable ВикиЗнание results.
     wikiznanie: false,
     // Enable Wikispecies results.
     wikiSpecies: false,
     // Enable WolframAlpha results.
-    wolframalpha: true,
+    wolframalpha: false,
     // Enable Yandex Search automatically for Cyrillic input.
-    yandex_search_cyr: true,
+    yandex_search_cyr: false,
     // Enable Yandex Search for input in any script.
     yandex_search: false,
 
-    // Enable Russian dictionaries as a translation target.
+    // Enable Russian as a translation target.
     russianDicts: true,
     // Enable Aramaic as a translation target.
     translateToAramaic: false,
@@ -130,11 +130,11 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     // Enable Arabic as a translation target.
     translateToArabic: true,
     // Enable Amharic as a translation target.
-    translateToAmharic: true,
+    translateToAmharic: false,
     // Enable Japanese as a translation target.
     translateToJapanese: false,
     // Enable Spanish as a translation target.
-    translateToSpanish: false,
+    translateToSpanish: true,
     // Enable Portuguese as a translation target.
     translateToPortuguese: false,
     // Enable Polish as a translation target.
@@ -168,11 +168,11 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     wiki_ja: false,
 
     // Enable English Wikisource results.
-    wiki_src_en: true,
+    wiki_src_en: false,
     // Enable Hebrew Wikisource results.
-    wiki_src_he: true,
+    wiki_src_he: false,
     // Enable Russian Wikisource results.
-    wiki_src_ru: true,
+    wiki_src_ru: false,
     // Enable Arabic Wikisource results.
     wiki_src_ar: false,
     // Retain the unsupported Amharic Wikisource preference for compatibility.
@@ -206,11 +206,11 @@ Developed by Ze'ev (Zeev, Vladimir) Belkin ( https://zeevbelk.in ).<br>
     wiki_qt_ja: false,
 
     // Enable English Wikivoyage results.
-    wiki_t_en: true,
+    wiki_t_en: false,
     // Enable Hebrew Wikivoyage results.
-    wiki_t_he: true,
+    wiki_t_he: false,
     // Enable Russian Wikivoyage results.
-    wiki_t_ru: true,
+    wiki_t_ru: false,
     // Enable Arabic Wikivoyage results.
     wiki_t_ar: false,
     // Enable Spanish Wikivoyage results.

@@ -12,6 +12,7 @@ import { AynAyn } from "../common-module.js";
 import * as providerUtils from "./provider-utils.js";
 import * as providerNetwork from "./provider-network.js";
 
+  const translateToRussian = "russianDicts";
   const WIKIPEDIA_LANGS = [
     { pref: "wiki_en", code: "en", label: "Wikipedia (English)" },
     { pref: "wiki_he", code: "he", label: "Wikipedia (Hebrew)" },
@@ -31,7 +32,7 @@ import * as providerNetwork from "./provider-network.js";
     { enabled: function (prefs) { return prefs.translateToEnglish; }, code: "en", label: "Wiktionary (English)" },
     { enabled: function (_prefs, sourceCodes) { return sourceCodes.includes("el"); }, code: "el", label: "Wiktionary (Greek)" },
     { enabled: function (prefs) { return prefs.translateToHebrew; }, code: "he", label: "Wiktionary (Hebrew)" },
-    { enabled: function (prefs) { return prefs.russianDicts; }, code: "ru", label: "Wiktionary (Russian)" },
+    { enabled: function (prefs) { return prefs[translateToRussian]; }, code: "ru", label: "Wiktionary (Russian)" },
     { enabled: function (prefs) { return prefs.translateToArabic; }, code: "ar", label: "Wiktionary (Arabic)" },
     { enabled: function (prefs) { return prefs.translateToAmharic; }, code: "am", label: "Wiktionary (Amharic)" },
     { enabled: function (prefs) { return prefs.translateToJapanese; }, code: "ja", label: "Wiktionary (Japanese)" },
@@ -87,7 +88,7 @@ import * as providerNetwork from "./provider-network.js";
     { pref: "translateToSpanish", code: "es" },
     { pref: "translateToPortuguese", code: "pt" },
     { pref: "translateToPolish", code: "pl" },
-    { pref: "russianDicts", code: "ru" }
+    { pref: translateToRussian, code: "ru" }
   ];
 
   const WIKIPEDIA_WESTERN_SOURCES = [
