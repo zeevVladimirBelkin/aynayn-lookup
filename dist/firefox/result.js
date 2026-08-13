@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
+import { openServiceInBrowserTab } from "./service-tab-open.js";
 import { scrollRules } from "./scroll-rules-module.js";
 
 (function () {
@@ -1138,24 +1139,6 @@ import { scrollRules } from "./scroll-rules-module.js";
     return normalized.indexOf("data:") !== 0 && normalized.indexOf("about:srcdoc") !== 0;
   }
 
-  function getActiveServiceUrl(service) {
-    if (!service) {
-      return "";
-    }
-
-    if (service.frame) {
-      const currentUrl = currentFrameUrl(service.frame);
-      if (isPersistableFrameUrl(currentUrl)) {
-        service.currentUrl = currentUrl;
-        return service.currentUrl;
-      }
-    }
-
-    return isPersistableFrameUrl(service.currentUrl)
-      ? service.currentUrl
-      : service.sourceUrl || service.url;
-  }
-
   function restoreServiceBackUrl(service, frame) {
     const backUrl = String(service && service.backUrl || "").trim();
     if (!backUrl || !frame) {
@@ -1775,7 +1758,14 @@ import { scrollRules } from "./scroll-rules-module.js";
 
     openSelectedServiceButton.addEventListener("click", function () {
       if (selectedService) {
-        AynAyn.createTab({ url: getActiveServiceUrl(selectedService) });
+        openServiceInBrowserTab(
+          selectedService,
+          currentFrameUrl(selectedService.frame),
+          {
+            createTab: AynAyn.createTab,
+            document: document
+          }
+        );
       }
     });
 
