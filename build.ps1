@@ -64,9 +64,9 @@ function Resolve-ChromeExecutable {
   return (Resolve-Path -LiteralPath $chrome).Path
 }
 
-function New-XpiPackage {
+function New-ZipPackage {
   param(
-    [string]$FirefoxBuildPath,
+    [string]$BuildPath,
     [string]$PackagePath
   )
 
@@ -86,8 +86,8 @@ function New-XpiPackage {
   )
 
   try {
-    Get-ChildItem -LiteralPath $FirefoxBuildPath -Recurse -File | ForEach-Object {
-      $relativePath = $_.FullName.Substring($FirefoxBuildPath.Length).TrimStart("\", "/")
+    Get-ChildItem -LiteralPath $BuildPath -Recurse -File | ForEach-Object {
+      $relativePath = $_.FullName.Substring($BuildPath.Length).TrimStart("\", "/")
       $entry = $archive.CreateEntry(
         $relativePath.Replace("\", "/"),
         [System.IO.Compression.CompressionLevel]::Optimal
@@ -182,13 +182,16 @@ Publish-BrowserBuild -BrowserName "firefox"
 
 $firefoxPackage = Join-Path $dist "aynayn.xpi"
 $chromePackage = Join-Path $dist "aynayn.crx"
+$edgePackage = Join-Path $dist "aynayn-edge.zip"
 $resolvedChromePath = Resolve-ChromeExecutable -ConfiguredPath $ChromeExecutable
 
-New-XpiPackage -FirefoxBuildPath (Join-Path $dist "firefox") -PackagePath $firefoxPackage
+New-ZipPackage -BuildPath (Join-Path $dist "firefox") -PackagePath $firefoxPackage
 New-CrxPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $chromePackage -SigningKeyPath $ChromeKeyPath -ChromePath $resolvedChromePath
+New-ZipPackage -BuildPath (Join-Path $dist "chrome") -PackagePath $edgePackage
 
 Write-Host "Built Chrome extension at $dist\\chrome"
 Write-Host "Built Firefox extension at $dist\\firefox"
 Write-Host "Created Chrome package at $chromePackage"
 Write-Host "Copied Chrome package to $([System.IO.Path]::ChangeExtension($chromePackage, ".zip"))"
+Write-Host "Created Edge package at $edgePackage"
 Write-Host "Created Firefox package at $firefoxPackage"
