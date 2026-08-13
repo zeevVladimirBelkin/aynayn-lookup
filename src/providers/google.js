@@ -225,8 +225,7 @@ import * as providerNetwork from "./provider-network.js";
           code: "syr",
           label: "Syriac",
           query: AynAyn.normalizeText(model.input),
-          aiOnly: true,
-          quoteQuery: false
+          aiOnly: true
         });
         if (preferences.translateSyriacAsHebrew) {
           sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
@@ -273,7 +272,11 @@ import * as providerNetwork from "./provider-network.js";
         break;
     }
 
-    return dedupeTranslationSources(sources);
+    return dedupeTranslationSources(sources).map(function (source) {
+      return Object.assign({}, source, {
+        quoteQuery: model.script === "west"
+      });
+    });
   }
 
   function googleTranslationSource(model, source) {
