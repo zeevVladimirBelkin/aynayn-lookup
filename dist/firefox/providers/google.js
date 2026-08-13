@@ -105,17 +105,26 @@ import * as providerNetwork from "./provider-network.js";
     return normalized ? normalized.split(" ").length : 0;
   }
 
-  function useGoogleAiTranslation(query) {
+  function useGoogleAiTranslation(query, source, target) {
+    if (
+      (source && source.aiOnly) ||
+      (target && target.aiOnly)
+    ) {
+      return true;
+    }
     const wordCount = normalizedTranslationWordCount(query);
     return wordCount > 0 && wordCount <= 3;
   }
 
   function buildGoogleAiTranslationPrompt(query, source, target) {
-    const quotedQuery = JSON.stringify(AynAyn.normalizeText(query));
+    const normalizedQuery = AynAyn.normalizeText(query);
+    const formattedQuery = source.quoteQuery === false
+      ? normalizedQuery
+      : JSON.stringify(normalizedQuery);
     const sourceClause = source.code === "auto"
       ? ""
       : " from " + source.label;
-    return "translate " + quotedQuery + sourceClause +
+    return "translate " + formattedQuery + sourceClause +
       " to " + target.label +
       " with extended dictionary, reply in " + target.label;
   }
@@ -212,6 +221,13 @@ import * as providerNetwork from "./provider-network.js";
         sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
         break;
       case "syr":
+        sources.push({
+          code: "syr",
+          label: "Syriac",
+          query: AynAyn.normalizeText(model.input),
+          aiOnly: true,
+          quoteQuery: false
+        });
         if (preferences.translateSyriacAsHebrew) {
           sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
         }
@@ -378,7 +394,6 @@ import * as providerNetwork from "./provider-network.js";
     }
 
     const links = [];
-    const useAi = useGoogleAiTranslation(primaryQuery);
 
     for (const source of translationSourcesFor(
       model,
@@ -394,6 +409,12 @@ import * as providerNetwork from "./provider-network.js";
         ) {
           continue;
         }
+
+        const useAi = useGoogleAiTranslation(
+          source.query,
+          effectiveSource,
+          target
+        );
 
         if (useAi) {
           links.push(
