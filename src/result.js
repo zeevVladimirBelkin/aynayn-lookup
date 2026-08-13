@@ -6,7 +6,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 © 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
 
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
- under terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup license only.
+ under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
@@ -749,7 +749,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     dictPaneStack.innerHTML = "";
     toggleHidden(previewEmpty, false);
     toggleHidden(dictPaneStack, true);
-    previewEmpty.textContent = message || "Run a lookup to populate the classic source strip and browser pane.";
+    previewEmpty.textContent = message || "Run a lookup to populate the source strip and browser pane.";
     syncBrowserButtons();
     scheduleServiceStripLayout();
   }
@@ -1757,7 +1757,7 @@ import { scrollRules } from "./scroll-rules-module.js";
 
     bindTabs();
     renderHistory("");
-    resetBrowserPane("Run a lookup to populate the classic source strip and browser pane.");
+    resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
     toggleHidden(notes, true);
     toggleHidden(variantsPanel, true);
     syncBrowserButtons();

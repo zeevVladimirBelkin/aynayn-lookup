@@ -34,7 +34,7 @@
               <div id="dictHBox" class="dict-hbox">
                 <section class="dict-browser-shell">
                   <section id="preview-empty" class="preview-empty classic-browser-empty">
-                    Run a lookup to populate the classic source strip and browser pane.
+                    Run a lookup to populate the source strip and browser pane.
                   </section>
                   <div id="dict-pane-stack" class="dict-pane-stack hidden" aria-live="polite"></div>
                 </section>
@@ -74,12 +74,17 @@
         <section id="about-panel" class="tab-panel result-tab-panel" data-panel-group="main" role="tabpanel">
           <div class="tab-strip tab-strip--nested" role="tablist" aria-label="About information">
             <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="about" data-tab-target="about-page">About</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="support-page">Support</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="privacy-page">Privacy</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="license-page">License</button>
           </div>
 
           <section id="about-page" class="tab-panel tab-panel--nested tab-panel--iframe is-active" data-panel-group="about" role="tabpanel">
             <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/about.html" title="About Ayn Ayn"></iframe>
+          </section>
+
+          <section id="support-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/support.html" title="Support AynAyn"></iframe>
           </section>
 
           <section id="privacy-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
