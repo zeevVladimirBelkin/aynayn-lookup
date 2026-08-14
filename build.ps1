@@ -110,6 +110,38 @@ function New-ZipPackage {
   }
 }
 
+function New-OperaPackage {
+  param(
+    [string]$ChromeBuildPath,
+    [string]$PackagePath
+  )
+
+  $stage = Join-Path $dist (".tmp-aynayn-opera-" + [Guid]::NewGuid().ToString("N"))
+  $stagedExtension = Join-Path $stage "aynayn"
+
+  try {
+    New-Item -ItemType Directory -Path $stagedExtension -Force | Out-Null
+    Copy-Item -Path (Join-Path $ChromeBuildPath "*") -Destination $stagedExtension -Recurse
+
+    $manifestPath = Join-Path $stagedExtension "manifest.json"
+    $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+    $manifest.name = "AynAyn Lookup"
+    $manifestJson = $manifest | ConvertTo-Json -Depth 100
+    [System.IO.File]::WriteAllText(
+      $manifestPath,
+      $manifestJson,
+      [System.Text.UTF8Encoding]::new($false)
+    )
+
+    New-ZipPackage -BuildPath $stagedExtension -PackagePath $PackagePath
+  }
+  finally {
+    if (Test-Path -LiteralPath $stage) {
+      Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    }
+  }
+}
+
 function New-CrxPackage {
   param(
     [string]$ChromeBuildPath,
@@ -183,15 +215,18 @@ Publish-BrowserBuild -BrowserName "firefox"
 $firefoxPackage = Join-Path $dist "aynayn.xpi"
 $chromePackage = Join-Path $dist "aynayn.crx"
 $edgePackage = Join-Path $dist "aynayn-edge.zip"
+$operaPackage = Join-Path $dist "aynayn-opera.zip"
 $resolvedChromePath = Resolve-ChromeExecutable -ConfiguredPath $ChromeExecutable
 
 New-ZipPackage -BuildPath (Join-Path $dist "firefox") -PackagePath $firefoxPackage
 New-CrxPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $chromePackage -SigningKeyPath $ChromeKeyPath -ChromePath $resolvedChromePath
 New-ZipPackage -BuildPath (Join-Path $dist "chrome") -PackagePath $edgePackage
+New-OperaPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $operaPackage
 
 Write-Host "Built Chrome extension at $dist\\chrome"
 Write-Host "Built Firefox extension at $dist\\firefox"
 Write-Host "Created Chrome package at $chromePackage"
 Write-Host "Copied Chrome package to $([System.IO.Path]::ChangeExtension($chromePackage, ".zip"))"
 Write-Host "Created Edge package at $edgePackage"
+Write-Host "Created Opera package at $operaPackage"
 Write-Host "Created Firefox package at $firefoxPackage"
