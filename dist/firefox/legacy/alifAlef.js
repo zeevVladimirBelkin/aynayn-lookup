@@ -70,6 +70,7 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
       var r='',tl=text.length-1;
       if (text) for (var i=0;i<=tl;i++) {
          var c=text.charAt(i),sr=heb2syr_tab[c];
+         if (niqud[c]) continue;
          var sof=!nsof;
          if (sr) {
              //alert(c+' '+sr)
