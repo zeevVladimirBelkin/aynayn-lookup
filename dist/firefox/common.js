@@ -13,7 +13,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const DEFAULT_PREFERENCES = AynAyn.DEFAULT_PREFERENCES;
   const rawApi = typeof global.browser !== "undefined" ? global.browser : global.chrome;
   const usesPromiseApis = typeof global.browser !== "undefined";
-  const LOOKUP_HISTORY_LIMIT = 12;
+  const LOOKUP_HISTORY_LIMIT = 64;
   const RESULT_WINDOW_SESSION_KEY = "resultWindowAllowed";
 
   function cloneDefaults() {
