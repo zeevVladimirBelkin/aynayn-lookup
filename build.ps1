@@ -209,13 +209,34 @@ function New-CrxPackage {
   }
 }
 
+function Copy-VersionedPackage {
+  param(
+    [string]$PackagePath,
+    [string]$Version
+  )
+
+  $versionedPackagePath = Join-Path (
+    Split-Path -Parent $PackagePath
+  ) ("{0}_{1}{2}" -f `
+    [System.IO.Path]::GetFileNameWithoutExtension($PackagePath),
+    $Version,
+    [System.IO.Path]::GetExtension($PackagePath))
+
+  Copy-Item -LiteralPath $PackagePath -Destination $versionedPackagePath -Force
+  return $versionedPackagePath
+}
+
 Publish-BrowserBuild -BrowserName "chrome"
 Publish-BrowserBuild -BrowserName "firefox"
 
 $firefoxPackage = Join-Path $dist "aynayn.xpi"
 $chromePackage = Join-Path $dist "aynayn.crx"
+$chromeZipPackage = [System.IO.Path]::ChangeExtension($chromePackage, ".zip")
 $edgePackage = Join-Path $dist "aynayn-edge.zip"
 $operaPackage = Join-Path $dist "aynayn-opera.zip"
+$chromeManifest = Get-Content -Raw -LiteralPath (Join-Path $dist "chrome\manifest.json") |
+  ConvertFrom-Json
+$version = $chromeManifest.version
 $resolvedChromePath = Resolve-ChromeExecutable -ConfiguredPath $ChromeExecutable
 
 New-ZipPackage -BuildPath (Join-Path $dist "firefox") -PackagePath $firefoxPackage
@@ -223,10 +244,21 @@ New-CrxPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $chromeP
 New-ZipPackage -BuildPath (Join-Path $dist "chrome") -PackagePath $edgePackage
 New-OperaPackage -ChromeBuildPath (Join-Path $dist "chrome") -PackagePath $operaPackage
 
+foreach ($packagePath in @(
+  $firefoxPackage,
+  $chromePackage,
+  $chromeZipPackage,
+  $edgePackage,
+  $operaPackage
+)) {
+  $versionedPackagePath = Copy-VersionedPackage -PackagePath $packagePath -Version $version
+  Write-Host "Copied $packagePath to $versionedPackagePath"
+}
+
 Write-Host "Built Chrome extension at $dist\\chrome"
 Write-Host "Built Firefox extension at $dist\\firefox"
 Write-Host "Created Chrome package at $chromePackage"
-Write-Host "Copied Chrome package to $([System.IO.Path]::ChangeExtension($chromePackage, ".zip"))"
+Write-Host "Copied Chrome package to $chromeZipPackage"
 Write-Host "Created Edge package at $edgePackage"
 Write-Host "Created Opera package at $operaPackage"
 Write-Host "Created Firefox package at $firefoxPackage"
