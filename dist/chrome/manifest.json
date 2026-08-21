@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "ע\\ع (Ayn\\Ayn) Lookup",
-  "version": "2.0.3",
-  "description": "Transliterate Semitic text and launch research links from the current selection.",
+  "version": "2.1.0",
+  "description": "Word-by-word multilingual research with dictionaries, translation, Wikipedia language links, and Semitic transliteration.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
