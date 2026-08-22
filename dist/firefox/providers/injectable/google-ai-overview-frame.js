@@ -14,6 +14,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     '[aria-label="Show more AI Overview"], ' +
     '[role="button"][aria-expanded="false"][aria-controls="m-x-content"]';
   const READY_MARKER = "data-aynayn-ai-overview-ready";
+  const UNAVAILABLE_MARKER = "data-aynayn-ai-overview-unavailable";
+  const UNAVAILABLE_MESSAGE_SELECTOR = '[jsname="L1sC6e"]';
   const CLICK_RETRY_MS = 500;
   const CONTENT_SETTLE_MS = 2000;
   const MAX_CLICK_ATTEMPTS = 5;
@@ -31,7 +33,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   if (
     parameters.has("udm") ||
     parameters.has("aep") ||
-    !/^translate\s+"/i.test(query)
+    (
+      !/^translate\s+"/i.test(query) &&
+      !/^translate\s+.+\s+with extended dictionary,\s*reply in\s+.+$/i.test(query)
+    )
   ) {
     return;
   }
@@ -43,6 +48,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   let pendingControl = null;
   let pendingRootText = "";
   let ready = false;
+  let unavailableReported = false;
+  let scrollReady = false;
   let retryGeneration = 0;
   let retryScheduled = false;
   let settleGeneration = 0;
@@ -66,6 +73,66 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return control;
   }
 
+  function elementIsVisible(element) {
+    if (!element) {
+      return false;
+    }
+    if (typeof global.getComputedStyle !== "function") {
+      return true;
+    }
+    const style = global.getComputedStyle(element);
+    return !style || (
+      style.display !== "none" &&
+      style.visibility !== "hidden" &&
+      style.visibility !== "collapse"
+    );
+  }
+
+  function overviewIsUnavailable(root) {
+    return Boolean(
+      root &&
+      typeof root.querySelector === "function" &&
+      elementIsVisible(root.querySelector(UNAVAILABLE_MESSAGE_SELECTOR))
+    );
+  }
+
+  function reportUnavailable() {
+    if (
+      unavailableReported ||
+      !global.parent ||
+      typeof global.parent.postMessage !== "function"
+    ) {
+      return;
+    }
+    const api = global.browser || global.chrome;
+    const extensionOrigin = api && api.runtime && typeof api.runtime.getURL === "function"
+      ? String(api.runtime.getURL("")).replace(/\/$/, "")
+      : "";
+    if (!extensionOrigin) {
+      return;
+    }
+    unavailableReported = true;
+    global.parent.postMessage({
+      type: "aynayn-google-ai-overview-unavailable"
+    }, extensionOrigin);
+  }
+
+  function markUnavailable(root) {
+    if (!root) {
+      return;
+    }
+    root.setAttribute(UNAVAILABLE_MARKER, "true");
+    reportUnavailable();
+    ready = true;
+    controlSettleGeneration += 1;
+    retryGeneration += 1;
+    settleGeneration += 1;
+    settleScheduled = false;
+    if (observer) {
+      observer.disconnect();
+    }
+  }
+
   function showMoreIsExpanded(root) {
     if (!root || typeof root.querySelector !== "function") {
       return false;
@@ -78,16 +145,23 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     );
   }
 
-  function markReady(root) {
-    if (ready || !root) {
+  function markReady(root, final = true) {
+    if (!root) {
       return;
     }
+    if (!scrollReady) {
+      scrollReady = true;
+      root.setAttribute(READY_MARKER, "true");
+    }
+    if (!final || ready) {
+      return;
+    }
+
     ready = true;
     controlSettleGeneration += 1;
     retryGeneration += 1;
     settleGeneration += 1;
     settleScheduled = false;
-    root.setAttribute(READY_MARKER, "true");
     if (observer) {
       observer.disconnect();
     }
@@ -138,7 +212,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   function scheduleSettledReadiness() {
-    if (settleScheduled) {
+    if (settleScheduled || (scrollReady && clickAttempts === 0)) {
       return;
     }
     settleScheduled = true;
@@ -156,7 +230,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
         inspectOverview();
         return;
       }
-      markReady(root);
+      markReady(root, clickAttempts > 0);
     }, CONTENT_SETTLE_MS);
   }
 
@@ -168,12 +242,15 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     if (!root) {
       return;
     }
+    if (overviewIsUnavailable(root)) {
+      markUnavailable(root);
+      return;
+    }
     if (
       typeof root.getAttribute === "function" &&
       root.getAttribute(READY_MARKER) === "true"
     ) {
-      markReady(root);
-      return;
+      scrollReady = true;
     }
 
     const control = showMoreControl(root);

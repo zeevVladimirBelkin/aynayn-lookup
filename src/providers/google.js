@@ -66,6 +66,7 @@ import * as providerNetwork from "./provider-network.js";
       embedDirect: true,
       frameSandbox: options.frameSandbox,
       frameCredentialless: Boolean(options.frameCredentialless),
+      googleAiTranslation: Boolean(options.googleAiTranslation),
       requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
       translationSourceCode: options.translationSourceCode,
       translationTargetCode: options.translationTargetCode,
@@ -134,6 +135,22 @@ import * as providerNetwork from "./provider-network.js";
     return "https://www.google.com/search?q=" + encodeURIComponent(
       buildGoogleAiTranslationPrompt(query, source, target)
     ) + "#aynayn-gaitr";
+  }
+
+  function buildGoogleAiTranslationProbe(source, target) {
+    return {
+      type: "direct-frame",
+      requestFactory: function (query) {
+        return {
+          url: buildGoogleAiTranslationUrl(query, source, target)
+        };
+      },
+      presenceRule: {
+        foundSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-ready="true"]',
+        notFoundSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-unavailable="true"]',
+        waitMs: 7000
+      }
+    };
   }
 
   function dedupeTranslationSources(sources) {
@@ -454,6 +471,7 @@ import * as providerNetwork from "./provider-network.js";
               note: source.query,
               url: buildGoogleAiTranslationUrl(source.query, effectiveSource, target),
               frameSandbox: frameSandbox,
+              googleAiTranslation: true,
               requiresFrameHeaderSupport: true,
               translationSourceCode: effectiveSource.code,
               translationTargetCode: target.code,
@@ -464,7 +482,7 @@ import * as providerNetwork from "./provider-network.js";
                 targetTextRequired: true,
                 targetWaitMs: 30000
               },
-              probe: { type: "always" }
+              probe: buildGoogleAiTranslationProbe(effectiveSource, target)
             })
           );
           continue;

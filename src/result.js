@@ -122,13 +122,78 @@ import { scrollRules } from "./scroll-rules-module.js";
     }
   }
 
-  function isEmbeddedServiceFrameSource(source) {
+  function serviceForFrameSource(source) {
     for (const service of services) {
       if (service.frame && service.frame.contentWindow === source) {
-        return true;
+        return service;
       }
     }
-    return false;
+    return null;
+  }
+
+  function isEmbeddedServiceFrameSource(source) {
+    return Boolean(serviceForFrameSource(source));
+  }
+
+  function serviceFrameOrigin(service) {
+    try {
+      return new URL(String(service && service.url || "")).origin;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function removeUnavailableGoogleAiService(service) {
+    const serviceIndex = services.indexOf(service);
+    if (serviceIndex < 0) {
+      return;
+    }
+
+    const wasSelected = selectedService === service;
+    if (service.button) {
+      service.button.remove();
+    }
+    if (service.pane) {
+      service.pane.remove();
+    } else if (service.frame) {
+      service.frame.remove();
+    }
+    services.splice(serviceIndex, 1);
+
+    if (wasSelected) {
+      selectedService = null;
+      if (services.length) {
+        openService(services[0]);
+      }
+    }
+
+    if (!selectedService) {
+      toggleHidden(previewEmpty, false);
+      toggleHidden(dictPaneStack, true);
+      previewEmpty.textContent = "No enabled online sources reported results for this lookup.";
+      setStatus(lookupReadyStatus() + " No enabled online sources reported results for this lookup.");
+    }
+    setActiveServiceChrome();
+    syncBrowserButtons();
+    scheduleServiceStripLayout();
+  }
+
+  function handleEmbeddedServiceMessage(event) {
+    const message = event.data;
+    if (!message || message.type !== "aynayn-google-ai-overview-unavailable") {
+      return;
+    }
+
+    const service = serviceForFrameSource(event.source);
+    if (
+      !service ||
+      !service.googleAiTranslation ||
+      event.origin !== serviceFrameOrigin(service)
+    ) {
+      return;
+    }
+
+    removeUnavailableGoogleAiService(service);
   }
 
   function handleEmbeddedSelectionMessage(event) {
@@ -1758,6 +1823,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       scheduleServiceStripLayout();
     });
 
+    window.addEventListener("message", handleEmbeddedServiceMessage);
     window.addEventListener("message", handleEmbeddedSelectionMessage);
 
     closeWindowButton.addEventListener("click", function () {
