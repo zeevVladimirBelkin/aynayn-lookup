@@ -1037,11 +1037,13 @@ import { legacyUtils } from "../legacy/utils-module.js";
     };
   }
 
-  function buildModel(input, preferences, languageDetection) {
+  function buildModel(input, preferences, languageDetection, contextLanguageInfo) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const metrics = legacy.calcTextMetrics(normalizedInput);
     const script = providerUtils.detectScript(metrics);
+    const languageInfo =
+      providerUtils.classifyCyrillicLanguage(normalizedInput, script);
     const transliteration = legacy.anyTransliterable(normalizedInput)
       ? legacy.transliterate(
           normalizedInput,
@@ -1076,6 +1078,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
       transliteration: transliteration,
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
+      languageInfo: languageInfo,
+      contextLanguageInfo: contextLanguageInfo || null,
       sourceLanguageCode:
         providerUtils.sourceLanguageCodeFor(combinedLanguageDetection),
       sourceLanguageCodes: sourceLanguageCodes,
@@ -1133,7 +1137,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     });
   }
 
-  async function buildModelWithLanguageDetection(input, preferences) {
+  async function buildModelWithLanguageDetection(input, preferences, contextLanguageInfo) {
     const normalizedInput = AynAyn.normalizeText(input);
     let languageDetection = null;
     try {
@@ -1141,7 +1145,12 @@ import { legacyUtils } from "../legacy/utils-module.js";
     } catch (error) {
       languageDetection = null;
     }
-    return buildModel(normalizedInput, preferences, languageDetection);
+    return buildModel(
+      normalizedInput,
+      preferences,
+      languageDetection,
+      contextLanguageInfo
+    );
   }
 
   async function resolveService(service) {

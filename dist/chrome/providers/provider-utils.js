@@ -58,6 +58,41 @@ import { englishWordlist } from "./wordlists/english.js";
     return "other";
   }
 
+  const LETTER = /\p{L}/u;
+  const CYRILLIC_LETTER = /\p{Script=Cyrillic}/u;
+  const RUSSIAN_CYRILLIC_LETTER = /[А-Яа-яЁё]/u;
+
+  function wordHasNonRussianCyrillicLetter(word) {
+    const characters = Array.from(word);
+    if (!characters.some(function (character) {
+      return CYRILLIC_LETTER.test(character);
+    })) {
+      return false;
+    }
+
+    return characters.some(function (character) {
+      if (CYRILLIC_LETTER.test(character)) {
+        return !RUSSIAN_CYRILLIC_LETTER.test(character);
+      }
+      return LETTER.test(character);
+    });
+  }
+
+  function classifyCyrillicLanguage(text, script) {
+    const normalizedScript = String(script || "other");
+    if (normalizedScript !== "rus") {
+      return { script: normalizedScript, classification: "not-cyrillic" };
+    }
+
+    const words = String(text || "").match(/[\p{L}\p{M}]+/gu) || [];
+    return {
+      script: normalizedScript,
+      classification: words.some(wordHasNonRussianCyrillicLetter)
+        ? "not-russian"
+        : "russian-or-unknown"
+    };
+  }
+
   function legacyEnglishWeight(text) {
     const wordlist = englishWordlist;
     let weight = 0;
@@ -288,7 +323,8 @@ import { englishWordlist } from "./wordlists/english.js";
   }
 
 export {
-  combineLanguageDetection, dedupeLinks, detectScript, ensureQueries,
+  classifyCyrillicLanguage, combineLanguageDetection, dedupeLinks, detectScript,
+  ensureQueries,
   filterQueries, findResponseQueryMatch, hasPhoenician,
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,

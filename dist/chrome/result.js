@@ -70,6 +70,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   let translitPaneLookup = null;
   let activeSourceDescription = "";
   let activeLookupPreservesTranslitPane = false;
+  let contextLanguageInfo = null;
   let currentLookupStamp = "";
   let browserZoom = DEFAULT_BROWSER_ZOOM;
   let pendingResultMarkup = "";
@@ -240,7 +241,8 @@ import { scrollRules } from "./scroll-rules-module.js";
       node.addEventListener("click", function () {
         markActivePart(partId);
         saveAndApplyLookup(part.src, "Derived from word breakdown", {
-          preserveTranslitPane: true
+          preserveTranslitPane: true,
+          contextLanguageInfo: contextLanguageInfo
         }).catch(function () {
           return null;
         });
@@ -1610,6 +1612,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     translitPaneLookup = null;
     activeSourceDescription = "";
     activeLookupPreservesTranslitPane = false;
+    contextLanguageInfo = null;
     updateWindowTitle("");
     if (notes) {
       notes.innerHTML = "";
@@ -1629,6 +1632,8 @@ import { scrollRules } from "./scroll-rules-module.js";
     const preserveTranslitPane = Boolean(
       options && options.preserveTranslitPane && translitPaneLookup
     );
+    contextLanguageInfo =
+      model.contextLanguageInfo || model.languageInfo || null;
     activeLookup = model;
     activeSourceDescription = sourceDescription || "";
     activeLookupPreservesTranslitPane = preserveTranslitPane;
@@ -1663,10 +1668,13 @@ import { scrollRules } from "./scroll-rules-module.js";
       return;
     }
 
+    const inheritedContextLanguageInfo =
+      options && options.contextLanguageInfo ? options.contextLanguageInfo : null;
     const model =
       await AynAynProviders.buildModelWithLanguageDetection(
         normalized,
-        preferences
+        preferences,
+        inheritedContextLanguageInfo
       );
     const sourceDescription = sourceDescriptionFor(lookup, fallbackDescription);
     renderModel(model, sourceDescription, options);
@@ -1884,7 +1892,8 @@ import { scrollRules } from "./scroll-rules-module.js";
             activeSourceDescription,
             {
               remember: false,
-              preserveTranslitPane: activeLookupPreservesTranslitPane
+              preserveTranslitPane: activeLookupPreservesTranslitPane,
+              contextLanguageInfo: contextLanguageInfo
             }
           ).catch(function () {
             return null;

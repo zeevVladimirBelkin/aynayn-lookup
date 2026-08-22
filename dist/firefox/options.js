@@ -121,6 +121,11 @@ import { AynAyn } from "./common-module.js";
     { id: "translateToPortuguese", label: "Portuguese" },
     { id: "translateToPolish", label: "Polish" },
     { id: translateToRussian, label: "Russian" },
+    {
+      id: "forceTranslateCyrillicToRussian",
+      label: "Force translate Cyrillic to Russian",
+      suboption: true
+    },
     { id: "translateToYiddish", label: "Yiddish" }
   ];
 
@@ -384,6 +389,9 @@ import { AynAyn } from "./common-module.js";
   function buildLegacyTranslationOption(item) {
     const row = document.createElement("label");
     row.className = "legacy-translation-item";
+    if (item.suboption) {
+      row.classList.add("legacy-translation-suboption");
+    }
     row.htmlFor = item.id;
 
     const checkbox = document.createElement("input");

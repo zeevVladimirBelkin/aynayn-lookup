@@ -13,6 +13,7 @@ import * as providerUtils from "./provider-utils.js";
 import * as providerNetwork from "./provider-network.js";
 
   const translateToRussian = "russianDicts";
+  const forceTranslateCyrillicToRussian = "forceTranslateCyrillicToRussian";
   const TRANSLATION_TARGETS = [
     { pref: "translateToEnglish", code: "en", label: "English" },
     { pref: translateToRussian, code: "ru", label: "Russian" },
@@ -240,7 +241,7 @@ import * as providerNetwork from "./provider-network.js";
         sources.push({ code: "am", label: "Amharic", query: primaryQuery });
         break;
       case "rus":
-        sources.push({ code: "ru", label: "Russian", query: primaryQuery });
+        sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         break;
       case "west": {
         const forcedSources = WESTERN_SOURCE_TARGETS
@@ -293,7 +294,13 @@ import * as providerNetwork from "./provider-network.js";
         ? model.sourceLanguageCode
         : ""
     );
-    if (!detectedCode) {
+    const rejectsRussianDetection =
+      detectedCode === "ru" &&
+      (
+        isNotRussianCyrillicLanguage(model.languageInfo) ||
+        isNotRussianCyrillicLanguage(model.contextLanguageInfo)
+      );
+    if (!detectedCode || rejectsRussianDetection) {
       return source;
     }
     return Object.assign({}, source, {
@@ -386,6 +393,27 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
+  function isNotRussianCyrillicLanguage(languageInfo) {
+    return Boolean(
+      languageInfo &&
+      languageInfo.script === "rus" &&
+      languageInfo.classification === "not-russian"
+    );
+  }
+
+  function translationTargetIsEnabled(model, preferences, target) {
+    if (!preferences[target.pref]) {
+      return false;
+    }
+    if (target.code !== "ru" || model.script !== "rus") {
+      return true;
+    }
+
+    return Boolean(preferences[forceTranslateCyrillicToRussian]) ||
+      isNotRussianCyrillicLanguage(model.languageInfo) ||
+      isNotRussianCyrillicLanguage(model.contextLanguageInfo);
+  }
+
   function buildTranslationLinks(
     model,
     preferences,
@@ -407,7 +435,7 @@ import * as providerNetwork from "./provider-network.js";
       const requestSourceCode = effectiveSource.code;
       for (const target of TRANSLATION_TARGETS) {
         if (
-          !preferences[target.pref] ||
+          !translationTargetIsEnabled(model, preferences, target) ||
           target.code === effectiveSource.code
         ) {
           continue;

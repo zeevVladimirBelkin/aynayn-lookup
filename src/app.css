@@ -913,6 +913,11 @@ textarea:focus,
   font-size: 0.95rem;
 }
 
+.legacy-translation-suboption {
+  margin-inline-start: 24px;
+  font-size: 0.9rem;
+}
+
 .legacy-translation-item input {
   width: 14px;
   height: 14px;

@@ -123,6 +123,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
     // Enable Russian as a translation target.
     russianDicts: true,
+    // Force the enabled Russian target for Cyrillic text without a non-Russian signal.
+    forceTranslateCyrillicToRussian: false,
     // Enable Aramaic as a translation target.
     translateToAramaic: false,
     // Enable Hebrew as a translation target.
