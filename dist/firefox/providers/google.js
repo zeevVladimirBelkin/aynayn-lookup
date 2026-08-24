@@ -90,6 +90,25 @@ import * as providerNetwork from "./provider-network.js";
     };
   }
 
+  function buildGoogleSearchLink(title, query, queries, frameSandbox) {
+    return buildDirectSearchLink({
+      title: title,
+      note: query,
+      url: buildGoogleSearchUrl(query),
+      browserTabActions: [buildGoogleAiModeBrowserTabAction()],
+      frameSandbox: frameSandbox,
+      requiresFrameHeaderSupport: true,
+      scrollRule: { toElementId: "resultStats" },
+      probe: {
+        type: "google-search",
+        queries: queries,
+        presenceRule: {
+          notFoundString: "did not match any documents."
+        }
+      }
+    });
+  }
+
   function cloneFrameHeaderSupportRule(rule) {
     return {
       id: rule.id,
@@ -352,22 +371,12 @@ import * as providerNetwork from "./provider-network.js";
 
     if (preferences.google_search) {
       links.push(
-        buildDirectSearchLink({
-          title: "Google Search",
-          note: primaryQuery,
-          url: buildGoogleSearchUrl(primaryQuery),
-          browserTabActions: [buildGoogleAiModeBrowserTabAction()],
-          frameSandbox: frameSandbox,
-          requiresFrameHeaderSupport: true,
-          scrollRule: { toElementId: "resultStats" },
-          probe: {
-            type: "google-search",
-            queries: queryCandidates,
-            presenceRule: {
-              notFoundString: "did not match any documents."
-            }
-          }
-        })
+        buildGoogleSearchLink(
+          "Google Search",
+          primaryQuery,
+          queryCandidates,
+          frameSandbox
+        )
       );
     }
 
@@ -381,22 +390,12 @@ import * as providerNetwork from "./provider-network.js";
         model.transliteration
       );
       links.push(
-        buildDirectSearchLink({
-          title: "Google Search (transliteration)",
-          note: model.transliteration,
-          url: buildGoogleSearchUrl(model.transliteration),
-          browserTabActions: [buildGoogleAiModeBrowserTabAction()],
-          frameSandbox: frameSandbox,
-          requiresFrameHeaderSupport: true,
-          scrollRule: { toElementId: "resultStats" },
-          probe: {
-            type: "google-search",
-            queries: transliterationQueries,
-            presenceRule: {
-              notFoundString: "did not match any documents."
-            }
-          }
-        })
+        buildGoogleSearchLink(
+          "Google Search (transliteration)",
+          model.transliteration,
+          transliterationQueries,
+          frameSandbox
+        )
       );
     }
 
