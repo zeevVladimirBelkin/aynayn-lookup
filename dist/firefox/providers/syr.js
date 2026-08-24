@@ -155,23 +155,15 @@ import * as providerUtils from "./provider-utils.js";
     }
 
     if (model.script === "west") {
-      const forcedCodes = preferences.translateFromEnglish ? ["en"] : [];
-      const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
-        model,
-        ["en"],
-        forcedCodes
+      const englishQuery = AynAyn.normalizeText(model.input);
+      links.push(
+        buildSyriacDictionaryLink(
+          "SyriacDictionary(en>syr)",
+          "en",
+          [englishQuery],
+          frameSandbox
+        )
       );
-      if (sourceCodes.includes("en")) {
-        const englishQuery = AynAyn.normalizeText(model.input);
-        links.push(
-          buildSyriacDictionaryLink(
-            "SyriacDictionary(en>syr)",
-            "en",
-            [englishQuery],
-            frameSandbox
-          )
-        );
-      }
     }
 
     return links;
