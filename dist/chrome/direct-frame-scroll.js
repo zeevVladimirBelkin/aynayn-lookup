@@ -176,11 +176,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     if (matchesSelector(rule.failureSelector) || matchesText(text, rule.failureString)) {
       return "probe_failed";
     }
-    if (matchesSelector(rule.foundSelector) || matchesText(text, rule.foundString)) {
-      return "found";
-    }
     if (matchesSelector(rule.notFoundSelector) || matchesText(text, rule.notFoundString)) {
       return "not_found";
+    }
+    if (matchesSelector(rule.foundSelector) || matchesText(text, rule.foundString)) {
+      return "found";
     }
     if (matchesSelector(rule.readySelector)) {
       return "not_found";

@@ -1315,41 +1315,51 @@ import { scrollRules } from "./scroll-rules-module.js";
     }, DIRECT_FRAME_SERVICE_TIMEOUT_MS);
 
     try {
-      const result = await runPrioritizedDirectFrameQueries(
-        queries,
-        DIRECT_FRAME_QUERY_CONCURRENCY,
-        controller,
-        async function (query) {
-          try {
-            const request = probe.requestFactory(query);
-            const url = probe.displayUrlFactory
-              ? probe.displayUrlFactory(query, request, "")
-              : request.url;
-            const probeResult = await probeDirectFrameUrl(
-              service,
-              url,
-              probe.presenceRule || {},
-              runId,
-              controller.signal
-            );
-            const status = probeResult.status;
+      async function probeQueries(requestFactory) {
+        return runPrioritizedDirectFrameQueries(
+          queries,
+          DIRECT_FRAME_QUERY_CONCURRENCY,
+          controller,
+          async function (query) {
+            try {
+              const request = requestFactory(query);
+              const url = probe.displayUrlFactory
+                ? probe.displayUrlFactory(query, request, "")
+                : request.url;
+              const probeResult = await probeDirectFrameUrl(
+                service,
+                url,
+                probe.presenceRule || {},
+                runId,
+                controller.signal
+              );
+              const status = probeResult.status;
 
-            return status === "found"
-              ? {
-                  probeFrame: probeResult.frame,
-                  probePane: probeResult.pane,
-                  query: query,
-                  sourceUrl: url,
-                  status: "found",
-                  title: service.title,
-                  url: url
-                }
-              : { status: status };
-          } catch (error) {
-            return { status: "probe_failed" };
+              return status === "found"
+                ? {
+                    probeFrame: probeResult.frame,
+                    probePane: probeResult.pane,
+                    query: query,
+                    sourceUrl: url,
+                    status: "found",
+                    title: service.title,
+                    url: url
+                  }
+                : { status: status };
+            } catch (error) {
+              return { status: "probe_failed" };
+            }
           }
-        }
-      );
+        );
+      }
+
+      let result = await probeQueries(probe.requestFactory);
+      if (
+        result.status === "not_found" &&
+        typeof probe.notFoundFallbackRequestFactory === "function"
+      ) {
+        result = await probeQueries(probe.notFoundFallbackRequestFactory);
+      }
 
       if (result.status === "found" && !deadlineReached && runId === serviceProbeRunId) {
         return result;

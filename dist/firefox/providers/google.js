@@ -91,6 +91,24 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function buildGoogleSearchLink(title, query, queries, frameSandbox) {
+    const probe = {
+      type: "direct-frame",
+      queries: queries,
+      requestFactory: function (candidate) {
+        return { url: buildGoogleSearchUrl(candidate) };
+      },
+      presenceRule: {
+        foundSelector: "#search",
+        notFoundString: "did not match any documents."
+      }
+    };
+
+    if (isMultiwordQuery(query)) {
+      probe.notFoundFallbackRequestFactory = function (candidate) {
+        return { url: buildGoogleSearchUrl(candidate, false) };
+      };
+    }
+
     return buildDirectSearchLink({
       title: title,
       note: query,
@@ -99,13 +117,7 @@ import * as providerNetwork from "./provider-network.js";
       frameSandbox: frameSandbox,
       requiresFrameHeaderSupport: true,
       scrollRule: { toElementId: "resultStats" },
-      probe: {
-        type: "google-search",
-        queries: queries,
-        presenceRule: {
-          notFoundString: "did not match any documents."
-        }
-      }
+      probe: probe
     });
   }
 
@@ -123,8 +135,14 @@ import * as providerNetwork from "./provider-network.js";
     ];
   }
 
-  function buildGoogleSearchUrl(query) {
-    return "https://www.google.com/search?q=" + encodeURIComponent('"' + query + '"');
+  function buildGoogleSearchUrl(query, quoteQuery) {
+    const searchQuery = quoteQuery === false ? query : '"' + query + '"';
+    return "https://www.google.com/search?q=" + encodeURIComponent(searchQuery);
+  }
+
+  function isMultiwordQuery(query) {
+    const normalized = AynAyn.normalizeText(query);
+    return Boolean(normalized && normalized.split(" ").length > 1);
   }
 
   function buildGoogleBooksUrl(query) {
@@ -373,8 +391,8 @@ import * as providerNetwork from "./provider-network.js";
       links.push(
         buildGoogleSearchLink(
           "Google Search",
-          primaryQuery,
-          queryCandidates,
+          model.input,
+          [model.input],
           frameSandbox
         )
       );
@@ -382,18 +400,13 @@ import * as providerNetwork from "./provider-network.js";
 
     if (
       preferences.google_search_transliteration &&
-      model.transliteration !== model.input &&
-      model.script !== "syr"
+      model.transliteration !== model.input
     ) {
-      const transliterationQueries = providerUtils.ensureQueries(
-        [model.transliteration].concat(model.variants || []),
-        model.transliteration
-      );
       links.push(
         buildGoogleSearchLink(
           "Google Search (transliteration)",
           model.transliteration,
-          transliterationQueries,
+          [model.transliteration],
           frameSandbox
         )
       );
@@ -584,19 +597,13 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function handlesProbeType(type) {
-    return type === "google-search" ||
-      type === "google-books" ||
+    return type === "google-books" ||
       type === "google-translate";
   }
 
   async function resolveService(service) {
     const type = service && service.probe ? service.probe.type : "";
 
-    if (type === "google-search") {
-      return probeGoogleLike(service, buildGoogleSearchUrl, {
-        notFoundString: "did not match any documents."
-      });
-    }
     if (type === "google-books") {
       return probeGoogleLike(service, buildGoogleBooksUrl, {
         notFoundString: [
