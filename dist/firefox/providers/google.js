@@ -141,8 +141,7 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function isMultiwordQuery(query) {
-    const normalized = AynAyn.normalizeText(query);
-    return Boolean(normalized && normalized.split(" ").length > 1);
+    return normalizedTranslationWordCount(query) > 1;
   }
 
   function buildGoogleBooksUrl(query) {
@@ -156,7 +155,18 @@ import * as providerNetwork from "./provider-network.js";
 
   function normalizedTranslationWordCount(query) {
     const normalized = AynAyn.normalizeText(query);
-    return normalized ? normalized.split(" ").length : 0;
+    if (!normalized) {
+      return 0;
+    }
+
+    const segments = AynAyn.segmentText(normalized);
+    if (segments === null) {
+      return normalized.split(" ").length;
+    }
+
+    return segments.filter(function (segment) {
+      return segment.isword;
+    }).length;
   }
 
   function containsLatinLetter(query) {

@@ -1039,6 +1039,44 @@ import { legacyUtils } from "../legacy/utils-module.js";
     };
   }
 
+  function buildTextParts(legacy, text, preferences) {
+    const segments = AynAyn.segmentText(text);
+    if (segments === null) {
+      return legacy
+        .transliterate2(
+          text,
+          preferences.replaceShadda,
+          false,
+          preferences.dontUseSofiyot
+        )
+        .textParts.map(function (part, index) {
+          return {
+            id: index,
+            isword: part.isword,
+            src: part.src,
+            trans: part.trans || part.src
+          };
+        });
+    }
+
+    return segments.map(function (segment, index) {
+      const src = segment.text;
+      return {
+        id: index,
+        isword: segment.isword,
+        src: src,
+        trans: segment.isword && legacy.anyTransliterable(src)
+          ? legacy.transliterate(
+              src,
+              preferences.replaceShadda,
+              false,
+              preferences.dontUseSofiyot
+            )
+          : src
+      };
+    });
+  }
+
   function buildModel(input, preferences, languageDetection, contextLanguageInfo) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
@@ -1055,21 +1093,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
         )
       : normalizedInput;
 
-    const parts = legacy
-      .transliterate2(
-        normalizedInput,
-        preferences.replaceShadda,
-        false,
-        preferences.dontUseSofiyot
-      )
-      .textParts.map(function (part, index) {
-        return {
-          id: index,
-          isword: part.isword,
-          src: part.src,
-          trans: part.trans || part.src
-        };
-      });
+    const parts = buildTextParts(legacy, normalizedInput, preferences);
 
     const combinedLanguageDetection =
       providerUtils.combineLanguageDetection(normalizedInput, languageDetection);

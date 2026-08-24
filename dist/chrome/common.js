@@ -90,6 +90,39 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return String(text || "").replace(/\s+/g, " ").trim();
   }
 
+  let wordSegmenter;
+
+  function segmentText(text) {
+    const input = String(text || "");
+    if (!input) {
+      return [];
+    }
+
+    if (typeof wordSegmenter === "undefined") {
+      wordSegmenter = null;
+      if (global.Intl && typeof global.Intl.Segmenter === "function") {
+        try {
+          wordSegmenter = new global.Intl.Segmenter("und", {
+            granularity: "word"
+          });
+        } catch (error) {
+          wordSegmenter = null;
+        }
+      }
+    }
+
+    if (!wordSegmenter) {
+      return null;
+    }
+
+    return Array.from(wordSegmenter.segment(input), function (segment) {
+      return {
+        text: segment.segment,
+        isword: Boolean(segment.isWordLike)
+      };
+    });
+  }
+
   function uniqueStrings(values) {
     const seen = new Set();
     const result = [];
@@ -269,6 +302,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     DEFAULT_PREFERENCES: DEFAULT_PREFERENCES,
     cloneDefaults: cloneDefaults,
     normalizeText: normalizeText,
+    segmentText: segmentText,
     uniqueStrings: uniqueStrings,
     escapeHtml: escapeHtml,
     loadPreferences: loadPreferences,
