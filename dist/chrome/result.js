@@ -36,6 +36,9 @@ import { scrollRules } from "./scroll-rules-module.js";
   const DIRECT_FRAME_QUERY_CONCURRENCY = 3;
   const DIRECT_FRAME_SERVICE_TIMEOUT_MS = 20000;
   const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts";
+  const MIN_TRANSLIT_PANE_HEIGHT = 96;
+  const MIN_BROWSER_PANE_HEIGHT = 310;
+  const SPLITTER_KEYBOARD_STEP = 16;
 
   const resultFrame = document.getElementById("result-frame");
   const lookupPanel = document.getElementById("lookup-panel");
@@ -50,6 +53,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   const dictVBox = document.getElementById("dict-vbox");
   const dictHBox = document.getElementById("dictHBox");
   const translitPane = document.querySelector(".translit-pane");
+  const paneSplitter = document.getElementById("pane-splitter");
   const resultLayoutRoot = lookupPanel ? lookupPanel.querySelector(".result-layout") : null;
   const previewEmpty = document.getElementById("preview-empty");
   const dictPaneStack = document.getElementById("dict-pane-stack");
@@ -120,6 +124,128 @@ import { scrollRules } from "./scroll-rules-module.js";
         activateTab(button.getAttribute("data-tab-group"), button.getAttribute("data-tab-target"));
       });
     }
+  }
+
+  function measuredHeight(element, fallback) {
+    if (!element) {
+      return fallback;
+    }
+
+    const bounds = typeof element.getBoundingClientRect === "function"
+      ? element.getBoundingClientRect()
+      : null;
+    const height = bounds && Number.isFinite(bounds.height) && bounds.height > 0
+      ? bounds.height
+      : Number(element.clientHeight);
+    return Number.isFinite(height) && height > 0 ? height : fallback;
+  }
+
+  function paneSplitterMaximumHeight() {
+    const upperHeight = measuredHeight(translitPane, MIN_TRANSLIT_PANE_HEIGHT);
+    const lowerHeight = measuredHeight(dictVBox, MIN_BROWSER_PANE_HEIGHT);
+    return Math.max(
+      MIN_TRANSLIT_PANE_HEIGHT,
+      upperHeight + lowerHeight - MIN_BROWSER_PANE_HEIGHT
+    );
+  }
+
+  function setTranslitPaneHeight(height, maximumHeight) {
+    const maximum = Math.max(MIN_TRANSLIT_PANE_HEIGHT, Math.round(maximumHeight));
+    const boundedHeight = Math.min(
+      maximum,
+      Math.max(MIN_TRANSLIT_PANE_HEIGHT, Math.round(height))
+    );
+
+    translitPane.style.height = String(boundedHeight) + "px";
+    paneSplitter.setAttribute("aria-valuemax", String(maximum));
+    paneSplitter.setAttribute("aria-valuenow", String(boundedHeight));
+    scheduleServiceStripLayout();
+    return boundedHeight;
+  }
+
+  function bindPaneSplitter() {
+    if (!paneSplitter || !translitPane || !dictVBox) {
+      return;
+    }
+
+    let activePointerId = null;
+    let dragStartY = 0;
+    let dragStartHeight = 0;
+    let dragMaximumHeight = MIN_TRANSLIT_PANE_HEIGHT;
+
+    paneSplitter.setAttribute("aria-valuemin", String(MIN_TRANSLIT_PANE_HEIGHT));
+    paneSplitter.setAttribute(
+      "aria-valuenow",
+      String(Math.round(measuredHeight(translitPane, MIN_TRANSLIT_PANE_HEIGHT)))
+    );
+
+    paneSplitter.addEventListener("pointerdown", function (event) {
+      if ((typeof event.button === "number" && event.button !== 0) || event.isPrimary === false) {
+        return;
+      }
+
+      activePointerId = event.pointerId;
+      dragStartY = event.clientY;
+      dragStartHeight = measuredHeight(translitPane, MIN_TRANSLIT_PANE_HEIGHT);
+      dragMaximumHeight = paneSplitterMaximumHeight();
+      paneSplitter.classList.add("is-dragging");
+      document.body.classList.add("is-resizing-panes");
+      if (typeof paneSplitter.setPointerCapture === "function") {
+        paneSplitter.setPointerCapture(event.pointerId);
+      }
+      event.preventDefault();
+    });
+
+    window.addEventListener("pointermove", function (event) {
+      if (activePointerId === null || event.pointerId !== activePointerId) {
+        return;
+      }
+
+      setTranslitPaneHeight(
+        dragStartHeight + event.clientY - dragStartY,
+        dragMaximumHeight
+      );
+      event.preventDefault();
+    });
+
+    function finishPaneDrag(event) {
+      if (activePointerId === null || event.pointerId !== activePointerId) {
+        return;
+      }
+
+      if (typeof paneSplitter.releasePointerCapture === "function") {
+        paneSplitter.releasePointerCapture(activePointerId);
+      }
+      activePointerId = null;
+      paneSplitter.classList.remove("is-dragging");
+      document.body.classList.remove("is-resizing-panes");
+    }
+
+    window.addEventListener("pointerup", finishPaneDrag);
+    window.addEventListener("pointercancel", finishPaneDrag);
+
+    paneSplitter.addEventListener("keydown", function (event) {
+      const currentHeight = measuredHeight(translitPane, MIN_TRANSLIT_PANE_HEIGHT);
+      const maximumHeight = paneSplitterMaximumHeight();
+      let nextHeight = null;
+
+      if (event.key === "ArrowUp") {
+        nextHeight = currentHeight - SPLITTER_KEYBOARD_STEP;
+      } else if (event.key === "ArrowDown") {
+        nextHeight = currentHeight + SPLITTER_KEYBOARD_STEP;
+      } else if (event.key === "Home") {
+        nextHeight = MIN_TRANSLIT_PANE_HEIGHT;
+      } else if (event.key === "End") {
+        nextHeight = maximumHeight;
+      }
+
+      if (nextHeight === null) {
+        return;
+      }
+
+      setTranslitPaneHeight(nextHeight, maximumHeight);
+      event.preventDefault();
+    });
   }
 
   function serviceForFrameSource(source) {
@@ -1812,6 +1938,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     historyEntries = await AynAyn.loadLookupHistory();
 
     bindTabs();
+    bindPaneSplitter();
     renderHistory("");
     resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
     toggleHidden(notes, true);

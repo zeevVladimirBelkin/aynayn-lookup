@@ -1113,7 +1113,8 @@ textarea:focus,
 }
 
 .translit-pane {
-  min-height: 158px;
+  height: 158px;
+  min-height: 96px;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -1125,7 +1126,8 @@ textarea:focus,
   display: block;
   width: 100%;
   max-width: 100%;
-  height: 158px;
+  height: 100%;
+  min-height: 0;
   border: 0;
   background: #fff;
 }
@@ -1138,6 +1140,29 @@ textarea:focus,
   border: 1px solid #ccd3dc;
   border-top: 0;
   background: linear-gradient(180deg, #f4f5f6 0%, #dfe3e8 100%);
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.splitter-bar:hover,
+.splitter-bar:focus-visible,
+.splitter-bar.is-dragging {
+  background: linear-gradient(180deg, #eef4fa 0%, #cbd8e5 100%);
+}
+
+.splitter-bar:focus-visible {
+  outline: 2px solid #547da5;
+  outline-offset: -2px;
+}
+
+.result-page.is-resizing-panes {
+  cursor: row-resize;
+  user-select: none;
+}
+
+.result-page.is-resizing-panes iframe {
+  pointer-events: none;
 }
 
 .grippy {

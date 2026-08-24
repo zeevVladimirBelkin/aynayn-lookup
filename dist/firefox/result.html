@@ -18,11 +18,11 @@
 
         <section id="lookup-panel" class="tab-panel result-tab-panel is-active" data-panel-group="main" role="tabpanel">
           <div class="result-layout">
-            <section class="translit-pane">
+            <section id="translit-pane" class="translit-pane">
               <iframe id="result-frame" class="translit-frame" src="translitFrame.html" title="Transliteration result"></iframe>
             </section>
 
-            <div class="splitter-bar" aria-hidden="true">
+            <div id="pane-splitter" class="splitter-bar" role="separator" aria-label="Resize transliteration and browser panes" aria-controls="translit-pane dict-vbox" aria-orientation="horizontal" aria-valuemin="96" aria-valuenow="158" tabindex="0">
               <div class="grippy"></div>
             </div>
 
