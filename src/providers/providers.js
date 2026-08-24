@@ -36,8 +36,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
     other: "Mixed"
   };
 
-  // Live provider pages keep their own origin for cookies and scripts, but cannot navigate the add-on window.
-  const DIRECT_WEB_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+  // Live provider pages keep their own origin and can open links in tabs, but cannot navigate the add-on window.
+  const DIRECT_WEB_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin allow-popups";
   const YANDEX_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "yandex_search_frame_headers",
     regexFilter: "^https://yandex\\.com/search\\?.*",
