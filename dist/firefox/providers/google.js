@@ -159,6 +159,10 @@ import * as providerNetwork from "./provider-network.js";
     return normalized ? normalized.split(" ").length : 0;
   }
 
+  function containsLatinLetter(query) {
+    return /\p{Script=Latin}/u.test(AynAyn.normalizeText(query));
+  }
+
   function useGoogleAiTranslation(query, source, target) {
     if (
       (source && source.aiOnly) ||
@@ -344,7 +348,7 @@ import * as providerNetwork from "./provider-network.js";
 
     return dedupeTranslationSources(sources).map(function (source) {
       return Object.assign({}, source, {
-        quoteQuery: model.script === "west"
+        quoteQuery: model.script === "west" || containsLatinLetter(source.query)
       });
     });
   }
