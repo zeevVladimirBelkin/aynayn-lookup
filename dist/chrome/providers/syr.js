@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 import * as providerNetwork from "./provider-network.js";
+import * as providerUtils from "./provider-utils.js";
 
   function buildSyriacStudiesUrl(query) {
     return "http://www.assyrianlanguages.org/sureth/words.php?searchbox=" +
@@ -31,6 +32,11 @@ import * as providerNetwork from "./provider-network.js";
       method: "POST",
       url: "https://www.assyrianlanguages.org/sureth/dosearch.php"
     };
+  }
+
+  function buildSyriacDictionaryUrl(query, languageCode) {
+    return "https://www.syriacdictionary.net/index.cgi?langsel=" +
+      languageCode + "&word=" + encodeURIComponent(query);
   }
 
   function buildLegacySurethQueries(model, preferences, legacy) {
@@ -58,6 +64,117 @@ import * as providerNetwork from "./provider-network.js";
     });
 
     return AynAyn.uniqueStrings(legacy.heb2syr_dup(hebrewStems));
+  }
+
+  function buildSyriacDictionaryLink(
+    title,
+    languageCode,
+    queries,
+    frameSandbox
+  ) {
+    return providerNetwork.buildLegacyRequestLink({
+      title: title,
+      primaryQuery: queries[0],
+      queries: queries,
+      requestFactory: function (candidate) {
+        return {
+          method: "GET",
+          url: buildSyriacDictionaryUrl(candidate, languageCode)
+        };
+      },
+      embedDirect: true,
+      frameSandbox: frameSandbox,
+      probeInFrame: true,
+      requiresFrameHeaderSupport: false,
+      presenceRule: {
+        foundSelector: ".wordsfound",
+        notFoundString: "Sorry no match found.",
+        waitMs: 10000
+      }
+    });
+  }
+
+  function buildSyriacDictionaryLinks(
+    model,
+    preferences,
+    legacy,
+    queryCandidates,
+    frameSandbox
+  ) {
+    const links = [];
+    const syriacQueries = buildLegacySurethQueries(
+      model,
+      preferences,
+      legacy
+    );
+
+    if (syriacQueries.length) {
+      if (preferences.translateToEnglish) {
+        links.push(
+          buildSyriacDictionaryLink(
+            "SyriacDictionary(syr>en)",
+            "en",
+            syriacQueries,
+            frameSandbox
+          )
+        );
+      }
+      if (preferences.translateToArabic) {
+        links.push(
+          buildSyriacDictionaryLink(
+            "SyriacDictionary(syr>ar)",
+            "ar",
+            syriacQueries,
+            frameSandbox
+          )
+        );
+      }
+      return links;
+    }
+
+    if (!preferences.translateToAramaic) {
+      return links;
+    }
+
+    if (model.script === "arab" && preferences.translateFromArabic) {
+      const arabicQueries = providerUtils.ensureQueries(
+        providerUtils.filterQueries(queryCandidates, function (candidate) {
+          return legacy.anyHejazi(candidate);
+        }),
+        model.input
+      );
+      links.push(
+        buildSyriacDictionaryLink(
+          "SyriacDictionary(ar>syr)",
+          "ar",
+          arabicQueries,
+          frameSandbox
+        )
+      );
+      return links;
+    }
+
+    if (model.script === "west") {
+      const forcedCodes = preferences.translateFromEnglish ? ["en"] : [];
+      const sourceCodes = providerUtils.providerSourceLanguageCodesFor(
+        model,
+        ["en"],
+        forcedCodes
+      );
+      if (sourceCodes.includes("en")) {
+        const englishQuery = AynAyn.normalizeText(model.input);
+        links.push(
+          buildSyriacDictionaryLink(
+            "SyriacDictionary(en>syr)",
+            "en",
+            [englishQuery],
+            frameSandbox
+          )
+        );
+      }
+    }
+
+    return links;
   }
 
   function buildClassicSourceLinks(
@@ -116,8 +233,18 @@ import * as providerNetwork from "./provider-network.js";
     model,
     preferences,
     query,
-    queryCandidates
+    queryCandidates,
+    legacy,
+    frameSandbox
   ) {
+    const links = buildSyriacDictionaryLinks(
+      model,
+      preferences,
+      legacy,
+      queryCandidates,
+      frameSandbox
+    );
+
     if (
       !preferences.translateToAramaic &&
       model.script !== "syr" &&
@@ -129,10 +256,10 @@ import * as providerNetwork from "./provider-network.js";
         (preferences.translateToArabic || preferences.translateToAramaic)
       )
     ) {
-      return [];
+      return links;
     }
 
-    return [
+    links.push(
       providerNetwork.buildLegacyRequestLink({
         title: "SyriacStudiesDic",
         primaryQuery: query,
@@ -151,7 +278,9 @@ import * as providerNetwork from "./provider-network.js";
         },
         scrollRule: { toClassName: "commend_arabic_search" }
       })
-    ];
+    );
+
+    return links;
   }
 
 export { buildClassicSourceLinks, buildTranslationLinks };

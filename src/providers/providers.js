@@ -1003,7 +1003,9 @@ import { legacyUtils } from "../legacy/utils-module.js";
         model,
         preferences,
         query,
-        queryCandidates
+        queryCandidates,
+        ensureLegacyCore(),
+        DIRECT_WEB_FRAME_SANDBOX
       )
     );
 
