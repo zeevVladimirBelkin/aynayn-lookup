@@ -18,29 +18,48 @@ function isPersistableFrameUrl(url) {
   return normalized.indexOf("data:") !== 0 && normalized.indexOf("about:srcdoc") !== 0;
 }
 
-function buildServiceTabRequest(service, frameUrl) {
+function applyServiceTabAction(request, action) {
+  const transform = action && action.requestTransform;
+  if (!transform) {
+    return request;
+  }
+  if (transform.type !== "set-query-parameters") {
+    throw new Error("Unsupported service tab action transform: " + transform.type);
+  }
+
+  const url = new URL(String(request && request.url || ""));
+  const parameters = transform.parameters || {};
+  for (const [name, value] of Object.entries(parameters)) {
+    url.searchParams.set(name, String(value));
+  }
+  return Object.assign({}, request, { url: url.href });
+}
+
+function buildServiceTabRequest(service, frameUrl, action) {
+  let request;
   if (isPersistableFrameUrl(frameUrl)) {
-    return {
+    request = {
       method: "GET",
       url: frameUrl
     };
-  }
-
-  const probe = service && service.probe || {};
-  if (typeof probe.requestFactory === "function") {
-    return probe.requestFactory(
+  } else if (
+    service &&
+    service.probe &&
+    typeof service.probe.requestFactory === "function"
+  ) {
+    request = service.probe.requestFactory(
       service.resolvedQuery || service.note || ""
     );
+  } else if (service && service.request && service.request.url) {
+    request = service.request;
+  } else {
+    request = {
+      method: "GET",
+      url: service && (service.sourceUrl || service.url) || ""
+    };
   }
 
-  if (service && service.request && service.request.url) {
-    return service.request;
-  }
-
-  return {
-    method: "GET",
-    url: service && (service.sourceUrl || service.url) || ""
-  };
+  return applyServiceTabAction(request, action);
 }
 
 function submitFormEncodedPost(request, documentObject) {
@@ -69,8 +88,8 @@ function submitFormEncodedPost(request, documentObject) {
   }
 }
 
-function openServiceInBrowserTab(service, frameUrl, options) {
-  const request = buildServiceTabRequest(service, frameUrl);
+function openServiceInBrowserTab(service, frameUrl, options, action) {
+  const request = buildServiceTabRequest(service, frameUrl, action);
   const method = String(request && request.method || "GET").toUpperCase();
   const contentType = String(request && request.contentType || "").toLowerCase();
 

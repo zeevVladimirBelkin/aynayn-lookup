@@ -58,6 +58,18 @@ import * as providerNetwork from "./provider-network.js";
     requestFilter: "https://www.google.com/*"
   };
 
+  function buildGoogleAiModeBrowserTabAction() {
+    return {
+      id: "google-ai-mode",
+      title: "Open the current source in Google AI Mode",
+      buttonClass: "browser-toolbar-button--google-ai-mode",
+      requestTransform: {
+        type: "set-query-parameters",
+        parameters: { udm: "50" }
+      }
+    };
+  }
+
   function buildDirectSearchLink(options) {
     return {
       title: options.title,
@@ -66,6 +78,9 @@ import * as providerNetwork from "./provider-network.js";
       embedDirect: true,
       frameSandbox: options.frameSandbox,
       frameCredentialless: Boolean(options.frameCredentialless),
+      browserTabActions: Array.isArray(options.browserTabActions)
+        ? options.browserTabActions
+        : [],
       googleAiTranslation: Boolean(options.googleAiTranslation),
       requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
       translationSourceCode: options.translationSourceCode,
@@ -341,6 +356,7 @@ import * as providerNetwork from "./provider-network.js";
           title: "Google Search",
           note: primaryQuery,
           url: buildGoogleSearchUrl(primaryQuery),
+          browserTabActions: [buildGoogleAiModeBrowserTabAction()],
           frameSandbox: frameSandbox,
           requiresFrameHeaderSupport: true,
           scrollRule: { toElementId: "resultStats" },
@@ -369,6 +385,7 @@ import * as providerNetwork from "./provider-network.js";
           title: "Google Search (transliteration)",
           note: model.transliteration,
           url: buildGoogleSearchUrl(model.transliteration),
+          browserTabActions: [buildGoogleAiModeBrowserTabAction()],
           frameSandbox: frameSandbox,
           requiresFrameHeaderSupport: true,
           scrollRule: { toElementId: "resultStats" },
@@ -470,6 +487,7 @@ import * as providerNetwork from "./provider-network.js";
               title: "Google AI trans " + effectiveSource.label + ">" + target.label,
               note: source.query,
               url: buildGoogleAiTranslationUrl(source.query, effectiveSource, target),
+              browserTabActions: [buildGoogleAiModeBrowserTabAction()],
               frameSandbox: frameSandbox,
               googleAiTranslation: true,
               requiresFrameHeaderSupport: true,

@@ -70,6 +70,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   let historyEntries = [];
   let services = [];
   let selectedService = null;
+  let browserTabActionButtons = [];
   let activeLookup = null;
   let translitPaneLookup = null;
   let activeSourceDescription = "";
@@ -754,6 +755,52 @@ import { scrollRules } from "./scroll-rules-module.js";
     }
   }
 
+  function syncBrowserTabActionButtons() {
+    for (const button of browserTabActionButtons) {
+      button.remove();
+    }
+    browserTabActionButtons = [];
+
+    const service = selectedService;
+    const actions = service && Array.isArray(service.browserTabActions)
+      ? service.browserTabActions
+      : [];
+    let insertionPoint = openSelectedServiceButton;
+    for (const action of actions) {
+      if (
+        !action ||
+        !action.id ||
+        !action.title ||
+        !action.buttonClass
+      ) {
+        continue;
+      }
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        "browser-toolbar-button browser-toolbar-button--icon " +
+        action.buttonClass;
+      button.title = action.title;
+      button.setAttribute("aria-label", action.title);
+      button.setAttribute("data-browser-tab-action", action.id);
+      button.addEventListener("click", function () {
+        openServiceInBrowserTab(
+          service,
+          currentFrameUrl(service.frame),
+          {
+            createTab: AynAyn.createTab,
+            document: document
+          },
+          action
+        );
+      });
+      insertionPoint.after(button);
+      insertionPoint = button;
+      browserTabActionButtons.push(button);
+    }
+  }
+
   function syncBrowserButtons() {
     const hasService = Boolean(selectedService);
     openSelectedServiceButton.disabled = !hasService;
@@ -761,6 +808,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     zoomInButton.disabled = !hasService;
     zoomOutButton.disabled = !hasService;
     browserBackButton.disabled = !hasService;
+    syncBrowserTabActionButtons();
   }
 
   function syncServiceStripLayout() {

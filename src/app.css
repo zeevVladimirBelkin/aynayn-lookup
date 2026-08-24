@@ -1309,6 +1309,10 @@ textarea:focus,
   background-image: url("classic-toolbar/new_tab.png");
 }
 
+.browser-toolbar-button--google-ai-mode {
+  background-image: url("classic-toolbar/new_tab_ai_mode.svg");
+}
+
 #browser-back {
   background-image: url("classic-toolbar/back.png");
 }
