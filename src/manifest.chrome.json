@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ע\\ع (Ayn\\Ayn) Lookup",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "__MSG_extension_description__",
   "default_locale": "en",
   "icons": {
@@ -79,6 +79,11 @@
         "id": "glosbe_frame_headers",
         "enabled": true,
         "path": "dnr/glosbe-frame-rules.json"
+      },
+      {
+        "id": "forvo_frame_headers",
+        "enabled": true,
+        "path": "dnr/forvo-frame-rules.json"
       },
       {
         "id": "etymolog_frame_charset",

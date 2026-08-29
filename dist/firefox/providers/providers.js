@@ -15,6 +15,7 @@ import * as academicProviders from "./academic.js";
 import * as googleProviders from "./google.js";
 import * as geezProviders from "./geez.js";
 import * as glosbeProviders from "./glosbe.js";
+import * as forvoProviders from "./forvo.js";
 import * as qamoosProviders from "./qamoos.js";
 import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
@@ -101,6 +102,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
   function specialIframeSupportRules() {
     return googleProviders.frameHeaderSupportRules().concat(
       glosbeProviders.frameHeaderSupportRules(),
+      forvoProviders.frameHeaderSupportRules(),
       [
         YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
         ANSWERS_FRAME_HEADER_SUPPORT,
@@ -797,6 +799,15 @@ import { legacyUtils } from "../legacy/utils-module.js";
         })
       );
     }
+
+    links.push.apply(
+      links,
+      forvoProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
 
     links.push.apply(
       links,

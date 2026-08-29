@@ -78,6 +78,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     academic: true,
     // Enable Glosbe results.
     glosbe: true,
+    // Enable Forvo pronunciation results.
+    forvo: false,
     // Enable Qamoos results.
     qamoos: true,
     // Enable Google AI/mobile translation results.

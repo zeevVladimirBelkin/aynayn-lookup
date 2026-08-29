@@ -45,6 +45,7 @@ import { AynAyn } from "./common-module.js";
         { id: "etymonline", label: "Etymonline" },
         { id: "etymolog", label: "etymolog.ruslang.ru" },
         { id: "urbandictionary", label: "Urban Dictionary" },
+        { id: "forvo", label: "Forvo" },
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
         { id: "qamoos", label: "Qamoos" },
