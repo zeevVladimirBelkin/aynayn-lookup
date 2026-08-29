@@ -87,6 +87,7 @@ function buildLinks(model, preferences, frameSandbox) {
     embedDirect: true,
     frameSandbox: frameSandbox,
     requiresFrameHeaderSupport: true,
+    scrollRule: { toTagName: "h1" , zoom: 0.3},
     probe: {
       type: "direct-frame",
       queries: queries,
