@@ -258,7 +258,10 @@ import * as providerNetwork from "./provider-network.js";
           });
         }
       }
-    } else if (model.script === "rus") {
+    } else if (
+      model.script === "rus" &&
+      !providerUtils.isNotRussianCyrillicModel(model)
+    ) {
       sources.push({
         code: "ru",
         label: "Ru",

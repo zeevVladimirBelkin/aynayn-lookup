@@ -94,7 +94,10 @@ import * as providerNetwork from "./provider-network.js";
           model.input
         );
       }
-    } else if (model.script === "rus") {
+    } else if (
+      model.script === "rus" &&
+      !providerUtils.isNotRussianCyrillicModel(model)
+    ) {
       addAcademicSource(sources, "ru", ordinaryQueries, model.input);
     } else if (model.script === "arab") {
       addAcademicSource(sources, "ar", ordinaryQueries, model.input);

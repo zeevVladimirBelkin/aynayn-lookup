@@ -93,6 +93,19 @@ import { englishWordlist } from "./wordlists/english.js";
     };
   }
 
+  function isNotRussianCyrillicModel(model) {
+    if (!model || model.script !== "rus") {
+      return false;
+    }
+    return [model.languageInfo, model.contextLanguageInfo].some(function (languageInfo) {
+      return Boolean(
+        languageInfo &&
+        languageInfo.script === "rus" &&
+        languageInfo.classification === "not-russian"
+      );
+    });
+  }
+
   function legacyEnglishWeight(text) {
     const wordlist = englishWordlist;
     let weight = 0;
@@ -325,7 +338,7 @@ import { englishWordlist } from "./wordlists/english.js";
 export {
   classifyCyrillicLanguage, combineLanguageDetection, dedupeLinks, detectScript,
   ensureQueries,
-  filterQueries, findResponseQueryMatch, hasPhoenician,
+  filterQueries, findResponseQueryMatch, hasPhoenician, isNotRussianCyrillicModel,
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
   valueAtPath

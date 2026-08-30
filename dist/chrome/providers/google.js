@@ -50,7 +50,31 @@ import * as providerNetwork from "./provider-network.js";
     cnh: "Hakha Chin",
     hrx: "Hunsrik",
     ktu: "Kituba",
+    uk: "Ukrainian",
     yua: "Yucatec Maya"
+  };
+  const RUSSIAN_SOURCE_LANGUAGE_GENITIVES = {
+    am: "амхарского",
+    ar: "арабского",
+    el: "греческого",
+    en: "английского",
+    es: "испанского",
+    fa: "персидского",
+    fr: "французского",
+    he: "иврита",
+    hy: "армянского",
+    ja: "японского",
+    ka: "грузинского",
+    la: "латинского",
+    mt: "мальтийского",
+    pl: "польского",
+    pt: "португальского",
+    ru: "русского",
+    syr: "сирийского",
+    th: "тайского",
+    tr: "турецкого",
+    uk: "украинского",
+    yi: "идиша"
   };
   const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "google_search_frame_headers",
@@ -184,6 +208,37 @@ import * as providerNetwork from "./provider-network.js";
     return wordCount > 0 && wordCount <= 3;
   }
 
+  function isEtymologyLookupText(query) {
+    const normalized = AynAyn.normalizeText(query);
+    if (!normalized || /\s/u.test(normalized)) {
+      return false;
+    }
+
+    const parts = normalized.split("-");
+    return parts.length <= 3 && parts.every(function (part) {
+      return part && normalizedTranslationWordCount(part) === 1;
+    });
+  }
+
+  function russianSourceLanguageGenitive(source) {
+    const knownGenitive = RUSSIAN_SOURCE_LANGUAGE_GENITIVES[source.code];
+    if (knownGenitive) {
+      return knownGenitive;
+    }
+
+    let russianLabel = source.label;
+    try {
+      if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+        russianLabel = new Intl.DisplayNames(["ru"], {
+          type: "language"
+        }).of(source.code) || russianLabel;
+      }
+    } catch (error) {
+      // Keep the known English label inside a grammatically neutral fallback.
+    }
+    return "языка «" + russianLabel + "»";
+  }
+
   function buildGoogleAiTranslationPrompt(query, source, target) {
     const normalizedQuery = AynAyn.normalizeText(query);
     const formattedQuery = source.quoteQuery === false
@@ -192,6 +247,18 @@ import * as providerNetwork from "./provider-network.js";
     const sourceClause = source.code === "auto"
       ? ""
       : " from " + source.label;
+    if (isEtymologyLookupText(normalizedQuery)) {
+      if (target.code === "ru") {
+        const russianSourceClause = source.code === "auto"
+          ? ""
+          : " с " + russianSourceLanguageGenitive(source);
+        return "Перевод" + russianSourceClause + " " + normalizedQuery +
+          " со словарём и этимологией";
+      }
+      return "translate " + formattedQuery + sourceClause +
+        " to " + target.label +
+        " with extended dictionary and etymology, reply in " + target.label;
+    }
     return "translate " + formattedQuery + sourceClause +
       " to " + target.label +
       " with extended dictionary, reply in " + target.label;
@@ -379,10 +446,7 @@ import * as providerNetwork from "./provider-network.js";
     );
     const rejectsRussianDetection =
       detectedCode === "ru" &&
-      (
-        isNotRussianCyrillicLanguage(model.languageInfo) ||
-        isNotRussianCyrillicLanguage(model.contextLanguageInfo)
-      );
+      providerUtils.isNotRussianCyrillicModel(model);
     if (!detectedCode || rejectsRussianDetection) {
       return source;
     }
@@ -453,14 +517,6 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
-  function isNotRussianCyrillicLanguage(languageInfo) {
-    return Boolean(
-      languageInfo &&
-      languageInfo.script === "rus" &&
-      languageInfo.classification === "not-russian"
-    );
-  }
-
   function translationTargetIsEnabled(model, preferences, target) {
     if (!preferences[target.pref]) {
       return false;
@@ -470,8 +526,7 @@ import * as providerNetwork from "./provider-network.js";
     }
 
     return Boolean(preferences[forceTranslateCyrillicToRussian]) ||
-      isNotRussianCyrillicLanguage(model.languageInfo) ||
-      isNotRussianCyrillicLanguage(model.contextLanguageInfo);
+      providerUtils.isNotRussianCyrillicModel(model);
   }
 
   function buildTranslationLinks(

@@ -30,13 +30,15 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
   const parameters = new URLSearchParams(global.location.search);
   const query = String(parameters.get("q") || "").trim();
+  const isEnglishTranslationQuery =
+    /^translate\s+"/i.test(query) ||
+    /^translate\s+.+\s+with extended dictionary(?: and etymology)?,\s*reply in\s+.+$/i.test(query);
+  const isRussianTranslationQuery =
+    /^Перевод\s+.+\s+со словарём и этимологией$/iu.test(query);
   if (
     parameters.has("udm") ||
     parameters.has("aep") ||
-    (
-      !/^translate\s+"/i.test(query) &&
-      !/^translate\s+.+\s+with extended dictionary,\s*reply in\s+.+$/i.test(query)
-    )
+    (!isEnglishTranslationQuery && !isRussianTranslationQuery)
   ) {
     return;
   }
@@ -264,7 +266,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
         retryScheduled = false;
       }
       if (clickAttempts > 0 && showMoreIsExpanded(root)) {
-        markReady(root);
+        markReady(root, false);
         return;
       }
       scheduleSettledReadiness();

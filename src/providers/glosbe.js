@@ -106,7 +106,9 @@ import * as providerUtils from "./provider-utils.js";
         }
         break;
       case "rus":
-        add("ru");
+        if (!providerUtils.isNotRussianCyrillicModel(model)) {
+          add("ru");
+        }
         break;
       case "geez":
         add("am");
