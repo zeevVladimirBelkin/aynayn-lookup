@@ -42,6 +42,7 @@ import { scrollRules } from "./scroll-rules-module.js";
 
   const resultFrame = document.getElementById("result-frame");
   const lookupPanel = document.getElementById("lookup-panel");
+  const lookupProgress = document.getElementById("lookup-progress");
   const resultWindowShell = document.querySelector(".result-window-shell");
   const resultFooter = document.querySelector(".result-footer");
   const closeWindowButton = document.getElementById("close-window");
@@ -81,6 +82,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   let pendingResultMarkup = "";
   let browserStatusTimer = 0;
   let serviceProbeRunId = 0;
+  let lookupProgressRunId = 0;
   let directFrameProbeSequence = 0;
   const activeDirectFrameProbeControllers = new Set();
   let serviceStripLayoutFrame = 0;
@@ -91,6 +93,22 @@ import { scrollRules } from "./scroll-rules-module.js";
       return;
     }
     lookupStatus.textContent = message || "";
+  }
+
+  function beginLookupProgress() {
+    const runId = lookupProgressRunId + 1;
+    lookupProgressRunId = runId;
+    if (lookupProgress) {
+      lookupProgress.hidden = false;
+    }
+    return runId;
+  }
+
+  function finishLookupProgress(runId) {
+    if (!lookupProgress || runId !== lookupProgressRunId) {
+      return;
+    }
+    lookupProgress.hidden = true;
   }
 
   function toggleHidden(element, hidden) {
@@ -2002,11 +2020,14 @@ import { scrollRules } from "./scroll-rules-module.js";
     }
     renderHistory(model.input);
 
-    renderServiceStrip(flattenServices(model)).catch(function () {
+    const sourceChecks = renderServiceStrip(flattenServices(model)).catch(function () {
       previewEmpty.textContent = "Unable to check the enabled online sources right now.";
       toggleHidden(previewEmpty, false);
       toggleHidden(dictPaneStack, true);
       setStatus(lookupReadyStatus() + " Some online sources could not be checked.");
+    });
+    sourceChecks.then(function () {
+      finishLookupProgress(options && options.lookupProgressRunId);
     });
   }
 
@@ -2018,25 +2039,41 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   async function applyLookupRecord(lookup, fallbackDescription, options) {
-    const normalized = AynAyn.normalizeText(lookup && lookup.text);
-    if (!normalized) {
-      clearLookupView("Select text in a page to begin, or use the search popup when nothing is selected.");
-      return;
-    }
+    const progressRunId = beginLookupProgress();
+    let progressIsManagedBySourceChecks = false;
+    try {
+      const normalized = AynAyn.normalizeText(lookup && lookup.text);
+      if (!normalized) {
+        clearLookupView("Select text in a page to begin, or use the search popup when nothing is selected.");
+        return;
+      }
 
-    const inheritedContextLanguageInfo =
-      options && options.contextLanguageInfo ? options.contextLanguageInfo : null;
-    const model =
-      await AynAynProviders.buildModelWithLanguageDetection(
-        normalized,
-        preferences,
-        inheritedContextLanguageInfo
+      const inheritedContextLanguageInfo =
+        options && options.contextLanguageInfo ? options.contextLanguageInfo : null;
+      const model =
+        await AynAynProviders.buildModelWithLanguageDetection(
+          normalized,
+          preferences,
+          inheritedContextLanguageInfo
+        );
+      if (progressRunId !== lookupProgressRunId) {
+        return;
+      }
+      const sourceDescription = sourceDescriptionFor(lookup, fallbackDescription);
+      renderModel(
+        model,
+        sourceDescription,
+        Object.assign({}, options || {}, { lookupProgressRunId: progressRunId })
       );
-    const sourceDescription = sourceDescriptionFor(lookup, fallbackDescription);
-    renderModel(model, sourceDescription, options);
+      progressIsManagedBySourceChecks = true;
 
-    if (!options || options.remember !== false) {
-      await rememberHistory(model, sourceDescription);
+      if (!options || options.remember !== false) {
+        await rememberHistory(model, sourceDescription);
+      }
+    } finally {
+      if (!progressIsManagedBySourceChecks) {
+        finishLookupProgress(progressRunId);
+      }
     }
   }
 

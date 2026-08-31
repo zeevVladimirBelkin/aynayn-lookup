@@ -1124,6 +1124,41 @@ textarea:focus,
   border-bottom: 1px solid #bfc8d2;
 }
 
+.lookup-progress {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 4px 4px auto;
+}
+
+.lookup-progress[hidden] {
+  display: none;
+}
+
+.lookup-progress-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #aebcca;
+  border-top-color: #3f6f9d;
+  border-radius: 50%;
+  animation: lookup-progress-spin 0.8s linear infinite;
+}
+
+@keyframes lookup-progress-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lookup-progress-spinner {
+    animation: none;
+  }
+}
+
 .result-tab-panel {
   padding: 6px;
   min-width: 0;
