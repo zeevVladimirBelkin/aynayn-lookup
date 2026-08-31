@@ -102,10 +102,12 @@ import * as providerNetwork from "./provider-network.js";
       embedDirect: true,
       frameSandbox: options.frameSandbox,
       frameCredentialless: Boolean(options.frameCredentialless),
+      frameOptions: options.frameOptions,
       browserTabActions: Array.isArray(options.browserTabActions)
         ? options.browserTabActions
         : [],
       googleAiTranslation: Boolean(options.googleAiTranslation),
+      notFoundFallbackService: options.notFoundFallbackService,
       requiresFrameHeaderSupport: Boolean(options.requiresFrameHeaderSupport),
       translationSourceCode: options.translationSourceCode,
       translationTargetCode: options.translationTargetCode,
@@ -239,7 +241,7 @@ import * as providerNetwork from "./provider-network.js";
     return "языка «" + russianLabel + "»";
   }
 
-  function buildGoogleAiTranslationPrompt(query, source, target) {
+  function buildGoogleAiTranslationPrompt(query, source, target, includeEtymology) {
     const normalizedQuery = AynAyn.normalizeText(query);
     const formattedQuery = source.quoteQuery === false
       ? normalizedQuery
@@ -247,12 +249,15 @@ import * as providerNetwork from "./provider-network.js";
     const sourceClause = source.code === "auto"
       ? ""
       : " from " + source.label;
-    if (isEtymologyLookupText(normalizedQuery)) {
+    if (includeEtymology && isEtymologyLookupText(normalizedQuery)) {
       if (target.code === "ru") {
         const russianSourceClause = source.code === "auto"
           ? ""
           : " с " + russianSourceLanguageGenitive(source);
-        return "Перевод" + russianSourceClause + " " + normalizedQuery +
+        const russianQuery = /\p{Script=Cyrillic}/u.test(normalizedQuery)
+          ? JSON.stringify(normalizedQuery)
+          : normalizedQuery;
+        return "Перевод" + russianSourceClause + " " + russianQuery +
           " со словарём и этимологией";
       }
       return "translate " + formattedQuery + sourceClause +
@@ -264,18 +269,20 @@ import * as providerNetwork from "./provider-network.js";
       " with extended dictionary, reply in " + target.label;
   }
 
-  function buildGoogleAiTranslationUrl(query, source, target) {
-    return "https://www.google.com/search?q=" + encodeURIComponent(
-      buildGoogleAiTranslationPrompt(query, source, target)
+  function buildGoogleAiTranslationUrl(query, source, target, includeEtymology) {
+    const usesEtymology = Boolean(includeEtymology) && isEtymologyLookupText(query);
+    const parameters = usesEtymology ? "?udm=50&q=" : "?q=";
+    return "https://www.google.com/search" + parameters + encodeURIComponent(
+      buildGoogleAiTranslationPrompt(query, source, target, usesEtymology)
     ) + "#aynayn-gaitr";
   }
 
-  function buildGoogleAiTranslationProbe(source, target) {
+  function buildGoogleAiTranslationProbe(source, target, includeEtymology) {
     return {
       type: "direct-frame",
       requestFactory: function (query) {
         return {
-          url: buildGoogleAiTranslationUrl(query, source, target)
+          url: buildGoogleAiTranslationUrl(query, source, target, includeEtymology)
         };
       },
       presenceRule: {
@@ -529,6 +536,33 @@ import * as providerNetwork from "./provider-network.js";
       providerUtils.isNotRussianCyrillicModel(model);
   }
 
+  function googleAiEtymologyIsEnabled(preferences, target) {
+    return preferences.googleAiEtymologyTarget === target.code;
+  }
+
+  function buildGoogleTranslationLink(query, effectiveSource, requestSourceCode, forcedSourceCode, target) {
+    return {
+      title: "Google " + effectiveSource.label + ">" + target.label,
+      note: query,
+      url: buildTranslateUrl(query, requestSourceCode, target.code),
+      translationSourceCode: effectiveSource.code,
+      translationTargetCode: target.code,
+      scrollRule: { toClassName: "result-container" },
+      probe: {
+        type: "google-translate",
+        queries: [query],
+        sourceCode: requestSourceCode,
+        forcedSourceCode: forcedSourceCode || "",
+        targetCode: target.code,
+        presenceRule: {
+          notFoundString: [
+            "We are not yet able to translate from"
+          ]
+        }
+      }
+    };
+  }
+
   function buildTranslationLinks(
     model,
     preferences,
@@ -563,14 +597,33 @@ import * as providerNetwork from "./provider-network.js";
         );
 
         if (useAi) {
+          const includeEtymology = googleAiEtymologyIsEnabled(preferences, target) &&
+            isEtymologyLookupText(source.query);
           links.push(
             buildDirectSearchLink({
               title: "Google AI trans " + effectiveSource.label + ">" + target.label,
               note: source.query,
-              url: buildGoogleAiTranslationUrl(source.query, effectiveSource, target),
-              browserTabActions: [buildGoogleAiModeBrowserTabAction()],
+              url: buildGoogleAiTranslationUrl(
+                source.query,
+                effectiveSource,
+                target,
+                includeEtymology
+              ),
+              browserTabActions: includeEtymology
+                ? []
+                : [buildGoogleAiModeBrowserTabAction()],
               frameSandbox: frameSandbox,
+              frameOptions: {
+                expandedGoogleAiSearch: Boolean(preferences.expandedGoogleAiSearch)
+              },
               googleAiTranslation: true,
+              notFoundFallbackService: buildGoogleTranslationLink(
+                source.query,
+                effectiveSource,
+                requestSourceCode,
+                source.forcedSourceCode,
+                target
+              ),
               requiresFrameHeaderSupport: true,
               translationSourceCode: effectiveSource.code,
               translationTargetCode: target.code,
@@ -581,32 +634,23 @@ import * as providerNetwork from "./provider-network.js";
                 targetTextRequired: true,
                 targetWaitMs: 30000
               },
-              probe: buildGoogleAiTranslationProbe(effectiveSource, target)
+              probe: buildGoogleAiTranslationProbe(
+                effectiveSource,
+                target,
+                includeEtymology
+              )
             })
           );
           continue;
         }
 
-        links.push({
-          title: "Google " + effectiveSource.label + ">" + target.label,
-          note: source.query,
-          url: buildTranslateUrl(source.query, requestSourceCode, target.code),
-          translationSourceCode: effectiveSource.code,
-          translationTargetCode: target.code,
-          scrollRule: { toClassName: "result-container" },
-          probe: {
-            type: "google-translate",
-            queries: [source.query],
-            sourceCode: requestSourceCode,
-            forcedSourceCode: source.forcedSourceCode || "",
-            targetCode: target.code,
-            presenceRule: {
-              notFoundString: [
-                "We are not yet able to translate from"
-              ]
-            }
-          }
-        });
+        links.push(buildGoogleTranslationLink(
+          source.query,
+          effectiveSource,
+          requestSourceCode,
+          source.forcedSourceCode,
+          target
+        ));
       }
     }
 

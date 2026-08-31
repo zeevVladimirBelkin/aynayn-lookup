@@ -106,6 +106,13 @@ import * as providerUtils from "./provider-utils.js";
         }
         break;
       case "rus":
+        for (const code of
+          providerUtils.unreliableNonRussianCyrillicSourceLanguageCodesFor(
+            model,
+            null
+          )) {
+          add(code);
+        }
         if (!providerUtils.isNotRussianCyrillicModel(model)) {
           add("ru");
         }

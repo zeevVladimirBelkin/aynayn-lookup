@@ -18,6 +18,18 @@ import { AynAyn } from "./common-module.js";
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
   const translateToRussian = "russianDicts";
+  const GOOGLE_AI_ETYMOLOGY_TARGETS = [
+    { code: "en", label: "English" },
+    { code: "ru", label: "Russian" },
+    { code: "he", label: "Hebrew" },
+    { code: "ar", label: "Arabic" },
+    { code: "am", label: "Amharic" },
+    { code: "ja", label: "Japanese" },
+    { code: "es", label: "Spanish" },
+    { code: "pt", label: "Portuguese" },
+    { code: "pl", label: "Polish" },
+    { code: "mt", label: "Maltese" }
+  ];
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
@@ -384,7 +396,61 @@ import { AynAyn } from "./common-module.js";
     copy.textContent = item.label;
     row.appendChild(copy);
 
-    return row;
+    if (item.id !== "google_translate") {
+      return row;
+    }
+
+    const group = document.createElement("div");
+    group.className = "legacy-search-option-group";
+    group.appendChild(row);
+
+    const suboption = document.createElement("div");
+    suboption.classList.add("legacy-search-suboption");
+
+    const etymologyLabel = document.createElement("label");
+    etymologyLabel.classList.add("legacy-search-suboption-label");
+    etymologyLabel.htmlFor = "googleAiEtymologyTarget";
+    etymologyLabel.textContent = "Include etymology in:";
+    etymologyLabel.title = "Etymology requests may appear in your Google Search history.";
+    suboption.appendChild(etymologyLabel);
+
+    const target = document.createElement("select");
+    target.id = "googleAiEtymologyTarget";
+    target.name = "googleAiEtymologyTarget";
+    target.title = "Etymology requests may appear in your Google Search history.";
+    target.setAttribute("aria-label", "Etymology target language");
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "Choose target language…";
+    target.appendChild(placeholder);
+
+    for (const language of GOOGLE_AI_ETYMOLOGY_TARGETS) {
+      const option = document.createElement("option");
+      option.value = language.code;
+      option.textContent = language.label;
+      target.appendChild(option);
+    }
+    suboption.appendChild(target);
+    group.appendChild(suboption);
+
+    const expansionRow = document.createElement("label");
+    expansionRow.className = "legacy-search-item legacy-search-suboption-checkbox";
+    expansionRow.htmlFor = "expandedGoogleAiSearch";
+
+    const expansion = document.createElement("input");
+    expansion.type = "checkbox";
+    expansion.id = "expandedGoogleAiSearch";
+    expansion.name = "expandedGoogleAiSearch";
+    expansionRow.appendChild(expansion);
+
+    const expansionCopy = document.createElement("span");
+    expansionCopy.className = "legacy-search-label";
+    expansionCopy.textContent = 'Auto-click "Show More"';
+    expansionRow.appendChild(expansionCopy);
+    group.appendChild(expansionRow);
+
+    return group;
   }
 
   function buildLegacyTranslationOption(item) {
@@ -624,6 +690,8 @@ import { AynAyn } from "./common-module.js";
       const field = form.elements.namedItem(key);
       if (field && field.type === "checkbox") {
         values[key] = field.checked;
+      } else if (field && field.type === "select-one") {
+        values[key] = field.value;
       }
     }
     return values;
@@ -634,7 +702,37 @@ import { AynAyn } from "./common-module.js";
       const field = form.elements.namedItem(key);
       if (field && field.type === "checkbox") {
         field.checked = Boolean(preferences[key]);
+      } else if (field && field.type === "select-one") {
+        field.value = typeof preferences[key] === "string" ? preferences[key] : "";
       }
+    }
+    syncGoogleAiControls();
+  }
+
+  function syncGoogleAiControls() {
+    const googleTranslate = form.elements.namedItem("google_translate");
+    const target = form.elements.namedItem("googleAiEtymologyTarget");
+    const expansion = form.elements.namedItem("expandedGoogleAiSearch");
+    if (!googleTranslate || !target || !expansion) {
+      return;
+    }
+
+    target.disabled = !googleTranslate.checked;
+    expansion.disabled = !googleTranslate.checked;
+    if (expansion.parentNode) {
+      expansion.parentNode.classList.toggle(
+        "legacy-search-item--disabled",
+        expansion.disabled
+      );
+    }
+    const targetLabel = target.parentNode && target.parentNode.children[0];
+    if (targetLabel) {
+      const etymologyIsActive = !target.disabled && Boolean(target.value);
+      targetLabel.classList.toggle(
+        "legacy-search-suboption-label--inactive",
+        !etymologyIsActive
+      );
+      targetLabel.classList.add("legacy-search-suboption-label--warning");
     }
   }
 
@@ -677,10 +775,14 @@ import { AynAyn } from "./common-module.js";
     setStatus("Options loaded.");
 
     form.addEventListener("change", function (event) {
-      if (!event.target || event.target.type !== "checkbox") {
+      if (
+        !event.target ||
+        (event.target.type !== "checkbox" && event.target.type !== "select-one")
+      ) {
         return;
       }
 
+      syncGoogleAiControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",
         saved: "Options saved."

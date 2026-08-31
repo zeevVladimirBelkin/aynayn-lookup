@@ -35,11 +35,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     /^translate\s+.+\s+with extended dictionary(?: and etymology)?,\s*reply in\s+.+$/i.test(query);
   const isRussianTranslationQuery =
     /^Перевод\s+.+\s+со словарём и этимологией$/iu.test(query);
-  if (
-    parameters.has("udm") ||
-    parameters.has("aep") ||
-    (!isEnglishTranslationQuery && !isRussianTranslationQuery)
-  ) {
+  if (!isEnglishTranslationQuery && !isRussianTranslationQuery) {
     return;
   }
 
@@ -56,6 +52,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   let retryScheduled = false;
   let settleGeneration = 0;
   let settleScheduled = false;
+  let expandedGoogleAiSearch = false;
+  let started = false;
 
   function showMoreControl(root) {
     if (!root || typeof root.querySelector !== "function") {
@@ -228,11 +226,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       if (!root) {
         return;
       }
-      if (showMoreControl(root)) {
+      if (expandedGoogleAiSearch && showMoreControl(root)) {
         inspectOverview();
         return;
       }
-      markReady(root, clickAttempts > 0);
+      markReady(root, !expandedGoogleAiSearch || clickAttempts > 0);
     }, CONTENT_SETTLE_MS);
   }
 
@@ -273,6 +271,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
 
+    if (!expandedGoogleAiSearch) {
+      scheduleSettledReadiness();
+      return;
+    }
+
     settleGeneration += 1;
     settleScheduled = false;
     if (retryScheduled) {
@@ -285,23 +288,38 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     scheduleSettledControlClick(root, control);
   }
 
-  observer = new MutationObserver(inspectOverview);
-  observer.observe(global.document.documentElement, {
-    attributes: true,
-    childList: true,
-    characterData: true,
-    subtree: true
-  });
-  inspectOverview();
-  global.setTimeout(function () {
-    if (!ready) {
-      const root = global.document.querySelector(AI_ROOT_SELECTOR);
-      if (root) {
-        markReady(root);
-      } else {
-        ready = true;
-        observer.disconnect();
-      }
+  function start(frameOptions) {
+    if (started) {
+      return;
     }
-  }, 30000);
+    started = true;
+    expandedGoogleAiSearch = Boolean(
+      frameOptions && frameOptions.expandedGoogleAiSearch
+    );
+    observer = new MutationObserver(inspectOverview);
+    observer.observe(global.document.documentElement, {
+      attributes: true,
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
+    inspectOverview();
+    global.setTimeout(function () {
+      if (!ready) {
+        const root = global.document.querySelector(AI_ROOT_SELECTOR);
+        if (root) {
+          markReady(root);
+        } else {
+          ready = true;
+          observer.disconnect();
+        }
+      }
+    }, 30000);
+  }
+
+  const bridge = global.AynAynDirectFrameBridge;
+  if (!bridge || typeof bridge.subscribeFrameOptions !== "function") {
+    return;
+  }
+  bridge.subscribeFrameOptions(start);
 })(window);

@@ -13,6 +13,54 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
   let activeRunId = 0;
   let activePresenceRunId = 0;
+  let latestFrameOptions = null;
+  const frameOptionSubscribers = new Set();
+
+  function normalizeFrameOptions(options) {
+    const normalized = Object.create(null);
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+      return Object.freeze(normalized);
+    }
+
+    for (const key of Object.keys(options)) {
+      const value = options[key];
+      if (
+        /^[A-Za-z][A-Za-z0-9]*$/.test(key) &&
+        ["boolean", "number", "string"].indexOf(typeof value) >= 0
+      ) {
+        normalized[key] = value;
+      }
+    }
+    return Object.freeze(normalized);
+  }
+
+  function publishFrameOptions(options) {
+    latestFrameOptions = normalizeFrameOptions(options);
+    for (const subscriber of frameOptionSubscribers) {
+      subscriber(latestFrameOptions);
+    }
+  }
+
+  const bridgeApi = Object.freeze({
+    subscribeFrameOptions: function (subscriber) {
+      if (typeof subscriber !== "function") {
+        return function () {};
+      }
+      frameOptionSubscribers.add(subscriber);
+      if (latestFrameOptions !== null) {
+        subscriber(latestFrameOptions);
+      }
+      return function () {
+        frameOptionSubscribers.delete(subscriber);
+      };
+    }
+  });
+  Object.defineProperty(window, "AynAynDirectFrameBridge", {
+    configurable: false,
+    enumerable: false,
+    value: bridgeApi,
+    writable: false
+  });
 
   function finiteNumber(value, fallback) {
     const number = Number(value);
@@ -261,8 +309,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
 
-    if (message.type === "aynayn-direct-frame-scroll" && message.scrollRule) {
-      pollForScrollTarget(message.scrollRule);
+    if (message.type === "aynayn-direct-frame-scroll") {
+      publishFrameOptions(message.frameOptions);
+      if (message.scrollRule) {
+        pollForScrollTarget(message.scrollRule);
+      }
       return;
     }
 
@@ -276,6 +327,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       message.presenceRule &&
       message.requestId
     ) {
+      publishFrameOptions(message.frameOptions);
       pollForRenderedPresence(message.presenceRule, message.requestId);
     }
   }, false);

@@ -94,11 +94,17 @@ import * as providerNetwork from "./provider-network.js";
           model.input
         );
       }
-    } else if (
-      model.script === "rus" &&
-      !providerUtils.isNotRussianCyrillicModel(model)
-    ) {
-      addAcademicSource(sources, "ru", ordinaryQueries, model.input);
+    } else if (model.script === "rus") {
+      for (const sourceCode of
+        providerUtils.unreliableNonRussianCyrillicSourceLanguageCodesFor(
+          model,
+          Object.keys(ACADEMIC_TARGETS_BY_SOURCE)
+        )) {
+        addAcademicSource(sources, sourceCode, ordinaryQueries, model.input);
+      }
+      if (!providerUtils.isNotRussianCyrillicModel(model)) {
+        addAcademicSource(sources, "ru", ordinaryQueries, model.input);
+      }
     } else if (model.script === "arab") {
       addAcademicSource(sources, "ar", ordinaryQueries, model.input);
       if (preferences.translatePersian) {

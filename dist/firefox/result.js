@@ -305,6 +305,72 @@ import { scrollRules } from "./scroll-rules-module.js";
     scheduleServiceStripLayout();
   }
 
+  async function replaceUnavailableGoogleAiService(service) {
+    if (!service || service.notFoundFallbackPending) {
+      return;
+    }
+
+    const fallbackService = notFoundFallbackServiceFor(service);
+    if (!fallbackService) {
+      removeUnavailableGoogleAiService(service);
+      return;
+    }
+
+    service.notFoundFallbackPending = true;
+    let resolution;
+    try {
+      resolution = await AynAynProviders.resolveService(fallbackService);
+    } catch (error) {
+      resolution = { status: "probe_failed" };
+    }
+
+    if (services.indexOf(service) < 0) {
+      return;
+    }
+    if (isProbeFailureStatus(resolution.status)) {
+      removeUnavailableGoogleAiService(service);
+      return;
+    }
+
+    const wasSelected = selectedService === service;
+    if (service.pane) {
+      service.pane.remove();
+    } else if (service.frame) {
+      service.frame.remove();
+    }
+
+    Object.assign(service, fallbackService, {
+      browserTabActions: [],
+      currentUrl: resolution.url || fallbackService.url,
+      embedDirect: false,
+      frame: null,
+      frameCredentialless: false,
+      frameSandbox: "",
+      googleAiTranslation: false,
+      loaded: false,
+      notFoundFallbackPending: false,
+      notFoundFallbackService: null,
+      pane: null,
+      probeStatus: resolution.status || "found",
+      requiresFrameHeaderSupport: false,
+      resolvedQuery: resolution.query || fallbackService.note || "",
+      sourceUrl: resolution.sourceUrl || fallbackService.sourceUrl || fallbackService.url
+    });
+
+    if (service.button) {
+      service.button.textContent = service.chipLabel;
+      service.button.title = service.groupTitle + ": " + service.title;
+    }
+
+    if (wasSelected) {
+      openService(service);
+    } else {
+      setActiveServiceChrome();
+      syncBrowserButtons();
+    }
+    scheduleServiceStripLayout();
+  }
+
   function handleEmbeddedServiceMessage(event) {
     const message = event.data;
     if (!message || message.type !== "aynayn-google-ai-overview-unavailable") {
@@ -320,7 +386,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       return;
     }
 
-    removeUnavailableGoogleAiService(service);
+    return replaceUnavailableGoogleAiService(service);
   }
 
   function handleEmbeddedSelectionMessage(event) {
@@ -708,6 +774,17 @@ import { scrollRules } from "./scroll-rules-module.js";
     });
   }
 
+  function notFoundFallbackServiceFor(service) {
+    if (!service || !service.notFoundFallbackService) {
+      return null;
+    }
+
+    return flattenServiceLink(
+      { title: service.groupTitle || "" },
+      service.notFoundFallbackService
+    );
+  }
+
   function flattenServices(model) {
     const flattened = [];
 
@@ -1049,6 +1126,7 @@ import { scrollRules } from "./scroll-rules-module.js";
           : urlOrigin;
         message = {
           type: "aynayn-direct-frame-scroll",
+          frameOptions: service.frameOptions || {},
           scrollRule: service.scrollRule
         };
       }
@@ -1161,6 +1239,7 @@ import { scrollRules } from "./scroll-rules-module.js";
 
         try {
           frame.contentWindow.postMessage({
+            frameOptions: service.frameOptions || {},
             presenceRule: presenceRule,
             requestId: requestId,
             type: "aynayn-direct-frame-presence"
@@ -1723,6 +1802,44 @@ import { scrollRules } from "./scroll-rules-module.js";
     return status === "not_found" || status === "probe_failed";
   }
 
+  async function resolveServiceCandidate(candidate, runId) {
+    let activeCandidate = candidate;
+    let resolution;
+
+    try {
+      resolution = candidate.probe && candidate.probe.type === "direct-frame"
+        ? await probeDirectFrameService(candidate, runId)
+        : await AynAynProviders.resolveService(candidate);
+    } catch (error) {
+      resolution = {
+        query: candidate.note || "",
+        status: "probe_failed",
+        url: candidate.url
+      };
+    }
+
+    if (resolution.status === "not_found") {
+      const fallbackService = notFoundFallbackServiceFor(candidate);
+      if (fallbackService) {
+        activeCandidate = fallbackService;
+        try {
+          resolution = await AynAynProviders.resolveService(fallbackService);
+        } catch (error) {
+          resolution = {
+            query: fallbackService.note || "",
+            status: "probe_failed",
+            url: fallbackService.url
+          };
+        }
+      }
+    }
+
+    return {
+      candidate: activeCandidate,
+      resolution: resolution
+    };
+  }
+
   function flushResolvedServices(probeEntries, probeState) {
     for (let index = 0; index < probeEntries.length; index += 1) {
       const service = probeEntries[index];
@@ -1766,20 +1883,10 @@ import { scrollRules } from "./scroll-rules-module.js";
           return;
         }
 
-        const candidate = candidates[candidateIndex];
-        let resolution;
-
-        try {
-          resolution = candidate.probe && candidate.probe.type === "direct-frame"
-            ? await probeDirectFrameService(candidate, runId)
-            : await AynAynProviders.resolveService(candidate);
-        } catch (error) {
-          resolution = {
-            query: candidate.note || "",
-            status: "probe_failed",
-            url: candidate.url
-          };
-        }
+        let candidate = candidates[candidateIndex];
+        const resolvedCandidate = await resolveServiceCandidate(candidate, runId);
+        candidate = resolvedCandidate.candidate;
+        const resolution = resolvedCandidate.resolution;
 
         if (runId !== serviceProbeRunId) {
           discardRetainedDirectFrameProbe(resolution);

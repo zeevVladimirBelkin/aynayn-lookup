@@ -84,6 +84,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     qamoos: true,
     // Enable Google AI/mobile translation results.
     google_translate: true,
+    // Store the Google AI etymology target, or an empty string to disable it.
+    googleAiEtymologyTarget: "",
+    // Expand Google AI Search results by clicking Show More automatically.
+    expandedGoogleAiSearch: true,
     // Enable Wiktionary results.
     wiktionary: true,
     // Enable etymolog.ruslang.ru results.

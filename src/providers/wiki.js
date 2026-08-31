@@ -258,15 +258,33 @@ import * as providerNetwork from "./provider-network.js";
           });
         }
       }
-    } else if (
-      model.script === "rus" &&
-      !providerUtils.isNotRussianCyrillicModel(model)
-    ) {
-      sources.push({
-        code: "ru",
-        label: "Ru",
-        queries: [model.input]
-      });
+    } else if (model.script === "rus") {
+      const sourceCodes =
+        providerUtils.unreliableNonRussianCyrillicSourceLanguageCodesFor(
+          model,
+          WIKIPEDIA_WESTERN_SOURCES.map(function (source) {
+            return source.code;
+          })
+        );
+      for (const sourceCode of sourceCodes) {
+        const source = WIKIPEDIA_WESTERN_SOURCES.find(function (candidate) {
+          return candidate.code === sourceCode;
+        });
+        if (source) {
+          sources.push({
+            code: source.code,
+            label: source.label,
+            queries: [model.input]
+          });
+        }
+      }
+      if (!providerUtils.isNotRussianCyrillicModel(model)) {
+        sources.push({
+          code: "ru",
+          label: "Ru",
+          queries: [model.input]
+        });
+      }
     } else if (model.script === "heb") {
       const queries = AynAyn.uniqueStrings(legacy.hebStemming({
         word: model.input,

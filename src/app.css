@@ -756,6 +756,11 @@ textarea:focus,
   align-content: start;
 }
 
+.legacy-search-option-group {
+  display: grid;
+  gap: 6px;
+}
+
 .legacy-search-item {
   display: grid;
   grid-template-columns: 16px 1fr;
@@ -777,6 +782,36 @@ textarea:focus,
 
 .legacy-search-label {
   line-height: 1.3;
+}
+
+.legacy-search-suboption {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr);
+  gap: 8px;
+  align-items: center;
+  margin-inline-start: 24px;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.legacy-search-suboption select {
+  min-width: 0;
+  max-width: 220px;
+  padding: 3px 6px;
+}
+
+.legacy-search-suboption-checkbox {
+  margin-inline-start: 24px;
+  font-size: 0.9rem;
+}
+
+.legacy-search-suboption-label--inactive {
+  opacity: 0.55;
+}
+
+.legacy-search-suboption-label--warning {
+  color: #b42318;
+  font-weight: 700;
 }
 
 .legacy-search-footnote {

@@ -262,6 +262,43 @@ import { englishWordlist } from "./wordlists/english.js";
     return result;
   }
 
+  function unreliableNonRussianCyrillicSourceLanguageCodesFor(model, supportedCodes) {
+    if (!isNotRussianCyrillicModel(model)) {
+      return [];
+    }
+
+    const browserDetection = model && model.browserLanguageDetection;
+    if (
+      !browserDetection ||
+      browserDetection.isReliable !== false ||
+      !Array.isArray(browserDetection.languages)
+    ) {
+      return [];
+    }
+
+    const supported = Array.isArray(supportedCodes)
+      ? new Set(supportedCodes.map(normalizedLanguageCode).filter(Boolean))
+      : null;
+    const result = [];
+    for (const candidate of browserDetection.languages) {
+      const code = normalizedLanguageCode(candidate && candidate.language);
+      const percentage = Number(candidate && candidate.percentage);
+      if (
+        !code ||
+        code === "auto" ||
+        code === "ru" ||
+        percentage !== 100 ||
+        (supported && !supported.has(code)) ||
+        result.includes(code)
+      ) {
+        continue;
+      }
+      result.push(code);
+    }
+
+    return result;
+  }
+
   function dedupeLinks(links) {
     const seen = new Set();
     const result = [];
@@ -341,5 +378,6 @@ export {
   filterQueries, findResponseQueryMatch, hasPhoenician, isNotRussianCyrillicModel,
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
+  unreliableNonRussianCyrillicSourceLanguageCodesFor,
   valueAtPath
 };

@@ -1121,6 +1121,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
         providerUtils.sourceLanguageCodeFor(combinedLanguageDetection),
       sourceLanguageCodes: sourceLanguageCodes,
       sourceLanguageCandidates: combinedLanguageDetection.languages,
+      browserLanguageDetection: languageDetection || null,
       direction: metrics.rtl ? "rtl" : "ltr"
     };
 
