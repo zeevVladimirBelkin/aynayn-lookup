@@ -19,8 +19,22 @@
         <li>2026-08-17  ver 2.0.2 -- updated the privacy policy.</li>
         <li>2026-08-17  ver 2.0.3 -- increased lookup history size to 64 entries.</li>
         <li>2026-08-24  ver 2.1.0 -- improved Cyrillic-language translation routing, added an option to force Cyrillic-to-Russian translation, and improved Google AI translation availability handling.</li>
-        <li>2026-08-24  ver 2.2.0 -- added universal word segmentation for click-to-lookup, preserving punctuation and selecting the appropriate Google translation mode for unspaced scripts.</li>
-      </ul>
+	      <li>2026-08-24  ver 2.2.0 :
+		      <ul>
+			      <li>added a Google AI Mode browser-tab action for Google Search results.</li>
+			      <li>added language-neutral word segmentation for unspaced scripts, preserving punctuation and choosing the appropriate Google AI or ordinary Google Translate route.</li>
+		      </ul>
+	      <li>
+		      2026-08-31  ver 2.3.0 :
+		      <ul>
+			      <li>added direct SyriacDictionary results between Syriac and configured English or Arabic sources, and made Translate to Aramaic independently enable English-to-Syriac results.</li>
+			      <li>added Forvo pronunciation lookups for any one-to-three-word query and improved their result positioning.</li>
+			      <li>refined Google AI and Google Translate routing for mixed-script and Cyrillic text, so unreliable non-Russian Cyrillic detection is not treated as Russian.</li>
+			      <li>added optional Google AI etymology requests and automatic Show More expansion, with fallback to ordinary Google Translate when Google AI is unavailable.</li>
+			      <li>added a circular progress indicator while enabled lookup sources are being checked.</li>
+		      </ul>
+	      </li>
+	    </ul>
     </main>
   </body>
 </html>
