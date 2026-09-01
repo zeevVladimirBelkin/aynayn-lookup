@@ -422,7 +422,7 @@ import { AynAyn } from "./common-module.js";
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "Choose target language…";
+    placeholder.textContent = "Choose language to enable";
     target.appendChild(placeholder);
 
     for (const language of GOOGLE_AI_ETYMOLOGY_TARGETS) {
@@ -719,6 +719,12 @@ import { AynAyn } from "./common-module.js";
 
     target.disabled = !googleTranslate.checked;
     expansion.disabled = !googleTranslate.checked;
+    const targetPlaceholder = target.children[0];
+    if (targetPlaceholder && targetPlaceholder.value === "") {
+      targetPlaceholder.textContent = target.value
+        ? "Disable etymology"
+        : "Choose language to enable";
+    }
     if (expansion.parentNode) {
       expansion.parentNode.classList.toggle(
         "legacy-search-item--disabled",

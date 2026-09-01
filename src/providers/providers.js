@@ -136,7 +136,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
   }
 
   function buildEtymonlineUrl(query) {
-    return "http://www.etymonline.com/index.php?search=" + encodeURIComponent(query);
+    return "https://www.etymonline.com/search?q=" + encodeURIComponent(query);
   }
 
   function buildThesaurusUrl(query) {
@@ -722,11 +722,20 @@ import { legacyUtils } from "../legacy/utils-module.js";
               url: buildEtymonlineUrl(candidate)
             };
           },
-          presenceRule: {
-            notFoundString: [
-              "No matching terms found",
-              "No results were found for"
-            ]
+          displayUrlFactory: function (_candidate, request) {
+            return request.url;
+          },
+          embedDirect: true,
+          frameSandbox: DIRECT_WEB_FRAME_SANDBOX,
+          presenceRuleFactory: function (_candidate, _request, response) {
+            const renderedNoResult = String(response || "").match(
+              /No results were found for\s*<i>[\s\S]*?<\/i>/i
+            );
+            return {
+              notFoundString: renderedNoResult
+                ? renderedNoResult[0].replace(/\s+/g, " ")
+                : "No matching terms found"
+            };
           },
           scrollRule: { toElementId: "dictionary" }
         })
