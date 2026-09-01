@@ -224,6 +224,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return chromeCall(rawApi.tabs, "query", [details]);
   }
 
+  function getTab(tabId) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.get(tabId);
+    }
+    return chromeCall(rawApi.tabs, "get", [tabId]);
+  }
+
   function removeTab(tabId) {
     if (usesPromiseApis) {
       return rawApi.tabs.remove(tabId);
@@ -236,6 +243,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return rawApi.tabs.update(tabId, details);
     }
     return chromeCall(rawApi.tabs, "update", [tabId, details]);
+  }
+
+  function setTabZoom(tabId, zoomFactor) {
+    if (usesPromiseApis) {
+      return rawApi.tabs.setZoom(tabId, zoomFactor);
+    }
+    return chromeCall(rawApi.tabs, "setZoom", [tabId, zoomFactor]);
   }
 
   function createWindow(details) {
@@ -315,8 +329,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     isResultWindowAllowedForSession: isResultWindowAllowedForSession,
     createTab: createTab,
     queryTabs: queryTabs,
+    getTab: getTab,
     removeTab: removeTab,
     updateTab: updateTab,
+    setTabZoom: setTabZoom,
     createWindow: createWindow,
     getWindow: getWindow,
     getCurrentWindow: getCurrentWindow,

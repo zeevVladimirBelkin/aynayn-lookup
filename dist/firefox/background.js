@@ -471,12 +471,15 @@ async function popupPositionForSourceWindow(sourceWindowId, size) {
   }
 }
 
-async function focusPopupTab(tab, size, position) {
+async function focusPopupTab(tab, size, position, preparePopupTab) {
   if (!tab) {
     return null;
   }
 
   try {
+    if (typeof preparePopupTab === "function") {
+      await preparePopupTab(tab);
+    }
     if (typeof tab.id !== "undefined") {
       await AynAyn.updateTab(tab.id, { active: true });
     }
@@ -494,11 +497,59 @@ async function focusPopupTab(tab, size, position) {
   return tab;
 }
 
-async function openPopupPage(pageName, size, sourceWindowId) {
+async function waitForPopupTabReady(tab) {
+  if (!tab || !Number.isInteger(tab.id)) {
+    return tab;
+  }
+
+  try {
+    const currentTab = await AynAyn.getTab(tab.id);
+    if (currentTab && currentTab.status === "complete") {
+      return currentTab;
+    }
+  } catch (error) {
+    return tab;
+  }
+
+  const tabUpdated = AynAyn.rawApi && AynAyn.rawApi.tabs && AynAyn.rawApi.tabs.onUpdated;
+  if (!tabUpdated || typeof tabUpdated.addListener !== "function") {
+    return tab;
+  }
+
+  return new Promise(function (resolve) {
+    let settled = false;
+    const finish = function (readyTab) {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      if (typeof tabUpdated.removeListener === "function") {
+        tabUpdated.removeListener(onUpdated);
+      }
+      resolve(readyTab || tab);
+    };
+    const onUpdated = function (tabId, changeInfo, updatedTab) {
+      if (tabId === tab.id && changeInfo && changeInfo.status === "complete") {
+        finish(updatedTab);
+      }
+    };
+
+    tabUpdated.addListener(onUpdated);
+    AynAyn.getTab(tab.id).then(function (latestTab) {
+      if (latestTab && latestTab.status === "complete") {
+        finish(latestTab);
+      }
+    }).catch(function () {
+      finish(tab);
+    });
+  });
+}
+
+async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
   const position = await popupPositionForSourceWindow(sourceWindowId, size);
   const existingTab = await findPopupTab(pageName);
   if (existingTab) {
-    const focusedTab = await focusPopupTab(existingTab, size, position);
+    const focusedTab = await focusPopupTab(existingTab, size, position, preparePopupTab);
     if (focusedTab) {
       return focusedTab;
     }
@@ -507,16 +558,35 @@ async function openPopupPage(pageName, size, sourceWindowId) {
   const popupWindow = await AynAyn.createWindow(Object.assign({
     url: pageUrl(pageName),
     type: "popup",
-    focused: true,
+    focused: typeof preparePopupTab !== "function",
     width: size.width,
     height: size.height
   }, position));
 
   if (popupWindow && popupWindow.tabs && popupWindow.tabs.length) {
-    return popupWindow.tabs[0];
+    const popupTab = popupWindow.tabs[0];
+    if (typeof preparePopupTab === "function") {
+      await preparePopupTab(await waitForPopupTabReady(popupTab));
+      if (typeof popupWindow.id !== "undefined") {
+        await AynAyn.updateWindow(popupWindow.id, { focused: true });
+      }
+    }
+    return popupTab;
   }
 
   return null;
+}
+
+async function resetSearchTermTabZoom(tab) {
+  if (!tab || !Number.isInteger(tab.id)) {
+    return;
+  }
+
+  try {
+    await AynAyn.setTabZoom(tab.id, 1);
+  } catch (error) {
+    return;
+  }
 }
 
 async function requestSearchTerms(sourceTab) {
@@ -526,7 +596,7 @@ async function requestSearchTerms(sourceTab) {
   const pageName = sourceWindowId === null
     ? SEARCH_TERMS_PAGE
     : SEARCH_TERMS_PAGE + "?sourceWindowId=" + encodeURIComponent(String(sourceWindowId));
-  await openPopupPage(pageName, SEARCH_WINDOW_FEATURES);
+  await openPopupPage(pageName, SEARCH_WINDOW_FEATURES, null, resetSearchTermTabZoom);
 }
 
 async function closeRestoredResultWindows() {

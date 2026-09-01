@@ -1410,39 +1410,54 @@ textarea:focus,
 .search-dialog-body {
   margin: 0;
   min-height: 100vh;
+  height: 100vh;
   background: #eceff3;
   display: grid;
   place-items: stretch;
+  overflow: hidden;
 }
 
 .search-dialog-shell {
   display: grid;
   min-height: 100vh;
-  padding: 8px;
+  height: 100vh;
+  padding: 4px;
 }
 
 .search-dialog-form {
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 8px;
-  padding: 8px;
+  min-height: 0;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  padding: 4px;
   border: 1px solid #b8c1cc;
   background: #fff;
 }
 
 .search-dialog-label {
   font-weight: 700;
+  line-height: 1.2;
 }
 
 .search-dialog-textarea {
-  min-height: 112px;
+  min-height: 0;
+  height: 100%;
   margin-top: 0;
+  padding: 6px 8px;
   font-size: 12pt;
+  line-height: 1.25;
+  resize: none;
 }
 
 .search-dialog-actions {
   display: flex;
   justify-content: flex-start;
+}
+
+.search-dialog-actions .secondary-button {
+  min-height: 28px;
+  padding: 4px 10px;
 }
 
 .translit-frame-body {
