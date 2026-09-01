@@ -168,33 +168,13 @@ import { legacyUtils } from "../legacy/utils-module.js";
   }
 
   function buildFasmerUrl(query) {
-    return "http://starling.rinet.ru/cgi-bin/response.cgi" +
-      "?root=%2Fusr%2Flocal%2Fshare%2Fstarling%2Fmorpho" +
-      "&morpho=1" +
-      "&basename=morpho\\vasmer\\vasmer" +
+    return "https://starlingdb.org/cgi-bin/response.cgi" +
+      "?root=morpho" +
+      "&basename=morpho%2fvasmer%2fvasmer" +
       "&first=1" +
-      "&off=" +
-      "&text_word=" + encodeURIComponent(query) +
-      "&method_word=substring" +
-      "&ic_word=on" +
-      "&text_general=" +
-      "&method_general=substring" +
-      "&ic_general=on&text_origin=" +
-      "&method_origin=substring" +
-      "&ic_origin=on" +
-      "&text_trubachev=" +
-      "&method_trubachev=substring" +
-      "&ic_trubachev=on" +
-      "&text_editorial=" +
-      "&method_editorial=substring" +
-      "&ic_editorial=on" +
-      "&text_pages=" +
-      "&method_pages=substring" +
-      "&ic_pages=on" +
-      "&text_any=" +
-      "&method_any=substring" +
-      "&sort=word" +
-      "&ic_any=on";
+      "&encoding=utf-rus" +
+      "&morpho=0" +
+      "&text_word=" + encodeURIComponent(query);
   }
 
   function buildIrisUrl(query, lang) {
