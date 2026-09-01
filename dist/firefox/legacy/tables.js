@@ -11,7 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { legacyUtils as utils } from "./utils-module.js";
 
 const { charcode, decodeUnicode, html } = utils;
-let phoe, heb, ar, syr, et, patchHebTransTab, heb2lat_tab;
+let phoe, heb, ar, syr, et, heb2lat_tab;
 let reUnicodeLetterRanges, inWordSupplement, isInWordSupplement;
 let isUnicodeLetters, isRus, isWestern, anyRus, anyWestern;
 let isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb;
@@ -124,7 +124,7 @@ let isGeezDigit, fillMappingTable;
        fatha:'\u064E',
        hashra:'\u0650',
        yeh: '\u064a',
-       lam: '\u0644'
+       lam: '\u0644',
     },
     syr: {
       samekh:  '\u0723',
@@ -141,18 +141,23 @@ let isGeezDigit, fillMappingTable;
  }
 );
 
-({ patchHebTransTab } = {
-      patchHebTransTab:function(tab) {
-          tab[heb.nun_sofit]=tab[heb.nun];
-          tab[heb.tsadi_sofit]=tab[heb.tsadi];
-          tab[heb.mem_sofit]=tab[heb.mem];
-          tab[heb.nun_sofit]=tab[heb.nun];
-          tab[heb.pey_sofit]=tab[heb.pey];
-          tab[heb.kaf_sofit]=tab[heb.kaf];
-          return tab;
-      }
-   }
-);
+function patchHebTransTab(tab) {
+  tab[heb.nun_sofit]=tab[heb.nun];
+  tab[heb.tsadi_sofit]=tab[heb.tsadi];
+  tab[heb.mem_sofit]=tab[heb.mem];
+  tab[heb.nun_sofit]=tab[heb.nun];
+  tab[heb.pey_sofit]=tab[heb.pey];
+  tab[heb.kaf_sofit]=tab[heb.kaf];
+  return tab;
+}
+
+
+let ar_expantion  = {
+    yud_alef: heb.yud + ar.hamza_above + heb.alef + heb.shva,
+    alef_yud: heb.alef + heb.shva + heb.yud + ar.hamza_above,
+};
+
+
 
 ({
   heb2lat_tab, reUnicodeLetterRanges, inWordSupplement,
@@ -276,10 +281,6 @@ let isGeezDigit, fillMappingTable;
         ((c>=0xFB50)&&(c<=0xFDFF))|| //Arabic Presentation Forms-A
         ((c>=0xFE70)&&(c<=0xFEFF))  //Arabic Presentation Forms-B
       );
-  },
-  anySyr:function(s) {
-	for (var i=0;i<s.length;i++) if (isSyr(s.charAt(i))) return true;
-	return false;
   },
   anyPhoe:function(s) {
 	var utx=decodeUnicode(s);
@@ -407,7 +408,7 @@ let isGeezDigit, fillMappingTable;
     0x621: {h:heb.alef+heb.shva,hamza:1,dsc:"המזה בודדת",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // HAMZA
     0xFE80: {h:heb.alef+heb.shva,hamza:1},
 
-    0x622:  {h:heb.alef+heb.shva+heb.alef+heb.qamats,moon:1,  dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
+    0x622:  {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1,  dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
     0xFE81: {h:heb.alef+heb.shva+heb.alef+heb.qamats},
     0xFE82: {h:heb.alef+heb.shva+heb.alef+heb.qamats}, // final, medial
 
@@ -418,9 +419,9 @@ let isGeezDigit, fillMappingTable;
     0x672: {h:heb.alef,alif:1, dsc:"ALEF WITH WAVY HAMZA ABOVE (Kashmiri vowel mark)", href:"http://www.omniglot.com/writing/kashmiri.htm"},
 
 
-    0x624: {h:heb.alef+heb.shva+heb.waw,moon:1,dsc:"המזה על כֻרְסִי וָו",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // WAW WITH HAMZA ABOVE
-    0xFE85:{h:heb.alef+heb.shva+heb.waw},
-    0xFE86: {h:heb.alef+heb.shva+heb.waw}, // final, medial
+    0x624: {h:heb.waw+ar.hamza_above+heb.alef+heb.shva, moon:1,dsc:"המזה על כֻרְסִי וָו",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // WAW WITH HAMZA ABOVE
+    0xFE85:{h:heb.waw+ar.hamza_above+heb.alef+heb.shva},
+    0xFE86: {h:heb.waw+ar.hamza_above+heb.alef+heb.shva}, // final, medial
 
     0x625: {h:heb.alef+heb.shva+heb.alef+heb.hiriq,hamza_below:1,moon:1,dsc:"המזה מתחת לאָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, //ALEF WITH HAMZA BELOW
     0xFE87:{h:heb.alef+heb.shva+heb.alef+heb.hiriq,hamza_below:1},
@@ -428,12 +429,12 @@ let isGeezDigit, fillMappingTable;
     0x655: {h:heb.alef+heb.shva+heb.alef+heb.hiriq,hamza_below:1}, // transparent
 
 
-    0x626: {h:heb.alef+heb.shva+heb.yud,moon:1,dsc:"המזה על כֻרְסִי יָאְ",href:"http://en.wikipedia.org/wiki/Hamza"},  //YEH WITH HAMZA ABOVE
-    0x678:  {h:heb.alef+heb.shva+heb.yud},
-    0xFE89: {h:heb.alef+heb.shva+heb.yud},
-    0xFE8a: {h:heb.alef+heb.shva+heb.yud},
-    0xFE8b: {h:heb.alef+heb.shva+heb.yud},
-    0xFE8c: {h:heb.alef+heb.shva+heb.yud},
+    0x626: {h:ar_expantion.yud_alef, hamza_above_ya:1 ,moon:1,dsc:"המזה על כֻרְסִי יָאְ",href:"http://en.wikipedia.org/wiki/Hamza"},  //YEH WITH HAMZA ABOVE
+    0x678:  {h:ar_expantion.yud_alef, hamza_above_ya:1},
+    0xFE89: {h:ar_expantion.yud_alef, hamza_above_ya:1},
+    0xFE8a: {h:ar_expantion.yud_alef, hamza_above_ya:1},
+    0xFE8b: {h:ar_expantion.yud_alef, hamza_above_ya:1},
+    0xFE8c: {h:ar_expantion.yud_alef, hamza_above_ya:1},
     0x6D3:{h:heb.yud,dsc:'ARABIC LETTER YEH BARREE WITH HAMZA ABOVE (Khowar vowel mark)',href:"http://en.wikipedia.org/wiki/Khowar_alphabet"},
 
 
@@ -1077,5 +1078,5 @@ export {
   isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi,
   isGeez, anyGeez, anyTransliterable, isHan, isWordLetter,
   calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable,
-  isGeezDigit, fillMappingTable
+  isGeezDigit, fillMappingTable, ar_expantion
 };

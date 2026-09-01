@@ -9,7 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { legacyUtils as utils } from "./utils-module.js";
-import { heb, ar, isUnicodeLetters, transTable } from "./tables.js";
+import { heb, ar, ar_expantion, isUnicodeLetters, transTable } from "./tables.js";
 import { concat, makeSofit } from "./word-helpers.js";
 
 const { charcode, decodeUnicode } = utils;
@@ -50,6 +50,9 @@ let rp4, rx01, rp01, rx02, rp02;
                    if (t.fatha&&n.alif&&!n.maksura) {
                   //   if (n.vowel) alert('aaaa');
                       return s+heb.qamats;
+                   }
+                   if (t.hamza_above_ya&&n.vowel&&!n.sukoon) {
+                        return ar_expantion.alef_yud;
                    }
                    if (n.maksura) {
                       if (t.hashra) return t.h+s;
