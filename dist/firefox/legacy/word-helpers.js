@@ -59,12 +59,26 @@ export function _makeSofitMenuqad(c) {
 export function makeSofit(text, dontUseSofiyot) {
   if (text) {
     debug.write(text);
-    let pointed = false;
+    let pointed = false, notHeb ;
     for (let index = text.length - 1; index >= 0; index -= 1) {
       const character = text.charAt(index);
-      if (!isHeb(character)) return text;
+      //if (!isHeb(character)) return text;
+      if (!(notHeb||isHeb(character))) {
+        notHeb = character;
+      }
       if (hebConsonants[character]) {
         const tail = text.substr(index + 1);
+
+        if (notHeb) {
+          if (character === heb.mem && notHeb === ar.shadda) {
+            return text.substring(0, index)
+                + heb.mem_sofit
+                + tail.replace(ar.shadda, heb.dagesh);
+          } else {
+            return text;
+          }
+        }
+
         debug.write(
           "makeSofit " + pointed + " " + character +
           " tl:" + tail.length + " txl:" + text.length
