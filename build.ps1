@@ -262,3 +262,4 @@ Write-Host "Copied Chrome package to $chromeZipPackage"
 Write-Host "Created Edge package at $edgePackage"
 Write-Host "Created Opera package at $operaPackage"
 Write-Host "Created Firefox package at $firefoxPackage"
+date

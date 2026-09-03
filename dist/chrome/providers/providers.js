@@ -1033,7 +1033,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
           query,
           queryCandidates,
           preferences,
-          model.sourceLanguageCodes
+          model.sourceLanguageCodes,
+          model
         )
       )
     };

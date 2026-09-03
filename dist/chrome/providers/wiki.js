@@ -348,24 +348,64 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
-  function buildWikiLinks(query, queryCandidates, preferences, sourceLanguageCodes) {
+  function originalArabicSearchTerms(query, queryCandidates, sourceModel) {
+    if (
+      sourceModel &&
+      sourceModel.script === "arab" &&
+      sourceModel.input
+    ) {
+      return {
+        query: sourceModel.input,
+        queries: [sourceModel.input]
+      };
+    }
+
+    return {
+      query: query,
+      queries: queryCandidates
+    };
+  }
+
+  function wiktionarySearchTerms(wiki, query, queryCandidates, preferences, sourceModel) {
+    if (
+      wiki.code === "he" &&
+      sourceModel &&
+      sourceModel.script === "syr" &&
+      !preferences.translateSyriacAsHebrew
+    ) {
+      return null;
+    }
+
+    return originalArabicSearchTerms(query, queryCandidates, sourceModel);
+  }
+
+  function buildWikiLinks(query, queryCandidates, preferences, sourceLanguageCodes, sourceModel) {
     const links = [];
     const detectedSourceLanguageCodes = Array.isArray(sourceLanguageCodes)
       ? sourceLanguageCodes
       : [];
 
+    const wikipediaSearchTerms = originalArabicSearchTerms(
+      query,
+      queryCandidates,
+      sourceModel
+    );
     for (const wiki of WIKIPEDIA_LANGS) {
       if (preferences[wiki.pref]) {
         links.push({
           title: wiki.label,
-          note: query,
-          url: buildMediaWikiSearchUrl("wikipedia.org", wiki.code, query),
+          note: wikipediaSearchTerms.query,
+          url: buildMediaWikiSearchUrl(
+            "wikipedia.org",
+            wiki.code,
+            wikipediaSearchTerms.query
+          ),
           scrollRule: MEDIAWIKI_SCROLL_RULE,
           probe: {
             type: "mediawiki",
             domain: "wikipedia.org",
             languageCode: wiki.code,
-            queries: queryCandidates
+            queries: wikipediaSearchTerms.queries
           }
         });
       }
@@ -374,16 +414,26 @@ import * as providerNetwork from "./provider-network.js";
     if (preferences.wiktionary) {
       for (const wiki of WIKTIONARY_LANGS) {
         if (wiki.enabled(preferences, detectedSourceLanguageCodes)) {
+          const searchTerms = wiktionarySearchTerms(
+            wiki,
+            query,
+            queryCandidates,
+            preferences,
+            sourceModel
+          );
+          if (!searchTerms) {
+            continue;
+          }
           links.push({
             title: wiki.label,
-            note: query,
-            url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, query),
+            note: searchTerms.query,
+            url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, searchTerms.query),
             scrollRule: MEDIAWIKI_SCROLL_RULE,
             probe: {
               type: "mediawiki",
               domain: "wiktionary.org",
               languageCode: wiki.code,
-              queries: queryCandidates
+              queries: searchTerms.queries
             }
           });
         }

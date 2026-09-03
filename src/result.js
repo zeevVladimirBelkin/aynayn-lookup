@@ -30,6 +30,10 @@ import { scrollRules } from "./scroll-rules-module.js";
   const MIN_BROWSER_ZOOM = 0.5;
   const MAX_BROWSER_ZOOM = 1.5;
   const BROWSER_ZOOM_STEP = 0.12;
+  const DEFAULT_TRANSLIT_FONT_SIZE = 26;
+  const MIN_TRANSLIT_FONT_SIZE = 12;
+  const MAX_TRANSLIT_FONT_SIZE = 72;
+  const TRANSLIT_FONT_SIZE_STEP = 2;
   const SERVICE_PROBE_CONCURRENCY = 4;
   const EMBED_FETCH_TIMEOUT_MS = 7000;
   const DIRECT_FRAME_PROBE_GRACE_MS = 1500;
@@ -64,6 +68,8 @@ import { scrollRules } from "./scroll-rules-module.js";
   const browserBackButton = document.getElementById("browser-back");
   const zoomInButton = document.getElementById("zoom-in");
   const zoomOutButton = document.getElementById("zoom-out");
+  const translitZoomInButton = document.getElementById("translit-zoom-in");
+  const translitZoomOutButton = document.getElementById("translit-zoom-out");
   const variantsPanel = document.getElementById("variants-panel");
   const variantList = document.getElementById("variant-list");
 
@@ -473,6 +479,71 @@ import { scrollRules } from "./scroll-rules-module.js";
     return doc ? doc.getElementById("container") : null;
   }
 
+  function normalizeTranslitFontSize(value) {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return DEFAULT_TRANSLIT_FONT_SIZE;
+    }
+
+    return Math.max(
+      MIN_TRANSLIT_FONT_SIZE,
+      Math.min(MAX_TRANSLIT_FONT_SIZE, Math.round(parsed))
+    );
+  }
+
+  function applyTranslitFontSize() {
+    const container = getResultContainer();
+    if (!container) {
+      return;
+    }
+
+    container.style.fontSize = String(
+      normalizeTranslitFontSize(preferences && preferences.translitFontSize)
+    ) + "px";
+  }
+
+  function updateTranslitFontSize(delta) {
+    const currentSize = normalizeTranslitFontSize(
+      preferences && preferences.translitFontSize
+    );
+    const nextSize = normalizeTranslitFontSize(currentSize + delta);
+    const previousPreferences = preferences;
+    const nextPreferences = Object.assign(AynAyn.cloneDefaults(), preferences || {}, {
+      translitFontSize: nextSize
+    });
+
+    preferences = nextPreferences;
+    applyTranslitFontSize();
+    setStatus("Transliteration font size: " + String(nextSize) + "px.");
+
+    AynAyn.savePreferences(nextPreferences).then(function (savedPreferences) {
+      if (preferences === nextPreferences) {
+        preferences = savedPreferences;
+        applyTranslitFontSize();
+      }
+    }).catch(function () {
+      if (preferences === nextPreferences) {
+        preferences = previousPreferences;
+        applyTranslitFontSize();
+      }
+      setStatus("Could not save the transliteration font size.");
+    });
+  }
+
+  function preferencesChangedBeyondTranslitFontSize(previousPreferences, nextPreferences) {
+    const keys = new Set(
+      Object.keys(previousPreferences).concat(Object.keys(nextPreferences))
+    );
+
+    for (const key of keys) {
+      if (key !== "translitFontSize" && previousPreferences[key] !== nextPreferences[key]) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function clearActivePartState() {
     const container = getResultContainer();
     if (!container) {
@@ -535,6 +606,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     }
 
     container.innerHTML = pendingResultMarkup;
+    applyTranslitFontSize();
     attachPartHandlers();
   }
 
@@ -2114,6 +2186,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       AynAyn.loadLookupHistory()
     ]).then(function (results) {
       preferences = results[0];
+      applyTranslitFontSize();
       historyEntries = results[1];
       renderHistory(activeLookup ? activeLookup.input : "");
     });
@@ -2146,6 +2219,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     toggleHidden(notes, true);
     toggleHidden(variantsPanel, true);
     syncBrowserButtons();
+    applyTranslitFontSize();
 
     resultFrame.addEventListener("load", function () {
       setResultContent(pendingResultMarkup);
@@ -2221,6 +2295,18 @@ import { scrollRules } from "./scroll-rules-module.js";
       setStatus("Browser zoom: " + String(Math.round(browserZoom * 100)) + "%.");
     });
 
+    if (translitZoomInButton) {
+      translitZoomInButton.addEventListener("click", function () {
+        updateTranslitFontSize(TRANSLIT_FONT_SIZE_STEP);
+      });
+    }
+
+    if (translitZoomOutButton) {
+      translitZoomOutButton.addEventListener("click", function () {
+        updateTranslitFontSize(-TRANSLIT_FONT_SIZE_STEP);
+      });
+    }
+
     historySelect.addEventListener("change", function () {
       const option = historySelect.selectedOptions[0];
       if (!option || !option.value) {
@@ -2280,8 +2366,21 @@ import { scrollRules } from "./scroll-rules-module.js";
 
     AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
       if (areaName === "sync" && changes.preferences) {
-        preferences = Object.assign(AynAyn.cloneDefaults(), changes.preferences.newValue || {});
-        if (activeLookup && activeLookup.input) {
+        const previousPreferences = Object.assign(
+          AynAyn.cloneDefaults(),
+          changes.preferences.oldValue || {}
+        );
+        const nextPreferences = Object.assign(
+          AynAyn.cloneDefaults(),
+          changes.preferences.newValue || {}
+        );
+        preferences = nextPreferences;
+        applyTranslitFontSize();
+        if (
+          preferencesChangedBeyondTranslitFontSize(previousPreferences, nextPreferences) &&
+          activeLookup &&
+          activeLookup.input
+        ) {
           applyLookupRecord(
             { text: activeLookup.input, source: null },
             activeSourceDescription,

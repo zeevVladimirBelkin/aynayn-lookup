@@ -14,8 +14,14 @@
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="help-panel">Help</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
-          <div id="lookup-progress" class="lookup-progress" role="status" aria-label="Lookup in progress" hidden>
-            <span class="lookup-progress-spinner" aria-hidden="true"></span>
+          <div class="translit-font-controls" role="group" aria-label="Transliteration font size">
+            <button id="translit-zoom-in" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Increase transliteration font size" aria-label="Increase transliteration font size"></button>
+            <button id="translit-zoom-out" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Decrease transliteration font size" aria-label="Decrease transliteration font size"></button>
+          </div>
+          <div class="lookup-progress-slot">
+            <div id="lookup-progress" class="lookup-progress" role="status" aria-label="Lookup in progress" hidden>
+              <span class="lookup-progress-spinner" aria-hidden="true"></span>
+            </div>
           </div>
 	        </div>
 

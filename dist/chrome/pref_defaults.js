@@ -19,6 +19,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     replaceShadda: true,
     // Avoid Hebrew final-letter forms in generated transliterations.
     dontUseSofiyot: false,
+    // Set the default font size for transliteration in result windows.
+    translitFontSize: 26,
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,

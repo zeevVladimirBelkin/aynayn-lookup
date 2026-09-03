@@ -1124,6 +1124,24 @@ textarea:focus,
   border-bottom: 1px solid #bfc8d2;
 }
 
+.translit-font-controls {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  gap: 2px;
+  margin: 0 2px 4px auto;
+}
+
+.lookup-progress-slot {
+  display: inline-flex;
+  flex: 0 0 22px;
+  align-self: center;
+  align-items: center;
+  justify-content: flex-end;
+  height: 18px;
+  margin: 0 0 4px;
+}
+
 .lookup-progress {
   display: inline-flex;
   align-self: center;
@@ -1131,7 +1149,7 @@ textarea:focus,
   justify-content: center;
   width: 18px;
   height: 18px;
-  margin: 0 4px 4px auto;
+  margin: 0;
 }
 
 .lookup-progress[hidden] {
@@ -1367,11 +1385,13 @@ textarea:focus,
   overflow: hidden;
 }
 
-#zoom-in {
+#zoom-in,
+#translit-zoom-in {
   background-image: url("classic-toolbar/zoom_in.png");
 }
 
-#zoom-out {
+#zoom-out,
+#translit-zoom-out {
   background-image: url("classic-toolbar/zoom_out.png");
 }
 

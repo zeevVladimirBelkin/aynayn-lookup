@@ -156,6 +156,33 @@ import { AynAyn } from "./common-module.js";
       kind: "legacy-translation"
     },
     {
+      id: "translit",
+      label: "Translit",
+      layout: "stacked",
+      groups: [
+        {
+          title: "General",
+          items: [
+            {
+              id: "replaceShadda",
+              label: "Replace Shadda with the Consonant Duplication",
+              description: "Keeps the classic transliteration behavior for doubled consonants."
+            },
+            {
+              id: "dontUseSofiyot",
+              label: "Don't use sofit form if it disturbs to read the niqud",
+              description: "Matches the old option for final Hebrew letter forms when niqqud is present."
+            },
+            {
+              id: "translate",
+              label: "Translate w/online translation services",
+              description: "Turns the lower online-service pane on or off for new lookups."
+            }
+          ]
+        }
+      ]
+    },
+    {
       id: "search",
       label: "Lookup Sources",
       kind: "legacy-search"
@@ -235,21 +262,6 @@ import { AynAyn } from "./common-module.js";
         {
           title: "General",
           items: [
-            {
-              id: "replaceShadda",
-              label: "Replace Shadda with the Consonant Duplication",
-              description: "Keeps the classic transliteration behavior for doubled consonants."
-            },
-            {
-              id: "dontUseSofiyot",
-              label: "Don't use sofit form if it disturbs to read the niqud",
-              description: "Matches the old option for final Hebrew letter forms when niqqud is present."
-            },
-            {
-              id: "translate",
-              label: "Translate w/online translation services",
-              description: "Turns the lower online-service pane on or off for new lookups."
-            },
             {
               id: "showUnicode",
               label: "Show unicode info (debug)",
