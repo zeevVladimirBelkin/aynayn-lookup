@@ -12,7 +12,7 @@ import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import { heb, ar, isHeb } from "./tables.js";
 
-export const hebConsonants = new utils.HashSet([
+const hebConsonants = new utils.HashSet([
   heb.alef, heb.beth, heb.gimel, heb.daleth, heb.hey, heb.waw,
   heb.zayn, heb.heth, heb.teth, heb.yud, heb.kaf, heb.kaf_sofit,
   heb.lamed, heb.mem, heb.mem_sofit, heb.nun, heb.nun_sofit,
@@ -20,23 +20,23 @@ export const hebConsonants = new utils.HashSet([
   heb.tsadi_sofit, heb.quf, heb.reysh, heb.shin, heb.tab
 ]);
 
-export const niqud = new utils.HashSet([
+const niqud = new utils.HashSet([
   heb.shva, heb.patah, heb.qamats, heb.kubuts, heb.hiriq,
   heb.hataf_qamats, heb.hataf_patah, heb.hataf_segol, heb.tzeyre,
   heb.segol, heb.holam, heb.dagesh, ar.shadda
 ]);
 
-export const vowelNiqud = new utils.HashSet([
+const vowelNiqud = new utils.HashSet([
   heb.shva, heb.patah, heb.qamats, heb.kubuts, heb.hiriq,
   heb.hataf_qamats, heb.hataf_patah, heb.hataf_segol, heb.tzeyre,
   heb.segol, heb.holam
 ]);
 
-export const hebWordPunctuation = new utils.HashSet([
+const hebWordPunctuation = new utils.HashSet([
   heb.geresh, heb.gershayim
 ]);
 
-export function _makeSofit(c) {
+function _makeSofit(c) {
   switch (c) {
     case heb.mem: return heb.mem_sofit;
     case heb.nun: return heb.nun_sofit;
@@ -47,7 +47,7 @@ export function _makeSofit(c) {
   }
 }
 
-export function _makeSofitMenuqad(c) {
+function _makeSofitMenuqad(c) {
   switch (c) {
     case heb.mem: return heb.mem_sofit;
     case heb.pey: return heb.pey_sofit;
@@ -56,7 +56,7 @@ export function _makeSofitMenuqad(c) {
   }
 }
 
-export function makeSofit(text, dontUseSofiyot) {
+function makeSofit(text, dontUseSofiyot) {
   if (text) {
     debug.write(text);
     let pointed = false, notHeb ;
@@ -92,7 +92,7 @@ export function makeSofit(text, dontUseSofiyot) {
   return text;
 }
 
-export function anyVowel(text) {
+function anyVowel(text) {
   if (text) {
     for (let index = 0; index < text.length; index += 1) {
       if (vowelNiqud[text.charAt(index)]) return text.charAt(index);
@@ -101,10 +101,10 @@ export function anyVowel(text) {
   return false;
 }
 
-export const longA_accusative = heb.qamats + heb.nun_sofit;
-export const shortA_accusative = heb.patah + heb.nun_sofit;
+const longA_accusative = heb.qamats + heb.nun_sofit;
+const shortA_accusative = heb.patah + heb.nun_sofit;
 
-export function concat(a, b) {
+function concat(a, b) {
   if (a.length > 1 && b) {
     const aLast = a.charAt(a.length - 1);
     const bFirst = b.charAt(0);
@@ -120,3 +120,11 @@ export function concat(a, b) {
   }
   return a + b;
 }
+
+export {
+  concat,
+  hebConsonants,
+  hebWordPunctuation,
+  makeSofit,
+  niqud
+};

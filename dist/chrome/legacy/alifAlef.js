@@ -17,25 +17,11 @@ import {
   transTable, isGeezDigit
 } from "./tables.js";
 import { transliterate_word } from "./translitWord.js";
-import {
-  hebConsonants, niqud, vowelNiqud, hebWordPunctuation,
-  _makeSofit, _makeSofitMenuqad, makeSofit, anyVowel,
-  longA_accusative, shortA_accusative, concat
-} from "./word-helpers.js";
+import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
-let heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe;
-let heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute;
-let hebFilterable, firstArabicWord, firstWord, filterOutOpts;
-let signsToSkip;
-let removeFromChunk, firstPath, transliterate2, transliterate;
-let converGeezNumber, transliterate_none_word, expandLigatures;
 
-({
-  heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe,
-  heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute
-} = {
-     heb2syr_tab: (
+const heb2syr_tab = (
       (function() {
         var tab={};
         for (var cc in transTable) if ((cc>=0x700)&&(cc<=0x74F)) {
@@ -50,8 +36,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
         }
         return patchHebTransTab(tab);
       })()
-    ),
-    heb2phoe_tab: (
+);
+
+const heb2phoe_tab = (
       (function() {
     	        var tab={};
     	        for (var cc in transTable) if ((cc>=0x10900)&&(cc<=0x1091F)) {
@@ -65,8 +52,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
     	        }
     	        return patchHebTransTab(tab);
       })()
-    ),
-    heb2syr:function(text,nsof) {
+);
+
+function heb2syr(text,nsof) {
       var r='',tl=text.length-1;
       if (text) for (var i=0;i<=tl;i++) {
          var c=text.charAt(i),sr=heb2syr_tab[c];
@@ -79,8 +67,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
          r+=c;
       }
       return r;
-    },
-    heb2phoe:function(text) {
+}
+
+function heb2phoe(text) {
         var r='',tl=text.length-1;
         if (text) for (var i=0;i<=tl;i++) {
            var c=text.charAt(i),sr=heb2phoe_tab[c];
@@ -88,16 +77,18 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
            r+=c;
         }
         return r;
-    },
-    heb2phoe_dup:function(hws) {
+}
+
+function heb2phoe_dup(hws) {
         var ws=[];
         for (var i=0;i<hws.length;i++) {
           var s=hws[i],cvt=heb2phoe(s);
           ws.push(cvt);
         }
         return ws;
-    },
-    heb2syr_dup:function(hws) {
+}
+
+function heb2syr_dup(hws) {
       var ws=[];
       for (var i=0;i<hws.length;i++) {
         var s=hws[i],cvt=heb2syr(s);
@@ -110,8 +101,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
         
       }
       return ws;
-    },
-    heb2lat:function(text) {
+}
+
+function heb2lat(text) {
       var r='';
       if (text) for (var i=0;i<text.length;i++) {
          var c=text.charAt(i);
@@ -121,8 +113,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
          r+=c;
       }
       return r;
-    },
-    getAttribute:function(c,attr) {
+}
+
+function getAttribute(c,attr) {
         if (c) {
             if (attr.push) { // array
                 var r=[];
@@ -137,18 +130,11 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
             if (t) return t[attr];
         }
         return false;
-    }
-  }
-);
+}
 
-({
-  hebFilterable, firstArabicWord, firstWord, filterOutOpts,
-  signsToSkip,
-  removeFromChunk, firstPath, transliterate2, transliterate,
-  converGeezNumber, transliterate_none_word, expandLigatures
-} = {
-  hebFilterable:hebConsonants.or(hebWordPunctuation),
-  firstArabicWord:function(text) {
+const hebFilterable = hebConsonants.or(hebWordPunctuation);
+
+function firstArabicWord(text) {
 	var r=false;
 	if (text) {
 		sheepsAndGoats(
@@ -169,8 +155,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
 	    );
      }
 	 return r;
-  },
-  firstWord:function(text) {
+}
+
+function firstWord(text) {
 	 var r=false;
 	 if (text) {
 		    sheepsAndGoats(
@@ -191,8 +178,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
 		  );
 	 }
 	 return r;
-  },
-  filterOutOpts:function(s) {
+}
+
+function filterOutOpts(s) {
     var r='';
     for (var i=0;i<s.length;i++) {
       var c=s.charAt(i),cc=s.charCodeAt(i),t=transTable[cc];
@@ -204,14 +192,16 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
       r+=c;
     }
     return r;
-  },
-  signsToSkip:function(cc) {// U+06D6 to U+06ED encode Qur'anic annotation signs
+}
+
+function signsToSkip(cc) {// U+06D6 to U+06ED encode Qur'anic annotation signs
      if (cc=='’') return false;
      cc=charcode(cc);
      if ((isCombiningDiacriticalMark(cc)||isGeneralPunctuation(cc))&&!transTable[cc]) return true;
      return (cc>=0x6d6&&cc<=0x6ed)&&!/* start Ayah, Rub el Hizb */ (cc==0x6dd||cc==0x6de||cc==0x6e1||cc==0x6df);
-  },
-  removeFromChunk:function(chunk,sym) {
+}
+
+function removeFromChunk(chunk,sym) {
        var cnk='';
        for (var j=0;j<chunk.length;j++) {
          var d=transTable[chunk.charCodeAt(j)];
@@ -219,11 +209,12 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
          cnk+=chunk.charAt(j);
        }
        return cnk;
-  },
+}
+
   /*
    * applicable to the input text and not to the output !
    **/
-  firstPath:function(text,tashdid,suppressComments) {
+function firstPath(text,tashdid,suppressComments) {
     var nchunk=0,firstIsAlif=false;
     var res='',chunk='',damma=false, silent_letter=false,t0=false,tanwin=false;
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
@@ -258,7 +249,6 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
       } else { // ! eow
         if (getAttribute(cnk.charAt(0),['maksura'])) {
            cnk=ar.yeh+cnk.substr(1);
-           maksura=false;
         }
       }
       
@@ -402,8 +392,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
 
     addendChunk(chunk,true);
     return res;
-  },
-  transliterate2:function(text,replaceShadda,suppressComments,dontUseSofiyot) {
+}
+
+function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot) {
     var rv={textParts:[],nwords:0};
     sheepsAndGoats(
       text,
@@ -465,8 +456,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
    }
     ///////////////////////
     return rv;
-  },
-  transliterate:function(text,replaceShadda,suppressComments,dontUseSofiyot) {
+}
+
+function transliterate(text,replaceShadda,suppressComments,dontUseSofiyot) {
     var res='';
     sheepsAndGoats(
       text,
@@ -486,8 +478,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
       }
     );
     return res;
-  },
-  converGeezNumber:function(s) {
+}
+
+function converGeezNumber(s) {
      if (!s) return 0;
      var j=s.lastIndexOf(et.n10000);
      if (j==0) return 10000+converGeezNumber(s.substr(1));
@@ -500,8 +493,9 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
      var ac=0;
      for (j=0;j<s.length;j++) ac+=transTable[s.charCodeAt(j)].gnum;
      return ac;
-  },
-  transliterate_none_word:function(text) {
+}
+
+function transliterate_none_word(text) {
      var res='';
      sheepsAndGoats(
         text,
@@ -518,25 +512,19 @@ let converGeezNumber, transliterate_none_word, expandLigatures;
         isGeezDigit
      );
      return res;
-  },
-  expandLigatures:function(s) {
+}
+
+function expandLigatures(s) {
      var rv='';
      for (var i=0;i<s.length;i++) {
         var c=s[i],t=transTable[c];
         rv+=(t&&t.ligature)?t.ligature:c;
      }
      return rv;
-  }
 }
-);
 
 export {
-  heb2syr_tab, heb2phoe_tab, heb2syr, heb2phoe,
-  heb2phoe_dup, heb2syr_dup, heb2lat, getAttribute,
-  hebConsonants, niqud, vowelNiqud, hebWordPunctuation,
-  _makeSofit, _makeSofitMenuqad, makeSofit, anyVowel,
-  hebFilterable, firstArabicWord, firstWord, filterOutOpts,
-  longA_accusative, shortA_accusative, concat, signsToSkip,
-  removeFromChunk, firstPath, transliterate2, transliterate,
-  converGeezNumber, transliterate_none_word, expandLigatures
+  expandLigatures, filterOutOpts, firstArabicWord, getAttribute,
+  heb2lat, heb2phoe, heb2phoe_dup, heb2syr, heb2syr_dup,
+  transliterate, transliterate2
 };

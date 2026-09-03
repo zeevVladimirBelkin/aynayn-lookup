@@ -11,18 +11,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { legacyUtils as utils } from "./utils-module.js";
 
 const { charcode, decodeUnicode, html } = utils;
-let phoe, heb, ar, syr, et, heb2lat_tab;
-let reUnicodeLetterRanges, inWordSupplement, isInWordSupplement;
-let isUnicodeLetters, isRus, isWestern, anyRus, anyWestern;
-let isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb;
-let isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark;
-let isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi;
-let isGeez, anyGeez, anyTransliterable, isHan, isWordLetter;
-let calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable;
-let isGeezDigit, fillMappingTable;
 
-({ phoe, heb, ar, syr, et } = {
-	phoe: {
+const phoe = {
 		alef:   String.fromCharCode(0x10900), //	PHOENICIAN LETTER ALF
 		beth:   String.fromCharCode(0x10901), //	PHOENICIAN LETTER BET
 		gimel:  String.fromCharCode(0x10902), //	PHOENICIAN LETTER GAML
@@ -53,8 +43,9 @@ let isGeezDigit, fillMappingTable;
 		two: String.fromCharCode(0x1091A), //	PHOENICIAN NUMBER TWO
 		three: String.fromCharCode(0x1091B), //	PHOENICIAN NUMBER THREE
 		word_separator: String.fromCharCode(0x1091F) //	PHOENICIAN WORD SEPARATOR		
-	},
-    heb:{
+};
+
+const heb = {
         alef:'\u05D0',
         beth:'\u05D1',
         gimel:'\u05D2',
@@ -110,8 +101,9 @@ let isGeezDigit, fillMappingTable;
         rafe: '\u05BF', // antidagesh
         geresh: '\u05f3',
         gershayim:'\u05F4'
-    },
-    ar:{
+};
+
+const ar = {
        shadda: '\u0651',
        ayn: '\u0639',
        alif_madda:'\u0622',
@@ -125,21 +117,21 @@ let isGeezDigit, fillMappingTable;
        hashra:'\u0650',
        yeh: '\u064a',
        lam: '\u0644',
-    },
-    syr: {
+};
+
+const syr = {
       samekh:  '\u0723',
       samekh_sofit:  '\u0724',
       makeSofit:function(c) {
         if (c==this.samekh) return this.samekh_sofit;
         return c;
       }
-    },
-    et: {
+};
+
+const et = {
       n10000:'\u137c',
       n100:'\u137b'
-    }
- }
-);
+};
 
 function patchHebTransTab(tab) {
   tab[heb.nun_sofit]=tab[heb.nun];
@@ -152,24 +144,14 @@ function patchHebTransTab(tab) {
 }
 
 
-let ar_expantion  = {
+const ar_expantion = {
     yud_alef: heb.yud + ar.hamza_above + heb.alef + heb.shva,
     alef_yud: heb.alef + heb.shva + heb.yud + ar.hamza_above,
 };
 
 
 
-({
-  heb2lat_tab, reUnicodeLetterRanges, inWordSupplement,
-  isInWordSupplement, isUnicodeLetters, isRus, isWestern, anyRus,
-  anyWestern, isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb,
-  isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
-  isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi,
-  isGeez, anyGeez, anyTransliterable, isHan, isWordLetter,
-  calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable,
-  isGeezDigit, fillMappingTable
-} = {
-  heb2lat_tab: patchHebTransTab(
+const heb2lat_tab = patchHebTransTab(
       {
         "\u05D0" : "A",
         "\u05D1" : "B" ,
@@ -194,21 +176,26 @@ let ar_expantion  = {
         "\u05E9" : "W" ,
         "\u05EA" : "T"
       }
-  ),
-  reUnicodeLetterRanges: new RegExp(
+  );
+
+const reUnicodeLetterRanges = new RegExp(
     "[0041-005A0061-007A00AA00B500BA00C0-00D600D8-00F600F8-02C102C6-02D102E0-02E402EC02EE0370-037403760377037A-037D03860388-038A038C038E-03A103A3-03F503F7-0481048A-05230531-055605590561-058705D0-05EA05F0-05F20621-064A066E066F0671-06D306D506E506E606EE06EF06FA-06FC06FF07100712-072F074D-07A507B107CA-07EA07F407F507FA0904-0939093D09500958-096109710972097B-097F0985-098C098F09900993-09A809AA-09B009B209B6-09B909BD09CE09DC09DD09DF-09E109F009F10A05-0A0A0A0F0A100A13-0A280A2A-0A300A320A330A350A360A380A390A59-0A5C0A5E0A72-0A740A85-0A8D0A8F-0A910A93-0AA80AAA-0AB00AB20AB30AB5-0AB90ABD0AD00AE00AE10B05-0B0C0B0F0B100B13-0B280B2A-0B300B320B330B35-0B390B3D0B5C0B5D0B5F-0B610B710B830B85-0B8A0B8E-0B900B92-0B950B990B9A0B9C0B9E0B9F0BA30BA40BA8-0BAA0BAE-0BB90BD00C05-0C0C0C0E-0C100C12-0C280C2A-0C330C35-0C390C3D0C580C590C600C610C85-0C8C0C8E-0C900C92-0CA80CAA-0CB30CB5-0CB90CBD0CDE0CE00CE10D05-0D0C0D0E-0D100D12-0D280D2A-0D390D3D0D600D610D7A-0D7F0D85-0D960D9A-0DB10DB3-0DBB0DBD0DC0-0DC60E01-0E300E320E330E40-0E460E810E820E840E870E880E8A0E8D0E94-0E970E99-0E9F0EA1-0EA30EA50EA70EAA0EAB0EAD-0EB00EB20EB30EBD0EC0-0EC40EC60EDC0EDD0F000F40-0F470F49-0F6C0F88-0F8B1000-102A103F1050-1055105A-105D106110651066106E-10701075-1081108E10A0-10C510D0-10FA10FC1100-1159115F-11A211A8-11F91200-1248124A-124D1250-12561258125A-125D1260-1288128A-128D1290-12B012B2-12B512B8-12BE12C012C2-12C512C8-12D612D8-13101312-13151318-135A1380-138F13A0-13F41401-166C166F-16761681-169A16A0-16EA1700-170C170E-17111720-17311740-17511760-176C176E-17701780-17B317D717DC1820-18771880-18A818AA1900-191C1950-196D1970-19741980-19A919C1-19C71A00-1A161B05-1B331B45-1B4B1B83-1BA01BAE1BAF1C00-1C231C4D-1C4F1C5A-1C7D1D00-1DBF1E00-1F151F18-1F1D1F20-1F451F48-1F4D1F50-1F571F591F5B1F5D1F5F-1F7D1F80-1FB41FB6-1FBC1FBE1FC2-1FC41FC6-1FCC1FD0-1FD31FD6-1FDB1FE0-1FEC1FF2-1FF41FF6-1FFC2071207F2090-209421022107210A-211321152119-211D212421262128212A-212D212F-2139213C-213F2145-2149214E218321842C00-2C2E2C30-2C5E2C60-2C6F2C71-2C7D2C80-2CE42D00-2D252D30-2D652D6F2D80-2D962DA0-2DA62DA8-2DAE2DB0-2DB62DB8-2DBE2DC0-2DC62DC8-2DCE2DD0-2DD62DD8-2DDE2E2F300530063031-3035303B303C3041-3096309D-309F30A1-30FA30FC-30FF3105-312D3131-318E31A0-31B731F0-31FF34004DB54E009FC3A000-A48CA500-A60CA610-A61FA62AA62BA640-A65FA662-A66EA67F-A697A717-A71FA722-A788A78BA78CA7FB-A801A803-A805A807-A80AA80C-A822A840-A873A882-A8B3A90A-A925A930-A946AA00-AA28AA40-AA42AA44-AA4BAC00D7A3F900-FA2DFA30-FA6AFA70-FAD9FB00-FB06FB13-FB17FB1DFB1F-FB28FB2A-FB36FB38-FB3CFB3EFB40FB41FB43FB44FB46-FBB1FBD3-FD3DFD50-FD8FFD92-FDC7FDF0-FDFBFE70-FE74FE76-FEFCFF21-FF3AFF41-FF5AFF66-FFBEFFC2-FFC7FFCA-FFCFFFD2-FFD7FFDA-FFDC]"
       .replace(/\w{4}/g, "\\u$&")
-  ),
-  inWordSupplement: [
+  );
+
+const inWordSupplement = [
     "\u00AD"  // SOFT HYPHEN
-  ],
-  isInWordSupplement: function(c) {
+];
+
+function isInWordSupplement(c) {
     return inWordSupplement.indexOf(c)>=0;
-  },
-  isUnicodeLetters:function(str) {
+}
+
+function isUnicodeLetters(str) {
         return reUnicodeLetterRanges.test(str);
-  },
-  isRus:function(c) {
+}
+
+function isRus(c) {
 	c=charcode(c);
     return (
       ((c>=0x430)&&(c<=0x44f))||
@@ -216,8 +203,9 @@ let ar_expantion  = {
       (c==0x451)||
       (c==0x401)
     );    
-  },
-  isWestern:function(c) {
+}
+
+function isWestern(c) {
     c=charcode(c);
     return (
        ((c>=0x41)&&(c<=0x5a))||
@@ -226,54 +214,66 @@ let ar_expantion  = {
        ((c>=0xd8)&&(c<=0xf6))||
        ((c>=0xf8)&&(c<=0xff))
      );
-  },
-  anyRus:function(s) {
+}
+
+function anyRus(s) {
     for (var i=0;i<s.length;i++) if (isRus(s.charAt(i))) return true;
     return false;
-  },
-  anyWestern:function(s) {
+}
+
+function anyWestern(s) {
     for (var i=0;i<s.length;i++) if (isWestern(s.charAt(i))) return true;
     return false;
-  },
-  isImpar:function(c) {
+}
+
+function isImpar(c) {
     c=charcode(c);
     return (c>=0x10840)&&(c<=0x1085F);
-  },  
-  isImparLetter:function(c) {
+}
+
+function isImparLetter(c) {
 	c=charcode(c);
 	return (c>=0x10840)&&(c<=0x10855);
-  },  
-  isPhoe:function(c) {
+}
+
+function isPhoe(c) {
 	 c=charcode(c);
 	 return (c>=0x10900)&&(c<=0x1091F);
-  },
-  isPhoeLetter:function(c) {
+}
+
+function isPhoeLetter(c) {
 	 c=charcode(c);
 	 return (c>=0x10900)&&(c<=0x10915);
-  },
-  isHeb:function(c) {
+}
+
+function isHeb(c) {
      c=charcode(c);
      return (c>=0x590)&&(c<=0x5ff);
-  },
-  isGeneralPunctuation:function(c) {
+}
+
+function isGeneralPunctuation(c) {
      c=charcode(c);
      return (c>=0x2000)&&(c<=0x206f);
-  },
-  isApostrophe:function(c) {
+}
+
+function isApostrophe(c) {
       switch(c) {
          case '’': case '\'':  return c;
       }     
       return false;
-  },
-  isCombiningDiacriticalMark:function(c) {
+}
+
+function isCombiningDiacriticalMark(c) {
      c=charcode(c);
      return (c>=0x300)&&(c<=0x367);
-  },
-  isSyr:function(c) {
+}
+
+function isSyr(c) {
       c=charcode(c);
       return (c>=0x700)&&(c<=0x74F);
-  },
-  isHejazi:function(c) {
+}
+
+function isHejazi(c) {
       c=charcode(c);
       return (
         ((c>=0x0600)&&(c<=0x06FF))|| //Arabic
@@ -281,40 +281,48 @@ let ar_expantion  = {
         ((c>=0xFB50)&&(c<=0xFDFF))|| //Arabic Presentation Forms-A
         ((c>=0xFE70)&&(c<=0xFEFF))  //Arabic Presentation Forms-B
       );
-  },
-  anyPhoe:function(s) {
+}
+
+function anyPhoe(s) {
 	var utx=decodeUnicode(s);
 	for (var i=0;i<utx.length;i++) if (isPhoe(utx[i])) return true;
 	return false;
-  },
-  anyImpar:function(s) {
+}
+
+function anyImpar(s) {
 	var utx=decodeUnicode(s);
 	for (var i=0;i<utx.length;i++) if (isImpar(utx[i])) return true;
 	return false;
-  },  
-  anyHejazi:function(s) {
+}
+
+function anyHejazi(s) {
     for (var i=0;i<s.length;i++) if (isHejazi(s.charAt(i))) return true;
     return false;
-  },
-  allHejazi:function(s) {
+}
+
+function allHejazi(s) {
 	for (var i=0;i<s.length;i++) if (!isHejazi(s.charAt(i))) return false;
 	return true;
-  },
-  isGeez:function(c) {
+}
+
+function isGeez(c) {
      c=charcode(c);
      return (
        ((c>=0x1200)&&(c<=0x139F))||
        ((c>=0x2D80)&&(c<=0x2DDF))
      );
-  },
-  anyGeez:function(s) {
+}
+
+function anyGeez(s) {
     for (var i=0;i<s.length;i++) if (isGeez(s.charAt(i))) return true;
     return false;      
-  },
-  anyTransliterable:function(s) {
+}
+
+function anyTransliterable(s) {
     return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyPhoe(s)||anyImpar(s);
-  },
-  isHan:function(c) {
+}
+
+function isHan(c) {
      c=charcode(c);
      return (
        ((c>=0x4E00)&&(c<=0x9FFF))||
@@ -323,12 +331,14 @@ let ar_expantion  = {
        ((c>=0xF900)&&(c<=0xFAFF))||
        ((c>=0x2F800)&&(c<=0x2FA1F))
      );
-  },
-  isWordLetter:function(c) {
+}
+
+function isWordLetter(c) {
      return isUnicodeLetters(c)||isHan(c)||
          isPhoeLetter(c)||isImparLetter(c)||isInWordSupplement(c)||isCombiningDiacriticalMark(c);
-  },
-  calcTextMetrics:function(s) {
+}
+
+function calcTextMetrics(s) {
     var rv={
       west:0, heb:0, arab:0, rus:0, geez:0, syr:0, phoe:0, other:0, impar:0, rtl:false, prev:'west',
       prevaling:function() {
@@ -363,20 +373,25 @@ let ar_expantion  = {
     }
     rv.prevaling();
     return rv;
-  },
-  anySemitic:function(s) {
+}
+
+function anySemitic(s) {
     return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyHeb(s)||anyPhoe(s)||anyImpar(s);
-  },
-  hebLetters:new utils.HashSet(utils.valuesOf(heb)),
-  anyHeb:function(s) {
+}
+
+const hebLetters = new utils.HashSet(utils.valuesOf(heb));
+
+function anyHeb(s) {
     for (var i=0;i<s.length;i++) if (hebLetters[s.charAt(i)]) return true;
     return false;
-  },
-  anySyr:function(s,hebIsSyr) {
+}
+
+function anySyr(s,hebIsSyr) {
     for (var i=0;i<s.length;i++) if (isSyr(s.charAt(i))||(hebIsSyr&&hebLetters[s.charAt(i)])) return true;
     return false;
-  },
-  transTable:{
+}
+
+const transTable = {
   /*
 # Each line contains four fields, separated by a semicolon.
 #
@@ -412,16 +427,16 @@ let ar_expantion  = {
     0xFE81: {h:heb.alef+heb.shva+heb.alef+heb.qamats},
     0xFE82: {h:heb.alef+heb.shva+heb.alef+heb.qamats}, // final, medial
 
-    0x623:  {h:heb.alef+heb.shva+heb.alef,moon:1 ,alif_hamza_above:1, dsc:"המזה על כֻרְסִי אָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // ALEF WITH HAMZA ABOVE
+    0x623:  {h:heb.alef+heb.shva+heb.alef,moon:1 ,alif_hamza_above:1, alif:1, hamza_above:1, dsc:"המזה על כֻרְסִי אָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // ALEF WITH HAMZA ABOVE
     0xFE83: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},
     0xFE84: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},  // final, medial
 
-    0x672: {h:heb.alef,alif:1, dsc:"ALEF WITH WAVY HAMZA ABOVE (Kashmiri vowel mark)", href:"http://www.omniglot.com/writing/kashmiri.htm"},
+    0x672: {h:heb.alef,alif:1, hamza_above:1, dsc:"ALEF WITH WAVY HAMZA ABOVE (Kashmiri vowel mark)", href:"http://www.omniglot.com/writing/kashmiri.htm"},
 
 
-    0x624: {h:heb.waw+ar.hamza_above+heb.alef+heb.shva, moon:1,dsc:"המזה על כֻרְסִי וָו",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // WAW WITH HAMZA ABOVE
-    0xFE85:{h:heb.waw+ar.hamza_above+heb.alef+heb.shva},
-    0xFE86: {h:heb.waw+ar.hamza_above+heb.alef+heb.shva}, // final, medial
+    0x624: {h:/*heb.waw+ar.hamza_above+*/heb.alef+heb.shva, hamza_above_waw:1, moon:1, dsc:"המזה על כֻרְסִי וָו",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // WAW WITH HAMZA ABOVE
+    0xFE85:{h:/*heb.waw+ar.hamza_above+*/heb.alef+heb.shva},
+    0xFE86: {h:/*heb.waw+ar.hamza_above+*/heb.alef+heb.shva}, // final, medial
 
     0x625: {h:heb.alef+heb.shva+heb.alef+heb.hiriq,hamza_below:1,moon:1,dsc:"המזה מתחת לאָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, //ALEF WITH HAMZA BELOW
     0xFE87:{h:heb.alef+heb.shva+heb.alef+heb.hiriq,hamza_below:1},
@@ -688,10 +703,10 @@ let ar_expantion  = {
     0xfef5: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_madda,dsc:'lam+alif madda'},  //
     0xfef6: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,ligature:ar.lam+ar.alif_madda},
 
-    0xfef7: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_hamza_above,dsc:'lam+alif hamza above'},  //
-    0xfef8: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,ligature:ar.lam+ar.alif_hamza_above},
+    0xfef7: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,sun:1, hamza_above:1,ligature:ar.lam+ar.alif_hamza_above,dsc:'lam+alif hamza above'},  //
+    0xfef8: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,hamza_above:1,ligature:ar.lam+ar.alif_hamza_above, with_hamza:'above'},
 
-    0xfef9: {h:heb.lamed+heb.shva+heb.alef+heb.hiriq,lamed_alif:1,hamza_below:1,sun:1,ligature:ar.lam+ar.alif_hamza_below,dsc:'lam+alif hamza below'},  //
+    0xfef9: {h:heb.lamed+heb.shva+heb.alef+heb.hiriq,lamed_alif:1 ,hamza_below:1,sun:1,ligature:ar.lam+ar.alif_hamza_below,dsc:'lam+alif hamza below'},  //
     0xfefa: {h:heb.lamed+heb.shva+heb.alef+heb.hiriq,lamed_alif:1, ligature:ar.lam+ar.alif_hamza_below},
 
     0xfefb: {h:heb.lamed+heb.alef,lamed_alif:1,dsc:'lam+alif', ligature:ar.lam+ar.alif},  //
@@ -996,13 +1011,15 @@ let ar_expantion  = {
      0x1085D: {h:'100',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE HUNDRED
      0x1085E: {h:'1000',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE THOUSAND
      0x1085F:{h:'10000',nol:true},	//IMPERIAL ARAMAIC NUMBER TEN THOUSAND    
-  },
-  isGeezDigit:function(c) {
+};
+
+function isGeezDigit(c) {
      c=charcode(c);
      var t=transTable[c];
      return t&&t.gnum;
-  },
-  fillMappingTable:function() {
+}
+
+function fillMappingTable() {
     var prevHeb='';
     for (var i in transTable) if (transTable[i].h&&!transTable[i].scpd) {
       var c=String.fromCodePoint(i),t=transTable[i],h=t.h,dsc=t.dsc,href=t.href;
@@ -1065,18 +1082,13 @@ let ar_expantion  = {
         prevHeb=h;
       }
     }
-  }
- }
-);
+}
 
 export {
-  phoe, heb, ar, syr, et, patchHebTransTab, heb2lat_tab,
-  reUnicodeLetterRanges, inWordSupplement, isInWordSupplement,
-  isUnicodeLetters, isRus, isWestern, anyRus, anyWestern,
-  isImpar, isImparLetter, isPhoe, isPhoeLetter, isHeb,
-  isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
-  isSyr, isHejazi, anySyr, anyPhoe, anyImpar, anyHejazi, allHejazi,
-  isGeez, anyGeez, anyTransliterable, isHan, isWordLetter,
-  calcTextMetrics, anySemitic, hebLetters, anyHeb, transTable,
-  isGeezDigit, fillMappingTable, ar_expantion
+  allHejazi, anyHeb, anyHejazi, anyRus, anySemitic, anySyr,
+  anyTransliterable, ar, ar_expantion, calcTextMetrics, et,
+  fillMappingTable, heb, heb2lat_tab, hebLetters, isApostrophe,
+  isCombiningDiacriticalMark, isGeezDigit, isGeneralPunctuation,
+  isHeb, isSyr, isUnicodeLetters, isWordLetter, patchHebTransTab,
+  syr, transTable
 };

@@ -14,9 +14,7 @@ import { heb } from "./tables.js";
 import { getAttribute, firstArabicWord, filterOutOpts, expandLigatures } from "./alifAlef.js";
 
 const { isArray, lastChar, woLastChar, insertStringByLength, ArrayPlus } = utils;
-let arStemming, _yudmem, hebStemming;
 
-({ arStemming, _yudmem, hebStemming } = {
         /*
         syrStemming:function(word,filteredOnly,hasSpaces) {
             var rv=[word];
@@ -27,7 +25,7 @@ let arStemming, _yudmem, hebStemming;
             };
             return rv;
         },*/
-        arStemming:function(word,filteredOnly,hasSpaces,woArticleOnly) {
+function arStemming(word,filteredOnly,hasSpaces,woArticleOnly) {
         	if (hasSpaces) return [word];
         	word=firstArabicWord(expandLigatures(word));
                       
@@ -117,9 +115,11 @@ let arStemming, _yudmem, hebStemming;
             }
             debug.write("stemming_forms:",rv);
             return rv;
-        },
-        _yudmem:heb.yud+heb.mem_sofit,
-        hebStemming:function(
+}
+
+const _yudmem = heb.yud+heb.mem_sofit;
+
+function hebStemming(
          args
           //word,filteredOnly,hasSpaces,tillShinDalethOnly,
           // aramaicAlef
@@ -231,8 +231,6 @@ let arStemming, _yudmem, hebStemming;
                 }
                 debug.write("stemming_forms:", rv);
                 return rv;
-        }
-    }
-);
+}
 
-export { arStemming, _yudmem, hebStemming };
+export { arStemming, hebStemming };
