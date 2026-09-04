@@ -161,8 +161,18 @@ import { AynAyn } from "./common-module.js";
       layout: "stacked",
       groups: [
         {
-          title: "General",
           items: [
+            {
+              id: "translitDisplayMode",
+              kind: "select",
+              label: "Translit mode",
+              description: "Choose what appears in the upper text pane.",
+              options: [
+                { value: "translit", label: "Transliterated text only" },
+                { value: "original", label: "Original text only" },
+                { value: "combined", label: "Original + transliteration" }
+              ]
+            },
             {
               id: "replaceShadda",
               label: "Replace Shadda with the Consonant Duplication",
@@ -260,7 +270,7 @@ import { AynAyn } from "./common-module.js";
       layout: "stacked",
       groups: [
         {
-          title: "General",
+          action: "reset",
           items: [
             {
               id: "showUnicode",
@@ -294,7 +304,53 @@ import { AynAyn } from "./common-module.js";
     }
   }
 
+  function buildSelectOption(item) {
+    const label = document.createElement("label");
+    label.className = "option-item option-item--select";
+    label.htmlFor = item.id;
+
+    const copy = document.createElement("span");
+    copy.className = "option-copy";
+
+    const optionTitle = document.createElement("span");
+    optionTitle.className = "option-title";
+    optionTitle.textContent = item.label;
+    copy.appendChild(optionTitle);
+
+    if (item.description) {
+      const optionDescription = document.createElement("span");
+      optionDescription.className = "option-description";
+      optionDescription.textContent = item.description;
+      copy.appendChild(optionDescription);
+    }
+
+    const select = document.createElement("select");
+    select.id = item.id;
+    select.name = item.id;
+    select.disabled = Boolean(item.disabled);
+    if (item.disabledReason) {
+      select.title = item.disabledReason;
+      label.title = item.disabledReason;
+      label.classList.add("option-item--disabled");
+    }
+
+    for (const optionDefinition of item.options || []) {
+      const option = document.createElement("option");
+      option.value = optionDefinition.value;
+      option.textContent = optionDefinition.label;
+      select.appendChild(option);
+    }
+
+    label.appendChild(copy);
+    label.appendChild(select);
+    return label;
+  }
+
   function buildStandardOption(item) {
+    if (item.kind === "select") {
+      return buildSelectOption(item);
+    }
+
     const label = document.createElement("label");
     label.className = "option-item";
     label.htmlFor = item.id;
@@ -334,9 +390,11 @@ import { AynAyn } from "./common-module.js";
     const wrapper = document.createElement("section");
     wrapper.className = "option-group";
 
-    const title = document.createElement("h2");
-    title.textContent = group.title;
-    wrapper.appendChild(title);
+    if (group.title) {
+      const title = document.createElement("h2");
+      title.textContent = group.title;
+      wrapper.appendChild(title);
+    }
 
     if (group.note) {
       const note = document.createElement("p");
@@ -345,18 +403,24 @@ import { AynAyn } from "./common-module.js";
       wrapper.appendChild(note);
     }
 
-    if (!group.items || !group.items.length) {
-      return wrapper;
+    if (group.items && group.items.length) {
+      const list = document.createElement("div");
+      list.className = "option-list";
+
+      for (const item of group.items) {
+        list.appendChild(buildStandardOption(item));
+      }
+
+      wrapper.appendChild(list);
     }
 
-    const list = document.createElement("div");
-    list.className = "option-list";
-
-    for (const item of group.items) {
-      list.appendChild(buildStandardOption(item));
+    if (group.action === "reset" && resetButton) {
+      const actions = document.createElement("div");
+      actions.className = "option-actions";
+      actions.appendChild(resetButton);
+      wrapper.appendChild(actions);
     }
 
-    wrapper.appendChild(list);
     return wrapper;
   }
 
@@ -807,7 +871,7 @@ import { AynAyn } from "./common-module.js";
       });
     });
 
-    if (!embedded) {
+    if (resetButton) {
       resetButton.addEventListener("click", function () {
         const defaults = AynAyn.cloneDefaults();
         applyPreferences(defaults);

@@ -502,6 +502,18 @@ import { scrollRules } from "./scroll-rules-module.js";
     ) + "px";
   }
 
+  function normalizeTranslitDisplayMode(value) {
+    return value === "original" || value === "combined" ? value : "translit";
+  }
+
+  function translitDisplayModeChanged(previousPreferences, nextPreferences) {
+    return normalizeTranslitDisplayMode(
+      previousPreferences && previousPreferences.translitDisplayMode
+    ) !== normalizeTranslitDisplayMode(
+      nextPreferences && nextPreferences.translitDisplayMode
+    );
+  }
+
   function updateTranslitFontSize(delta) {
     const currentSize = normalizeTranslitFontSize(
       preferences && preferences.translitFontSize
@@ -530,13 +542,17 @@ import { scrollRules } from "./scroll-rules-module.js";
     });
   }
 
-  function preferencesChangedBeyondTranslitFontSize(previousPreferences, nextPreferences) {
+  function preferencesRequireLookupRefresh(previousPreferences, nextPreferences) {
     const keys = new Set(
       Object.keys(previousPreferences).concat(Object.keys(nextPreferences))
     );
 
     for (const key of keys) {
-      if (key !== "translitFontSize" && previousPreferences[key] !== nextPreferences[key]) {
+      if (
+        key !== "translitFontSize" &&
+        key !== "translitDisplayMode" &&
+        previousPreferences[key] !== nextPreferences[key]
+      ) {
         return true;
       }
     }
@@ -563,8 +579,9 @@ import { scrollRules } from "./scroll-rules-module.js";
       return;
     }
 
-    const activeNode = container.querySelector("[data-part-id=\"" + String(partId) + "\"]");
-    if (activeNode) {
+    for (const activeNode of container.querySelectorAll(
+      "[data-part-id=\"" + String(partId) + "\"]"
+    )) {
       activeNode.classList.add("is-active");
     }
   }
@@ -610,10 +627,17 @@ import { scrollRules } from "./scroll-rules-module.js";
     attachPartHandlers();
   }
 
+  function buildTranslitWordMarkup(part, text, modifierClass) {
+    const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
+    return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\">" +
+      AynAyn.escapeHtml(text) +
+      "</span>";
+  }
+
   function prepareTransliteratedContent(model) {
-    const clickableWords = model.parts.filter(function (part) {
-      return part.isword;
-    }).length > 1;
+    const displayMode = normalizeTranslitDisplayMode(
+      preferences && preferences.translitDisplayMode
+    );
 
     let markup = "<div id=\"directedResult\" class=\"translit-result\"";
     if (model.direction === "rtl") {
@@ -622,17 +646,41 @@ import { scrollRules } from "./scroll-rules-module.js";
     markup += ">";
 
     for (const part of model.parts) {
-      if (clickableWords && part.isword) {
-        markup += "<span class=\"translit-word\" data-part-id=\"" + String(part.id) + "\">" +
-          AynAyn.escapeHtml(part.trans) +
-          "</span>";
-      } else {
-        markup += AynAyn.escapeHtml(part.trans);
+      if (!part.isword) {
+        markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : part.trans);
+        continue;
       }
+
+      if (displayMode === "original") {
+        markup += buildTranslitWordMarkup(part, part.src);
+        continue;
+      }
+
+      if (displayMode === "combined") {
+        if (part.trans === part.src) {
+          markup += buildTranslitWordMarkup(part, part.src, "translit-word--original");
+          continue;
+        }
+
+        markup += "<span class=\"translit-pair\">" +
+          buildTranslitWordMarkup(part, part.src, "translit-word--original") +
+          "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
+          buildTranslitWordMarkup(part, part.trans, "translit-word--transliterated") +
+          ")</span>";
+        continue;
+      }
+
+      markup += buildTranslitWordMarkup(part, part.trans);
     }
 
     markup += "</div>";
     return markup;
+  }
+
+  function refreshTranslitPaneForDisplayMode() {
+    if (translitPaneLookup) {
+      setResultContent(prepareTransliteratedContent(translitPaneLookup));
+    }
   }
 
   function buildHistoryLabel(entry) {
@@ -2185,8 +2233,12 @@ import { scrollRules } from "./scroll-rules-module.js";
       AynAyn.loadPreferences(),
       AynAyn.loadLookupHistory()
     ]).then(function (results) {
+      const previousPreferences = preferences;
       preferences = results[0];
       applyTranslitFontSize();
+      if (translitDisplayModeChanged(previousPreferences, preferences)) {
+        refreshTranslitPaneForDisplayMode();
+      }
       historyEntries = results[1];
       renderHistory(activeLookup ? activeLookup.input : "");
     });
@@ -2374,10 +2426,17 @@ import { scrollRules } from "./scroll-rules-module.js";
           AynAyn.cloneDefaults(),
           changes.preferences.newValue || {}
         );
+        const displayModeChanged = translitDisplayModeChanged(
+          previousPreferences,
+          nextPreferences
+        );
         preferences = nextPreferences;
         applyTranslitFontSize();
+        if (displayModeChanged) {
+          refreshTranslitPaneForDisplayMode();
+        }
         if (
-          preferencesChangedBeyondTranslitFontSize(previousPreferences, nextPreferences) &&
+          preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
           activeLookup &&
           activeLookup.input
         ) {

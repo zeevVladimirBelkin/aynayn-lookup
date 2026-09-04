@@ -21,6 +21,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     dontUseSofiyot: false,
     // Set the default font size for transliteration in result windows.
     translitFontSize: 26,
+    // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
+    translitDisplayMode: "translit",
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,

@@ -212,7 +212,8 @@ textarea {
 
 textarea:focus,
 .history-select:focus,
-.option-item input:focus {
+.option-item input:focus,
+.option-item select:focus {
   outline: 2px solid rgba(66, 70, 234, 0.2);
   outline-offset: 1px;
 }
@@ -663,6 +664,14 @@ textarea:focus,
   gap: 0;
 }
 
+.option-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 10px;
+  padding-block-start: 10px;
+  border-top: 1px solid #edf1f4;
+}
+
 .option-item {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -670,6 +679,17 @@ textarea:focus,
   align-items: start;
   padding: 10px 0;
   border-top: 1px solid #edf1f4;
+}
+
+.option-item--select {
+  grid-template-columns: minmax(0, 270px) minmax(180px, 260px);
+  justify-content: start;
+  align-items: center;
+}
+
+.option-item--select select {
+  width: 100%;
+  min-height: 28px;
 }
 
 .option-item:first-child {
@@ -1516,6 +1536,14 @@ textarea:focus,
 .translit-word:hover,
 .translit-word.is-active {
   color: #d53131;
+}
+
+.translit-pair:hover .translit-word {
+  color: #d53131;
+}
+
+.translit-pair-separator {
+  color: var(--muted);
 }
 
 @media (max-width: 920px) {
