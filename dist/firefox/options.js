@@ -30,6 +30,28 @@ import { AynAyn } from "./common-module.js";
     { code: "pl", label: "Polish" },
     { code: "mt", label: "Maltese" }
   ];
+  const LIVING_ARABIC_DICTIONARY_OPTIONS = [
+    { id: "livingArabicClassical", label: "Classical" },
+    { id: "livingArabicLevantineArEn", label: "Levantine AR-EN" },
+    { id: "livingArabicLevantineArAr", label: "Levantine AR-AR" },
+    { id: "livingArabicEgyptian", label: "Egyptian" },
+    { id: "livingArabicMaghrebi", label: "Maghrebi" },
+    { id: "livingArabicGulf", label: "Gulf" },
+    { id: "livingArabicIraqi", label: "Iraqi" },
+    { id: "livingArabicSudanese", label: "Sudanese" },
+    { id: "livingArabicYemeni", label: "Yemeni" }
+  ];
+  const LIVING_ARABIC_SEARCH_MODE_OPTIONS = [
+    { id: "livingArabicRoot", label: "Root" },
+    { id: "livingArabicWord", label: "Word" },
+    { id: "livingArabicMeaning", label: "English-Arabic meaning" },
+    { id: "livingArabicExamples", label: "Examples" }
+  ];
+  const LIVING_ARABIC_SUBOPTION_IDS = LIVING_ARABIC_DICTIONARY_OPTIONS
+    .concat(LIVING_ARABIC_SEARCH_MODE_OPTIONS)
+    .map(function (option) {
+      return option.id;
+    });
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
@@ -61,6 +83,20 @@ import { AynAyn } from "./common-module.js";
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
         { id: "qamoos", label: "Qamoos" },
+        {
+          id: "livingarabic",
+          label: "Living Arabic",
+          subgroups: [
+            {
+              label: "Dictionaries",
+              items: LIVING_ARABIC_DICTIONARY_OPTIONS
+            },
+            {
+              label: "Search by",
+              items: LIVING_ARABIC_SEARCH_MODE_OPTIONS
+            }
+          ]
+        },
         { id: "google_translate", label: "Google (AI) translate" },
         { id: "wiktionary", label: "Wiktionary" }
       ]
@@ -472,6 +508,40 @@ import { AynAyn } from "./common-module.js";
     copy.textContent = item.label;
     row.appendChild(copy);
 
+    if (item.subgroups) {
+      const group = document.createElement("fieldset");
+      group.className = "legacy-search-option-group";
+      group.classList.add("legacy-search-option-group--living-arabic");
+
+      const title = document.createElement("legend");
+      title.classList.add("legacy-search-option-group-title");
+      title.appendChild(row);
+      group.appendChild(title);
+
+      const subgroups = document.createElement("div");
+      subgroups.className = "legacy-search-checkbox-subgroups";
+      for (const subgroup of item.subgroups) {
+        const fieldset = document.createElement("fieldset");
+        fieldset.className = "legacy-search-checkbox-subgroup";
+
+        const legend = document.createElement("legend");
+        legend.textContent = subgroup.label;
+        fieldset.appendChild(legend);
+
+        const list = document.createElement("div");
+        list.className = "legacy-search-checkbox-subgroup-list";
+        for (const subitem of subgroup.items) {
+          const suboption = buildLegacySearchOption(subitem);
+          suboption.classList.add("legacy-search-suboption-checkbox");
+          list.appendChild(suboption);
+        }
+        fieldset.appendChild(list);
+        subgroups.appendChild(fieldset);
+      }
+      group.appendChild(subgroups);
+      return group;
+    }
+
     if (item.id !== "google_translate") {
       return row;
     }
@@ -717,6 +787,9 @@ import { AynAyn } from "./common-module.js";
 
       const list = document.createElement("div");
       list.className = "legacy-search-list";
+      if (subtab.id === "lang") {
+        list.classList.add("legacy-search-list--lang");
+      }
 
       for (const item of subtab.items) {
         list.appendChild(buildLegacySearchOption(item));
@@ -783,6 +856,7 @@ import { AynAyn } from "./common-module.js";
       }
     }
     syncGoogleAiControls();
+    syncLivingArabicControls();
   }
 
   function syncGoogleAiControls() {
@@ -815,6 +889,27 @@ import { AynAyn } from "./common-module.js";
         !etymologyIsActive
       );
       targetLabel.classList.add("legacy-search-suboption-label--warning");
+    }
+  }
+
+  function syncLivingArabicControls() {
+    const master = form.elements.namedItem("livingarabic");
+    if (!master) {
+      return;
+    }
+
+    for (const id of LIVING_ARABIC_SUBOPTION_IDS) {
+      const suboption = form.elements.namedItem(id);
+      if (!suboption) {
+        continue;
+      }
+      suboption.disabled = !master.checked;
+      if (suboption.parentNode) {
+        suboption.parentNode.classList.toggle(
+          "legacy-search-item--disabled",
+          suboption.disabled
+        );
+      }
     }
   }
 
@@ -865,6 +960,7 @@ import { AynAyn } from "./common-module.js";
       }
 
       syncGoogleAiControls();
+      syncLivingArabicControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",
         saved: "Options saved."

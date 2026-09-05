@@ -17,6 +17,7 @@ import * as geezProviders from "./geez.js";
 import * as glosbeProviders from "./glosbe.js";
 import * as forvoProviders from "./forvo.js";
 import * as qamoosProviders from "./qamoos.js";
+import * as livingArabicProviders from "./livingarabic.js";
 import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
 import * as syrProviders from "./syr.js";
@@ -103,6 +104,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     return googleProviders.frameHeaderSupportRules().concat(
       glosbeProviders.frameHeaderSupportRules(),
       forvoProviders.frameHeaderSupportRules(),
+      livingArabicProviders.frameHeaderSupportRules(),
       [
         YANDEX_SEARCH_FRAME_HEADER_SUPPORT,
         ANSWERS_FRAME_HEADER_SUPPORT,
@@ -810,6 +812,15 @@ import { legacyUtils } from "../legacy/utils-module.js";
     links.push.apply(
       links,
       qamoosProviders.buildLinks(
+        model,
+        preferences,
+        DIRECT_WEB_FRAME_SANDBOX
+      )
+    );
+
+    links.push.apply(
+      links,
+      livingArabicProviders.buildLinks(
         model,
         preferences,
         DIRECT_WEB_FRAME_SANDBOX

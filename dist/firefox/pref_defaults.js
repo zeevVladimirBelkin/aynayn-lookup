@@ -22,7 +22,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     // Set the default font size for transliteration in result windows.
     translitFontSize: 26,
     // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
-    translitDisplayMode: "translit",
+    translitDisplayMode: "combined",
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,
@@ -86,6 +86,34 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     forvo: false,
     // Enable Qamoos results.
     qamoos: true,
+    // Enable Living Arabic results.
+    livingarabic: true,
+    // Include the Classical dictionary in Living Arabic searches.
+    livingArabicClassical: true,
+    // Include the Levantine Arabic-English dictionary.
+    livingArabicLevantineArEn: true,
+    // Include the Levantine Arabic-Arabic dictionary.
+    livingArabicLevantineArAr: true,
+    // Include the Egyptian dictionary.
+    livingArabicEgyptian: true,
+    // Include the Maghrebi dictionary.
+    livingArabicMaghrebi: true,
+    // Include the Gulf dictionary.
+    livingArabicGulf: true,
+    // Include the Iraqi dictionary.
+    livingArabicIraqi: true,
+    // Include the Sudanese dictionary.
+    livingArabicSudanese: true,
+    // Include the Yemeni dictionary.
+    livingArabicYemeni: true,
+    // Search Arabic roots in Living Arabic.
+    livingArabicRoot: true,
+    // Search Arabic words in Living Arabic.
+    livingArabicWord: true,
+    // Search English-Arabic meanings in Living Arabic.
+    livingArabicMeaning: true,
+    // Search examples in Living Arabic.
+    livingArabicExamples: true,
     // Enable Google AI/mobile translation results.
     google_translate: true,
     // Store the Google AI etymology target, or an empty string to disable it.

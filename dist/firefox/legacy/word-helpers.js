@@ -71,9 +71,8 @@ function makeSofit(text, dontUseSofiyot) {
 
         if (notHeb) {
           if (character === heb.mem && notHeb === ar.shadda) {
-            return text.substring(0, index)
-                + heb.mem_sofit
-                + tail.replace(ar.shadda, heb.dagesh);
+            return text.substring(0, index) +
+                heb.mem_sofit + tail + heb.dagesh;
           } else {
             return text;
           }

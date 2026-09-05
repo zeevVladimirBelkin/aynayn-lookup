@@ -1009,5 +1009,6 @@ export const englishWordlist = {
       "calling":1,
       "fallen":1,
       "supper":1,
-      "emblem":1
+      "emblem":1,
+      "hilarious":1
 };

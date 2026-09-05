@@ -776,9 +776,61 @@ textarea:focus,
   align-content: start;
 }
 
+.legacy-search-list--lang {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+
+.legacy-search-list--lang > .legacy-search-option-group {
+  grid-column: 1 / -1;
+}
+
 .legacy-search-option-group {
   display: grid;
   gap: 6px;
+}
+
+.legacy-search-option-group--living-arabic {
+  min-width: 0;
+  margin: 0;
+  padding: 6px 11px 11px;
+  border: 1px solid #cfd5db;
+  box-shadow: inset 0 0 0 1px #f4f4f4;
+}
+
+.legacy-search-option-group-title {
+  padding: 0 4px;
+}
+
+.legacy-search-checkbox-subgroups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-inline-start: 24px;
+}
+
+.legacy-search-checkbox-subgroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legacy-search-checkbox-subgroup legend {
+  margin: 0 0 5px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.legacy-search-checkbox-subgroup-list {
+  display: grid;
+  gap: 5px;
+}
+
+.legacy-search-checkbox-subgroup-list .legacy-search-suboption-checkbox {
+  margin-inline-start: 0;
 }
 
 .legacy-search-item {
