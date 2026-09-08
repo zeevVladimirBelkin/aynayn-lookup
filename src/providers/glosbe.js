@@ -146,7 +146,27 @@ import * as providerUtils from "./provider-utils.js";
     return result;
   }
 
-  function buildLink(query, sourceCode, targetCode, frameSandbox) {
+  function lookupQueriesForSource(model, query, sourceCode) {
+    const lookupScripts = {
+      am: "geez",
+      ar: "arab",
+      arc: "impar",
+      fa: "arab",
+      gez: "geez",
+      he: "heb",
+      phn: "phoen",
+      ru: "rus",
+      syr: "syr",
+      yi: "heb"
+    };
+    return providerUtils.wordLookupQueries(
+      model,
+      query,
+      lookupScripts[sourceCode] || model.script
+    );
+  }
+
+  function buildLink(query, queries, sourceCode, targetCode, frameSandbox) {
     return {
       title: "Glosbe(" + sourceCode + ">" + targetCode + ")",
       note: query,
@@ -157,6 +177,7 @@ import * as providerUtils from "./provider-utils.js";
       scrollRule: { toElementId: "dictionary-content" },
       probe: {
         type: "direct-frame",
+        queries: queries,
         requestFactory: function (candidate) {
           return {
             method: "GET",
@@ -184,12 +205,14 @@ import * as providerUtils from "./provider-utils.js";
 
     const links = [];
     for (const sourceCode of sourceLanguageCodesFor(model, preferences)) {
+      const queries = lookupQueriesForSource(model, query, sourceCode);
       for (const target of TARGETS) {
         if (!preferences[target.pref] || target.code === sourceCode) {
           continue;
         }
         links.push(buildLink(
           query,
+          queries,
           sourceCode,
           target.code,
           frameSandbox

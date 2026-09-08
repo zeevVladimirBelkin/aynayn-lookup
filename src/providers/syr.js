@@ -63,7 +63,12 @@ import * as providerUtils from "./provider-utils.js";
       aramaicAlef: true
     });
 
-    return AynAyn.uniqueStrings(legacy.heb2syr_dup(hebrewStems));
+    return providerUtils.ensureQueries(
+      providerUtils.wordLookupQueries(model, surethInput, "syr").concat(
+        legacy.heb2syr_dup(hebrewStems)
+      ),
+      surethInput
+    );
   }
 
   function buildSyriacDictionaryLink(
@@ -86,6 +91,7 @@ import * as providerUtils from "./provider-utils.js";
       frameSandbox: frameSandbox,
       probeInFrame: true,
       requiresFrameHeaderSupport: false,
+      scrollRule: { toSelector: "#recordContainer" },
       presenceRule: {
         foundSelector: ".wordsfound",
         notFoundString: "Sorry no match found.",
@@ -137,11 +143,10 @@ import * as providerUtils from "./provider-utils.js";
     }
 
     if (model.script === "arab" && preferences.translateFromArabic) {
-      const arabicQueries = providerUtils.ensureQueries(
-        providerUtils.filterQueries(queryCandidates, function (candidate) {
-          return legacy.anyHejazi(candidate);
-        }),
-        model.input
+      const arabicQueries = providerUtils.wordLookupQueries(
+        model,
+        model.input,
+        "arab"
       );
       links.push(
         buildSyriacDictionaryLink(
@@ -156,11 +161,16 @@ import * as providerUtils from "./provider-utils.js";
 
     if (model.script === "west") {
       const englishQuery = AynAyn.normalizeText(model.input);
+      const englishQueries = providerUtils.wordLookupQueries(
+        model,
+        englishQuery,
+        "west"
+      );
       links.push(
         buildSyriacDictionaryLink(
           "SyriacDictionary(en>syr)",
           "en",
-          [englishQuery],
+          englishQueries,
           frameSandbox
         )
       );

@@ -684,16 +684,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   function buildHistoryLabel(entry) {
-    const label = AynAyn.normalizeText(entry && entry.label);
-    const text = AynAyn.normalizeText(entry && entry.text);
-    const visibleLabel = truncateHistoryText(label);
-    const visibleText = truncateHistoryText(text);
-
-    if (!label || label === text) {
-      return visibleText;
-    }
-
-    return visibleLabel;
+    return truncateHistoryText(entry && entry.text);
   }
 
   function renderHistory(selectedText) {
@@ -710,7 +701,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       const option = document.createElement("option");
       option.value = entry.text;
       option.textContent = buildHistoryLabel(entry);
-      option.title = AynAyn.normalizeText(entry && entry.label) || AynAyn.normalizeText(entry && entry.text);
+      option.title = AynAyn.normalizeText(entry && entry.text);
       option.dataset.sourceDescription = entry.sourceDescription || "";
       option.selected = entry.text === normalizedSelectedText;
       historySelect.appendChild(option);

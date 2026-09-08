@@ -215,6 +215,10 @@ import { AynAyn } from "./common-module.js";
               description: "Keeps the classic transliteration behavior for doubled consonants."
             },
             {
+              id: "useHatafPatah4HamzaAlif",
+              label: "Use Hataf Patah for Hamza sitting on Alif"
+            },
+            {
               id: "dontUseSofiyot",
               label: "Don't use sofit form if it disturbs to read the niqud",
               description: "Matches the old option for final Hebrew letter forms when niqqud is present."

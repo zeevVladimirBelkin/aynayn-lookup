@@ -287,7 +287,8 @@ function buildMenuPreview(selectionText) {
     previewSource,
     currentPreferences.replaceShadda,
     false,
-    currentPreferences.dontUseSofiyot
+    currentPreferences.dontUseSofiyot,
+    currentPreferences.useHatafPatah4HamzaAlif
   );
 }
 

@@ -394,7 +394,7 @@ function firstPath(text,tashdid,suppressComments) {
     return res;
 }
 
-function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot) {
+function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif = true) {
     var rv={textParts:[],nwords:0};
     sheepsAndGoats(
       text,
@@ -450,7 +450,7 @@ function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot) {
     for (var i=0;i<rv.textParts.length;i++) if (rv.textParts[i].isword) {
        rv.nwords++;
        if (anyTransliterable(rv.textParts[i].src))
-          rv.textParts[i].trans=transliterate_word(firstPath(rv.textParts[i].src,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot) 
+          rv.textParts[i].trans=transliterate_word(firstPath(rv.textParts[i].src,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif)
        else
          rv.textParts[i].trans=rv.textParts[i].src;
    }
@@ -458,12 +458,12 @@ function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot) {
     return rv;
 }
 
-function transliterate(text,replaceShadda,suppressComments,dontUseSofiyot) {
+function transliterate(text,replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif = true) {
     var res='';
     sheepsAndGoats(
       text,
       function(s) { // sheep
-        res+=transliterate_word(firstPath(s,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot);
+        res+=transliterate_word(firstPath(s,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif);
       },
       function(s) { // goats
         res+=transliterate_none_word(s);

@@ -254,11 +254,12 @@ import * as providerNetwork from "./provider-network.js";
           sources.push({
             code: source.code,
             label: source.label,
-            queries: [model.input]
+            queries: providerUtils.wordLookupQueries(model, model.input, "west")
           });
         }
       }
     } else if (model.script === "rus") {
+      const russianQueries = providerUtils.wordLookupQueries(model, model.input, "rus");
       const sourceCodes =
         providerUtils.unreliableNonRussianCyrillicSourceLanguageCodesFor(
           model,
@@ -274,7 +275,7 @@ import * as providerNetwork from "./provider-network.js";
           sources.push({
             code: source.code,
             label: source.label,
-            queries: [model.input]
+            queries: russianQueries
           });
         }
       }
@@ -282,17 +283,20 @@ import * as providerNetwork from "./provider-network.js";
         sources.push({
           code: "ru",
           label: "Ru",
-          queries: [model.input]
+          queries: russianQueries
         });
       }
     } else if (model.script === "heb") {
-      const queries = AynAyn.uniqueStrings(legacy.hebStemming({
-        word: model.input,
-        filteredOnly: true,
-        hasSpaces: hasSpaces,
-        tillShinDalethOnly: true,
-        aramaicAlef: true
-      }));
+      const queries = providerUtils.ensureQueries(
+        Array.from(legacy.hebStemming({
+          word: model.input,
+          filteredOnly: true,
+          hasSpaces: hasSpaces,
+          tillShinDalethOnly: true,
+          aramaicAlef: true
+        })).concat(providerUtils.wordLookupQueries(model, model.input, "heb")),
+        model.input
+      );
       if (queries.length) {
         sources.push({
           code: "he",
@@ -301,7 +305,12 @@ import * as providerNetwork from "./provider-network.js";
         });
       }
     } else if (model.script === "arab" && preferences.translateFromArabic) {
-      const queries = AynAyn.uniqueStrings(legacy.arStemming(model.input, false, hasSpaces));
+      const queries = providerUtils.ensureQueries(
+        Array.from(legacy.arStemming(model.input, false, hasSpaces)).concat(
+          providerUtils.wordLookupQueries(model, model.input, "arab")
+        ),
+        model.input
+      );
       if (queries.length) {
         sources.push({
           code: "ar",
@@ -356,7 +365,11 @@ import * as providerNetwork from "./provider-network.js";
     ) {
       return {
         query: sourceModel.input,
-        queries: [sourceModel.input]
+        queries: providerUtils.wordLookupQueries(
+          sourceModel,
+          sourceModel.input,
+          "arab"
+        )
       };
     }
 

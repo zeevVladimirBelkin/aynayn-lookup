@@ -370,9 +370,7 @@ import * as providerNetwork from "./provider-network.js";
             forcedSourceCode: "ar"
           });
         }
-        if (!sources.length) {
-          sources.push({ code: "auto", label: "Auto", query: primaryQuery });
-        }
+        sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         break;
       }
       case "heb":
@@ -380,14 +378,12 @@ import * as providerNetwork from "./provider-network.js";
         break;
       case "syr":
         sources.push({
-          code: "syr",
-          label: "Syriac",
+          code: "auto",
+          label: "Auto",
           query: AynAyn.normalizeText(model.input),
+          autoDetectSource: true,
           aiOnly: true
         });
-        if (preferences.translateSyriacAsHebrew) {
-          sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
-        }
         break;
       case "phoen":
         if (preferences.translatePhoenicianAsHebrew) {
@@ -423,6 +419,9 @@ import * as providerNetwork from "./provider-network.js";
               : ""
           });
         }
+        if (forcedCodes.length && !sourceCodes.includes("auto")) {
+          sources.push({ code: "auto", label: "Auto", query: primaryQuery });
+        }
         break;
       }
       default:
@@ -438,11 +437,16 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function googleTranslationSource(model, source) {
-    if (source.code !== "auto") {
+    if (source.code !== "auto" || source.autoDetectSource) {
       return source;
     }
     const detectedCodes = Array.isArray(model.sourceLanguageCodes)
       ? model.sourceLanguageCodes
+      : [];
+    const contextCodes = model.contextLanguageInfo &&
+      model.contextLanguageInfo.script === model.script &&
+      Array.isArray(model.contextLanguageInfo.sourceLanguageCodes)
+      ? model.contextLanguageInfo.sourceLanguageCodes
       : [];
     const detectedCode = detectedCodes.find(function (code) {
       return code && code !== "auto";
@@ -450,7 +454,9 @@ import * as providerNetwork from "./provider-network.js";
       model.sourceLanguageCode && model.sourceLanguageCode !== "auto"
         ? model.sourceLanguageCode
         : ""
-    );
+    ) || contextCodes.find(function (code) {
+      return code && code !== "auto";
+    });
     const rejectsRussianDetection =
       detectedCode === "ru" &&
       providerUtils.isNotRussianCyrillicModel(model);
@@ -540,12 +546,12 @@ import * as providerNetwork from "./provider-network.js";
     return preferences.googleAiEtymologyTarget === target.code;
   }
 
-  function buildGoogleTranslationLink(query, effectiveSource, requestSourceCode, forcedSourceCode, target) {
+  function buildGoogleTranslationLink(query, requestSourceCode, forcedSourceCode, target) {
     return {
-      title: "Google " + effectiveSource.label + ">" + target.label,
+      title: "Google " + sourceLanguageLabel(requestSourceCode) + ">" + target.label,
       note: query,
       url: buildTranslateUrl(query, requestSourceCode, target.code),
-      translationSourceCode: effectiveSource.code,
+      translationSourceCode: requestSourceCode,
       translationTargetCode: target.code,
       scrollRule: { toClassName: "result-container" },
       probe: {
@@ -581,7 +587,10 @@ import * as providerNetwork from "./provider-network.js";
       primaryQuery
     )) {
       const effectiveSource = googleTranslationSource(model, source);
-      const requestSourceCode = effectiveSource.code;
+      // Detection filters same-language targets, but Google Translate detects
+      // its own source unless the user explicitly forces a compatible language.
+      const requestSourceCode = source.forcedSourceCode ||
+        (model.script === "phoen" ? source.code : "auto");
       for (const target of TRANSLATION_TARGETS) {
         if (
           !translationTargetIsEnabled(model, preferences, target) ||
@@ -619,7 +628,6 @@ import * as providerNetwork from "./provider-network.js";
               googleAiTranslation: true,
               notFoundFallbackService: buildGoogleTranslationLink(
                 source.query,
-                effectiveSource,
                 requestSourceCode,
                 source.forcedSourceCode,
                 target
@@ -646,7 +654,6 @@ import * as providerNetwork from "./provider-network.js";
 
         links.push(buildGoogleTranslationLink(
           source.query,
-          effectiveSource,
           requestSourceCode,
           source.forcedSourceCode,
           target
@@ -654,7 +661,13 @@ import * as providerNetwork from "./provider-network.js";
       }
     }
 
-    return links;
+    // Detected and forced sources can produce the same AI prompt. Multiple
+    // detected languages can also produce the same automatic Translate URL.
+    return links.filter(function (link, index) {
+      return links.findIndex(function (candidate) {
+        return candidate.url === link.url;
+      }) === index;
+    });
   }
 
   async function probeGoogleLike(service, buildUrl, notFoundTexts) {

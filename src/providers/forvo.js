@@ -9,12 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
-
-const LETTER = /\p{L}/u;
-const SCRIPT_LETTERS = {
-  arab: /\p{Script=Arabic}/u,
-  heb: /\p{Script=Hebrew}/u
-};
+import * as providerUtils from "./provider-utils.js";
 const FORVO_FRAME_HEADER_SUPPORT = {
   id: "forvo_frame_headers",
   regexFilter: "^https://forvo\\.com/search/.*",
@@ -46,25 +41,12 @@ function wordCount(query) {
   }).length;
 }
 
-function hasOnlyScriptLetters(query, scriptPattern) {
-  const letters = Array.from(query).filter(function (character) {
-    return LETTER.test(character);
-  });
-
-  return letters.length > 0 && letters.every(function (character) {
-    return scriptPattern.test(character);
-  });
-}
-
 function buildQueries(model, query, queryWordCount) {
-  const scriptPattern = SCRIPT_LETTERS[model.script];
-  if (queryWordCount !== 1 || !scriptPattern) {
+  if (queryWordCount !== 1) {
     return [query];
   }
 
-  return AynAyn.uniqueStrings([query].concat(model.variants || [])).filter(function (candidate) {
-    return wordCount(candidate) === 1 && hasOnlyScriptLetters(candidate, scriptPattern);
-  }).slice(0, 8);
+  return providerUtils.wordLookupQueries(model, query);
 }
 
 function buildLinks(model, preferences, frameSandbox) {

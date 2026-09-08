@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 import * as providerNetwork from "./provider-network.js";
+import * as providerUtils from "./provider-utils.js";
 
   const API_URL =
     "https://yiddishdictionary.net/.netlify/functions/search";
@@ -33,12 +34,13 @@ import * as providerNetwork from "./provider-network.js";
     };
   }
 
-  function buildLink(query, searchType, title, frameSandbox) {
+  function buildLink(query, queries, searchType, title, frameSandbox) {
     return {
       embedDirect: true,
       frameSandbox: frameSandbox,
       note: query,
       probe: {
+        queries: queries,
         requestFactory: function (candidate) {
           return buildRequest(candidate, searchType);
         },
@@ -58,12 +60,14 @@ import * as providerNetwork from "./provider-network.js";
     if (!query) {
       return links;
     }
+    const queries = providerUtils.wordLookupQueries(model, query);
 
     if (model.script === "west") {
       if (preferences.translateToYiddish) {
         links.push(
           buildLink(
             query,
+            queries,
             "english",
             "Yidict(en>yi)",
             frameSandbox
@@ -75,6 +79,7 @@ import * as providerNetwork from "./provider-network.js";
         links.push(
           buildLink(
             query,
+            queries,
             "romanization",
             "Yidict(yi>en)",
             frameSandbox
@@ -89,6 +94,7 @@ import * as providerNetwork from "./provider-network.js";
       links.push(
         buildLink(
           query,
+          queries,
           "yiddish",
           "Yidict(yi>en)",
           frameSandbox
@@ -115,33 +121,43 @@ import * as providerNetwork from "./provider-network.js";
 
   async function resolveService(service) {
     const probe = service.probe || {};
-    const request = probe.requestFactory(service.note);
+    const queries = probe.queries || [service.note];
+    const searchType = probe.searchType || "yiddish";
+    let hadResponse = false;
 
-    try {
-      const response = await providerNetwork.fetchRequestWithTimeout(
-        request,
-        "json"
-      );
-      const rows = normalizeRows(response);
+    for (const query of queries) {
+      const request = probe.requestFactory(query);
 
-      if (rows === null) {
-        return providerNetwork.buildProbeFailure("probe_failed");
+      try {
+        const response = await providerNetwork.fetchRequestWithTimeout(
+          request,
+          "json"
+        );
+        hadResponse = true;
+        const rows = normalizeRows(response);
+
+        if (rows === null) {
+          return providerNetwork.buildProbeFailure("probe_failed");
+        }
+
+        if (rows.length) {
+          const sourceUrl = buildSearchUrl(query, searchType);
+          return providerNetwork.buildProbeSuccess(
+            service,
+            sourceUrl,
+            query,
+            undefined,
+            sourceUrl
+          );
+        }
+      } catch (error) {
+        // Continue through bounded variants before classifying the provider.
       }
-
-      if (!rows.length) {
-        return providerNetwork.buildProbeFailure("not_found");
-      }
-
-      return providerNetwork.buildProbeSuccess(
-        service,
-        service.url,
-        service.note,
-        undefined,
-        service.url
-      );
-    } catch (error) {
-      return providerNetwork.buildProbeFailure("probe_failed");
     }
+
+    return providerNetwork.buildProbeFailure(
+      hadResponse ? "not_found" : "probe_failed"
+    );
   }
 
 

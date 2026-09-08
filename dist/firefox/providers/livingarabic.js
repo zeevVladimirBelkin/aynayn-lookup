@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
+import * as providerUtils from "./provider-utils.js";
 
 const BASE_URL = "https://livingarabic.com/en/search";
 const DICTIONARIES = [
@@ -78,6 +79,7 @@ function buildLinks(model, preferences, frameSandbox) {
   if (!query) {
     return [];
   }
+  const queries = providerUtils.wordLookupQueries(model, query);
 
   let title = "";
   if (model.script === "arab" && preferences.translateToEnglish) {
@@ -103,11 +105,11 @@ function buildLinks(model, preferences, frameSandbox) {
     scrollRule: { toSelector: ".search-result" },
     probe: {
       type: "direct-frame",
-      queries: [query],
-      requestFactory: function () {
+      queries: queries,
+      requestFactory: function (candidate) {
         return {
           method: "GET",
-          url: url
+          url: buildSearchUrl(candidate, preferences)
         };
       },
       presenceRule: {

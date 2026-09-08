@@ -17,6 +17,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
     // Replace Arabic shadda according to the legacy transliteration behavior.
     replaceShadda: true,
+    // Keep the Hataf Patah transcription preference enabled by default.
+    useHatafPatah4HamzaAlif: true,
     // Avoid Hebrew final-letter forms in generated transliterations.
     dontUseSofiyot: false,
     // Set the default font size for transliteration in result windows.

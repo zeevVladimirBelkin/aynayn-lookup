@@ -21,7 +21,12 @@ const { charcode, decodeUnicode } = utils;
           }
           return len;
       },*/
-      function transliterate_word(text,replaceShadda/*tashdid & shuruk*/,suppressComments,dontUseSofiyot) {
+      function transliterate_word(
+          text,
+          replaceShadda/*tashdid & shuruk*/,
+          suppressComments,
+          dontUseSofiyot,useHatafPatah4HamzaAlif = true
+      ) {
        //  var wl=wordlength(text);
          var res='',skip=0;
 
@@ -133,10 +138,12 @@ const { charcode, decodeUnicode } = utils;
                 .replace(alef3,alef3_rp)
          ;
 
-            res=res.replace(alef4,alef4_rp,'g')
-                   .replace(alef5,alef5_rp,'g')
+            res=res.replace(alef4,alef4_rp,'g');
+            if (useHatafPatah4HamzaAlif === true) {
+              res=res.replace(alef5,alef5_rp,'g');
+            }
                //    .replace(alef6,alef6_rp,'g')
-            ;
+
 
 
          if (res==allah0) return allah1;
@@ -153,8 +160,8 @@ const { charcode, decodeUnicode } = utils;
       alef4_rp = heb.alef+heb.shva+heb.hiriq,
       alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
       alef5_rp = heb.alef+heb.hataf_patah,
-      alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
-      alef6_rp = heb.alef+heb.hataf_qamats,
+    //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
+    //  alef6_rp = heb.alef+heb.hataf_qamats,
 
       allah0 =heb.alef+heb.lamed+heb.lamed+heb.hey,
       allah1 =heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,

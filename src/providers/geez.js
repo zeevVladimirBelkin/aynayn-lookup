@@ -26,7 +26,7 @@ import * as providerUtils from "./provider-utils.js";
     return ABYSSINICA_BASE_URL + prefix + encodeURIComponent(path);
   }
 
-  function buildDirectLink(query, title, sourceLanguage, frameSandbox) {
+  function buildDirectLink(query, queries, title, sourceLanguage, frameSandbox) {
     return {
       title: title,
       note: query,
@@ -37,6 +37,7 @@ import * as providerUtils from "./provider-utils.js";
       requiresFrameHeaderSupport: false,
       probe: {
         type: "direct-frame",
+        queries: queries,
         requestFactory: function (candidate) {
           return {
             method: "GET",
@@ -65,9 +66,11 @@ import * as providerUtils from "./provider-utils.js";
     }
 
     if (model.script === "geez") {
+      const queries = providerUtils.wordLookupQueries(model, query, "geez");
       const links = [
         buildDirectLink(
           query,
+          queries,
           "Abyssinica(am)",
           "am",
           frameSandbox
@@ -78,6 +81,7 @@ import * as providerUtils from "./provider-utils.js";
         links.push(
           buildDirectLink(
             query,
+            queries,
             "Abyssinica(gez)",
             "gez",
             frameSandbox
@@ -103,9 +107,11 @@ import * as providerUtils from "./provider-utils.js";
         forcedCodes
       );
 
+    const queries = providerUtils.wordLookupQueries(model, query, "west");
     return sourceLanguageCodes.map(function (sourceLanguageCode) {
       return buildDirectLink(
         query,
+        queries,
         "Abyssinica(" + sourceLanguageCode + ">)",
         sourceLanguageCode,
         frameSandbox

@@ -61,6 +61,16 @@ import { englishWordlist } from "./wordlists/english.js";
   const LETTER = /\p{L}/u;
   const CYRILLIC_LETTER = /\p{Script=Cyrillic}/u;
   const RUSSIAN_CYRILLIC_LETTER = /[А-Яа-яЁё]/u;
+  const LOOKUP_SCRIPT_LETTERS = {
+    arab: /\p{Script_Extensions=Arabic}/u,
+    geez: /\p{Script_Extensions=Ethiopic}/u,
+    heb: /\p{Script_Extensions=Hebrew}/u,
+    impar: /\p{Script_Extensions=Imperial_Aramaic}/u,
+    phoen: /\p{Script_Extensions=Phoenician}/u,
+    rus: /\p{Script_Extensions=Cyrillic}/u,
+    syr: /\p{Script_Extensions=Syriac}/u,
+    west: /\p{Script_Extensions=Latin}/u
+  };
 
   function wordHasNonRussianCyrillicLetter(word) {
     const characters = Array.from(word);
@@ -330,6 +340,48 @@ import { englishWordlist } from "./wordlists/english.js";
     return AynAyn.uniqueStrings(matches);
   }
 
+  function wordCount(text) {
+    const segments = AynAyn.segmentText(text);
+    if (segments === null) {
+      return (String(text || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+    }
+
+    return segments.filter(function (segment) {
+      return segment.isword;
+    }).length;
+  }
+
+  function hasOnlyScriptLetters(text, scriptPattern) {
+    const letters = Array.from(String(text || "")).filter(function (character) {
+      return LETTER.test(character);
+    });
+
+    return letters.length > 0 && letters.every(function (character) {
+      return scriptPattern.test(character);
+    });
+  }
+
+  function wordLookupQueries(model, fallback, lookupScript) {
+    const query = AynAyn.normalizeText(fallback);
+    const script = lookupScript || (model && model.script);
+    const scriptPattern = LOOKUP_SCRIPT_LETTERS[script];
+    if (!query) {
+      return [];
+    }
+
+    if (wordCount(query) !== 1 || !scriptPattern) {
+      return [query];
+    }
+
+    return filterQueries(
+      [query].concat((model && model.variants) || []),
+      function (candidate) {
+        return wordCount(candidate) === 1 &&
+          hasOnlyScriptLetters(candidate, scriptPattern);
+      }
+    ).slice(0, 8);
+  }
+
   function valueAtPath(value, path) {
     if (path === undefined || path === null || path === "") {
       return value;
@@ -379,5 +431,5 @@ export {
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
   unreliableNonRussianCyrillicSourceLanguageCodesFor,
-  valueAtPath
+  valueAtPath, wordLookupQueries
 };

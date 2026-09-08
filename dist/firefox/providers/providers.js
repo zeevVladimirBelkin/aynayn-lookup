@@ -1059,7 +1059,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
           text,
           preferences.replaceShadda,
           false,
-          preferences.dontUseSofiyot
+          preferences.dontUseSofiyot,
+          preferences.useHatafPatah4HamzaAlif
         )
         .textParts.map(function (part, index) {
           return {
@@ -1082,7 +1083,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
               src,
               preferences.replaceShadda,
               false,
-              preferences.dontUseSofiyot
+              preferences.dontUseSofiyot,
+              preferences.useHatafPatah4HamzaAlif
             )
           : src
       };
@@ -1101,7 +1103,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
           normalizedInput,
           preferences.replaceShadda,
           false,
-          preferences.dontUseSofiyot
+          preferences.dontUseSofiyot,
+          preferences.useHatafPatah4HamzaAlif
         )
       : normalizedInput;
 
@@ -1111,6 +1114,11 @@ import { legacyUtils } from "../legacy/utils-module.js";
       providerUtils.combineLanguageDetection(normalizedInput, languageDetection);
     const sourceLanguageCodes =
       providerUtils.sourceLanguageCodesFor(combinedLanguageDetection);
+    if (sourceLanguageCodes.length) {
+      // The result pane passes this context to clicked words, whose standalone
+      // language detection may be inconclusive.
+      languageInfo.sourceLanguageCodes = sourceLanguageCodes.slice();
+    }
     const model = {
       input: normalizedInput,
       transliteration: transliteration,

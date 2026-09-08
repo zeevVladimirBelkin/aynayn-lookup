@@ -74,6 +74,7 @@ import * as providerNetwork from "./provider-network.js";
     const sources = [];
 
     if (model.script === "west") {
+      const westernQueries = providerUtils.wordLookupQueries(model, model.input, "west");
       const forcedCodes = ACADEMIC_WESTERN_SOURCES
         .filter(function (source) {
           return preferences[source.pref];
@@ -90,30 +91,30 @@ import * as providerNetwork from "./provider-network.js";
         addAcademicSource(
           sources,
           sourceCode,
-          ordinaryQueries,
+          westernQueries,
           model.input
         );
       }
     } else if (model.script === "rus") {
+      const russianQueries = providerUtils.wordLookupQueries(model, model.input, "rus");
       for (const sourceCode of
         providerUtils.unreliableNonRussianCyrillicSourceLanguageCodesFor(
           model,
           Object.keys(ACADEMIC_TARGETS_BY_SOURCE)
         )) {
-        addAcademicSource(sources, sourceCode, ordinaryQueries, model.input);
+        addAcademicSource(sources, sourceCode, russianQueries, model.input);
       }
       if (!providerUtils.isNotRussianCyrillicModel(model)) {
-        addAcademicSource(sources, "ru", ordinaryQueries, model.input);
+        addAcademicSource(sources, "ru", russianQueries, model.input);
       }
     } else if (model.script === "arab") {
-      addAcademicSource(sources, "ar", ordinaryQueries, model.input);
+      const arabicQueries = providerUtils.wordLookupQueries(model, model.input, "arab");
+      addAcademicSource(sources, "ar", arabicQueries, model.input);
       if (preferences.translatePersian) {
-        addAcademicSource(sources, "fa", ordinaryQueries, model.input);
+        addAcademicSource(sources, "fa", arabicQueries, model.input);
       }
     } else if (model.script === "heb") {
-      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
-        return legacy.anyHeb(candidate);
-      });
+      const hebrewQueries = providerUtils.wordLookupQueries(model, model.input, "heb");
       addAcademicSource(sources, "he", hebrewQueries, model.input);
       if (preferences.translateFromYiddish) {
         addAcademicSource(sources, "yi", hebrewQueries, model.input);
@@ -123,9 +124,11 @@ import * as providerNetwork from "./provider-network.js";
       (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
       model.script === "impar"
     ) {
-      const hebrewQueries = providerUtils.filterQueries(model.variants, function (candidate) {
-        return legacy.anyHeb(candidate);
-      });
+      const hebrewQueries = providerUtils.wordLookupQueries(
+        model,
+        model.transliteration || model.input,
+        "heb"
+      );
       addAcademicSource(sources, "he", hebrewQueries, null);
     }
 

@@ -10,12 +10,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 import * as providerNetwork from "./provider-network.js";
+import * as providerUtils from "./provider-utils.js";
 
   const BASE_URL = "https://dictionary.alsharekh.org/";
   const ARABIC_MARKS =
     /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
-  const ARABIC_SCRIPT =
-    /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 
   function buildAutocompleteUrl(query) {
     return BASE_URL + "autocomplete?term=" + encodeURIComponent(query);
@@ -37,11 +36,7 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function arabicQueriesFor(model, query) {
-    return AynAyn.uniqueStrings(
-      [query].concat(model.variants || []).filter(function (candidate) {
-        return ARABIC_SCRIPT.test(AynAyn.normalizeText(candidate));
-      })
-    ).slice(0, 8);
+    return providerUtils.wordLookupQueries(model, query, "arab");
   }
 
   function buildLink(title, sourceCode, queries, frameSandbox) {
@@ -79,8 +74,9 @@ import * as providerNetwork from "./provider-network.js";
     }
 
     if (model.script === "west" && preferences.translateToArabic) {
+      const queries = providerUtils.wordLookupQueries(model, query, "west");
       return [
-        buildLink("Qamoos(en>ar)", "en", [query], frameSandbox)
+        buildLink("Qamoos(en>ar)", "en", queries, frameSandbox)
       ];
     }
 
