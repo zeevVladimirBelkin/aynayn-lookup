@@ -96,6 +96,7 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildDirectSearchLink(options) {
     return {
+      verification: googleVerification(),
       title: options.title,
       note: options.note,
       url: options.url,
@@ -157,7 +158,12 @@ import * as providerNetwork from "./provider-network.js";
 
   function frameHeaderSupportRules() {
     return [
-      cloneFrameHeaderSupportRule(GOOGLE_SEARCH_FRAME_HEADER_SUPPORT)
+      cloneFrameHeaderSupportRule(GOOGLE_SEARCH_FRAME_HEADER_SUPPORT),
+      {
+        id: "google_verification_frame_headers",
+        regexFilter: "^https://www\\.google\\.com/sorry/.*",
+        requestFilter: "https://www.google.com/sorry/*"
+      }
     ];
   }
 
@@ -548,6 +554,7 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildGoogleTranslationLink(query, requestSourceCode, forcedSourceCode, target) {
     return {
+      verification: googleVerification({ foundSelector: ".result-container" }),
       title: "Google " + sourceLanguageLabel(requestSourceCode) + ">" + target.label,
       note: query,
       url: buildTranslateUrl(query, requestSourceCode, target.code),
@@ -670,6 +677,20 @@ import * as providerNetwork from "./provider-network.js";
     });
   }
 
+  function googleVerification(presenceRule) {
+    return {
+      group: "google",
+      label: "Google",
+      origins: ["https://www.google.com", "https://translate.google.com"],
+      frameSandbox: "allow-forms allow-scripts allow-same-origin",
+      challenge: {
+        urlPrefixes: ["https://www.google.com/sorry/"],
+        selector: 'form[action*="/sorry/"] .g-recaptcha, form[action*="/sorry/"] iframe[src*="/recaptcha/"]'
+      },
+      presenceRule: presenceRule || { foundSelector: "#search" }
+    };
+  }
+
   async function probeGoogleLike(service, buildUrl, notFoundTexts) {
     const queries = service.probe && service.probe.queries
       ? service.probe.queries
@@ -683,13 +704,14 @@ import * as providerNetwork from "./provider-network.js";
       const url = buildUrl(query);
 
       try {
-        const text = await providerNetwork.fetchWithTimeout(url, "text");
+        const text = await providerNetwork.fetchWithTimeout(url, "text", service.verification);
         hadResponse = true;
 
         if (providerNetwork.responseMatchesLegacyRule(text, presenceRule)) {
           return providerNetwork.buildProbeSuccess(service, url, query);
         }
       } catch (error) {
+        if (providerNetwork.accessFailure(error)) return providerNetwork.accessFailure(error);
         // Probe failures mean we cannot verify this service for the tab list.
       }
     }
@@ -712,12 +734,13 @@ import * as providerNetwork from "./provider-network.js";
     );
 
     try {
-      const text = await providerNetwork.fetchWithTimeout(url, "text");
+      const text = await providerNetwork.fetchWithTimeout(url, "text", service.verification);
       if (!providerNetwork.responseMatchesLegacyRule(text, probe.presenceRule)) {
         return providerNetwork.buildProbeFailure("not_found");
       }
       return providerNetwork.buildProbeSuccess(service, url, query);
     } catch (error) {
+      if (providerNetwork.accessFailure(error)) return providerNetwork.accessFailure(error);
       return providerNetwork.buildProbeFailure("probe_failed");
     }
   }

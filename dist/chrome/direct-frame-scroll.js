@@ -237,10 +237,18 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return "";
   }
 
+  function verificationRequired(rule) {
+    if (!rule) return false;
+    const url = String(window.location.href || "");
+    return (rule.urlPrefixes || []).some(prefix => url.indexOf(prefix) === 0) ||
+      matchesSelector(rule.selector);
+  }
+
   function reportPresence(requestId, status) {
     window.parent.postMessage({
       requestId: requestId,
       status: status,
+      url: window.location.href,
       type: "aynayn-direct-frame-presence-result"
     }, extensionOrigin);
   }
@@ -270,9 +278,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     }, extensionOrigin);
   }
 
-  function pollForRenderedPresence(rule, requestId) {
+  function pollForRenderedPresence(rule, requestId, verificationRule) {
     const runId = ++activePresenceRunId;
-    const startedAt = Date.now();
+    let startedAt = Date.now();
+    let challenged = false;
     const retryIntervalMs = Math.max(10, finiteNumber(rule.retryIntervalMs, 100));
     const waitMs = Math.max(0, finiteNumber(rule.waitMs, 7000));
 
@@ -281,6 +290,18 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
         return;
       }
 
+      if (verificationRequired(verificationRule)) {
+        if (!challenged) reportPresence(requestId, "verification_required");
+        challenged = true;
+        startedAt = Date.now();
+        setTimeout(poll, 500);
+        return;
+      }
+      if (challenged) {
+        challenged = false;
+        startedAt = Date.now();
+        reportPresence(requestId, "verification_cleared");
+      }
       const status = renderedPresenceStatus(rule);
       if (status) {
         reportPresence(requestId, status);
@@ -328,7 +349,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       message.requestId
     ) {
       publishFrameOptions(message.frameOptions);
-      pollForRenderedPresence(message.presenceRule, message.requestId);
+      pollForRenderedPresence(message.presenceRule, message.requestId, message.verificationRule);
     }
   }, false);
 

@@ -12,6 +12,7 @@ import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab } from "./service-tab-open.js";
 import { scrollRules } from "./scroll-rules-module.js";
+import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 
 (function () {
   const LANGUAGE_ABBREVIATIONS = {
@@ -91,6 +92,7 @@ import { scrollRules } from "./scroll-rules-module.js";
   let lookupProgressRunId = 0;
   let directFrameProbeSequence = 0;
   const activeDirectFrameProbeControllers = new Set();
+  let providerRequestQueue = null;
   let serviceStripLayoutFrame = 0;
   let serviceStripLayoutTimers = [];
 
@@ -334,21 +336,38 @@ import { scrollRules } from "./scroll-rules-module.js";
       return;
     }
 
-    const fallbackService = notFoundFallbackServiceFor(service);
+    let fallbackService = notFoundFallbackServiceFor(service);
     if (!fallbackService) {
       removeUnavailableGoogleAiService(service);
       return;
     }
 
     service.notFoundFallbackPending = true;
+    const runId = serviceProbeRunId;
     let resolution;
     try {
-      resolution = await AynAynProviders.resolveService(fallbackService);
+      if (fallbackService.verification) {
+        fallbackService = Object.assign({}, fallbackService, {
+          probeOrder: service.probeOrder, _requestQueue: service._requestQueue
+        });
+        const resolveFallback = async function () {
+          const result = await resolveServiceCandidate(fallbackService, runId);
+          fallbackService = result.candidate;
+          return result.resolution;
+        };
+        resolution = service._requestQueue
+          ? await service._requestQueue.run(fallbackService.verification.group, resolveFallback)
+          : await resolveFallback();
+        resolution = resolution || { status: "probe_failed" };
+      } else {
+        resolution = await AynAynProviders.resolveService(fallbackService);
+      }
     } catch (error) {
       resolution = { status: "probe_failed" };
     }
 
-    if (services.indexOf(service) < 0) {
+    if (services.indexOf(service) < 0 || runId !== serviceProbeRunId) {
+      discardRetainedDirectFrameProbe(resolution);
       return;
     }
     if (isProbeFailureStatus(resolution.status)) {
@@ -366,15 +385,15 @@ import { scrollRules } from "./scroll-rules-module.js";
     Object.assign(service, fallbackService, {
       browserTabActions: [],
       currentUrl: resolution.url || fallbackService.url,
-      embedDirect: false,
-      frame: null,
+      embedDirect: Boolean(resolution.probeFrame),
+      frame: resolution.probeFrame || null,
       frameCredentialless: false,
-      frameSandbox: "",
+      frameSandbox: resolution.probeFrame ? fallbackService.frameSandbox : "",
       googleAiTranslation: false,
-      loaded: false,
+      loaded: Boolean(resolution.probeFrame),
       notFoundFallbackPending: false,
       notFoundFallbackService: null,
-      pane: null,
+      pane: resolution.probePane || null,
       probeStatus: resolution.status || "found",
       requiresFrameHeaderSupport: false,
       resolvedQuery: resolution.query || fallbackService.note || "",
@@ -386,7 +405,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       service.button.title = service.groupTitle + ": " + service.title;
     }
 
-    if (wasSelected) {
+    if (wasSelected || !selectedService) {
       openService(service);
     } else {
       setActiveServiceChrome();
@@ -404,6 +423,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     const service = serviceForFrameSource(event.source);
     if (
       !service ||
+      service.probeStatus === "verification_required" ||
       !service.googleAiTranslation ||
       event.origin !== serviceFrameOrigin(service)
     ) {
@@ -945,6 +965,9 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   function embeddedReadyStatus() {
+    if (selectedService && selectedService.probeStatus === "verification_required") {
+      return "Complete the provider verification below to continue.";
+    }
     let message = "Embedded source ready.";
 
     if (hasClickableWords()) {
@@ -1164,7 +1187,8 @@ import { scrollRules } from "./scroll-rules-module.js";
 
   function applyZoomToFrame(frame) {
     frame.style.width = "100%";
-    frame.style.height = "100%";
+    frame.style.height = frame.parentNode && frame.parentNode.classList.contains("has-verification")
+      ? "calc(100% - 74px)" : "100%";
 
     if ("zoom" in frame.style) {
       frame.style.zoom = browserZoom.toFixed(2);
@@ -1267,10 +1291,82 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   function abortActiveDirectFrameProbes() {
+    if (providerRequestQueue) {
+      providerRequestQueue.close();
+      providerRequestQueue = null;
+    }
     for (const controller of activeDirectFrameProbeControllers) {
       controller.abort();
     }
     activeDirectFrameProbeControllers.clear();
+  }
+
+  function showServiceVerification(service, frame, pane, runId, challengeUrl, retry, skip) {
+    if (runId !== serviceProbeRunId || service._verificationView) return;
+    const allowedOrigins = verificationOrigins(service);
+    let safeUrl = service.url;
+    try {
+      if (allowedOrigins.includes(new URL(challengeUrl).origin)) safeUrl = challengeUrl;
+    } catch (error) {
+      // Keep the provider's original URL if the reported location is invalid.
+    }
+    const view = Object.assign({}, service, {
+      key: createServiceKey(service, service.probeOrder),
+      chipLabel: service.chipLabel + " (verification)",
+      currentUrl: safeUrl,
+      embedDirect: true,
+      frame: frame,
+      pane: pane,
+      loaded: true,
+      scrollRule: null,
+      probeStatus: "verification_required"
+    });
+    service._verificationView = view;
+    const bar = document.createElement("div");
+    bar.className = "provider-verification";
+    bar.setAttribute("role", "status");
+    const label = document.createElement("span");
+    label.textContent = "Complete verification below to continue.";
+    bar.appendChild(label);
+    for (const action of [
+      ["Retry lookup", retry],
+      ["Open verification in browser", async function () {
+        try {
+          await openServiceInBrowserTab(Object.assign({}, view, {
+            url: safeUrl, currentUrl: safeUrl, sourceUrl: safeUrl, request: null
+          }), safeUrl, { createTab: AynAyn.createTab, document: document });
+        } catch (error) {
+          setStatus("Unable to open the verification page.");
+        }
+      }],
+      ["Skip for this lookup", function () {
+        if (service._requestQueue) service._requestQueue.skip(service.verification.group);
+        skip();
+      }]
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = action[0];
+      button.addEventListener("click", action[1]);
+      bar.appendChild(button);
+    }
+    pane.insertBefore(bar, frame);
+    view.verificationBar = bar;
+    appendResolvedService(view);
+    pane.classList.add("has-verification");
+    finishLookupProgress(lookupProgressRunId);
+  }
+
+  function endServiceVerification(service) {
+    const view = service._verificationView;
+    if (!view) return;
+    service._verificationView = null;
+    if (view.verificationBar) view.verificationBar.remove();
+    if (view.button) view.button.remove();
+    if (view.pane) view.pane.classList.remove("has-verification");
+    const index = services.indexOf(view);
+    if (index >= 0) services.splice(index, 1);
+    if (selectedService === view) selectedService = null;
   }
 
   function directFrameProbeWaitMs(rule) {
@@ -1278,7 +1374,7 @@ import { scrollRules } from "./scroll-rules-module.js";
     return isFinite(waitMs) && waitMs >= 0 ? waitMs : EMBED_FETCH_TIMEOUT_MS;
   }
 
-  function probeDirectFrameUrl(service, url, presenceRule, runId, signal) {
+  function probeDirectFrameUrl(service, url, presenceRule, runId, signal, accessHooks) {
     return new Promise(function (resolve) {
       let targetOrigin;
       try {
@@ -1294,6 +1390,9 @@ import { scrollRules } from "./scroll-rules-module.js";
       let settled = false;
       let presenceRequested = false;
       let timeoutId = 0;
+      let challenged = false;
+      let resolvedUrl = url;
+      const origins = service.verification ? verificationOrigins(service) : [targetOrigin];
 
       pane.className = "direct-frame-probe-pane";
       pane.setAttribute("aria-hidden", "true");
@@ -1335,18 +1434,34 @@ import { scrollRules } from "./scroll-rules-module.js";
           clearTimeout(timeoutId);
         }
         const retainFrame = status === "found";
+        if (service._verificationView) endServiceVerification(service);
         if (!retainFrame) {
           pane.remove();
         }
         resolve({
           frame: retainFrame ? frame : null,
           pane: retainFrame ? pane : null,
+          url: resolvedUrl,
           status: status
         });
       }
 
       function handleAbort() {
         finish("probe_cancelled");
+      }
+
+      function requireVerification(challengeUrl) {
+        challenged = true;
+        clearTimeout(timeoutId);
+        if (accessHooks) accessHooks.pause();
+        showServiceVerification(service, frame, pane, runId, challengeUrl,
+          function () {
+            if (settled || runId !== serviceProbeRunId) return;
+            frame.src = service._verificationUrl ? service.url : url;
+          }, function () {
+            if (accessHooks) accessHooks.skip();
+            else finish("probe_failed");
+          });
       }
 
       function requestPresence() {
@@ -1362,17 +1477,20 @@ import { scrollRules } from "./scroll-rules-module.js";
         if (timeoutId) {
           clearTimeout(timeoutId);
         }
-        timeoutId = setTimeout(function () {
-          finish("probe_failed");
-        }, directFrameProbeWaitMs(presenceRule) + DIRECT_FRAME_PROBE_GRACE_MS);
+        if (!challenged) {
+          timeoutId = setTimeout(function () {
+            finish("probe_failed");
+          }, directFrameProbeWaitMs(presenceRule) + DIRECT_FRAME_PROBE_GRACE_MS);
+        }
 
         try {
-          frame.contentWindow.postMessage({
+          for (const origin of origins) frame.contentWindow.postMessage({
             frameOptions: service.frameOptions || {},
             presenceRule: presenceRule,
+            verificationRule: service.verification && service.verification.challenge,
             requestId: requestId,
             type: "aynayn-direct-frame-presence"
-          }, targetOrigin);
+          }, origin);
         } catch (error) {
           finish("probe_failed");
         }
@@ -1382,7 +1500,7 @@ import { scrollRules } from "./scroll-rules-module.js";
         const message = event.data;
         if (
           event.source !== frame.contentWindow ||
-          event.origin !== targetOrigin ||
+          !origins.includes(event.origin) ||
           !message
         ) {
           return;
@@ -1396,15 +1514,32 @@ import { scrollRules } from "./scroll-rules-module.js";
         if (
           message.type !== "aynayn-direct-frame-presence-result" ||
           message.requestId !== requestId ||
-          !["found", "not_found", "probe_failed"].includes(message.status)
+          !["found", "not_found", "probe_failed", "verification_required", "verification_cleared"].includes(message.status)
         ) {
           return;
         }
 
+        if (message.status === "verification_required") {
+          if (!service.verification) return;
+          requireVerification(message.url);
+          return;
+        }
+        if (message.status === "verification_cleared") {
+          if (!challenged) return;
+          challenged = false;
+          if (accessHooks) accessHooks.resume();
+          presenceRequested = false;
+          requestPresence();
+          return;
+        }
+        try {
+          if (origins.includes(new URL(message.url).origin)) resolvedUrl = message.url;
+        } catch (error) { /* Keep the requested URL. */ }
         finish(message.status);
       }
 
       function handleLoad() {
+        if (challenged) presenceRequested = false;
         requestPresence();
       }
 
@@ -1424,6 +1559,7 @@ import { scrollRules } from "./scroll-rules-module.js";
       frame.src = url;
       pane.appendChild(frame);
       (dictPaneStack || document.body).appendChild(pane);
+      if (service._verificationUrl) requireVerification(service._verificationUrl);
     });
   }
 
@@ -1517,16 +1653,28 @@ import { scrollRules } from "./scroll-rules-module.js";
     let deadlineReached = false;
 
     activeDirectFrameProbeControllers.add(controller);
-    const deadlineId = setTimeout(function () {
-      deadlineReached = true;
-      controller.abort();
-    }, DIRECT_FRAME_SERVICE_TIMEOUT_MS);
+    let deadlineId = 0;
+    const accessHooks = {
+      skip: function () { controller.abort(); },
+      pause: function () {
+        clearTimeout(deadlineId);
+        if (service._requestQueue) service._requestQueue.pause(service.verification.group);
+      },
+      resume: function () {
+        clearTimeout(deadlineId);
+        deadlineId = setTimeout(function () {
+          deadlineReached = true;
+          controller.abort();
+        }, DIRECT_FRAME_SERVICE_TIMEOUT_MS);
+      }
+    };
+    accessHooks.resume();
 
     try {
       async function probeQueries(requestFactory) {
         return runPrioritizedDirectFrameQueries(
           queries,
-          DIRECT_FRAME_QUERY_CONCURRENCY,
+          service.verification ? 1 : DIRECT_FRAME_QUERY_CONCURRENCY,
           controller,
           async function (query) {
             try {
@@ -1539,7 +1687,8 @@ import { scrollRules } from "./scroll-rules-module.js";
                 url,
                 probe.presenceRule || {},
                 runId,
-                controller.signal
+                controller.signal,
+                accessHooks
               );
               const status = probeResult.status;
 
@@ -1551,7 +1700,7 @@ import { scrollRules } from "./scroll-rules-module.js";
                     sourceUrl: url,
                     status: "found",
                     title: service.title,
-                    url: url
+                    url: probeResult.url || url
                   }
                 : { status: status };
             } catch (error) {
@@ -1581,6 +1730,9 @@ import { scrollRules } from "./scroll-rules-module.js";
       clearTimeout(deadlineId);
       controller.abort();
       activeDirectFrameProbeControllers.delete(controller);
+      if (service._requestQueue && service.verification) {
+        service._requestQueue.resume(service.verification.group);
+      }
     }
   }
 
@@ -1622,7 +1774,8 @@ import { scrollRules } from "./scroll-rules-module.js";
 
   function ensureServicePane(service) {
     const pane = service.pane || document.createElement("div");
-    pane.className = "dict-browser-pane";
+    pane.className = "dict-browser-pane" +
+      (service.probeStatus === "verification_required" ? " has-verification" : "");
     pane.dataset.serviceKey = service.key;
     pane.hidden = true;
     pane.setAttribute("aria-hidden", "true");
@@ -1928,7 +2081,54 @@ import { scrollRules } from "./scroll-rules-module.js";
   }
 
   function isProbeFailureStatus(status) {
-    return status === "not_found" || status === "probe_failed";
+    return status === "not_found" || status === "probe_failed" || status === "probe_cancelled";
+  }
+
+  function waitForProviderRetry(service, resolution, runId) {
+    return new Promise(function (resolve) {
+      const controller = new AbortController();
+      activeDirectFrameProbeControllers.add(controller);
+      const queue = service._requestQueue;
+      const group = service.verification.group;
+      if (queue) queue.pause(group);
+      const notice = document.createElement("div");
+      notice.className = "provider-rate-limit";
+      notice.setAttribute("role", "status");
+      const label = document.createElement("span");
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry lookup";
+      const skip = document.createElement("button");
+      skip.type = "button";
+      skip.textContent = "Skip for this lookup";
+      const header = String(resolution.retryAfter || "");
+      const seconds = /^\d+$/.test(header) ? Number(header) : NaN;
+      const parsedDate = Date.parse(header);
+      const until = Number.isFinite(seconds) ? Date.now() + seconds * 1000
+        : Number.isFinite(parsedDate) ? parsedDate : Date.now() + 60000;
+      function refresh() {
+        const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+        retry.disabled = remaining > 0;
+        label.textContent = (service.verification.label || service.groupTitle) +
+          " is limiting requests. " + (remaining ? "Retry available in " + remaining + "s. " : "You can retry or skip. ");
+      }
+      const timer = setInterval(refresh, 1000);
+      function finish(shouldRetry) {
+        clearInterval(timer);
+        notice.remove();
+        activeDirectFrameProbeControllers.delete(controller);
+        if (queue) queue.resume(group);
+        resolve(shouldRetry && runId === serviceProbeRunId);
+      }
+      retry.addEventListener("click", function () { if (!retry.disabled) finish(true); });
+      skip.addEventListener("click", function () { if (queue) queue.skip(group); finish(false); });
+      controller.signal.addEventListener("abort", function () { finish(false); }, { once: true });
+      notice.append(label, retry, skip);
+      // The strip is rebuilt during layout, so keep this notice beside it.
+      serviceStrip.parentNode.insertBefore(notice, serviceStrip.nextSibling);
+      refresh();
+      finishLookupProgress(lookupProgressRunId);
+    });
   }
 
   async function resolveServiceCandidate(candidate, runId) {
@@ -1947,12 +2147,49 @@ import { scrollRules } from "./scroll-rules-module.js";
       };
     }
 
+    while (candidate.verification && isAccessStatus(resolution.status) && runId === serviceProbeRunId) {
+      if (resolution.status === "rate_limited") {
+        if (!await waitForProviderRetry(candidate, resolution, runId)) {
+          resolution = { status: "probe_failed", url: candidate.url };
+          break;
+        }
+        try {
+          resolution = await AynAynProviders.resolveService(candidate);
+        } catch (error) {
+          resolution = { status: "probe_failed", url: candidate.url };
+        }
+      } else {
+        let challengeUrl = candidate.url;
+        try {
+          if (verificationOrigins(candidate).includes(new URL(resolution.url).origin)) challengeUrl = resolution.url;
+        } catch (error) { /* Use the original provider URL. */ }
+        activeCandidate = Object.assign({}, candidate, {
+          embedDirect: true,
+          _verificationUrl: challengeUrl,
+          frameSandbox: candidate.verification.frameSandbox || candidate.frameSandbox,
+          probe: {
+            type: "direct-frame",
+            queries: [candidate.note || ""],
+            requestFactory: function () { return { url: challengeUrl }; },
+            presenceRule: candidate.verification.presenceRule || candidate.probe.presenceRule
+          }
+        });
+        resolution = await probeDirectFrameService(activeCandidate, runId);
+        break;
+      }
+    }
+
     if (resolution.status === "not_found") {
       const fallbackService = notFoundFallbackServiceFor(candidate);
       if (fallbackService) {
-        activeCandidate = fallbackService;
+        activeCandidate = Object.assign({}, fallbackService, {
+          probeOrder: candidate.probeOrder,
+          _requestQueue: candidate._requestQueue
+        });
         try {
-          resolution = await AynAynProviders.resolveService(fallbackService);
+          const fallback = await resolveServiceCandidate(activeCandidate, runId);
+          activeCandidate = fallback.candidate;
+          resolution = fallback.resolution;
         } catch (error) {
           resolution = {
             query: fallbackService.note || "",
@@ -1993,7 +2230,8 @@ import { scrollRules } from "./scroll-rules-module.js";
       flushed: new Array(candidates.length).fill(false),
       total: candidates.length
     };
-    const workerCount = Math.min(SERVICE_PROBE_CONCURRENCY, candidates.length);
+    const queue = createProviderRequestQueue(SERVICE_PROBE_CONCURRENCY);
+    providerRequestQueue = queue;
     const candidateIndexes = candidates.map(function (_, index) {
       return index;
     }).sort(function (leftIndex, rightIndex) {
@@ -2001,18 +2239,11 @@ import { scrollRules } from "./scroll-rules-module.js";
       const rightIsDirectFrame = candidates[rightIndex].probe && candidates[rightIndex].probe.type === "direct-frame";
       return Number(leftIsDirectFrame) - Number(rightIsDirectFrame);
     });
-    let nextWorkIndex = 0;
-
-    async function worker() {
-      while (runId === serviceProbeRunId) {
-        const candidateIndex = candidateIndexes[nextWorkIndex];
-        nextWorkIndex += 1;
-
-        if (typeof candidateIndex === "undefined") {
-          return;
-        }
-
-        let candidate = candidates[candidateIndex];
+    await Promise.all(candidateIndexes.map(function (candidateIndex) {
+      const original = candidates[candidateIndex];
+      return queue.run(original.verification && original.verification.group, async function () {
+        if (runId !== serviceProbeRunId) return;
+        let candidate = Object.assign({}, original, { probeOrder: candidateIndex, _requestQueue: queue });
         const resolvedCandidate = await resolveServiceCandidate(candidate, runId);
         candidate = resolvedCandidate.candidate;
         const resolution = resolvedCandidate.resolution;
@@ -2044,18 +2275,16 @@ import { scrollRules } from "./scroll-rules-module.js";
 
         probeState.completed += 1;
         flushResolvedServices(probeEntries, probeState);
-      }
-    }
-
-    await Promise.all(
-      Array.from({ length: workerCount }, function () {
-        return worker();
-      })
-    );
+        if (!selectedService && services.length) openService(services[0]);
+      });
+    }));
 
     if (runId !== serviceProbeRunId) {
       return;
     }
+
+    probeState.completed = probeState.total;
+    updateProbeProgress(probeState.total, probeState.completed);
 
     if (!selectedService) {
       toggleHidden(previewEmpty, false);

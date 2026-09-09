@@ -17,7 +17,7 @@ import { scrollRules } from "../scroll-rules-module.js";
   function buildLegacyRequestService(config) {
     const initialRequest = config.requestFactory(config.primaryQuery);
 
-    return {
+    const service = {
       note: config.primaryQuery,
       probe: {
         charset: config.charset,
@@ -35,6 +35,8 @@ import { scrollRules } from "../scroll-rules-module.js";
         ? config.displayUrlFactory(config.primaryQuery, initialRequest)
         : initialRequest.url
     };
+    if (config.verification) service.verification = config.verification;
+    return service;
   }
 
   function buildLegacyRequestLink(config) {
@@ -60,7 +62,7 @@ import { scrollRules } from "../scroll-rules-module.js";
         : initialRequest.url
     };
 
-    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport"]) {
+    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport", "verification"]) {
       if (Object.prototype.hasOwnProperty.call(config, property)) {
         link[property] = config[property];
       }
@@ -114,7 +116,30 @@ import { scrollRules } from "../scroll-rules-module.js";
     return found;
   }
 
-  async function fetchWithTimeout(url, responseType) {
+  function checkAccessResponse(response, verification) {
+    const responseUrl = String(response.url || "");
+    const challenge = verification && verification.challenge;
+    const isChallenge = Boolean(challenge && (challenge.urlPrefixes || [])
+      .some(prefix => responseUrl.indexOf(prefix) === 0));
+    if (!response.ok || isChallenge) {
+      const error = new Error("Unexpected response status " + String(response.status));
+      if (verification && (isChallenge || response.status === 429)) {
+        error.providerAccess = {
+          status: isChallenge ? "verification_required" : "rate_limited",
+          url: responseUrl,
+          retryAfter: response.headers && response.headers.get
+            ? response.headers.get("retry-after") || "" : ""
+        };
+      }
+      throw error;
+    }
+  }
+
+  function accessFailure(error) {
+    return error && error.providerAccess || null;
+  }
+
+  async function fetchWithTimeout(url, responseType, verification) {
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timeoutId = controller
       ? setTimeout(function () {
@@ -124,14 +149,12 @@ import { scrollRules } from "../scroll-rules-module.js";
 
     try {
       const response = await fetch(url, {
-        credentials: "omit",
+        credentials: verification ? "include" : "omit",
         redirect: "follow",
         signal: controller ? controller.signal : undefined
       });
 
-      if (!response.ok) {
-        throw new Error("Unexpected response status " + String(response.status));
-      }
+      checkAccessResponse(response, verification);
 
       if (responseType === "json") {
         return response.json();
@@ -145,7 +168,7 @@ import { scrollRules } from "../scroll-rules-module.js";
     }
   }
 
-  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs) {
+  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs, verification) {
     return new Promise(function (resolve, reject) {
       const xhr = new XMLHttpRequest();
       let settled = false;
@@ -159,6 +182,7 @@ import { scrollRules } from "../scroll-rules-module.js";
       }
 
       xhr.open(request.method || "GET", request.url, true);
+      if (verification) xhr.withCredentials = true;
       xhr.timeout = timeoutMs;
       for (const headerName of Object.keys(headers)) {
         xhr.setRequestHeader(headerName, headers[headerName]);
@@ -168,10 +192,16 @@ import { scrollRules } from "../scroll-rules-module.js";
         if (xhr.readyState !== 4) {
           return;
         }
-        if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          checkAccessResponse({
+            ok: xhr.status >= 200 && xhr.status < 300,
+            status: xhr.status,
+            url: xhr.responseURL,
+            headers: { get: function (name) { return xhr.getResponseHeader(name); } }
+          }, verification);
           finish(resolve, xhr.responseText);
-        } else {
-          finish(reject, new Error("Unexpected response status " + String(xhr.status)));
+        } catch (error) {
+          finish(reject, error);
         }
       };
       xhr.onerror = function () {
@@ -187,7 +217,7 @@ import { scrollRules } from "../scroll-rules-module.js";
     });
   }
 
-  async function fetchRequestWithTimeout(request, responseType, charset) {
+  async function fetchRequestWithTimeout(request, responseType, charset, verification) {
     const normalizedRequest = Object.assign(
       {
         method: "GET"
@@ -204,7 +234,7 @@ import { scrollRules } from "../scroll-rules-module.js";
     }
 
     if (responseType === "text" && charset) {
-      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs);
+      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs, verification);
     }
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -217,16 +247,14 @@ import { scrollRules } from "../scroll-rules-module.js";
     try {
       const response = await fetch(normalizedRequest.url, {
         body: normalizedRequest.body,
-        credentials: "omit",
+        credentials: verification ? "include" : "omit",
         headers: headers,
         method: normalizedRequest.method || "GET",
         redirect: "follow",
         signal: controller ? controller.signal : undefined
       });
 
-      if (!response.ok) {
-        throw new Error("Unexpected response status " + String(response.status));
-      }
+      checkAccessResponse(response, verification);
 
       if (responseType === "json") {
         return response.json();
@@ -291,7 +319,7 @@ import { scrollRules } from "../scroll-rules-module.js";
       try {
         let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
         if (!responsePromise) {
-          responsePromise = fetchRequestWithTimeout(request, responseType, charset);
+          responsePromise = fetchRequestWithTimeout(request, responseType, charset, service.verification);
           if (probe.reuseResponse) {
             responseCache.set(cacheKey, responsePromise);
           }
@@ -322,6 +350,7 @@ import { scrollRules } from "../scroll-rules-module.js";
           return buildProbeSuccess(service, displayUrl, resolvedQuery, undefined, request.url);
         }
       } catch (error) {
+        if (accessFailure(error)) return accessFailure(error);
         // Probe failures mean we cannot verify this service for the tab list.
       }
     }
@@ -334,6 +363,7 @@ import { scrollRules } from "../scroll-rules-module.js";
   }
 
 export {
+  accessFailure,
   buildLegacyRequestLink, buildLegacyRequestService, buildProbeFailure,
   buildProbeSuccess, fetchRequestWithTimeout, fetchWithTimeout, probeLegacyRequest,
   responseMatchesLegacyRule

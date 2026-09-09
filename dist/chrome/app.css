@@ -1410,6 +1410,35 @@ textarea:focus,
   display: block;
 }
 
+.provider-verification {
+  box-sizing: border-box;
+  height: 74px;
+  padding: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow: auto;
+  background: #fff8db;
+  color: #302600;
+  border-bottom: 1px solid #c8aa50;
+}
+
+.provider-verification span {
+  flex-basis: 100%;
+}
+
+.dict-browser-pane.has-verification .dict-browser-frame {
+  height: calc(100% - 74px);
+  min-height: 236px;
+}
+
+.provider-rate-limit {
+  padding: 6px;
+  background: #fff8db;
+  color: #302600;
+}
+
 .dict-browser-frame {
   display: block;
   width: 100%;

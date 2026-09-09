@@ -36,6 +36,11 @@
   "declarative_net_request": {
     "rule_resources": [
       {
+        "id": "google_verification_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-verification-frame-rules.json"
+      },
+      {
         "id": "google_search_frame_headers",
         "enabled": true,
         "path": "dnr/google-search-frame-rules.json"
