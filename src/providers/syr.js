@@ -52,7 +52,13 @@ import * as providerUtils from "./provider-utils.js";
 
     const hebrewBase = directSyriacInput
       ? legacy.filterOutOpts(
-          legacy.transliterate(model.input, false, true)
+          legacy.transliterate(
+            model.input,
+            Object.assign({}, preferences, {
+              replaceShadda: false,
+              suppressComments: true
+            })
+          )
         )
       : filteredInput;
     const hebrewStems = legacy.hebStemming({

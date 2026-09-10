@@ -18,7 +18,12 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     // Replace Arabic shadda according to the legacy transliteration behavior.
     replaceShadda: true,
     // Keep the Hataf Patah transcription preference enabled by default.
-    useHatafPatah4HamzaAlif: true,
+    useHatafPatah4AlifHamzaAbove: true,
+    // Choose the transliteration form for Alif with Hamza Below:
+    // - "alefWithShvaAndAlefWithHiriq": Alef with Shva & Alef with Hiriq.
+    // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).
+    // - "alefWithHatafSegol": Alef with Hataf Segol.
+    use4AlifHamzaBelow: "alefWithHatafHiriq",
     // Avoid Hebrew final-letter forms in generated transliterations.
     dontUseSofiyot: false,
     // Set the default font size for transliteration in result windows.

@@ -8,6 +8,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
+import { AynAyn } from "../common-module.js";
 import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import {
@@ -394,7 +395,10 @@ function firstPath(text,tashdid,suppressComments) {
     return res;
 }
 
-function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif = true) {
+function transliterate2(text,options) {
+    options=options||{};
+    var replaceShadda=options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda,
+        suppressComments=options.suppressComments;
     var rv={textParts:[],nwords:0};
     sheepsAndGoats(
       text,
@@ -450,7 +454,10 @@ function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot,useHa
     for (var i=0;i<rv.textParts.length;i++) if (rv.textParts[i].isword) {
        rv.nwords++;
        if (anyTransliterable(rv.textParts[i].src))
-          rv.textParts[i].trans=transliterate_word(firstPath(rv.textParts[i].src,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif)
+          rv.textParts[i].trans=transliterate_word(
+              firstPath(rv.textParts[i].src,replaceShadda,suppressComments),
+              options
+          )
        else
          rv.textParts[i].trans=rv.textParts[i].src;
    }
@@ -458,12 +465,15 @@ function transliterate2(text,replaceShadda,suppressComments,dontUseSofiyot,useHa
     return rv;
 }
 
-function transliterate(text,replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif = true) {
+function transliterate(text,options) {
+    options=options||{};
+    var replaceShadda=options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda,
+        suppressComments=options.suppressComments;
     var res='';
     sheepsAndGoats(
       text,
       function(s) { // sheep
-        res+=transliterate_word(firstPath(s,replaceShadda,suppressComments),replaceShadda,suppressComments,dontUseSofiyot,useHatafPatah4HamzaAlif);
+        res+=transliterate_word(firstPath(s,replaceShadda,suppressComments),options);
       },
       function(s) { // goats
         res+=transliterate_none_word(s);

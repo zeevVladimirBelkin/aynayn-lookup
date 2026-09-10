@@ -215,8 +215,24 @@ import { AynAyn } from "./common-module.js";
               description: "Keeps the classic transliteration behavior for doubled consonants."
             },
             {
-              id: "useHatafPatah4HamzaAlif",
+              id: "useHatafPatah4AlifHamzaAbove",
               label: "Use Hataf Patah for Hamza sitting on Alif"
+            },
+            {
+              id: "use4AlifHamzaBelow",
+              kind: "select",
+              label: "For Alif Hamza Below use",
+              options: [
+                {
+                  value: "alefWithShvaAndAlefWithHiriq",
+                  label: "Alef with Shva & Alef with Hiriq"
+                },
+                {
+                  value: "alefWithHatafHiriq",
+                  label: "Alef with Hataf Hiriq (rendered as Shva+Hiriq)"
+                },
+                { value: "alefWithHatafSegol", label: "Alef with Hataf Segol" }
+              ]
             },
             {
               id: "dontUseSofiyot",

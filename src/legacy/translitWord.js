@@ -8,11 +8,23 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
+import { AynAyn } from "../common-module.js";
 import { legacyUtils as utils } from "./utils-module.js";
 import { heb, ar, ar_expantion, isUnicodeLetters, transTable } from "./tables.js";
 import { concat, makeSofit } from "./word-helpers.js";
 
 const { charcode, decodeUnicode } = utils;
+
+const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
+  replaceShadda: AynAyn.DEFAULT_PREFERENCES.replaceShadda,
+  suppressComments: false,
+  dontUseSofiyot: AynAyn.DEFAULT_PREFERENCES.dontUseSofiyot,
+  useHatafPatah4AlifHamzaAbove:
+    AynAyn.DEFAULT_PREFERENCES.useHatafPatah4AlifHamzaAbove,
+  use4AlifHamzaBelow:
+    AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
+});
+
       /*
       wordlength:function(text) {
           var len=0;
@@ -21,16 +33,18 @@ const { charcode, decodeUnicode } = utils;
           }
           return len;
       },*/
-      function transliterate_word(
-          text,
-          replaceShadda/*tashdid & shuruk*/,
-          suppressComments,
-          dontUseSofiyot,useHatafPatah4HamzaAlif = true
-      ) {
+      function transliterate_word(text, options) {
+         options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
+         var replaceShadda=options.replaceShadda/*tashdid & shuruk*/,
+             suppressComments=options.suppressComments,
+             dontUseSofiyot=options.dontUseSofiyot,
+             useHatafPatah4AlifHamzaAbove=options.useHatafPatah4AlifHamzaAbove,
+             use4AlifHamzaBelow =  options.use4AlifHamzaBelow
+         ;
        //  var wl=wordlength(text);
          var res='',skip=0;
 
-         function translateOne(c, nextChar, prevChar, isBeforeLast) {
+         function translateOne(c, nextChar, prevChar) {
            var cc=charcode(c);
 
            var t=transTable[cc];
@@ -43,7 +57,7 @@ const { charcode, decodeUnicode } = utils;
                 var n=transTable[charcode(nextChar)];
                 if (n) {
                    var s=t.shadda?ar.shadda:'';
-                   if (t.fatha&&n.alif&&!n.maksura) {
+                   if (t.fatha&&n.alif/*&&!n.maksura*/) {
                       return s+heb.qamats;
                    }
                    if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)/*&&isBeforeLast*/) {
@@ -55,14 +69,12 @@ const { charcode, decodeUnicode } = utils;
                    if (t.hamza_above_ya&&n.vowel&&!n.sukoon) {
                         return ar_expantion.alef_yud;
                    }
-                   if (n.maksura) {
-                      if (t.hashra) return t.h+s;
-                      /*
-                      if (wl==2) {
-                         skip=1;
-                         return t.h+s+heb.yud;
-                      }*/
-                      return t.h+s+heb./*qamats*/patah;
+                   if (t.maksura) {
+                       if (n.alif && n.vowel) {
+                           skip = 1;
+                       }
+                       let r = t.h + s;
+                       return suppressComments?r:'[' + r + ']';
                    }
                    if (t.hamza&&n.vowel) {
                       if (p&&utils.endsWith(p.h,heb.shva)) return heb.alef;
@@ -79,10 +91,6 @@ const { charcode, decodeUnicode } = utils;
              }
 
              if (p) {
-                 if (t.maksura&&p.hashra) {
-                   return heb.alef+heb.patah;
-                   //return heb.yud;
-                 }
                  if (t.marbuta&&p.alif) {
                       return /*heb.qamats+*/t.h.substr(1);
                  }
@@ -101,7 +109,7 @@ const { charcode, decodeUnicode } = utils;
         	 for (var i=0;i<utx.length;i++) {
         		 if (skip) { skip--; continue; }
 
-                 let isBeforeLast = i === utx.length - 2;
+                 prevChar=(i>0)?String.fromCodePoint(utx[i-1]):false;
 
         		 function nextChar() {
         			 if (i<(utx.length-1)) {
@@ -110,14 +118,12 @@ const { charcode, decodeUnicode } = utils;
         			 return false;
         		 }
 
-                        var c=translateOne(
+                var c=translateOne(
                      String.fromCodePoint(utx[i]),
                      nextChar(),
-                     prevChar,
-                     isBeforeLast
+                     prevChar
                  );
 
-        		 prevChar=String.fromCodePoint(utx[i]);
 
         		 if (!c) continue;
 
@@ -138,8 +144,15 @@ const { charcode, decodeUnicode } = utils;
                 .replace(alef3,alef3_rp)
          ;
 
-            res=res.replace(alef4,alef4_rp,'g');
-            if (useHatafPatah4HamzaAlif === true) {
+            switch (use4AlifHamzaBelow) {
+                case 'alefWithHatafHiriq':
+                    res = res.replace(alef4, alef4_rp_alefWithHatafHiriq, 'g');
+                    break;
+                case 'alefWithHatafSegol':
+                    res = res.replace(alef4, alef4_rp_alefWithHatafSegol, 'g');
+            }
+
+            if (useHatafPatah4AlifHamzaAbove === true) {
               res=res.replace(alef5,alef5_rp,'g');
             }
                //    .replace(alef6,alef6_rp,'g')
@@ -157,7 +170,8 @@ const { charcode, decodeUnicode } = utils;
       alef3_rp=heb.shva+heb.alef,
 
       alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
-      alef4_rp = heb.alef+heb.shva+heb.hiriq,
+      alef4_rp_alefWithHatafHiriq = heb.alef+heb.shva+heb.hiriq,
+      alef4_rp_alefWithHatafSegol = heb.alef+heb.hataf_segol,
       alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
       alef5_rp = heb.alef+heb.hataf_patah,
     //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,

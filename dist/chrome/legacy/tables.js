@@ -117,6 +117,7 @@ const ar = {
        hashra:'\u0650',
        yeh: '\u064a',
        lam: '\u0644',
+       dagger_alif: '\u0670'
 };
 
 const syr = {
@@ -683,10 +684,10 @@ const transTable = {
 
     0x6D5: {h:heb.segol,opt:1,vowel:1,dsc:"Kurdish [æ]", href:"http://en.wikipedia.org/wiki/Near-open_front_unrounded_vowel"},
 
-    0x649: {h:heb.alef,alif:true,maksura:true,moon:1,dsc:'אליף מקוצרת',href:"http://he.wikipedia.org/wiki/%D7%90%D7%9C%D7%99%D7%A3_%D7%9E%D7%A7%D7%A6%D7%95%D7%A8%D7%94"},  //
-    0x6CC: {h:heb.alef,alif:true,maksura:true}, // pers
-    0xfeef: {h:heb.alef,alif:true,maksura:true},
-    0xfef0: {h:heb.alef,alif:true,maksura:true},
+    0x649: {h:heb.yud,alif:true,maksura:true,moon:1,dsc:'אליף מקוצרת',href:"http://he.wikipedia.org/wiki/%D7%90%D7%9C%D7%99%D7%A3_%D7%9E%D7%A7%D7%A6%D7%95%D7%A8%D7%94"},  //
+    0x6CC: {h:heb.yud,alif:true,maksura:true}, // pers
+    0xfeef: {h:heb.yud,alif:true,maksura:true},
+    0xfef0: {h:heb.yud,alif:true,maksura:true},
 
     0x64a: {h:heb.yud,moon:1,dsc:'יָאְ', yud:1, href:"http://he.wikipedia.org/wiki/%D9%8A"},
     0xfef1: {h:heb.yud, yud:1},

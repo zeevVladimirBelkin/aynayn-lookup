@@ -1057,10 +1057,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       return legacy
         .transliterate2(
           text,
-          preferences.replaceShadda,
-          false,
-          preferences.dontUseSofiyot,
-          preferences.useHatafPatah4HamzaAlif
+          preferences
         )
         .textParts.map(function (part, index) {
           return {
@@ -1081,10 +1078,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
         trans: segment.isword && legacy.anyTransliterable(src)
           ? legacy.transliterate(
               src,
-              preferences.replaceShadda,
-              false,
-              preferences.dontUseSofiyot,
-              preferences.useHatafPatah4HamzaAlif
+              preferences
             )
           : src
       };
@@ -1101,10 +1095,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const transliteration = legacy.anyTransliterable(normalizedInput)
       ? legacy.transliterate(
           normalizedInput,
-          preferences.replaceShadda,
-          false,
-          preferences.dontUseSofiyot,
-          preferences.useHatafPatah4HamzaAlif
+          preferences
         )
       : normalizedInput;
 

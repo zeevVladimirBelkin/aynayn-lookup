@@ -285,10 +285,7 @@ function buildMenuPreview(selectionText) {
 
   return core.transliterate(
     previewSource,
-    currentPreferences.replaceShadda,
-    false,
-    currentPreferences.dontUseSofiyot,
-    currentPreferences.useHatafPatah4HamzaAlif
+    currentPreferences
   );
 }
 
