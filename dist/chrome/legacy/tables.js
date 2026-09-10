@@ -425,9 +425,9 @@ const transTable = {
     0x621: {h:heb.alef+heb.shva,hamza:1,dsc:"המזה בודדת",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // HAMZA
     0xFE80: {h:heb.alef+heb.shva,hamza:1},
 
-    0x622:  {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1,  dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
-    0xFE81: {h:heb.alef+heb.shva+heb.alef+heb.qamats},
-    0xFE82: {h:heb.alef+heb.shva+heb.alef+heb.qamats}, // final, medial
+    0x622:  {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1, dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
+    0xFE81: {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1},
+    0xFE82: {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1}, // final, medial
 
     0x623:  {h:heb.alef+heb.shva+heb.alef,moon:1 ,alif_hamza_above:1, alif:1, hamza_above:1, dsc:"המזה על כֻרְסִי אָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // ALEF WITH HAMZA ABOVE
     0xFE83: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},
@@ -702,8 +702,8 @@ const transTable = {
 
     0x06CE:{h:heb.tzeyre,moon:1,opt:1,vowel:1, dsc:"Kurdish [e]", href:"http://en.wikipedia.org/wiki/Kurdish_alphabet"},
 
-    0xfef5: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_madda,dsc:'lam+alif madda'},  //
-    0xfef6: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,ligature:ar.lam+ar.alif_madda},
+    0xfef5: {h:heb.lamed+heb.qamats+heb.alef+heb.shva,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_madda,dsc:'lam+alif madda'},  //
+    0xfef6: {h:heb.lamed+heb.qamats+heb.alef+heb.shva,lamed_alif:1,ligature:ar.lam+ar.alif_madda},
 
     0xfef7: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,sun:1, hamza_above:1,ligature:ar.lam+ar.alif_hamza_above,dsc:'lam+alif hamza above'},  //
     0xfef8: {h:heb.lamed+heb.shva+heb.alef+heb.patah,lamed_alif:1,hamza_above:1,ligature:ar.lam+ar.alif_hamza_above, with_hamza:'above'},

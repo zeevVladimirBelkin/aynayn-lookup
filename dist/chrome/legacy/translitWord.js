@@ -57,11 +57,29 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                 var n=transTable[charcode(nextChar)];
                 if (n) {
                    var s=t.shadda?ar.shadda:'';
-                   if (t.fatha&&n.alif/*&&!n.maksura*/) {
+                   if (t.fatha&&n.alif&&!(n.hamza_above||n.hamza_below)/*&&!n.maksura*/) {
                       return s+heb.qamats;
-                   }
-                   if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)/*&&isBeforeLast*/) {
+                   }/*
+                   if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)//&&isBeforeLast
+                   ) {
                       return heb.qamats;
+                   }*/
+                   if (t.alif_madda) {
+                       let r=heb.alef;
+                       if (p&&(!p.vowel||p.sukoon)) {
+                           if (!p.sukoon) {
+                               r += heb.shva;
+                               if (!suppressComments) {
+                                   r = '[' + r + ']';
+                               }
+                               r += heb.alef + heb.qamats;
+                          }
+                          r+=heb.qamats;
+                       } else {
+                          let als = heb.alef+heb.shva;
+                          r=(suppressComments?als:('['+als+']'))+heb.alef+heb.qamats;
+                       }
+                       return r;
                    }
                    if (n.hamza_above_waw&&!t.vowel) {
                       return heb.kubuts+t.h;
@@ -195,7 +213,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                 .replace(rx_ala,rp_ala)
                 .replace(alef2,alef2_rp)
                 .replace(alef3,alef3_rp)
-                .replace(heb.alef+heb.hataf_patah+heb.alef, heb.alef+heb.shva+heb.alef+heb.qamats)
+                .replace(alef7, alef7_rp, 'g')
          ;
 
             switch (use4AlifHamzaBelow) {
@@ -230,6 +248,9 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
       alef5_rp = heb.alef+heb.hataf_patah,
     //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
     //  alef6_rp = heb.alef+heb.hataf_qamats,
+
+      alef7 = heb.alef+heb.hataf_patah+heb.alef,
+      alef7_rp = heb.alef+heb.shva+heb.alef+heb.qamats,
 
       allah0 =heb.alef+heb.lamed+heb.lamed+heb.hey,
       allah1 =heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,

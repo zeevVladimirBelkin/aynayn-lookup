@@ -57,11 +57,29 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                 var n=transTable[charcode(nextChar)];
                 if (n) {
                    var s=t.shadda?ar.shadda:'';
-                   if (t.fatha&&n.alif/*&&!n.maksura*/) {
+                   if (t.fatha&&n.alif&&!(n.hamza_above||n.hamza_below)/*&&!n.maksura*/) {
                       return s+heb.qamats;
-                   }
-                   if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)/*&&isBeforeLast*/) {
+                   }/*
+                   if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)//&&isBeforeLast
+                   ) {
                       return heb.qamats;
+                   }*/
+                   if (t.alif_madda) {
+                       let r=heb.alef;
+                       if (p&&(!p.vowel||p.sukoon)) {
+                           if (!p.sukoon) {
+                               r += heb.shva;
+                               if (!suppressComments) {
+                                   r = '[' + r + ']';
+                               }
+                               r += heb.alef + heb.qamats;
+                          }
+                          r+=heb.qamats;
+                       } else {
+                          let als = heb.alef+heb.shva;
+                          r=(suppressComments?als:('['+als+']'))+heb.alef+heb.qamats;
+                       }
+                       return r;
                    }
                    if (n.hamza_above_waw&&!t.vowel) {
                       return heb.kubuts+t.h;
