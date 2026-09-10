@@ -117,7 +117,8 @@ const ar = {
        kasrah:'\u0650',
        yeh: '\u064a',
        lam: '\u0644',
-       dagger_alif: '\u0670'
+       dagger_alif: '\u0670',
+       damma:  '\u064F'
 };
 
 const syr = {
@@ -146,8 +147,8 @@ function patchHebTransTab(tab) {
 
 
 const ar_expantion = {
-    yud_alef: heb.yud + ar.hamza_above + heb.alef + heb.shva,
-    alef_yud: heb.alef + heb.shva + heb.yud + ar.hamza_above,
+    yud_alef: heb.yud +  heb.alef + heb.shva,
+    alef_yud: heb.alef + heb.shva + '['+heb.yud+']',
 };
 
 
@@ -468,7 +469,7 @@ const transTable = {
 
     0x66E: {h:heb.beth+heb.dagesh,beth:1,moon:1,dsc:'DOTLESS BEH'},  //
 
-    0x629: {h:heb.patah+'|'+heb.tab+heb.dagesh,marbuta:1, dsc:"תָּאְ מַ‏רְבּ‏וּ‏טַ‏ה",href:"http://he.wikipedia.org/wiki/%D7%AA%D7%90_%D7%9E%D7%A8%D7%91%D7%95%D7%98%D7%94"}, //
+    0x629: {h:heb.patah+'|'+heb.tab+heb.dagesh,marbuta:1, dsc:"תָּאְ מרְבּוּטַה",href:"http://he.wikipedia.org/wiki/%D7%AA%D7%90_%D7%9E%D7%A8%D7%91%D7%95%D7%98%D7%94"}, //
     0xFE93: {h:heb.patah+'|'+heb.tab+heb.dagesh,marbuta:1},
     0xFE94: {h:heb.patah+'|'+heb.tab+heb.dagesh,marbuta:1},
 
@@ -602,7 +603,7 @@ const transTable = {
 
     0x6a4: {h:heb.beth+heb.rafe,dsc:heb.beth+heb.rafe+heb.alef+heb.shva},
     0x6cf:  {h:heb.beth+heb.rafe,dsc:"Va (Jawi script)"},
-    
+
     0x69A: {h:heb.shin, dsc:"ARABIC LETTER SEEN WITH DOT BELOW AND DOT ABOVE"},
 
     0x6AF: {h:heb.gimel,dsc:'GAF'},
@@ -665,7 +666,7 @@ const transTable = {
     0xfeec: {h:heb.hey,arabic_hey:1,hey:1},
     0xfee9: {h:heb.hey+heb.dagesh,hey:1,scpd:1},
     0xfeea: {h:heb.hey+heb.dagesh,hey:1,scpd:1},
-    
+
     0x6C1: {h:heb.hey,moon:1,dsc:'ARABIC LETTER HEH GOAL'},
 
     ////
@@ -698,7 +699,7 @@ const transTable = {
     //
   //  0x6D2: {h:heb.yud,dsc:'ARABIC LETTER YEH BARREE'},
   //  0x6E6:  {h:heb.yud,dsc:'ARABIC SMALL YEH'},
-    
+
     0x06CE:{h:heb.tzeyre,moon:1,opt:1,vowel:1, dsc:"Kurdish [e]", href:"http://en.wikipedia.org/wiki/Kurdish_alphabet"},
 
     0xfef5: {h:heb.lamed+heb.shva+heb.alef+heb.qamats,lamed_alif:1,sun:1,ligature:ar.lam+ar.alif_madda,dsc:'lam+alif madda'},  //
@@ -757,7 +758,7 @@ const transTable = {
     0xFE79: {h:heb.kubuts,vowel:1,damma:1,opt:true},
     0x619: {h:heb.kubuts,vowel:1,damma:1,opt:true},
 
-    0xFC61: {h:heb.kubuts+ar.shadda,opt:true,shadda:1,dsc:"damma + shadda"},
+    0xFC61: {h:heb.kubuts+ar.shadda,opt:true,shadda:1,vowel:1,damma:1,dsc:"damma + shadda"},
 
 
     0x652: {h:heb.shva,vowel:1,opt:true,sukoon:1,dsc:'sukoon',href:"http://en.wikipedia.org/wiki/Arabic_diacritics#Suk.C5.ABn"}, //
@@ -901,19 +902,19 @@ const transTable = {
     0x6Eb: {h:'',opt:true}, //ARABIC EMPTY CENTRE HIGH STOP
     0x6EC: {h:'',opt:true}, //ARABIC ROUNDED HIGH STOP WITH FILLED CENTRE
     0x610: {h:'\u0610'}, // ARABIC SIGN SALLALLAHOU ALAYHE WASSALLAM  “may God’s peace and blessings be upon him”
- 
-    // Ethiopic block 
-    
+
+    // Ethiopic block
+
      0x1369:{h:'1',gnum:1,nol:true,href:'http://en.wikipedia.org/wiki/Ge%27ez_alphabet#Numerals'},
      0x136a:{h:'2',gnum:2,nol:true},
      0x136b:{h:'3',gnum:3,nol:true},
      0x136c:{h:'4',gnum:4,nol:true},
      0x136d:{h:'5',gnum:5,nol:true},
      0x136e:{h:'6',gnum:6,nol:true},
-     0x136f:{h:'7',gnum:7,nol:true}, 
-     0x1370:{h:'8',gnum:8,nol:true},   
+     0x136f:{h:'7',gnum:7,nol:true},
+     0x1370:{h:'8',gnum:8,nol:true},
      0x1371:{h:'9',gnum:9,nol:true},
-     
+
      0x1372:{h:'10',gnum:10,nol:true},
      0x1373:{h:'20',gnum:20,nol:true},
      0x1374:{h:'30',gnum:30,nol:true},
@@ -923,12 +924,12 @@ const transTable = {
      0x1378:{h:'70',gnum:70,nol:true},
      0x1379:{h:'80',gnum:80,nol:true},
      0x137a:{h:'90',gnum:90,nol:true},
-     
+
      0x137b:{h:'100',gnum:100,nol:true},
      0x137c:{h:'10000',gnum:10000,nol:true,dsc:'\u12a5\u120d\u134d',href:"http://www.geez.org/Numerals/NumberSamples.html"},
-     
+
      ///////////////////////////////
-     
+
 	//	alef:   '\u10900', //	PHOENICIAN LETTER ALF
      0x10900: {h:heb.alef},
 	//	beth:   '\u10901', //	PHOENICIAN LETTER BET
@@ -971,7 +972,7 @@ const transTable = {
      0x10913: {h:heb.reysh},
 	//	shin: '\u10914', //	PHOENICIAN LETTER SHIN
      0x10914: {h:heb.shin},
-	//	tab: '\u10915', //	PHOENICIAN LETTER TAU   
+	//	tab: '\u10915', //	PHOENICIAN LETTER TAU
      0x10915: {h:heb.tab},
      //====
      0x10916: {h:'1',nol:true},
@@ -1011,9 +1012,13 @@ const transTable = {
      0x1085C: {h:'20',nol:true},	//IMPERIAL ARAMAIC NUMBER TWENTY
      0x1085D: {h:'100',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE HUNDRED
      0x1085E: {h:'1000',nol:true},	//IMPERIAL ARAMAIC NUMBER ONE THOUSAND
-     0x1085F:{h:'10000',nol:true},	//IMPERIAL ARAMAIC NUMBER TEN THOUSAND    
+     0x1085F:{h:'10000',nol:true},	//IMPERIAL ARAMAIC NUMBER TEN THOUSAND
 };
-
+/*
+for (let [key, value]  of Object.entries(transTable)) {
+   value.key=key;
+}
+*/
 function isGeezDigit(c) {
      c=charcode(c);
      var t=transTable[c];

@@ -66,8 +66,61 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                    if (n.hamza_above_waw&&!t.vowel) {
                       return heb.kubuts+t.h;
                    }
+                   if (t.hamza_above_waw) {
+                       let r=suppressComments?heb.waw:('['+heb.waw+']');
+                       r+=heb.alef;
+                       if (n.vowel) {
+                           if (n.fatha) {
+                               skip++;
+                               r += heb.hataf_patah;
+                           } else if (n.damma) {
+                               skip++;
+                               r+=heb.shva+heb.alef;
+                           } else if (n.kasrah) {
+                               switch (use4AlifHamzaBelow) {
+                                   case 'alefWithHatafHiriq':
+                                       skip+=2;
+                                       r+=heb.shva+heb.hiriq;
+                                       break;
+                                   case 'alefWithHatafSegol':
+                                       r+=heb.hataf_segol;
+                                       skip++;
+                                       break;
+                                   default:
+                                       skip++;
+                                       r+=r+=heb.shva+heb.alef+heb.alef+n.heb;
+                               }
+                           }
+
+                       } else {
+                           r+=heb.shva;
+                       }
+                       return r;
+                   }
                    if (t.hamza_above_ya&&n.vowel&&!n.sukoon) {
-                        return ar_expantion.alef_yud;
+                        let r= heb.alef;
+                        if (n.fatha) {
+                            skip++;
+                            r += heb.hataf_patah;
+                        } else if (n.damma) {
+                            skip++;
+                            r+=heb.shva+heb.alef;
+                        } else if (n.kasrah) {
+                            switch (use4AlifHamzaBelow) {
+                                case 'alefWithHatafHiriq':
+                                    skip+=2;
+                                    r+=heb.shva+heb.hiriq;
+                                    break;
+                                case 'alefWithHatafSegol':
+                                    r+=heb.hataf_segol;
+                                    skip++;
+                                    break;
+                                default:
+                                    skip++;
+                                    r+=r+=heb.shva+heb.alef+heb.alef+n.heb;
+                            }
+                        }
+                        return suppressComments? r : (r+'['+heb.yud+']');
                    }
                    if (t.maksura) {
                        if (n.alif && n.vowel) {
@@ -91,7 +144,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
              }
 
              if (p) {
-                 if (t.marbuta&&p.alif) {
+                 if (t.marbuta&&(p.alif||p.vowel)) {
                       return /*heb.qamats+*/t.h.substr(1);
                  }
                  if (p.hamza_below&&t.kasrah) return false; // skip the kasrah because previews hamza alredy created a hiriq.
@@ -142,6 +195,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                 .replace(rx_ala,rp_ala)
                 .replace(alef2,alef2_rp)
                 .replace(alef3,alef3_rp)
+                .replace(heb.alef+heb.hataf_patah+heb.alef, heb.alef+heb.shva+heb.alef+heb.qamats)
          ;
 
             switch (use4AlifHamzaBelow) {
