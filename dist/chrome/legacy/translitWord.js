@@ -76,8 +76,10 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                           }
                           r+=heb.qamats;
                        } else {
-                          let als = heb.alef+heb.shva;
-                          r=(suppressComments?als:('['+als+']'))+heb.alef+heb.qamats;
+                           if (!suppressComments) {
+                              r='['+heb.alef+heb.shva+']'+heb.alef;
+                           }
+                           r+=heb.qamats;
                        }
                        return r;
                    }
