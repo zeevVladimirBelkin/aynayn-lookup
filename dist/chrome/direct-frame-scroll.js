@@ -263,6 +263,32 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return referrer === extensionOrigin || referrer.indexOf(extensionOrigin + "/") === 0;
   }
 
+  function hasExtensionAncestor() {
+    const ancestorOrigins = window.location && window.location.ancestorOrigins;
+    if (ancestorOrigins && ancestorOrigins.length) {
+      for (let index = 0; index < ancestorOrigins.length; index += 1) {
+        if (String(ancestorOrigins[index]) === extensionOrigin) {
+          return true;
+        }
+      }
+    }
+
+    return hasExtensionParent();
+  }
+
+  function preventResultWindowZoomGesture(event) {
+    if (event.ctrlKey && event.cancelable) {
+      event.preventDefault();
+    }
+  }
+
+  if (extensionOrigin.indexOf("chrome-extension://") === 0 && hasExtensionAncestor()) {
+    window.addEventListener("wheel", preventResultWindowZoomGesture, {
+      capture: true,
+      passive: false
+    });
+  }
+
   function reportBridgeReady() {
     if (
       window.parent === window ||

@@ -406,6 +406,14 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     }
     extensionOrigin = originMatch[1];
 
+    if (extensionOrigin.indexOf("chrome-extension://") === 0) {
+      global.addEventListener("wheel", function (event) {
+        if (event.ctrlKey && event.cancelable) {
+          event.preventDefault();
+        }
+      }, { capture: true, passive: false });
+    }
+
     function selectedTextFromActiveElement(element) {
       var tagName = element && element.tagName ? String(element.tagName).toLowerCase() : "";
       var inputType = element && element.type ? String(element.type) : "";

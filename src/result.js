@@ -2464,6 +2464,68 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     });
   }
 
+  function isChromiumExtensionPage() {
+    return Boolean(window.location && window.location.protocol === "chrome-extension:");
+  }
+
+  async function lockChromiumResultWindowZoom() {
+    if (!isChromiumExtensionPage()) {
+      return;
+    }
+    try {
+      const currentTab = await AynAyn.rawApi.tabs.getCurrent();
+      if (!currentTab || !Number.isInteger(currentTab.id)) {
+        return;
+      }
+      await AynAyn.rawApi.tabs.setZoomSettings(currentTab.id, { mode: "disabled" });
+    } catch (error) {
+      return;
+    }
+  }
+
+  function preventChromiumZoomGesture(event) {
+    if (event.ctrlKey && event.cancelable) {
+      event.preventDefault();
+    }
+  }
+
+  function lockChromiumZoomGesturesInFrame(frame) {
+    if (!frame || frame.aynaynZoomGestureLockBound) {
+      return;
+    }
+
+    function lockSameOriginFrame() {
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.addEventListener("wheel", preventChromiumZoomGesture, {
+            capture: true,
+            passive: false
+          });
+        }
+      } catch (error) {
+        return;
+      }
+    }
+
+    frame.addEventListener("load", lockSameOriginFrame);
+    frame.aynaynZoomGestureLockBound = true;
+    lockSameOriginFrame();
+  }
+
+  function lockChromiumResultWindowZoomGestures() {
+    if (!isChromiumExtensionPage()) {
+      return;
+    }
+
+    window.addEventListener("wheel", preventChromiumZoomGesture, {
+      capture: true,
+      passive: false
+    });
+    for (const frame of document.querySelectorAll("iframe")) {
+      lockChromiumZoomGesturesInFrame(frame);
+    }
+  }
+
   async function initialize() {
     let resultWindowAllowed = false;
     try {
@@ -2476,6 +2538,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       await closeCurrentView();
       return;
     }
+
+    await lockChromiumResultWindowZoom();
+    lockChromiumResultWindowZoomGestures();
 
     if (scrollRules && scrollRules.loadLegacyUtilsSource) {
       await scrollRules.loadLegacyUtilsSource();
