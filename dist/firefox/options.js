@@ -229,7 +229,7 @@ import { AynAyn } from "./common-module.js";
                 },
                 {
                   value: "alefWithHatafHiriq",
-                  label: "Alef with Hataf Hiriq (rendered as Shva+Hiriq)"
+                  label: "Alef with Hataf Hiriq (as Shva+Hiriq)"
                 },
                 { value: "alefWithHatafSegol", label: "Alef with Hataf Segol" }
               ]

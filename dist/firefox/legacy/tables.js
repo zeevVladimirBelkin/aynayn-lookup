@@ -114,7 +114,7 @@ const ar = {
        hamza_above: '\u0654', // '\u0654' (none transparent)
        hamza_below: '\u0655',
        fatha:'\u064E',
-       hashra:'\u0650',
+       kasrah:'\u0650',
        yeh: '\u064a',
        lam: '\u0644',
        dagger_alif: '\u0670'
@@ -741,14 +741,14 @@ const transTable = {
     0x618: {h:heb.patah,fatha:1,vowel:1,opt:true},
 
     0xFC60:{h:heb.patah+ar.shadda,fatha:1,shadda:1,vowel:1,opt:1,dsc:'fatha + shadda below'},
-    0xFC62:{h:heb.hiriq+ar.shadda,hashra:1,shadda:1,vowel:1,opt:1,dsc:'hashra + shadda above'},
+    0xFC62:{h:heb.hiriq+ar.shadda,kasrah:1,shadda:1,vowel:1,opt:1,dsc:'kasrah + shadda above'},
 
     0x654: {h:'',dsc:"ARABIC HAMZA ABOVE",opt:true,scpd:1},
 
-    0x650: {h:heb.hiriq,vowel:1,opt:true,hashra:1,dsc:'hashra',href:"http://en.wikipedia.org/wiki/Arabic_diacritics#Kasra"},  //
-    0xFE7a:{h:heb.hiriq,vowel:1,opt:true,hashra:1},
-    0xFE7b:{h:heb.hiriq,vowel:1,opt:true,hashra:1},
-    0x61A:{h:heb.hiriq,vowel:1,opt:true,hashra:1},
+    0x650: {h:heb.hiriq,vowel:1,opt:true,kasrah:1,dsc:'kasrah',href:"http://en.wikipedia.org/wiki/Arabic_diacritics#Kasra"},  //
+    0xFE7a:{h:heb.hiriq,vowel:1,opt:true,kasrah:1},
+    0xFE7b:{h:heb.hiriq,vowel:1,opt:true,kasrah:1},
+    0x61A:{h:heb.hiriq,vowel:1,opt:true,kasrah:1},
 
 
 
@@ -862,8 +862,8 @@ const transTable = {
     0x739:{h:heb.tzeyre,vowel:1,opt:true,dsc:"SYRIAC DOTTED ZLAMA ANGULAR"},
     //0x707:{h:heb.tzeyre,vowel:1,opt:true},
 
-    0x73A:{h:heb.hiriq+heb.yud,vowel:1,opt:true/*,hashra:1*/,dsc:"SYRIAC HBASA ABOVE"},
-    0x73B:{h:heb.hiriq+heb.yud,vowel:1,opt:true/*,hashra:1*/,dsc:"SYRIAC HBASA BELOW"},
+    0x73A:{h:heb.hiriq+heb.yud,vowel:1,opt:true/*,kasrah:1*/,dsc:"SYRIAC HBASA ABOVE"},
+    0x73B:{h:heb.hiriq+heb.yud,vowel:1,opt:true/*,kasrah:1*/,dsc:"SYRIAC HBASA BELOW"},
     0x73C:{h:heb.rafe,antidagesh:1,opt:1,dsc:"SYRIAC HBASA-ESASA DOTTED"},/*heb.hiriq,vowel:1*/
 
     0x73D:{h:/*heb.waw+heb.dagesh*/heb.kubuts,vowel:1,opt:true,	dsc:"SYRIAC ESASA ABOVE", damma:1},

@@ -94,7 +94,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                  if (t.marbuta&&p.alif) {
                       return /*heb.qamats+*/t.h.substr(1);
                  }
-                 if (p.hamza_below&&t.hashra) return false; // skip the hashra because previews hamza alredy created a hiriq.
+                 if (p.hamza_below&&t.kasrah) return false; // skip the kasrah because previews hamza alredy created a hiriq.
              }
 
              c=t.h;

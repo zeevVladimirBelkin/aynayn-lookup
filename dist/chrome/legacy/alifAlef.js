@@ -345,11 +345,11 @@ function firstPath(text,tashdid,suppressComments) {
     					setChunkStart(ar.yeh);  
     				}
     				if (tashdid) {
-    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.hashra?ar.hashra:'')+chunk.substr(1);
+    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.kasrah?ar.kasrah:'')+chunk.substr(1);
     				} else {
     					if (!tashdid) chunk+=ar.shadda;
     					if (t.fatha) chunk+=ar.fatha;
-    					if (t.hashra) chunk+=ar.hashra;
+    					if (t.kasrah) chunk+=ar.kasrah;
     				}
     				continue; // sh
     			}
