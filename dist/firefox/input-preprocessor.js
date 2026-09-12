@@ -1,0 +1,87 @@
+/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
+© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
+ **/
+// Entries may expand one Unicode shorthand into text from any script.
+// These are the spacing Arabic honorific ligatures which have no Unicode
+// compatibility decomposition.  The expansions retain their vocalization.
+const INPUT_TEXT_EXPANSIONS = Object.freeze({
+  // U+FBC3..U+FBD2
+  "\uFBC3": "جَلَّ وَعَلَا",
+  "\uFBC4": "دَامَتْ بَرَكَاتُهُمْ",
+  "\uFBC5": "رَحْمَةُ ٱللَّهِ تَعَالَىٰ عَلَيْهِ",
+  "\uFBC6": "رَحْمَةُ ٱللَّهِ تَعَالَىٰ عَلَيْهِمْ",
+  "\uFBC7": "رَحْمَةُ ٱللَّهِ تَعَالَىٰ عَلَيْهِمَا",
+  "\uFBC8": "رَحِمَهُمُ ٱللَّهُ تَعَالَىٰ",
+  "\uFBC9": "رَحِمَهُمَا ٱللَّهُ",
+  "\uFBCA": "رَحِمَهُمَا ٱللَّهُ تَعَالَىٰ",
+  "\uFBCB": "رَضِيَ ٱللَّهُ تَعَالَىٰ عَنْهُمْ",
+  "\uFBCC": "حَفِظَهُ ٱللَّهُ",
+  "\uFBCD": "حَفِظَهُ ٱللَّهُ تَعَالَىٰ",
+  "\uFBCE": "حَفِظَهُمُ ٱللَّهُ تَعَالَىٰ",
+  "\uFBCF": "حَفِظَهُمَا ٱللَّهُ تَعَالَىٰ",
+  "\uFBD0": "صَلَّى ٱللَّهُ تَعَالَىٰ عَلَيْهِ وَسَلَّمَ",
+  "\uFBD1": "عَجَّلَ ٱللَّهُ فَرَجَهُ ٱلشَّرِيفَ",
+  "\uFBD2": "عَلَيْهِ ٱلرَّحْمَةُ",
+
+  // U+FD40..U+FD4F
+  "\uFD40": "رَحِمَهُ ٱللَّهُ",
+  "\uFD41": "رَضِيَ ٱللَّهُ عَنْهُ",
+  "\uFD42": "رَضِيَ ٱللَّهُ عَنْهَا",
+  "\uFD43": "رَضِيَ ٱللَّهُ عَنْهُمْ",
+  "\uFD44": "رَضِيَ ٱللَّهُ عَنْهُمَا",
+  "\uFD45": "رَضِيَ ٱللَّهُ عَنْهُنَّ",
+  "\uFD46": "صَلَّى ٱللَّهُ عَلَيْهِ وَآلِهِ",
+  "\uFD47": "عَلَيْهِ ٱلسَّلَامُ",
+  "\uFD48": "عَلَيْهِمُ ٱلسَّلَامُ",
+  "\uFD49": "عَلَيْهِمَا ٱلسَّلَامُ",
+  "\uFD4A": "عَلَيْهِ ٱلصَّلَاةُ وَٱلسَّلَامُ",
+  "\uFD4B": "قُدِّسَ سِرُّهُ",
+  "\uFD4C": "صَلَّى ٱللَّهُ عَلَيْهِ وَآلِهِ وَسَلَّمَ",
+  "\uFD4D": "عَلَيْهَا ٱلسَّلَامُ",
+  "\uFD4E": "تَبَارَكَ وَتَعَالَىٰ",
+  "\uFD4F": "رَحِمَهُمُ ٱللَّهُ",
+
+  // U+FD90..U+FD91
+  "\uFD90": "رَحْمَةُ ٱللَّهِ عَلَيْهِ",
+  "\uFD91": "رَحْمَةُ ٱللَّهِ عَلَيْهَا",
+
+  // U+FDC8..U+FDCF
+  "\uFDC8": "رَحِمَهُ ٱللَّهُ تَعَالَىٰ",
+  "\uFDC9": "رَضِيَ ٱللَّهُ تَعَالَىٰ عَنْهُ",
+  "\uFDCA": "رَضِيَ ٱللَّهُ تَعَالَىٰ عَنْهَا",
+  "\uFDCB": "رَضِيَ ٱللَّهُ تَعَالَىٰ عَنْهُمَا",
+  "\uFDCC": "صَلَّى ٱللَّهُ عَلَيْهِ وَعَلَىٰ آلِهِ وَسَلَّمَ",
+  "\uFDCD": "عَجَّلَ ٱللَّهُ تَعَالَىٰ فَرَجَهُ ٱلشَّرِيفَ",
+  "\uFDCE": "كَرَّمَ ٱللَّهُ وَجْهَهُ",
+  "\uFDCF": "سَلَامُهُ عَلَيْنَا",
+
+  // U+FDFD..U+FDFF
+  "\uFDFD": "بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+  "\uFDFE": "سُبْحَانَهُ وَتَعَالَىٰ",
+  "\uFDFF": "عَزَّ وَجَلَّ",
+
+  // U+10ED1..U+10ED8
+  "\u{10ED1}": "عَلَيْهَا ٱلصَّلَاةُ وَٱلسَّلَامُ",
+  "\u{10ED2}": "عَلَيْهِمُ ٱلصَّلَاةُ وَٱلسَّلَامُ",
+  "\u{10ED3}": "عَلَيْهِمَا ٱلصَّلَاةُ وَٱلسَّلَامُ",
+  "\u{10ED4}": "قَدَّسَ ٱللَّهُ سِرَّهُ",
+  "\u{10ED5}": "قُدِّسَ سِرُّهُمْ",
+  "\u{10ED6}": "قُدِّسَ سِرُّهُمَا",
+  "\u{10ED7}": "قُدِّسَتْ أَسْرَارُهُمْ",
+  "\u{10ED8}": "نَوَّرَ ٱللَّهُ مَرْقَدَهُ"
+});
+
+export function preprocessInputText(text) {
+  let expanded = String(text || "");
+  for (const [source, replacement] of Object.entries(INPUT_TEXT_EXPANSIONS)) {
+    expanded = expanded.replaceAll(source, replacement);
+  }
+  return expanded;
+}

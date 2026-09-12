@@ -15,6 +15,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const usesPromiseApis = typeof global.browser !== "undefined";
   const LOOKUP_HISTORY_LIMIT = 64;
   const RESULT_WINDOW_SESSION_KEY = "resultWindowAllowed";
+  let inputPreprocessor = function (text) { return String(text || ""); };
 
   function cloneDefaults() {
     return JSON.parse(JSON.stringify(DEFAULT_PREFERENCES));
@@ -87,7 +88,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   function normalizeText(text) {
-    return String(text || "").replace(/\s+/g, " ").trim();
+    return inputPreprocessor(text).replace(/\s+/g, " ").trim();
+  }
+
+  function setInputPreprocessor(preprocessor) {
+    inputPreprocessor = typeof preprocessor === "function"
+      ? preprocessor
+      : function (text) { return String(text || ""); };
   }
 
   let wordSegmenter;
@@ -316,6 +323,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     DEFAULT_PREFERENCES: DEFAULT_PREFERENCES,
     cloneDefaults: cloneDefaults,
     normalizeText: normalizeText,
+    setInputPreprocessor: setInputPreprocessor,
     segmentText: segmentText,
     uniqueStrings: uniqueStrings,
     escapeHtml: escapeHtml,
