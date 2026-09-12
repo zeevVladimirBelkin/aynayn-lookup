@@ -55,6 +55,68 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   let expandedGoogleAiSearch = false;
   let started = false;
 
+  function recoverStalledOverview(root, control) {
+    // Some Google layouts finish the answer but leave their truncation controller inert.
+    // Only reveal an already loaded answer in the known in-page expansion container.
+    if (
+      !root || !control ||
+      root.getAttribute("data-complete") !== "true" ||
+      control.getAttribute("aria-expanded") !== "false" ||
+      control.getAttribute("aria-controls") !== "m-x-content"
+    ) {
+      return false;
+    }
+    const content = global.document.getElementById("m-x-content");
+    const wrapper = content && content.parentElement;
+    const controller = wrapper && wrapper.parentElement;
+    const controls = control.closest(".lACQkd");
+    if (
+      !content || !wrapper || !controller || !content.contains(root) ||
+      !wrapper.classList.contains("h7Tj7e") ||
+      wrapper.classList.contains("zc75bb") ||
+      controller.getAttribute("jscontroller") !== "AkrxPe" ||
+      controller.getAttribute("data-trnct") !== "true" ||
+      !controls || controls.parentElement !== wrapper
+    ) {
+      return false;
+    }
+
+    wrapper.classList.add("zc75bb");
+    wrapper.style.setProperty("max-height", "none");
+    wrapper.style.setProperty("min-height", "0px");
+    wrapper.style.setProperty("overflow-y", "visible");
+    wrapper.setAttribute("data-aynayn-ai-overview-recovered", "true");
+    for (const child of wrapper.children) {
+      if (child.classList.contains("RDmXvc") && child.hasAttribute("data-lhoverlay")) {
+        child.style.setProperty("display", "none");
+      }
+    }
+    controls.style.setProperty("display", "none");
+    control.setAttribute("aria-expanded", "true");
+    return true;
+  }
+
+  function observeManualExpansion(event) {
+    if (!event.isTrusted) {
+      return;
+    }
+    const root = global.document.querySelector(AI_ROOT_SELECTOR);
+    const control = showMoreControl(root);
+    if (!control || !control.contains(event.target)) {
+      return;
+    }
+    // Give Google's own handler time to expand before attempting recovery.
+    global.setTimeout(function () {
+      if (
+        global.document.querySelector(AI_ROOT_SELECTOR) === root &&
+        showMoreControl(root) === control &&
+        recoverStalledOverview(root, control)
+      ) {
+        markReady(root);
+      }
+    }, CLICK_RETRY_MS);
+  }
+
   function showMoreControl(root) {
     if (!root || typeof root.querySelector !== "function") {
       return null;
@@ -206,6 +268,16 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
           return;
         }
         retryScheduled = false;
+        const latestRoot = global.document.querySelector(AI_ROOT_SELECTOR);
+        const latestControl = showMoreControl(latestRoot);
+        if (
+          latestRoot === root &&
+          latestControl === control &&
+          recoverStalledOverview(latestRoot, latestControl)
+        ) {
+          markReady(latestRoot);
+          return;
+        }
         inspectOverview();
       }, CLICK_RETRY_MS);
     }, CONTENT_SETTLE_MS);
@@ -282,6 +354,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
     if (clickAttempts >= MAX_CLICK_ATTEMPTS) {
+      recoverStalledOverview(root, control);
       markReady(root);
       return;
     }
@@ -296,6 +369,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     expandedGoogleAiSearch = Boolean(
       frameOptions && frameOptions.expandedGoogleAiSearch
     );
+    global.document.addEventListener("click", observeManualExpansion, true);
     observer = new MutationObserver(inspectOverview);
     observer.observe(global.document.documentElement, {
       attributes: true,
@@ -308,6 +382,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       if (!ready) {
         const root = global.document.querySelector(AI_ROOT_SELECTOR);
         if (root) {
+          if (expandedGoogleAiSearch && clickAttempts > 0) {
+            recoverStalledOverview(root, showMoreControl(root));
+          }
           markReady(root);
         } else {
           ready = true;
