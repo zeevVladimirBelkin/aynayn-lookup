@@ -62,7 +62,7 @@ import { scrollRules } from "../scroll-rules-module.js";
         : initialRequest.url
     };
 
-    for (const property of ["charset", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport", "verification"]) {
+    for (const property of ["charset", "dictionaryOnly", "embedDirect", "frameSandbox", "requiresFrameHeaderSupport", "verification"]) {
       if (Object.prototype.hasOwnProperty.call(config, property)) {
         link[property] = config[property];
       }

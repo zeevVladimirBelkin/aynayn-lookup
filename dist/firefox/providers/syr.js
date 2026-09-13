@@ -85,6 +85,7 @@ import * as providerUtils from "./provider-utils.js";
   ) {
     return providerNetwork.buildLegacyRequestLink({
       title: title,
+      dictionaryOnly: true,
       primaryQuery: queries[0],
       queries: queries,
       requestFactory: function (candidate) {
@@ -203,6 +204,7 @@ import * as providerUtils from "./provider-utils.js";
     const links = [
       providerNetwork.buildLegacyRequestLink({
         title: "Syr>En,Fr",
+        dictionaryOnly: true,
         primaryQuery: surethQueries[0],
         queries: surethQueries,
         requestFactory: buildSurethRequest,
@@ -223,6 +225,7 @@ import * as providerUtils from "./provider-utils.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Nashdidan",
+          dictionaryOnly: true,
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
           requestFactory: buildNashdidanRequest,
@@ -270,6 +273,7 @@ import * as providerUtils from "./provider-utils.js";
     links.push(
       providerNetwork.buildLegacyRequestLink({
         title: "SyriacStudiesDic",
+        dictionaryOnly: true,
         primaryQuery: query,
         queries: queryCandidates,
         requestFactory: function (candidate) {

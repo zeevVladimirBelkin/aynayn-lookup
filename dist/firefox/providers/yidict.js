@@ -36,6 +36,7 @@ import * as providerUtils from "./provider-utils.js";
 
   function buildLink(query, queries, searchType, title, frameSandbox) {
     return {
+      dictionaryOnly: true,
       embedDirect: true,
       frameSandbox: frameSandbox,
       note: query,

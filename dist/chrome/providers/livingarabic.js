@@ -96,6 +96,7 @@ function buildLinks(model, preferences, frameSandbox) {
   }
 
   return [{
+    dictionaryOnly: true,
     title: title,
     note: query,
     url: url,

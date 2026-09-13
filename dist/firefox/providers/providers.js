@@ -26,6 +26,7 @@ import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 
   const translateToRussian = "russianDicts";
+  const PURE_DICTIONARY_MAX_WORDS = 3;
   const SCRIPT_LABELS = {
     arab: "Arabic",
     syr: "Syriac",
@@ -358,6 +359,22 @@ import { legacyUtils } from "../legacy/utils-module.js";
     return AynAyn.uniqueStrings(variants).slice(0, 12);
   }
 
+  function removeLongTextDictionaryLinks(groups, wordCount) {
+    if (wordCount <= PURE_DICTIONARY_MAX_WORDS) {
+      return groups;
+    }
+
+    return groups.map(function (group) {
+      return Object.assign({}, group, {
+        links: group.links.filter(function (link) {
+          return !link.dictionaryOnly;
+        })
+      });
+    }).filter(function (group) {
+      return group.links.length > 0;
+    });
+  }
+
   function buildClassicSourceLinks(model, preferences, legacy) {
     const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
     const hebrewQueries = providerUtils.ensureQueries(
@@ -394,6 +411,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Ancient Lexicons",
+          dictionaryOnly: true,
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
           requestFactory: function (candidate) {
@@ -415,6 +433,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "MARBLE(he>en)",
+          dictionaryOnly: true,
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
           requestFactory: function () {
@@ -443,6 +462,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Morfix",
+          dictionaryOnly: true,
           primaryQuery: hebrewQueries[0],
           queries: hebrewQueries,
           requestFactory: function (candidate) {
@@ -480,6 +500,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
         links.push(
           providerNetwork.buildLegacyRequestLink({
             title: "Kitzur",
+            dictionaryOnly: true,
             primaryQuery: hebrewQueries[0],
             queries: hebrewQueries,
             requestFactory: function (candidate) {
@@ -539,6 +560,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "ar-ru",
+          dictionaryOnly: true,
           primaryQuery: arabicQueries[0],
           queries: arabicQueries,
           requestFactory: function (candidate) {
@@ -562,6 +584,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Fasmer",
+          dictionaryOnly: true,
           primaryQuery: russianQueries[0],
           queries: russianQueries,
           requestFactory: function (candidate) {
@@ -692,6 +715,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Thesaurus",
+          dictionaryOnly: true,
           primaryQuery: query,
           queries: queryCandidates,
           requestFactory: function (candidate) {
@@ -716,6 +740,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Etymonline",
+          dictionaryOnly: true,
           primaryQuery: query,
           queries: queryCandidates,
           requestFactory: function (candidate) {
@@ -748,6 +773,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "Etymolog",
+          dictionaryOnly: true,
           primaryQuery: query,
           queries: queryCandidates,
           charset: "windows-1251",
@@ -772,6 +798,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "U.D.",
+          dictionaryOnly: true,
           primaryQuery: query,
           queries: queryCandidates,
           requestFactory: function (candidate) {
@@ -1088,6 +1115,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
   function buildModel(input, preferences, languageDetection, contextLanguageInfo) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
+    const wordCount = providerUtils.wordCount(normalizedInput);
     const metrics = legacy.calcTextMetrics(normalizedInput);
     const script = providerUtils.detectScript(metrics);
     const languageInfo =
@@ -1112,6 +1140,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     }
     const model = {
       input: normalizedInput,
+      wordCount: wordCount,
       transliteration: transliteration,
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
@@ -1127,7 +1156,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
 
     const variants = buildVariants(legacy, normalizedInput, transliteration, script, preferences);
     model.variants = variants;
-    const groups = preferences.translate
+    let groups = preferences.translate
       ? [
           buildQuickLinks(model, preferences),
           buildLanguageLinks(model, preferences, legacy),
@@ -1144,6 +1173,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
           return group.links.length > 0;
         })
       : [];
+
+    groups = removeLongTextDictionaryLinks(groups, wordCount);
 
     if (preferences.showUnicode) {
       groups.unshift({

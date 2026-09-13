@@ -28,6 +28,7 @@ import * as providerUtils from "./provider-utils.js";
 
   function buildDirectLink(query, queries, title, sourceLanguage, frameSandbox) {
     return {
+      dictionaryOnly: true,
       title: title,
       note: query,
       url: buildPublicUrl(query, sourceLanguage),

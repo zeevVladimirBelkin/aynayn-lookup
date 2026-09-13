@@ -438,6 +438,7 @@ import * as providerNetwork from "./provider-network.js";
             continue;
           }
           links.push({
+            dictionaryOnly: true,
             title: wiki.label,
             note: searchTerms.query,
             url: buildMediaWikiSearchUrl("wiktionary.org", wiki.code, searchTerms.query),

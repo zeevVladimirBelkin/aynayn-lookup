@@ -431,5 +431,5 @@ export {
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
   unreliableNonRussianCyrillicSourceLanguageCodesFor,
-  valueAtPath, wordLookupQueries
+  valueAtPath, wordCount, wordLookupQueries
 };

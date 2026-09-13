@@ -71,6 +71,7 @@ import * as providerNetwork from "./provider-network.js";
     return [
       providerNetwork.buildLegacyRequestLink({
         title: "Phoenician",
+        dictionaryOnly: true,
         primaryQuery: queries[0],
         queries: queries,
         requestFactory: function (candidate) {
