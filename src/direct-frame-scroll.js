@@ -13,6 +13,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
   let activeRunId = 0;
   let activePresenceRunId = 0;
+  let frameLocationIntervalId = 0;
+  let lastReportedFrameLocation = String(window.location && window.location.href || "");
   let latestFrameOptions = null;
   const frameOptionSubscribers = new Set();
 
@@ -300,8 +302,37 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     }
 
     window.parent.postMessage({
+      url: window.location.href,
       type: "aynayn-direct-frame-ready"
     }, extensionOrigin);
+  }
+
+  function reportFrameLocation(force) {
+    if (
+      window.parent === window ||
+      !window.parent ||
+      typeof window.parent.postMessage !== "function"
+    ) {
+      return;
+    }
+
+    const url = String(window.location && window.location.href || "");
+    if (!url || (force !== true && url === lastReportedFrameLocation)) {
+      return;
+    }
+    lastReportedFrameLocation = url;
+
+    window.parent.postMessage({
+      type: "aynayn-service-frame-location",
+      url: url
+    }, extensionOrigin);
+  }
+
+  function startFrameLocationTracking() {
+    if (frameLocationIntervalId) {
+      return;
+    }
+    frameLocationIntervalId = setInterval(reportFrameLocation, 250);
   }
 
   function pollForRenderedPresence(rule, requestId, verificationRule) {
@@ -369,6 +400,12 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
 
+    if (message.type === "aynayn-service-frame-location-request") {
+      reportFrameLocation(true);
+      startFrameLocationTracking();
+      return;
+    }
+
     if (
       message.type === "aynayn-direct-frame-presence" &&
       message.presenceRule &&
@@ -380,4 +417,6 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }, false);
 
   reportBridgeReady();
+  window.addEventListener("hashchange", reportFrameLocation);
+  window.addEventListener("popstate", reportFrameLocation);
 })();

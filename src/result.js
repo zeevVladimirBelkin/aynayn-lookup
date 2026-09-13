@@ -433,6 +433,39 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     return replaceUnavailableGoogleAiService(service);
   }
 
+  function handleServiceFrameLocationMessage(event) {
+    const message = event.data;
+    if (
+      !message ||
+      ![
+        "aynayn-direct-frame-ready",
+        "aynayn-service-frame-location"
+      ].includes(message.type)
+    ) {
+      return;
+    }
+
+    const service = serviceForFrameSource(event.source);
+    if (!service || !service.frame) {
+      return;
+    }
+
+    try {
+      const url = new URL(String(message.url || ""));
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        (event.origin !== "null" && event.origin !== url.origin)
+      ) {
+        return;
+      }
+
+      service.currentUrl = url.href;
+      service.frame.aynaynCurrentUrl = url.href;
+    } catch (error) {
+      return;
+    }
+  }
+
   function handleEmbeddedSelectionMessage(event) {
     const message = event.data;
 
@@ -1241,7 +1274,19 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         ? frame.contentWindow.location.href || frame.src || ""
         : frame.src || "";
     } catch (error) {
-      return frame.src || "";
+      return frame.aynaynCurrentUrl || frame.src || "";
+    }
+  }
+
+  function requestServiceFrameLocation(frame) {
+    try {
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({
+          type: "aynayn-service-frame-location-request"
+        }, "*");
+      }
+    } catch (error) {
+      return;
     }
   }
 
@@ -1832,6 +1877,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         if (isPersistableFrameUrl(loadedUrl)) {
           service.currentUrl = loadedUrl;
         }
+        requestServiceFrameLocation(frame);
 
         requestDirectFrameScroll(service, frame);
 
@@ -1851,6 +1897,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     service.frame = frame;
     applyZoomToFrame(frame);
     if (service.loaded) {
+      requestServiceFrameLocation(frame);
       requestDirectFrameScroll(service, frame);
     }
     return frame;
@@ -2564,6 +2611,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     });
 
     window.addEventListener("message", handleEmbeddedServiceMessage);
+    window.addEventListener("message", handleServiceFrameLocationMessage);
     window.addEventListener("message", handleEmbeddedSelectionMessage);
 
     closeWindowButton.addEventListener("click", function () {
