@@ -85,7 +85,6 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
   let activeLookupPreservesTranslitPane = false;
   let contextLanguageInfo = null;
   let currentLookupStamp = "";
-  let browserZoom = DEFAULT_BROWSER_ZOOM;
   let pendingResultMarkup = "";
   let browserStatusTimer = 0;
   let serviceProbeRunId = 0;
@@ -1218,28 +1217,36 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     }
   }
 
-  function applyZoomToFrame(frame) {
+  function serviceBrowserZoom(service) {
+    const zoom = Number(service && service.browserZoom);
+    if (!Number.isFinite(zoom)) {
+      return DEFAULT_BROWSER_ZOOM;
+    }
+
+    return Math.max(MIN_BROWSER_ZOOM, Math.min(MAX_BROWSER_ZOOM, zoom));
+  }
+
+  function applyZoomToFrame(service, frame) {
+    const zoom = serviceBrowserZoom(service);
     frame.style.width = "100%";
     frame.style.height = frame.parentNode && frame.parentNode.classList.contains("has-verification")
       ? "calc(100% - 74px)" : "100%";
 
     if ("zoom" in frame.style) {
-      frame.style.zoom = browserZoom.toFixed(2);
+      frame.style.zoom = zoom.toFixed(2);
       frame.style.transform = "";
       frame.style.transformOrigin = "";
       return;
     }
 
     frame.style.zoom = "";
-    frame.style.transform = browserZoom === 1 ? "" : "scale(" + browserZoom.toFixed(2) + ")";
-    frame.style.transformOrigin = browserZoom === 1 ? "" : "top left";
+    frame.style.transform = zoom === 1 ? "" : "scale(" + zoom.toFixed(2) + ")";
+    frame.style.transformOrigin = zoom === 1 ? "" : "top left";
   }
 
   function applyBrowserZoom() {
-    for (const service of services) {
-      if (service.frame) {
-        applyZoomToFrame(service.frame);
-      }
+    if (selectedService && selectedService.frame) {
+      applyZoomToFrame(selectedService, selectedService.frame);
     }
   }
 
@@ -1248,7 +1255,6 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     abortActiveDirectFrameProbes();
     services = [];
     selectedService = null;
-    browserZoom = DEFAULT_BROWSER_ZOOM;
     clearBrowserStatusTimer();
     serviceStrip.innerHTML = "";
     dictPaneStack.innerHTML = "";
@@ -1895,7 +1901,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     }
 
     service.frame = frame;
-    applyZoomToFrame(frame);
+    applyZoomToFrame(service, frame);
     if (service.loaded) {
       requestServiceFrameLocation(frame);
       requestDirectFrameScroll(service, frame);
@@ -2347,7 +2353,6 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     abortActiveDirectFrameProbes();
     services = [];
     selectedService = null;
-    browserZoom = DEFAULT_BROWSER_ZOOM;
     clearBrowserStatusTimer();
     serviceStrip.innerHTML = "";
     dictPaneStack.innerHTML = "";
@@ -2665,9 +2670,12 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         return;
       }
 
-      browserZoom = Math.min(MAX_BROWSER_ZOOM, browserZoom + BROWSER_ZOOM_STEP);
+      selectedService.browserZoom = Math.min(
+        MAX_BROWSER_ZOOM,
+        serviceBrowserZoom(selectedService) + BROWSER_ZOOM_STEP
+      );
       applyBrowserZoom();
-      setStatus("Browser zoom: " + String(Math.round(browserZoom * 100)) + "%.");
+      setStatus("Browser zoom: " + String(Math.round(selectedService.browserZoom * 100)) + "%.");
     });
 
     zoomOutButton.addEventListener("click", function () {
@@ -2675,9 +2683,12 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         return;
       }
 
-      browserZoom = Math.max(MIN_BROWSER_ZOOM, browserZoom - BROWSER_ZOOM_STEP);
+      selectedService.browserZoom = Math.max(
+        MIN_BROWSER_ZOOM,
+        serviceBrowserZoom(selectedService) - BROWSER_ZOOM_STEP
+      );
       applyBrowserZoom();
-      setStatus("Browser zoom: " + String(Math.round(browserZoom * 100)) + "%.");
+      setStatus("Browser zoom: " + String(Math.round(selectedService.browserZoom * 100)) + "%.");
     });
 
     if (translitZoomInButton) {
