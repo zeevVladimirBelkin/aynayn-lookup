@@ -128,7 +128,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                         } else if (n.kasrah) {
                             switch (use4AlifHamzaBelow) {
                                 case 'alefWithHatafHiriq':
-                                    skip+=2;
+                                    skip++;
                                     r+=heb.shva+heb.hiriq;
                                     break;
                                 case 'alefWithHatafSegol':
