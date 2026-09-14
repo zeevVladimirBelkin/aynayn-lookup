@@ -70,7 +70,7 @@ function makeSofit(text, dontUseSofiyot) {
         const tail = text.substr(index + 1);
 
         if (notHeb) {
-          if (character === heb.mem && notHeb === ar.shadda) {
+          if (false && (character === heb.mem && notHeb === ar.shadda)) {
             return text.substring(0, index) +
                 heb.mem_sofit + tail + heb.dagesh;
           } else {

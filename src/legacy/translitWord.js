@@ -44,21 +44,29 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
        //  var wl=wordlength(text);
          var res='',skip=0;
 
-         function translateOne(c, nextChar, prevChar) {
+         function translateOne(c, nextChar, prevChar, afterNextChar) {
            var cc=charcode(c);
 
            var t=transTable[cc];
            if (t) {
                
-             var p=false;
+             var p=false, n = false, nn = false ;
              if (prevChar) p=transTable[charcode(prevChar)];
 
              if (nextChar) {
-                var n=transTable[charcode(nextChar)];
+                n=transTable[charcode(nextChar)];
+                if (afterNextChar) {
+                   nn = transTable[charcode(afterNextChar)];
+                }
                 if (n) {
                    var s=t.shadda?ar.shadda:'';
                    if (t.fatha&&n.alif&&!(n.hamza_above||n.hamza_below)/*&&!n.maksura*/) {
-                      return s+heb.qamats;
+                      let r = s+heb.qamats;
+                      if (n.maksura) {
+                          ++skip;
+                          r+=suppressComments?heb.yud:('['+heb.yud+']');
+                      }
+                      return r;
                    }/*
                    if (t.fatha&&n.alif&&!(n.hamza_below||n.hamza_above)//&&isBeforeLast
                    ) {
@@ -83,8 +91,10 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                        }
                        return r;
                    }
-                   if (n.hamza_above_waw&&!t.vowel) {
-                      return heb.kubuts+t.h;
+                   if (n.hamza_above_waw&&
+                         !(t.vowel||t.alif&&p.fatha&&!(t.hamza_above||t.hamza_below))
+                   ) {
+                      return heb.kubuts;//+t.h;
                    }
                    if (t.hamza_above_waw) {
                        let r=suppressComments?heb.waw:('['+heb.waw+']');
@@ -94,7 +104,6 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                                skip++;
                                r += heb.hataf_patah;
                            } else if (n.damma) {
-                               skip++;
                                r+=heb.shva+heb.alef;
                            } else if (n.kasrah) {
                                switch (use4AlifHamzaBelow) {
@@ -151,6 +160,10 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                    }
                    if (t.hamza&&n.vowel) {
                       if (p&&utils.endsWith(p.h,heb.shva)) return heb.alef;
+                      if (n.fatha&&nn&&nn.alif&&!(nn.hamza_below||nn.hamza_above)) {
+                          skip+=2;
+                          return  t.h+heb.alef+heb.qamats;
+                      }
                       return t.h+heb.alef;
                    }
                    if (t.alif&&n.marbuta) {
@@ -191,10 +204,18 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
         			 return false;
         		 }
 
+                 function afterNextChar() {
+                     if (i<(utx.length-2)) {
+                         return String.fromCodePoint(utx[i+2]);
+                     }
+                     return false;
+                 }
+
                 var c=translateOne(
                      String.fromCodePoint(utx[i]),
                      nextChar(),
-                     prevChar
+                     prevChar,
+                     afterNextChar()
                  );
 
 
