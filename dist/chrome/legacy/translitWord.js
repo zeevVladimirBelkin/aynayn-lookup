@@ -151,12 +151,6 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
                         }
                         return suppressComments? r : (r+'['+heb.yud+']');
                    }
-                    if (t.hamza_above_ya&&p) {
-                       let r = p.vowel? '': heb.hiriq;
-                       r+=suppressComments? '': ('['+heb.yud+']');
-                       return r+heb.alef+heb.shva;
-
-                    }
                    if (t.maksura) {
                        if (n.alif && n.vowel) {
                            skip = 1;
@@ -183,6 +177,12 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
              }
 
              if (p) {
+                 if (t.hamza_above_ya) {
+                     let r = p.vowel? '': heb.hiriq;
+                     r+=suppressComments? '': ('['+heb.yud+']');
+                     return r+heb.alef+heb.shva;
+
+                 }
                  if (t.marbuta&&(p.alif||p.vowel)) {
                       return /*heb.qamats+*/t.h.substr(1);
                  }
