@@ -1817,6 +1817,21 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     return true;
   }
 
+  function discardServiceFrame(service) {
+    if (!service || !service.frame) {
+      return;
+    }
+
+    const frame = service.frame;
+    service.frame = null;
+    service.loaded = false;
+    if (typeof frame.remove === "function") {
+      frame.remove();
+    } else if (frame.parentNode && typeof frame.parentNode.removeChild === "function") {
+      frame.parentNode.removeChild(frame);
+    }
+  }
+
   function findServiceByKey(key) {
     return services.find(function (service) {
       return service.key === key;
@@ -1878,6 +1893,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
 
     if (!frame.aynaynServiceLoadBound) {
       frame.addEventListener("load", function () {
+        if (service.frame !== frame) {
+          return;
+        }
         service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);
         if (isPersistableFrameUrl(loadedUrl)) {
@@ -2043,6 +2061,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return;
     }
 
+    if (options && options.forceReload) {
+      discardServiceFrame(service);
+    }
     selectedService = service;
     clearBrowserStatusTimer();
     const frame = ensureServiceFrame(service, options);
