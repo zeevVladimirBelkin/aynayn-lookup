@@ -40,6 +40,8 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
   const DIRECT_FRAME_PROBE_GRACE_MS = 1500;
   const DIRECT_FRAME_QUERY_CONCURRENCY = 3;
   const DIRECT_FRAME_SERVICE_TIMEOUT_MS = 20000;
+  const GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS = 3;
+  const GOOGLE_AI_UNAVAILABLE_RETRY_DELAY_MS = 5000;
   const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts";
   const MIN_TRANSLIT_PANE_HEIGHT = 96;
   const MIN_BROWSER_PANE_HEIGHT = 310;
@@ -296,6 +298,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
   }
 
   function removeUnavailableGoogleAiService(service) {
+    clearGoogleAiUnavailableRetry(service);
     const serviceIndex = services.indexOf(service);
     if (serviceIndex < 0) {
       return;
@@ -335,6 +338,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return;
     }
 
+    clearGoogleAiUnavailableRetry(service);
     let fallbackService = notFoundFallbackServiceFor(service);
     if (!fallbackService) {
       removeUnavailableGoogleAiService(service);
@@ -413,6 +417,66 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     scheduleServiceStripLayout();
   }
 
+  function clearGoogleAiUnavailableRetry(service) {
+    if (!service) {
+      return;
+    }
+
+    if (service.googleAiUnavailableRetryTimer) {
+      clearTimeout(service.googleAiUnavailableRetryTimer);
+    }
+    service.googleAiUnavailableRetryTimer = 0;
+  }
+
+  function retryUnavailableGoogleAiService(service) {
+    if (
+      !service ||
+      !service.googleAiTranslation ||
+      services.indexOf(service) < 0 ||
+      service.googleAiUnavailableRetryTimer
+    ) {
+      return;
+    }
+
+    const failedAttempts = (Number(service.googleAiUnavailableAttempts) || 0) + 1;
+    service.googleAiUnavailableAttempts = failedAttempts;
+    if (failedAttempts >= GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS) {
+      return replaceUnavailableGoogleAiService(service);
+    }
+
+    const nextAttempt = failedAttempts + 1;
+    const retryDelayMs = GOOGLE_AI_UNAVAILABLE_RETRY_DELAY_MS * failedAttempts;
+    setStatus(
+      "Google AI is temporarily unavailable. Retrying " + service.title +
+      " (attempt " + String(nextAttempt) + " of " +
+      String(GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS) + ") in " +
+      String(Math.ceil(retryDelayMs / 1000)) + " seconds."
+    );
+    service.googleAiUnavailableRetryTimer = setTimeout(function () {
+      service.googleAiUnavailableRetryTimer = 0;
+      if (
+        services.indexOf(service) < 0 ||
+        !service.googleAiTranslation
+      ) {
+        return;
+      }
+
+      if (selectedService === service) {
+        openService(service, {
+          forceReload: true,
+          googleAiUnavailableRetry: true
+        });
+        return;
+      }
+
+      discardServiceFrame(service);
+      const frame = ensureServiceFrame(service);
+      loadServiceFrame(service, frame, { forceReload: true }).catch(function () {
+        frame.src = service.currentUrl || service.url;
+      });
+    }, retryDelayMs);
+  }
+
   function handleEmbeddedServiceMessage(event) {
     const message = event.data;
     if (!message || message.type !== "aynayn-google-ai-overview-unavailable") {
@@ -429,7 +493,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return;
     }
 
-    return replaceUnavailableGoogleAiService(service);
+    return retryUnavailableGoogleAiService(service);
   }
 
   function handleServiceFrameLocationMessage(event) {
@@ -1253,6 +1317,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
   function resetBrowserPane(message) {
     serviceProbeRunId += 1;
     abortActiveDirectFrameProbes();
+    for (const service of services) {
+      clearGoogleAiUnavailableRetry(service);
+    }
     services = [];
     selectedService = null;
     clearBrowserStatusTimer();
@@ -2062,6 +2129,10 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     }
 
     if (options && options.forceReload) {
+      if (!options.googleAiUnavailableRetry) {
+        clearGoogleAiUnavailableRetry(service);
+        service.googleAiUnavailableAttempts = 0;
+      }
       discardServiceFrame(service);
     }
     selectedService = service;
@@ -2372,6 +2443,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     const runId = serviceProbeRunId + 1;
     serviceProbeRunId = runId;
     abortActiveDirectFrameProbes();
+    for (const service of services) {
+      clearGoogleAiUnavailableRetry(service);
+    }
     services = [];
     selectedService = null;
     clearBrowserStatusTimer();
