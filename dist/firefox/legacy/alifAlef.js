@@ -15,7 +15,7 @@ import {
   heb, ar, syr, et, patchHebTransTab, heb2lat_tab, isHeb,
   isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
   isSyr, allHejazi, anyTransliterable, isWordLetter, hebLetters,
-  transTable, isGeezDigit
+  transTable, isGeezDigit, anyHejazi, arabPrepositions
 } from "./tables.js";
 import { transliterate_word } from "./translitWord.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
@@ -133,8 +133,6 @@ function getAttribute(c,attr) {
         return false;
 }
 
-const hebFilterable = hebConsonants.or(hebWordPunctuation);
-
 function firstArabicWord(text) {
 	var r=false;
 	if (text) {
@@ -181,6 +179,8 @@ function firstWord(text) {
 	 return r;
 }
 
+const hebFilterable = hebConsonants.or(hebWordPunctuation);
+
 function filterOutOpts(s) {
     var r='';
     for (var i=0;i<s.length;i++) {
@@ -202,6 +202,19 @@ function signsToSkip(cc) {// U+06D6 to U+06ED encode Qur'anic annotation signs
      return (cc>=0x6d6&&cc<=0x6ed)&&!/* start Ayah, Rub el Hizb */ (cc==0x6dd||cc==0x6de||cc==0x6e1||cc==0x6df);
 }
 
+
+
+const _arabPrepositions = [
+    ...arabPrepositions,
+    ...arabPrepositions.map((v,i)=>filterOutOpts(v))
+];
+
+
+function isArabPreposition(word) {
+    return utils.containsAnyString(word,_arabPrepositions);
+}
+
+
 function removeFromChunk(chunk,sym) {
        var cnk='';
        for (var j=0;j<chunk.length;j++) {
@@ -215,8 +228,9 @@ function removeFromChunk(chunk,sym) {
   /*
    * applicable to the input text and not to the output !
    **/
-function firstPath(text,tashdid,suppressComments) {
-    var nchunk=0,firstIsAlif=false;
+function firstPath(text,tashdid,suppressComments, context) {
+    var nchunk=0,firstIsAlif=false, firstIsWasla = false;
+    var prevWord = (context||{}).prevWord;
     var res='',chunk='',damma=false, silent_letter=false,t0=false,tanwin=false;
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
         
@@ -252,16 +266,19 @@ function firstPath(text,tashdid,suppressComments) {
            cnk=ar.yeh+cnk.substr(1);
         }
       }
-      
+
       if (geresh) cnk+=heb.geresh;
 
-      var articleAssimilation=(nchunk==3)&&firstIsAlif&&
+      var articleAssimilation=(nchunk===3)&&firstIsAlif&&
           cons&&cons.lam&&t0&&(t0.sun&&!t0.lam)&&
           (cnk.indexOf(ar.shadda)<0)
       ;
 
+      var wasla = nchunk===2 &&
+          (firstIsWasla || firstIsAlif&&prevWord?.isArabPreposition);
+
       if (!suppressComments&&(
-           silent_letter||articleAssimilation
+           silent_letter||articleAssimilation||wasla
         )
       ) {
         res+='['+cnk+']';
@@ -310,7 +327,10 @@ function firstPath(text,tashdid,suppressComments) {
     			damma=false;syr=false;
     		}
     		if (lit) {
-    			if (!nchunk++) firstIsAlif=t.alif||t.alif_wasla;
+				if (!nchunk++) {
+                    firstIsWasla = t.alif_wasla;
+                    firstIsAlif=t.alif||firstIsWasla;
+                }
     			t0=t;
     			syr=isSyr(c0);
     			var shuruk=t.waw&&damma;
@@ -395,12 +415,28 @@ function firstPath(text,tashdid,suppressComments) {
     return res;
 }
 
+function sheepsAndGoatsNG(
+    text,handleSheep,handleGoat,isASheep,shouldSkip
+) {
+    var segments=AynAyn.segmentText(text);
+    if (segments===null) {
+        return sheepsAndGoats(
+            text,handleSheep,handleGoat,isASheep,shouldSkip
+        );
+    }
+    for (var i=0;i<segments.length;i++) {
+        if (segments[i].isword) handleSheep(segments[i].text);
+        else handleGoat(segments[i].text);
+    }
+}
+
 function transliterate2(text,options) {
     options=options||{};
     var replaceShadda=options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda,
         suppressComments=options.suppressComments;
     var rv={textParts:[],nwords:0};
-    sheepsAndGoats(
+    var prevWord = false;
+    sheepsAndGoatsNG(
       text,
       function(s) { // sheep
          rv.textParts.push(
@@ -451,43 +487,45 @@ function transliterate2(text,options) {
     while (a.length) concatenated.push(a.shift());
     rv.textParts=concatenated;
     ///////////////////////
-    for (var i=0;i<rv.textParts.length;i++) if (rv.textParts[i].isword) {
+    for (let i=0;i<rv.textParts.length;i++) {
+       if (!rv.textParts[i].isword) {
+           if (!isOnlySpaces(rv.textParts[i].src)) {
+               prevWord = false;
+           }
+           continue;
+       }
        rv.nwords++;
-       if (anyTransliterable(rv.textParts[i].src))
-          rv.textParts[i].trans=transliterate_word(
-              firstPath(rv.textParts[i].src,replaceShadda,suppressComments),
-              options
-          )
-       else
-         rv.textParts[i].trans=rv.textParts[i].src;
+       if (anyTransliterable(rv.textParts[i].src)) {
+           let context =  { prevWord:prevWord };
+           let s = rv.textParts[i].src;
+           let fpr = firstPath(s,replaceShadda,suppressComments, context);
+
+
+           rv.textParts[i].trans = transliterate_word(
+               fpr, options, context
+           );
+           prevWord = {
+               ar: anyHejazi(s),
+               src: s,
+               firstPathResult: fpr,
+               trans: rv.textParts[i].trans,
+               isArabPreposition: isArabPreposition(s)
+           }
+       } else {
+           if (!isOnlySpaces(rv.textParts[i].src)) {
+               prevWord = false;
+           }
+           rv.textParts[i].trans = rv.textParts[i].src;
+       }
    }
     ///////////////////////
     return rv;
 }
 
 function transliterate(text,options) {
-    options=options||{};
-    var replaceShadda=options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda,
-        suppressComments=options.suppressComments;
-    var res='';
-    sheepsAndGoats(
-      text,
-      function(s) { // sheep
-        res+=transliterate_word(firstPath(s,replaceShadda,suppressComments),options);
-      },
-      function(s) { // goats
-        res+=transliterate_none_word(s);
-      },
-      function(c,cc) {
-        if (isHeb(cc)) return true;
-        var t=transTable[cc];
-        return t&&!t.nol;
-      }, 
-      function(c,cc) { //skip
-        return signsToSkip(c);
-      }
-    );
-    return res;
+    return transliterate2(text,options).textParts.map(function(part) {
+        return part.trans;
+    }).join('');
 }
 
 function converGeezNumber(s) {
@@ -503,6 +541,10 @@ function converGeezNumber(s) {
      var ac=0;
      for (j=0;j<s.length;j++) ac+=transTable[s.charCodeAt(j)].gnum;
      return ac;
+}
+
+function isOnlySpaces(str) {
+    return str.trim().length === 0;
 }
 
 function transliterate_none_word(text) {
@@ -536,5 +578,5 @@ function expandLigatures(s) {
 export {
   expandLigatures, filterOutOpts, firstArabicWord, getAttribute,
   heb2lat, heb2phoe, heb2phoe_dup, heb2syr, heb2syr_dup,
-  transliterate, transliterate2
+  transliterate, transliterate2, isArabPreposition
 };

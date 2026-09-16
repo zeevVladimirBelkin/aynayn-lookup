@@ -1079,37 +1079,19 @@ import { legacyUtils } from "../legacy/utils-module.js";
   }
 
   function buildTextParts(legacy, text, preferences) {
-    const segments = AynAyn.segmentText(text);
-    if (segments === null) {
-      return legacy
-        .transliterate2(
-          text,
-          preferences
-        )
-        .textParts.map(function (part, index) {
-          return {
-            id: index,
-            isword: part.isword,
-            src: part.src,
-            trans: part.trans || part.src
-          };
-        });
-    }
-
-    return segments.map(function (segment, index) {
-      const src = segment.text;
-      return {
-        id: index,
-        isword: segment.isword,
-        src: src,
-        trans: segment.isword && legacy.anyTransliterable(src)
-          ? legacy.transliterate(
-              src,
-              preferences
-            )
-          : src
-      };
-    });
+    return legacy
+      .transliterate2(
+        text,
+        preferences
+      )
+      .textParts.map(function (part, index) {
+        return {
+          id: index,
+          isword: part.isword,
+          src: part.src,
+          trans: part.trans || part.src
+        };
+      });
   }
 
   function buildModel(input, preferences, languageDetection, contextLanguageInfo) {

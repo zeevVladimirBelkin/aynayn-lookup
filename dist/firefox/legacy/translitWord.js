@@ -10,7 +10,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 import { legacyUtils as utils } from "./utils-module.js";
-import { heb, ar, ar_expantion, isUnicodeLetters, transTable } from "./tables.js";
+import { heb, ar, ar_expantion, isUnicodeLetters,
+    transTable,
+} from "./tables.js";
 import { concat, makeSofit } from "./word-helpers.js";
 
 const { charcode, decodeUnicode } = utils;
@@ -33,9 +35,10 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
           }
           return len;
       },*/
-      function transliterate_word(text, options) {
+      function transliterate_word(text, options, context=undefined) {
          options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
          var replaceShadda=options.replaceShadda/*tashdid & shuruk*/,
+             prevWord=(context||{}).prevWord,
              suppressComments=options.suppressComments,
              dontUseSofiyot=options.dontUseSofiyot,
              useHatafPatah4AlifHamzaAbove=options.useHatafPatah4AlifHamzaAbove,

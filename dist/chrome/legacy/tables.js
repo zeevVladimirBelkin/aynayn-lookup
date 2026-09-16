@@ -1019,6 +1019,17 @@ for (let [key, value]  of Object.entries(transTable)) {
    value.key=key;
 }
 */
+
+var arabPrepositions = [
+   "مِنَ",
+   "فِي",
+   "عَلَى",
+   "إِلَى",
+];
+
+
+
+
 function isGeezDigit(c) {
      c=charcode(c);
      var t=transTable[c];
@@ -1096,5 +1107,5 @@ export {
   fillMappingTable, heb, heb2lat_tab, hebLetters, isApostrophe,
   isCombiningDiacriticalMark, isGeezDigit, isGeneralPunctuation,
   isHeb, isSyr, isUnicodeLetters, isWordLetter, patchHebTransTab,
-  syr, transTable
+  syr, transTable, arabPrepositions
 };
