@@ -307,9 +307,8 @@ function firstPath(text,options, context) {
     }
 
     if (text) {
-    	var utx=decodeUnicode(text);
-    	for (var i=0;i<utx.length;i++) {
-		var c0=utx[i],
+    	for (var i=0;i<text.length;i++) {
+		var c0=text[i],
 		    c=String.fromCodePoint(c0),
     		    t=transTable[c0],
     		    lit=t&&t.h&&!(t.opt||t.nol);
@@ -338,8 +337,8 @@ function firstPath(text,options, context) {
     			var shuruk=t.waw&&damma;
     			if (shuruk) {
     				// look for sukoon | shadda
-    				for (var j=i+1;j<utx.length;j++) {
-    					var cc0=utx[j];
+    				for (var j=i+1;j<text.length;j++) {
+    					var cc0=text[j];
     					var cc=String.fromCodePoint(cc0), tt=transTable[cc0];
     					if (tt) {
     						if (tt.h&&!(tt.opt||tt.nol)) break;
@@ -444,6 +443,7 @@ let transliterateWord2 = (s, options, context)=>
 
 
 function transliterate2(text,options) {
+    text = decodeUnicode(text);
     options=options||{};
     var rv={textParts:[],nwords:0};
     var prevWord = false;
@@ -513,7 +513,7 @@ function transliterate2(text,options) {
            rv.textParts[i].trans = transliterateWord2(
                s, options, context
            );
-           
+
            prevWord = {
                ar: anyHejazi(s),
                src: s,
@@ -564,9 +564,8 @@ function transliterate_none_word(text) {
           res+=converGeezNumber(s);
         },
         function(s) { // goats
-        	var utx=decodeUnicode(s);
-        	for (var i=0;i<utx.length;i++) {
-               var cc=utx[i],t=transTable[cc];
+        	for (var i=0;i<s.length;i++) {
+               var cc=s[i],t=transTable[cc];
                res+=t?t.h:String.fromCodePoint(cc);      		
         	}
         },
@@ -637,8 +636,10 @@ function parseWord(word) {
     }
   }
 
-  for (const character of expandLigatures(word)) {
-    const t = transTable[charcode(character)];
+  const codePoints = decodeUnicode(expandLigatures(word));
+  for (const codePoint of codePoints) {
+    const character = String.fromCodePoint(codePoint);
+    const t = transTable[codePoint];
 
     if (isSemiticConsonant(character)) {
       const attributes = t ? { t } : {};
