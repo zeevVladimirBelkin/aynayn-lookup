@@ -233,18 +233,14 @@ function firstPath(text,options, context) {
     options=options||{};
     var nchunk=0,firstIsAlif=false, firstIsWasla = false;
     var prevWord = (context||{}).prevWord;
-    var res='',chunk='',damma=false, silent_letter=false,t0=false,tanwin=false;
+    var res='',chunk='',damma=false, silent_letter=false;
+    var currentAttributes=false,tanwin=false;
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
-        
-    function getHebTrans(c) {
-      var t=transTable[charcode(c)];
-      return t?t.h:c;
-    }
 
     function appendChunk(cnk,eow) {
-      var cons=transTable[charcode(cnk)];
+      var cons=parseWord(cnk).at(0)?.attributes;
       if (eow)  {
-        if (cons&&cons.arabic_hey) {
+        if (cons?.arabic_hey) {
            cnk=cnk.charAt(0)+heb.dagesh+cnk.substr(1);
         }
 
@@ -254,7 +250,7 @@ function firstPath(text,options, context) {
               if (!prevVowel) {
                 appendVowel(heb.tzeyre);
               } else {//alert(prevVowel.orig_char.charCodeAt(0).toString(16));
-                if (prevVowel.h!=heb.tzeyre) {cnk+=heb.tzeyre;}
+                if (prevVowel!=heb.tzeyre) {cnk+=heb.tzeyre;}
               }
            // } else
            //   if (!lastVowel) cnk+=heb.tzeyre;
@@ -272,7 +268,7 @@ function firstPath(text,options, context) {
       if (geresh) cnk+=heb.geresh;
 
       var articleAssimilation=(nchunk===3)&&firstIsAlif&&
-          cons&&cons.lam&&t0&&(t0.sun&&!t0.lam)&&
+          cons?.lam&&currentAttributes?.sun&&!currentAttributes?.lam&&
           (cnk.indexOf(ar.shadda)<0)
       ;
 
@@ -303,117 +299,99 @@ function firstPath(text,options, context) {
 
     function setChunkStart(c) {
       chunk=c+chunk.substring(1);
-      t0=transTable[charcode(c)];
+      currentAttributes=parseWord(c).at(0)?.attributes||{};
+    }
+
+    function applyAttributes(c) {
+      var attributes=c?.attributes||{},
+          vowels=attributes.vowels_without_tanwin??
+              (attributes.tanwin?'':attributes.vowels||'');
+
+      if (attributes.shadda) {
+        if (currentAttributes?.maksura) setChunkStart(ar.yeh);
+        if (options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda) {
+          chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+
+              chunk.substring(1);
+        } else {
+          chunk+=vowels+ar.shadda;
+          vowels='';
+        }
+      }
+
+      if (attributes.dagesh) {
+        if (currentAttributes?.mem) chunk+=heb.patah;
+        else if (syr&&currentAttributes?.waw) chunk+=heb.holam;
+        else chunk+=heb.dagesh;
+      }
+      if (attributes.antidagesh) {
+        if (currentAttributes?.mem) chunk+=heb.hiriq;
+        else if (syr&&currentAttributes?.waw) chunk+=heb.shuruk;
+        else if (syr&&currentAttributes?.yud) appendVowel(heb.hiriq);
+        else chunk+=attributes.antidagesh;
+      }
+      if (attributes.geresh) {
+        if (syr&&(currentAttributes?.gamal||currentAttributes?.kaf)) {
+          if (currentAttributes.kaf) chunk=heb.tsadi+chunk.substring(1);
+          geresh=true;
+        } else chunk+=attributes.geresh;
+      }
+      if (attributes.silent_letter) {
+        if (syr) silent_letter=true;
+        else chunk+=attributes.silent_letter;
+      }
+      tanwin=attributes.tanwin||tanwin;
+      damma|=attributes.damma;
+      lastVowel=attributes.last_vowel||lastVowel;
+      chunk+=vowels;
+      if (attributes.syame) syame=true;
+
+      if (attributes.madda&&currentAttributes?.alif) {
+        chunk=ar.alif_madda+chunk.substring(1);
+        currentAttributes=parseWord(ar.alif_madda).at(0)?.attributes||{};
+      }
+      if (attributes.hamza_above&&!attributes.base_hamza_above) {
+        chunk+=ar.hamza_above;
+      }
+      if (attributes.hamza_below&&!attributes.base_hamza_below) {
+        chunk+=ar.hamza_below;
+      }
+      if (attributes.nol) {
+        fireEow();
+        chunk+=attributes.nol;
+      }
+      chunk+=attributes.tail||'';
     }
 
     if (text) {
-    	for (var i=0;i<text.length;i++) {
-		var c0=text[i],
-		    c=String.fromCodePoint(c0),
-    		    t=transTable[c0],
-    		    lit=t&&t.h&&!(t.opt||t.nol);
-    		
-    		if (t) {
-    			if (t.forward) {
-    				tanwin=c;continue;
-    			}
-    			damma|=t.damma;
-    			if (t.silent_letter&&syr) {
-    				silent_letter=true;continue;
-    			}
-    			if (t.vowel) {lastVowel=t; /*lastVowel.orig_char=c;*/}
-    			if (t.nol) fireEow();
-    		} else {
-    			fireEow();
-    			damma=false;syr=false;
-    		}
-    		if (lit) {
-				if (!nchunk++) {
-                    firstIsWasla = t.alif_wasla;
-                    firstIsAlif=t.alif||firstIsWasla;
-                }
-    			t0=t;
-    			syr=isSyr(c0);
-    			var shuruk=t.waw&&damma;
-    			if (shuruk) {
-    				// look for sukoon | shadda
-    				for (var j=i+1;j<text.length;j++) {
-    					var cc0=text[j];
-    					var cc=String.fromCodePoint(cc0), tt=transTable[cc0];
-    					if (tt) {
-    						if (tt.h&&!(tt.opt||tt.nol)) break;
-    						if (tt.sukoon||(cc==ar.shadda)) {
-    							shuruk=false;break;
-    						}
-    					}
-    				}
-    			}
-    			if (shuruk) {
-    				//res+=this.removeFromChunk(chunk,'damma');
-                    appendChunk(removeFromChunk(chunk,'damma'));
-    				chunk=c+heb.dagesh;
-    			} else {
-    				//res+=chunk;
-    				appendChunk(chunk);
-    				chunk=c;
-    			}
-    			damma=false;silent_letter=false;
-    			continue; // lit
-    		}
-    		if (chunk&&t) {
-    			if (t.shadda) {
-    				if (t0.maksura) { // alif maksura denotes yud if it has a shadda
-    					setChunkStart(ar.yeh);  
-    				}
-				if (
-				  options.replaceShadda ??
-				  AynAyn.DEFAULT_PREFERENCES.replaceShadda
-				) {
-    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.kasrah?ar.kasrah:'')+
-                            chunk.substring(1);
-    				} else {
-					chunk+=ar.shadda;
-    					if (t.fatha) chunk+=ar.fatha;
-    					if (t.kasrah) chunk+=ar.kasrah;
-    				}
-    				continue; // sh
-    			}
-    			if (t.syame) {
-    				syame=true;continue;
-    			}
+      const word=typeof text==='string'?text:String.fromCodePoint(...text);
+      for (const c of parseWord(word)) {
+        var character=c.char,
+            attributes=c?.attributes||{},
+            lit=attributes.h&&!attributes.opt&&!attributes.nol;
 
-    			if (t.dagesh&&t0.mem) { //"кануна"
-    				chunk+=heb.patah;continue;
-    			} else
-    				if (t.antidagesh&&t0.mem) { // "кануна"
-    					chunk+=heb.hiriq;continue;
-    				}
+        if (!lit) {
+          if (!attributes.t) {
+            fireEow();damma=false;syr=false;chunk=character;
+            applyAttributes(c);
+            continue;
+          }
+          chunk+=character;
+          continue;
+        }
 
-    			if (syr) {
-
-    				if (t.antidagesh&&t0.waw) {
-    					chunk+=heb.shuruk;continue;
-    				} else if (t.dagesh&&t0.waw) {
-    					chunk+=heb.holam;continue;
-    				} else if (t.antidagesh&&t0.yud) {
-    					appendVowel(heb.hiriq);
-    					continue;
-    				}
-    				if (t.geresh&&(t0.gamal||t0.kaf)) {
-    					//chunk+=heb.dagesh;
-    					if (t0.kaf) chunk=heb.tsadi+chunk.substring(1);
-    					geresh=true;
-    					continue;
-    				}
-    			}
-    			if (t.madda_above&&t0.alif) {
-    				chunk=ar.alif_madda+chunk.substring(1);
-    				t0=transTable[ar.alif_madda.charCodeAt(0)];
-    				continue;
-    			}
-    		}
-    		chunk+=c;
-    	}
+        if (!nchunk++) {
+          firstIsWasla=attributes.wasla;
+          firstIsAlif=attributes.alif||firstIsWasla;
+        }
+        currentAttributes=attributes;
+        syr=isSyr(charcode(character));
+        var shuruk=attributes.waw&&damma&&!attributes.shadda&&
+            !attributes.sukoon;
+        appendChunk(shuruk?removeFromChunk(chunk,'damma'):chunk);
+        chunk=shuruk?character+heb.dagesh:character;
+        damma=false;silent_letter=false;
+        applyAttributes(c);
+      }
     }
 
     appendChunk(chunk,true);
@@ -443,7 +421,6 @@ let transliterateWord2 = (s, options, context)=>
 
 
 function transliterate2(text,options) {
-    text = decodeUnicode(text);
     options=options||{};
     var rv={textParts:[],nwords:0};
     var prevWord = false;
@@ -563,11 +540,12 @@ function transliterate_none_word(text) {
         function(s) { // sheep
           res+=converGeezNumber(s);
         },
-        function(s) { // goats
-        	for (var i=0;i<s.length;i++) {
-               var cc=s[i],t=transTable[cc];
+         function(s) { // goats
+          var utx=decodeUnicode(s);
+          for (var i=0;i<utx.length;i++) {
+               var cc=utx[i],t=transTable[cc];
                res+=t?t.h:String.fromCodePoint(cc);      		
-        	}
+          }
         },
         isGeezDigit
      );
@@ -604,10 +582,18 @@ function parseWord(word) {
     t,
     appendTail = true
   ) {
-    const isVowel = hebrewVowels.has(character) || Boolean(t?.vowel);
-    const isTanwin = character >= "\u064B" && character <= "\u064D";
-    const isDagesh = character === heb.dagesh || Boolean(t?.dagesh);
     const isShadda = character === ar.shadda || Boolean(t?.shadda);
+    const isTanwin = Boolean(t?.forward) ||
+      (character >= "\u064B" && character <= "\u064D");
+    const isVowel = !isShadda &&
+      (hebrewVowels.has(character) || Boolean(t?.vowel));
+    const isDagesh = character === heb.dagesh || Boolean(t?.dagesh);
+    const isAntidagesh = Boolean(t?.antidagesh);
+    const isGeresh = Boolean(t?.geresh);
+    const isSilentLetter = Boolean(t?.silent_letter);
+    const isDamma = Boolean(t?.damma);
+    const isSukoon = Boolean(t?.sukoon);
+    const isNol = Boolean(t?.nol);
     const isHamzaAbove = character === ar.hamza_above ||
       Boolean(t?.hamza_above || t?.alif_hamza_above ||
         t?.hamza_above_waw || t?.hamza_above_ya);
@@ -617,9 +603,28 @@ function parseWord(word) {
     const isWasla = Boolean(t?.alif_wasla);
     const isSyame = Boolean(t?.syame);
 
-    if (isVowel) attributedCharacter.appendStringAttribute("vowels", character);
+    if (isVowel) {
+      attributedCharacter.appendStringAttribute("vowels", character);
+      if (!isTanwin) {
+        attributedCharacter.appendStringAttribute(
+          "vowels_without_tanwin",
+          character
+        );
+        if (t?.h) attributedCharacter.setAttribute("last_vowel", t.h);
+      }
+    }
     if (isTanwin) attributedCharacter.appendStringAttribute("tanwin", character);
     if (isDagesh) attributedCharacter.setAttribute("dagesh", true);
+    if (isAntidagesh) {
+      attributedCharacter.appendStringAttribute("antidagesh", character);
+    }
+    if (isGeresh) attributedCharacter.appendStringAttribute("geresh", character);
+    if (isSilentLetter) {
+      attributedCharacter.appendStringAttribute("silent_letter", character);
+    }
+    if (isDamma) attributedCharacter.setAttribute("damma", true);
+    if (isSukoon) attributedCharacter.setAttribute("sukoon", true);
+    if (isNol) attributedCharacter.appendStringAttribute("nol", character);
     if (isShadda) attributedCharacter.setAttribute("shadda", true);
     if (isHamzaAbove) attributedCharacter.setAttribute("hamza_above", true);
     if (isHamzaBelow) attributedCharacter.setAttribute("hamza_below", true);
@@ -629,7 +634,8 @@ function parseWord(word) {
 
     if (
       appendTail &&
-      !isVowel && !isTanwin && !isDagesh && !isShadda &&
+      !isVowel && !isTanwin && !isDagesh && !isAntidagesh &&
+      !isGeresh && !isSilentLetter && !isNol && !isShadda &&
       !isHamzaAbove && !isHamzaBelow && !isMadda && !isWasla && !isSyame
     ) {
       attributedCharacter.appendStringAttribute("tail", character);
@@ -642,7 +648,15 @@ function parseWord(word) {
     const t = transTable[codePoint];
 
     if (isSemiticConsonant(character)) {
-      const attributes = t ? { t } : {};
+      const attributes = t ? {
+        ...t,
+        t,
+        base_hamza_above: Boolean(
+          t.hamza_above || t.alif_hamza_above ||
+          t.hamza_above_waw || t.hamza_above_ya
+        ),
+        base_hamza_below: Boolean(t.hamza_below || t.alif_hamza_below)
+      } : {};
       const attributedCharacter = new AttributedChar(character, attributes);
       characters.push(attributedCharacter);
       previousConsonant = attributedCharacter;
