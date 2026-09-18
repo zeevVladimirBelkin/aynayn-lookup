@@ -238,10 +238,11 @@ function firstPath(text,options, context) {
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
 
     function appendChunk(cnk,eow) {
-      var cons=parseWord(cnk).at(0)?.attributes;
+      let cons = parseWord(cnk).at(0);
+      var attrs = cons?.attributes;
       if (eow)  {
-        if (cons?.arabic_hey) {
-           cnk=cnk.charAt(0)+heb.dagesh+cnk.substr(1);
+        if (attrs?.arabic_hey) {
+           cnk=cons+heb.dagesh+cnk.substring(1);
         }
 
         if (syame) {
@@ -260,15 +261,15 @@ function firstPath(text,options, context) {
         }
         if (tanwin) cnk+=tanwin;
       } else { // ! eow
-        if (getAttribute(cnk.charAt(0),['maksura'])) {
-           cnk=ar.yeh+cnk.substr(1);
+        if (attrs?.maksura) {
+           cnk=ar.yeh+cnk.substring(1);
         }
       }
 
       if (geresh) cnk+=heb.geresh;
 
       var articleAssimilation=(nchunk===3)&&firstIsAlif&&
-          cons?.lam&&currentAttributes?.sun&&!currentAttributes?.lam&&
+          attrs?.lam&&currentAttributes?.sun&&!currentAttributes?.lam&&
           (cnk.indexOf(ar.shadda)<0)
       ;
 
@@ -574,6 +575,7 @@ function parseWord(word) {
   }
 
   const characters = [];
+  let numberOfConsonants = 0;
   let previousConsonant = null;
 
   function updateNonConsonantAttributes(
@@ -610,11 +612,11 @@ function parseWord(word) {
           "vowels_without_tanwin",
           character
         );
-        if (t?.h) attributedCharacter.setAttribute("last_vowel", t.h);
+        if (t?.h) attributedCharacter.attributes.last_vowel = t.h;
       }
     }
     if (isTanwin) attributedCharacter.appendStringAttribute("tanwin", character);
-    if (isDagesh) attributedCharacter.setAttribute("dagesh", true);
+    if (isDagesh) attributedCharacter.attributes.dagesh = isDagesh;
     if (isAntidagesh) {
       attributedCharacter.appendStringAttribute("antidagesh", character);
     }
@@ -622,15 +624,19 @@ function parseWord(word) {
     if (isSilentLetter) {
       attributedCharacter.appendStringAttribute("silent_letter", character);
     }
-    if (isDamma) attributedCharacter.setAttribute("damma", true);
-    if (isSukoon) attributedCharacter.setAttribute("sukoon", true);
+    if (isDamma) attributedCharacter.attributes.damma = isDamma;
+    if (isSukoon) attributedCharacter.attributes.sukoon = isSukoon;
     if (isNol) attributedCharacter.appendStringAttribute("nol", character);
-    if (isShadda) attributedCharacter.setAttribute("shadda", true);
-    if (isHamzaAbove) attributedCharacter.setAttribute("hamza_above", true);
-    if (isHamzaBelow) attributedCharacter.setAttribute("hamza_below", true);
-    if (isMadda) attributedCharacter.setAttribute("madda", true);
-    if (isWasla) attributedCharacter.setAttribute("wasla", true);
-    if (isSyame) attributedCharacter.setAttribute("syame", true);
+    if (isShadda) attributedCharacter.attributes.shadda = isShadda;
+    if (isHamzaAbove) {
+      attributedCharacter.attributes.hamza_above = isHamzaAbove;
+    }
+    if (isHamzaBelow) {
+      attributedCharacter.attributes.hamza_below = isHamzaBelow;
+    }
+    if (isMadda) attributedCharacter.attributes.madda = isMadda;
+    if (isWasla) attributedCharacter.attributes.wasla = isWasla;
+    if (isSyame) attributedCharacter.attributes.syame = isSyame;
 
     if (
       appendTail &&
@@ -658,7 +664,9 @@ function parseWord(word) {
         base_hamza_below: Boolean(t.hamza_below || t.alif_hamza_below)
       } : {};
       const attributedCharacter = new AttributedChar(character, attributes);
+      if (t?.maksura) attributedCharacter.attributes.maksura = t.maksura;
       characters.push(attributedCharacter);
+      numberOfConsonants++;
       previousConsonant = attributedCharacter;
       updateNonConsonantAttributes(attributedCharacter, character, t, false);
       continue;
@@ -673,7 +681,9 @@ function parseWord(word) {
     previousConsonant = null;
   }
 
-  return new AttributedString(characters);
+  const parsedWord = new AttributedString(characters);
+  parsedWord.numberOfConsonants = numberOfConsonants;
+  return parsedWord;
 }
 
 function expandLigatures(s) {

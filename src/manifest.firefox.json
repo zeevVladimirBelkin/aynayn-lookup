@@ -48,6 +48,11 @@
         "path": "dnr/google-search-frame-rules.json"
       },
       {
+        "id": "google_translate_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-translate-frame-rules.json"
+      },
+      {
         "id": "yandex_search_frame_headers",
         "enabled": true,
         "path": "dnr/yandex-search-frame-rules.json"

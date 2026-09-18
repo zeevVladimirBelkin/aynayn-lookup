@@ -42,7 +42,8 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
   const DIRECT_FRAME_SERVICE_TIMEOUT_MS = 20000;
   const GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS = 3;
   const GOOGLE_AI_UNAVAILABLE_RETRY_DELAY_MS = 5000;
-  const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts";
+  const DEFAULT_SERVICE_FRAME_SANDBOX = "allow-forms allow-scripts allow-same-origin";
+  const LOCAL_DOCUMENT_FRAME_SANDBOX = "allow-forms allow-scripts";
   const MIN_TRANSLIT_PANE_HEIGHT = 96;
   const MIN_BROWSER_PANE_HEIGHT = 310;
   const SPLITTER_KEYBOARD_STEP = 16;
@@ -1958,6 +1959,11 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return service.frameSandbox;
     }
 
+    const url = String(service && (service.currentUrl || service.url) || "");
+    if (url.indexOf("data:") === 0) {
+      return LOCAL_DOCUMENT_FRAME_SANDBOX;
+    }
+
     return DEFAULT_SERVICE_FRAME_SANDBOX;
   }
 
@@ -2019,107 +2025,75 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     return frame;
   }
 
-  function buildEmbeddedFrameDocument(html, baseUrl, scrollRule) {
-    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
-    const injectedStyle =
-      "<style>" +
-      "html{margin:0;max-width:100%;overflow-x:auto;background:#fff;}" +
-      "body{margin:0;max-width:100%;background:#fff;}" +
-      "*,*::before,*::after{box-sizing:border-box;}" +
-      "img,svg,video,canvas,iframe,embed,object,table{max-width:100% !important;}" +
-      "pre{white-space:pre-wrap;word-break:break-word;}" +
-      "</style>";
-    const scrollScript = scrollRules.buildScrollRuleScript(scrollRule);
-    const htmlText = String(html || "");
-    const safeHtmlText = stripEmbeddedScripts(htmlText);
-    const headOpenPattern = /<head([^>]*)>/i;
-    const withHead = headOpenPattern.test(safeHtmlText)
-      ? safeHtmlText.replace(headOpenPattern, "<head$1>" + baseTag + injectedStyle + scrollScript)
-      : "<html><head>" + baseTag + injectedStyle + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
+  function serviceDisplayRequest(service, nextUrl) {
+    if (
+      service &&
+      service.probe &&
+      typeof service.probe.requestFactory === "function"
+    ) {
+      return service.probe.requestFactory(
+        service.resolvedQuery || service.note || ""
+      );
+    }
 
-    return withHead;
+    if (service && service.request && service.request.url) {
+      return service.request;
+    }
+
+    return { method: "GET", url: nextUrl };
   }
 
-  function stripEmbeddedScripts(html) {
-    return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
-  }
+  function submitFormEncodedPostToFrame(request, frame) {
+    const form = document.createElement("form");
+    const targetName = frame.name || "aynayn-service-frame-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+    frame.name = targetName;
+    form.action = request.url;
+    form.enctype = "application/x-www-form-urlencoded";
+    form.method = "post";
+    form.target = targetName;
+    form.hidden = true;
 
-  async function fetchServiceDocument(url) {
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-    const timeoutId = controller
-      ? setTimeout(function () {
-          controller.abort();
-        }, EMBED_FETCH_TIMEOUT_MS)
-      : 0;
+    const fields = new URLSearchParams(String(request.body || ""));
+    for (const [name, value] of fields) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    }
 
+    document.body.appendChild(form);
     try {
-      const response = await fetch(url, {
-        credentials: "omit",
-        redirect: "follow",
-        signal: controller ? controller.signal : undefined
-      });
-
-      if (!response.ok) {
-        throw new Error("Unexpected response status " + String(response.status));
-      }
-
-      const contentType = String(response.headers.get("content-type") || "").toLowerCase();
-      if (contentType && contentType.indexOf("text/html") < 0 && contentType.indexOf("application/xhtml+xml") < 0) {
-        throw new Error("Unsupported response type " + contentType);
-      }
-
-      return {
-        html: await response.text(),
-        url: response.url || url
-      };
+      form.submit();
     } finally {
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
+      form.remove();
     }
   }
 
   async function loadServiceFrame(service, frame, options) {
     const forceReload = Boolean(options && options.forceReload);
-    const nextUrl = service.charset && service.sourceUrl
-      ? service.sourceUrl
-      : service.currentUrl || service.url;
-    const hasEmbeddedDocument =
-      typeof frame.hasAttribute === "function" &&
-      frame.hasAttribute("srcdoc");
-    const activeUrl = service.loaded && !forceReload && !hasEmbeddedDocument
+    const nextUrl = service.currentUrl || service.url;
+    const activeUrl = service.loaded && !forceReload
       ? currentFrameUrl(frame)
       : "";
 
-    if (!forceReload && (hasEmbeddedDocument || isUsableFrameUrl(activeUrl))) {
+    if (!forceReload && isUsableFrameUrl(activeUrl)) {
       return;
     }
 
-    if (service.charset) {
-      frame.removeAttribute("srcdoc");
-      frame.src = nextUrl;
+    frame.removeAttribute("srcdoc");
+    const request = serviceDisplayRequest(service, nextUrl);
+    const method = String(request && request.method || "GET").toUpperCase();
+    const contentType = String(request && request.contentType || "").toLowerCase();
+    if (
+      method === "POST" &&
+      contentType.indexOf("application/x-www-form-urlencoded") === 0
+    ) {
+      submitFormEncodedPostToFrame(request, frame);
       return;
     }
 
-    if (service.embedDirect || String(nextUrl || "").indexOf("data:") === 0) {
-      frame.removeAttribute("srcdoc");
-      frame.src = nextUrl;
-      return;
-    }
-
-    try {
-      const embeddedDocument = await fetchServiceDocument(nextUrl);
-      service.currentUrl = embeddedDocument.url || nextUrl;
-      frame.removeAttribute("src");
-      frame.srcdoc = buildEmbeddedFrameDocument(
-        embeddedDocument.html,
-        service.currentUrl,
-        service.scrollRule
-      );
-    } catch (error) {
-      frame.removeAttribute("srcdoc");
-      frame.src = nextUrl;
-    }
+    frame.src = nextUrl;
   }
 
   function setActiveServiceChrome() {

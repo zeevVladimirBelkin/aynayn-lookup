@@ -81,6 +81,11 @@ import * as providerNetwork from "./provider-network.js";
     regexFilter: "^https://www\\.google\\.com/search\\?.*",
     requestFilter: "https://www.google.com/*"
   };
+  const GOOGLE_TRANSLATE_FRAME_HEADER_SUPPORT = {
+    id: "google_translate_frame_headers",
+    regexFilter: "^https://translate\\.google\\.com/m(?:\\?.*)?$",
+    requestFilter: "https://translate.google.com/m*"
+  };
   const GOOGLE_VERIFICATION_FRAME_SANDBOX =
     "allow-forms allow-scripts allow-same-origin allow-popups allow-storage-access-by-user-activation";
 
@@ -172,6 +177,7 @@ import * as providerNetwork from "./provider-network.js";
   function frameHeaderSupportRules() {
     return [
       cloneFrameHeaderSupportRule(GOOGLE_SEARCH_FRAME_HEADER_SUPPORT),
+      cloneFrameHeaderSupportRule(GOOGLE_TRANSLATE_FRAME_HEADER_SUPPORT),
       {
         id: "google_verification_frame_headers",
         regexFilter: "^https://www\\.google\\.com/sorry/.*",
@@ -571,6 +577,9 @@ import * as providerNetwork from "./provider-network.js";
       title: "Google " + sourceLanguageLabel(requestSourceCode) + ">" + target.label,
       note: query,
       url: buildTranslateUrl(query, requestSourceCode, target.code),
+      embedDirect: true,
+      frameSandbox: GOOGLE_VERIFICATION_FRAME_SANDBOX,
+      requiresFrameHeaderSupport: true,
       translationSourceCode: requestSourceCode,
       translationTargetCode: target.code,
       scrollRule: { toClassName: "result-container" },

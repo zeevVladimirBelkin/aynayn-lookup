@@ -10,7 +10,6 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import * as providerUtils from "./provider-utils.js";
 import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
-import { scrollRules } from "../scroll-rules-module.js";
 
   const PROBE_TIMEOUT_MS = 3500;
 
@@ -268,18 +267,6 @@ import { scrollRules } from "../scroll-rules-module.js";
     }
   }
 
-  function createEmbeddedHtmlUrl(html, baseUrl, scrollRule) {
-    const baseTag = "<base href=\"" + AynAyn.escapeHtml(baseUrl) + "\">";
-    const scrollScript = scrollRules.buildScrollRuleScript(scrollRule);
-    const htmlText = String(html || "");
-    const safeHtmlText = providerUtils.stripEmbeddedScripts(htmlText);
-    const withBase = /<head[^>]*>/i.test(safeHtmlText)
-      ? safeHtmlText.replace(/<head([^>]*)>/i, "<head$1>" + baseTag + scrollScript)
-      : "<html><head>" + baseTag + scrollScript + "</head><body>" + safeHtmlText + "</body></html>";
-
-    return "data:text/html;charset=utf-8," + encodeURIComponent(withBase);
-  }
-
   function buildProbeSuccess(service, url, query, status, sourceUrl) {
     return {
       status: status || "found",
@@ -344,9 +331,7 @@ import { scrollRules } from "../scroll-rules-module.js";
             : query;
           const displayUrl = probe.displayUrlFactory
             ? probe.displayUrlFactory(resolvedQuery, request, response)
-            : responseType === "text"
-              ? createEmbeddedHtmlUrl(text, request.url, service.scrollRule)
-              : request.url;
+            : request.url;
           return buildProbeSuccess(service, displayUrl, resolvedQuery, undefined, request.url);
         }
       } catch (error) {
