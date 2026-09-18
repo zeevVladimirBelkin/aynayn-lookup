@@ -234,19 +234,17 @@ function firstPath(text,options, context) {
     var nchunk=0,firstIsAlif=false, firstIsWasla = false;
     var prevWord = (context||{}).prevWord;
     var res='',chunk='',damma=false, silent_letter=false;
-    const chunks=[];
-    var activeChunk=null;
-    var currentAttributes=false,tanwin=false;
+    var chunkCharacter=null;
+    var nextAttributes=false,tanwin=false;
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
 
-    function startChunk(value,attributes) {
-      activeChunk={attributes};
-      chunks.push(activeChunk);
+    function startChunk(value,attributedCharacter) {
+      chunkCharacter=attributedCharacter;
       chunk=value;
     }
 
-    function appendChunk(cnk,eow,chunkInfo=activeChunk) {
-      var attrs=chunkInfo?.attributes;
+    function appendChunk(cnk,eow,attributedCharacter=chunkCharacter) {
+      var attrs=attributedCharacter?.attributes;
       if (eow)  {
         if (attrs?.arabic_hey) {
            cnk=cnk.charAt(0)+heb.dagesh+cnk.substring(1);
@@ -276,7 +274,7 @@ function firstPath(text,options, context) {
       if (geresh) cnk+=heb.geresh;
 
       var articleAssimilation=(nchunk===3)&&firstIsAlif&&
-          attrs?.lam&&currentAttributes?.sun&&!currentAttributes?.lam&&
+          attrs?.lam&&nextAttributes?.sun&&!nextAttributes?.lam&&
           (cnk.indexOf(ar.shadda)<0)
       ;
 
@@ -302,8 +300,8 @@ function firstPath(text,options, context) {
     }
 
     function fireEow() {
-      appendChunk(chunk,true,activeChunk);
-      chunk='';activeChunk=null;
+      appendChunk(chunk,true,chunkCharacter);
+      chunk='';chunkCharacter=null;
     }
 
     function setChunkStart(c) {
@@ -316,7 +314,7 @@ function firstPath(text,options, context) {
               (attributes.tanwin?'':attributes.vowels||'');
 
       if (attributes.shadda) {
-        if (currentAttributes?.maksura) setChunkStart(ar.yeh);
+        if (attributes.maksura) setChunkStart(ar.yeh);
         if (options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda) {
           chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+
               chunk.substring(1);
@@ -327,19 +325,19 @@ function firstPath(text,options, context) {
       }
 
       if (attributes.dagesh) {
-        if (currentAttributes?.mem) chunk+=heb.patah;
-        else if (syr&&currentAttributes?.waw) chunk+=heb.holam;
+        if (attributes.mem) chunk+=heb.patah;
+        else if (syr&&attributes.waw) chunk+=heb.holam;
         else chunk+=heb.dagesh;
       }
       if (attributes.antidagesh) {
-        if (currentAttributes?.mem) chunk+=heb.hiriq;
-        else if (syr&&currentAttributes?.waw) chunk+=heb.shuruk;
-        else if (syr&&currentAttributes?.yud) appendVowel(heb.hiriq);
+        if (attributes.mem) chunk+=heb.hiriq;
+        else if (syr&&attributes.waw) chunk+=heb.shuruk;
+        else if (syr&&attributes.yud) appendVowel(heb.hiriq);
         else chunk+=attributes.antidagesh;
       }
       if (attributes.geresh) {
-        if (syr&&(currentAttributes?.gamal||currentAttributes?.kaf)) {
-          if (currentAttributes.kaf) chunk=heb.tsadi+chunk.substring(1);
+        if (syr&&(attributes.gamal||attributes.kaf)) {
+          if (attributes.kaf) chunk=heb.tsadi+chunk.substring(1);
           geresh=true;
         } else chunk+=attributes.geresh;
       }
@@ -353,7 +351,7 @@ function firstPath(text,options, context) {
       chunk+=vowels;
       if (attributes.syame) syame=true;
 
-      if (attributes.madda&&currentAttributes?.alif) {
+      if (attributes.madda&&attributes.alif) {
         chunk=ar.alif_madda+chunk.substring(1);
       }
       if (attributes.hamza_above&&!attributes.base_hamza_above) {
@@ -380,12 +378,12 @@ function firstPath(text,options, context) {
         if (!lit) {
           if (!attributes.t) {
             fireEow();damma=false;syr=false;
-            startChunk(character,attributes);
+            startChunk(character,null);
             applyAttributes(c);
             continue;
           }
-          if (activeChunk) chunk+=character;
-          else startChunk(character,attributes);
+          if (chunkCharacter) chunk+=character;
+          else startChunk(character,c);
           continue;
         }
 
@@ -393,22 +391,22 @@ function firstPath(text,options, context) {
           firstIsWasla=attributes.wasla;
           firstIsAlif=attributes.alif||firstIsWasla;
         }
-        currentAttributes=attributes;
+        nextAttributes=attributes;
         syr=isSyr(charcode(character));
         var shuruk=attributes.waw&&damma&&!attributes.shadda&&
             !attributes.sukoon;
         appendChunk(
           shuruk?removeFromChunk(chunk,'damma'):chunk,
           false,
-          activeChunk
+          chunkCharacter
         );
-        startChunk(shuruk?character+heb.dagesh:character,attributes);
+        startChunk(shuruk?character+heb.dagesh:character,c);
         damma=false;silent_letter=false;
         applyAttributes(c);
       }
     }
 
-    appendChunk(chunk,true,activeChunk);
+    appendChunk(chunk,true,chunkCharacter);
     return res;
 }
 
