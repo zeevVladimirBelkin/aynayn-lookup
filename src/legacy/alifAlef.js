@@ -9,12 +9,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
+import { AttributedChar, AttributedString } from "../utils/attributed_strings.js";
 import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import {
   heb, ar, syr, et, patchHebTransTab, heb2lat_tab, isHeb,
   isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
-  isSyr, allHejazi, anyTransliterable, isWordLetter, hebLetters,
+  isSyr, allHejazi, anySemitic, anyTransliterable, isWordLetter, hebLetters,
   transTable, isGeezDigit, anyHejazi, arabPrepositions
 } from "./tables.js";
 import { transliterate_word } from "./translitWord.js";
@@ -228,7 +229,8 @@ function removeFromChunk(chunk,sym) {
   /*
    * applicable to the input text and not to the output !
    **/
-function firstPath(text,tashdid,suppressComments, context) {
+function firstPath(text,options, context) {
+    options=options||{};
     var nchunk=0,firstIsAlif=false, firstIsWasla = false;
     var prevWord = (context||{}).prevWord;
     var res='',chunk='',damma=false, silent_letter=false,t0=false,tanwin=false;
@@ -239,7 +241,7 @@ function firstPath(text,tashdid,suppressComments, context) {
       return t?t.h:c;
     }
 
-    function addendChunk(cnk,eow) {
+    function appendChunk(cnk,eow) {
       var cons=transTable[charcode(cnk)];
       if (eow)  {
         if (cons&&cons.arabic_hey) {
@@ -257,7 +259,7 @@ function firstPath(text,tashdid,suppressComments, context) {
            // } else
            //   if (!lastVowel) cnk+=heb.tzeyre;
           }
-          if (!suppressComments) cnk+='(רבים)';
+          if (!options.suppressComments) cnk+='(רבים)';
           syame=false;
         }
         if (tanwin) cnk+=tanwin;
@@ -277,7 +279,7 @@ function firstPath(text,tashdid,suppressComments, context) {
       var wasla = nchunk===2 &&
           (firstIsWasla || firstIsAlif&&prevWord?.isArabPreposition);
 
-      if (!suppressComments&&(
+      if (!options.suppressComments&&(
            silent_letter||articleAssimilation||wasla
         )
       ) {
@@ -290,17 +292,17 @@ function firstPath(text,tashdid,suppressComments, context) {
 
     function appendVowel(v) {
        if (utils.endsWith(res,']')) {
-         res=res.substr(0,res.length-1)+v+']';
+         res=res.substring(0,res.length-1)+v+']';
        } else
          res+=v;
     }
 
     function fireEow() {
-      addendChunk(chunk,true);chunk='';
+      appendChunk(chunk,true);chunk='';
     }
 
     function setChunkStart(c) {
-      chunk=c+chunk.substr(1);
+      chunk=c+chunk.substring(1);
       t0=transTable[charcode(c)];
     }
 
@@ -349,11 +351,11 @@ function firstPath(text,tashdid,suppressComments, context) {
     			}
     			if (shuruk) {
     				//res+=this.removeFromChunk(chunk,'damma');
-				addendChunk(removeFromChunk(chunk,'damma'));
+                    appendChunk(removeFromChunk(chunk,'damma'));
     				chunk=c+heb.dagesh;
     			} else {
     				//res+=chunk;
-    				addendChunk(chunk);
+    				appendChunk(chunk);
     				chunk=c;
     			}
     			damma=false;silent_letter=false;
@@ -364,10 +366,14 @@ function firstPath(text,tashdid,suppressComments, context) {
     				if (t0.maksura) { // alif maksura denotes yud if it has a shadda
     					setChunkStart(ar.yeh);  
     				}
-    				if (tashdid) {
-    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.kasrah?ar.kasrah:'')+chunk.substr(1);
+				if (
+				  options.replaceShadda ??
+				  AynAyn.DEFAULT_PREFERENCES.replaceShadda
+				) {
+    					chunk=chunk.charAt(0)+ar.sukoon+chunk.charAt(0)+(t.fatha?ar.fatha:'')+(t.kasrah?ar.kasrah:'')+
+                            chunk.substring(1);
     				} else {
-    					if (!tashdid) chunk+=ar.shadda;
+					chunk+=ar.shadda;
     					if (t.fatha) chunk+=ar.fatha;
     					if (t.kasrah) chunk+=ar.kasrah;
     				}
@@ -396,13 +402,13 @@ function firstPath(text,tashdid,suppressComments, context) {
     				}
     				if (t.geresh&&(t0.gamal||t0.kaf)) {
     					//chunk+=heb.dagesh;
-    					if (t0.kaf) chunk=heb.tsadi+chunk.substr(1);
+    					if (t0.kaf) chunk=heb.tsadi+chunk.substring(1);
     					geresh=true;
     					continue;
     				}
     			}
     			if (t.madda_above&&t0.alif) {
-    				chunk=ar.alif_madda+chunk.substr(1);
+    				chunk=ar.alif_madda+chunk.substring(1);
     				t0=transTable[ar.alif_madda.charCodeAt(0)];
     				continue;
     			}
@@ -411,7 +417,7 @@ function firstPath(text,tashdid,suppressComments, context) {
     	}
     }
 
-    addendChunk(chunk,true);
+    appendChunk(chunk,true);
     return res;
 }
 
@@ -430,10 +436,15 @@ function sheepsAndGoatsNG(
     }
 }
 
+
+let transliterateWord2 = (s, options, context)=>
+    transliterate_word(
+        firstPath(s, options, context), options, context
+    );
+
+
 function transliterate2(text,options) {
     options=options||{};
-    var replaceShadda=options.replaceShadda ?? AynAyn.DEFAULT_PREFERENCES.replaceShadda,
-        suppressComments=options.suppressComments;
     var rv={textParts:[],nwords:0};
     var prevWord = false;
     sheepsAndGoatsNG(
@@ -498,16 +509,14 @@ function transliterate2(text,options) {
        if (anyTransliterable(rv.textParts[i].src)) {
            let context =  { prevWord:prevWord };
            let s = rv.textParts[i].src;
-           let fpr = firstPath(s,replaceShadda,suppressComments, context);
 
-
-           rv.textParts[i].trans = transliterate_word(
-               fpr, options, context
+           rv.textParts[i].trans = transliterateWord2(
+               s, options, context
            );
+
            prevWord = {
                ar: anyHejazi(s),
                src: s,
-               firstPathResult: fpr,
                trans: rv.textParts[i].trans,
                isArabPreposition: isArabPreposition(s)
            }
@@ -566,10 +575,96 @@ function transliterate_none_word(text) {
      return res;
 }
 
+
+const hebrewVowels = new Set(
+  [...niqud].filter(char => char !== heb.dagesh && char !== ar.shadda)
+);
+
+function isSemiticConsonant(character) {
+  const t = transTable[charcode(character)];
+
+  if (!anySemitic(character)) return false;
+  if (hebConsonants.has(character)) return true;
+  if (!isWordLetter(character)) return false;
+
+  return !t || Boolean(t.h && !t.opt && !t.nol);
+}
+
+
+function parseWord(word) {
+  if (typeof word !== 'string') {
+    throw new TypeError('parseWord expects a plain string');
+  }
+
+  const characters = [];
+  let previousConsonant = null;
+
+  function updateNonConsonantAttributes(
+    attributedCharacter,
+    character,
+    t,
+    appendTail = true
+  ) {
+    const isVowel = hebrewVowels.has(character) || Boolean(t?.vowel);
+    const isTanwin = character >= "\u064B" && character <= "\u064D";
+    const isDagesh = character === heb.dagesh || Boolean(t?.dagesh);
+    const isShadda = character === ar.shadda || Boolean(t?.shadda);
+    const isHamzaAbove = character === ar.hamza_above ||
+      Boolean(t?.hamza_above || t?.alif_hamza_above ||
+        t?.hamza_above_waw || t?.hamza_above_ya);
+    const isHamzaBelow = character === ar.hamza_below ||
+      Boolean(t?.hamza_below || t?.alif_hamza_below);
+    const isMadda = Boolean(t?.madda_above || t?.alif_madda);
+    const isWasla = Boolean(t?.alif_wasla);
+    const isSyame = Boolean(t?.syame);
+
+    if (isVowel) attributedCharacter.appendStringAttribute("vowels", character);
+    if (isTanwin) attributedCharacter.appendStringAttribute("tanwin", character);
+    if (isDagesh) attributedCharacter.setAttribute("dagesh", true);
+    if (isShadda) attributedCharacter.setAttribute("shadda", true);
+    if (isHamzaAbove) attributedCharacter.setAttribute("hamza_above", true);
+    if (isHamzaBelow) attributedCharacter.setAttribute("hamza_below", true);
+    if (isMadda) attributedCharacter.setAttribute("madda", true);
+    if (isWasla) attributedCharacter.setAttribute("wasla", true);
+    if (isSyame) attributedCharacter.setAttribute("syame", true);
+
+    if (
+      appendTail &&
+      !isVowel && !isTanwin && !isDagesh && !isShadda &&
+      !isHamzaAbove && !isHamzaBelow && !isMadda && !isWasla && !isSyame
+    ) {
+      attributedCharacter.appendStringAttribute("tail", character);
+    }
+  }
+
+  for (const character of expandLigatures(word)) {
+    const t = transTable[charcode(character)];
+
+    if (isSemiticConsonant(character)) {
+      const attributes = t ? { t } : {};
+      const attributedCharacter = new AttributedChar(character, attributes);
+      characters.push(attributedCharacter);
+      previousConsonant = attributedCharacter;
+      updateNonConsonantAttributes(attributedCharacter, character, t, false);
+      continue;
+    }
+
+    if (previousConsonant && (t || anySemitic(character))) {
+      updateNonConsonantAttributes(previousConsonant, character, t);
+      continue;
+    }
+
+    characters.push(new AttributedChar(character, t ? { t } : {}));
+    previousConsonant = null;
+  }
+
+  return new AttributedString(characters);
+}
+
 function expandLigatures(s) {
      var rv='';
-     for (var i=0;i<s.length;i++) {
-        var c=s[i],t=transTable[c];
+     for (const c of s) {
+        var t=transTable[charcode(c)];
         rv+=(t&&t.ligature)?t.ligature:c;
      }
      return rv;
@@ -578,5 +673,5 @@ function expandLigatures(s) {
 export {
   expandLigatures, filterOutOpts, firstArabicWord, getAttribute,
   heb2lat, heb2phoe, heb2phoe_dup, heb2syr, heb2syr_dup,
-  transliterate, transliterate2, isArabPreposition
+  parseWord, transliterate, transliterate2, isArabPreposition
 };

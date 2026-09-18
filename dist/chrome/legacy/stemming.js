@@ -37,13 +37,13 @@ function arStemming(word,filteredOnly,hasSpaces,woArticleOnly) {
                if (hasSpaces||(w.length<3)) break;
 
                if (getAttribute(w.charAt(0),['waw','fa'])) {
-                   w=w.substr(1);
+                   w=w.substring(1);
                    rv.push(w);
                    if (w.length<3) break;
                };
 
                if (getAttribute(w.charAt(0),['beth','lam'])) {
-                   w=w.substr(1);
+                   w=w.substrig(1);
                    rv.push(w);    
                    if (w.length<3) break;
                }
@@ -52,22 +52,22 @@ function arStemming(word,filteredOnly,hasSpaces,woArticleOnly) {
 
                if (getAttribute(w.charAt(0),"alif")&&getAttribute(w.charAt(1),"lam")) {
                    if (woArticleOnly) {
-                     rv.unshift(w.substr(1)); 
-                     rv.unshift(w.substr(2));
+                     rv.unshift(w.substring(1));
+                     rv.unshift(w.substring(2));
                    } else {
-                     rv.push(w.substr(2));
-                     rv.push(w.substr(1));
+                     rv.push(w.substring(2));
+                     rv.push(w.substring(1));
                    }
-                   w=w.substr(2); // need improvement for root those start with L
+                   w=w.substring(2); // need improvement for root those start with L
                } else {
                   //  verb
                   if (getAttribute(w.charAt(0),'sin')) {
-                     w=w.substr(1);
+                     w=w.substring(1);
                      rv.push(w);    
                      if (w.length<3) break;
                   }
                   if (getAttribute(w.charAt(0),['yud','tab','alif','hamza_below','alif_hamza_above','nun'])) {
-                     w=w.substr(1);
+                     w=w.substring(1);
                      rv.push(w);  
                      if (w.length<3) break;
                   }
@@ -181,7 +181,7 @@ function hebStemming(
                 if (w.length>2) {
 
                     function tail() {
-                        w=w.substr(1);
+                        w=w.substring(1);
                         pointedW=tailPointedWord(pointedW);
                         pushword(w,pointedW);
                         return rv;

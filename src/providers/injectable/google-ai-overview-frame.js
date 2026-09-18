@@ -16,6 +16,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const READY_MARKER = "data-aynayn-ai-overview-ready";
   const UNAVAILABLE_MARKER = "data-aynayn-ai-overview-unavailable";
   const UNAVAILABLE_MESSAGE_SELECTOR = '[jsname="L1sC6e"]';
+  const UNAVAILABLE_MESSAGE_TEXT =
+    "Can't generate an AI overview right now. Try again later.";
   const CLICK_RETRY_MS = 500;
   const CONTENT_SETTLE_MS = 2000;
   const MAX_CLICK_ATTEMPTS = 5;
@@ -151,11 +153,19 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   function overviewIsUnavailable(root) {
-    return Boolean(
-      root &&
-      typeof root.querySelector === "function" &&
-      elementIsVisible(root.querySelector(UNAVAILABLE_MESSAGE_SELECTOR))
-    );
+    if (!root || typeof root.querySelector !== "function") {
+      return false;
+    }
+
+    const knownMessage = root.querySelector(UNAVAILABLE_MESSAGE_SELECTOR);
+    if (knownMessage && elementIsVisible(knownMessage)) {
+      return true;
+    }
+
+    const renderedText = String(
+      typeof root.innerText === "string" ? root.innerText : root.textContent || ""
+    ).replace(/\s+/g, " ").trim();
+    return renderedText.indexOf(UNAVAILABLE_MESSAGE_TEXT) >= 0;
   }
 
   function reportUnavailable() {

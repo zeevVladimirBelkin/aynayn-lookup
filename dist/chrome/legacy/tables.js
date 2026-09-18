@@ -1038,66 +1038,72 @@ function isGeezDigit(c) {
 
 function fillMappingTable() {
     var prevHeb='';
-    for (var i in transTable) if (transTable[i].h&&!transTable[i].scpd) {
-      var c=String.fromCodePoint(i),t=transTable[i],h=t.h,dsc=t.dsc,href=t.href;
-      if ((c!=h&&prevHeb!=h)||dsc) {
-        if (!dsc) dsc='\u00A0'; // nbsp        
-        if (href) dsc=html.createElement({
-        	tag: 'span',  
-        	style: 'font-size:13pt;', 
-        	_attr: {
-        	  'class':'link',
-        	  url: href
-        	},
-        	add:dsc
-        });
-        
-        var tr=html.createElement({
-        	tag:'tr',
-        	add:[
-        	   {
-        		 tag:'td',
-        		 _attr: {
-        		  'class':'mytd',
-        		 },
-        		 add: c
-        	   },
-        	   {
-          		 tag:'td',
-          		 _attr: {
-        		   'class':'mytd',
-          		 },
-        		 add: h
-        	   },
-        	   {
-                  tag:'td',
-                  style:'font-size:13pt',
-                  add:dsc
-        	   }
-        	]
-        });
-        
-        if (t.moon||t.sun) { 
-        	tr.appendChild(
-        	   html.createElement({
-        		  tag:'td',
-        		  add: {
-        			  tag:'span',
-        			  style:'font-size:11pt;',
-        			  _attr: {
-            			  'class':'link',
-        				  url:'http://he.wikipedia.org/wiki/%D7%90%D7%95%D7%AA%D7%99%D7%95%D7%AA_%D7%A9%D7%9E%D7%A9_%D7%95%D7%99%D7%A8%D7%97'
-        			  },
-        			  add:(t.moon?'\u263D':'\u2609')
-        		  }
-        	   })
-        	);
+    for (var i in transTable) {
+        let t = transTable[i];
+        if (t.alef&&!(t.hamza_above||t.hamza_above||t.alif_madda)) {
+           t.simpleAlif = true;
         }
-      
-        html.insertHere(tr);
-        
-        prevHeb=h;
-      }
+        if (t.h && !t.scpd) {
+            var c = String.fromCodePoint(i), h = t.h, dsc = t.dsc, href = t.href;
+            if ((c != h && prevHeb != h) || dsc) {
+                if (!dsc) dsc = '\u00A0'; // nbsp
+                if (href) dsc = html.createElement({
+                    tag: 'span',
+                    style: 'font-size:13pt;',
+                    _attr: {
+                        'class': 'link',
+                        url: href
+                    },
+                    add: dsc
+                });
+
+                var tr = html.createElement({
+                    tag: 'tr',
+                    add: [
+                        {
+                            tag: 'td',
+                            _attr: {
+                                'class': 'mytd',
+                            },
+                            add: c
+                        },
+                        {
+                            tag: 'td',
+                            _attr: {
+                                'class': 'mytd',
+                            },
+                            add: h
+                        },
+                        {
+                            tag: 'td',
+                            style: 'font-size:13pt',
+                            add: dsc
+                        }
+                    ]
+                });
+
+                if (t.moon || t.sun) {
+                    tr.appendChild(
+                        html.createElement({
+                            tag: 'td',
+                            add: {
+                                tag: 'span',
+                                style: 'font-size:11pt;',
+                                _attr: {
+                                    'class': 'link',
+                                    url: 'http://he.wikipedia.org/wiki/%D7%90%D7%95%D7%AA%D7%99%D7%95%D7%AA_%D7%A9%D7%9E%D7%A9_%D7%95%D7%99%D7%A8%D7%97'
+                                },
+                                add: (t.moon ? '\u263D' : '\u2609')
+                            }
+                        })
+                    );
+                }
+
+                html.insertHere(tr);
+
+                prevHeb = h;
+            }
+        }
     }
 }
 

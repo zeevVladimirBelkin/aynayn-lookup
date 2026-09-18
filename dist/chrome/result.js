@@ -1419,6 +1419,16 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     activeDirectFrameProbeControllers.clear();
   }
 
+  function isVerificationChallengeUrl(service, url) {
+    const prefixes = service && service.verification && service.verification.challenge
+      ? service.verification.challenge.urlPrefixes || []
+      : [];
+    const candidateUrl = String(url || "");
+    return prefixes.some(function (prefix) {
+      return prefix && candidateUrl.indexOf(String(prefix)) === 0;
+    });
+  }
+
   function showServiceVerification(service, frame, pane, runId, challengeUrl, retry, skip) {
     if (runId !== serviceProbeRunId || service._verificationView) return;
     const allowedOrigins = verificationOrigins(service);
@@ -1434,11 +1444,19 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       currentUrl: safeUrl,
       embedDirect: true,
       frame: frame,
+      frameCredentialless: false,
+      frameSandbox: service.verification.frameSandbox || service.frameSandbox,
       pane: pane,
       loaded: true,
       scrollRule: null,
       probeStatus: "verification_required"
     });
+    const verificationSandbox = serviceFrameSandbox(view);
+    const shouldReloadForVerification =
+      (typeof frame.getAttribute === "function" && frame.getAttribute("sandbox") !== verificationSandbox) ||
+      (typeof frame.hasAttribute === "function" && frame.hasAttribute("credentialless"));
+    frame.setAttribute("sandbox", verificationSandbox);
+    frame.removeAttribute("credentialless");
     service._verificationView = view;
     const bar = document.createElement("div");
     bar.className = "provider-verification";
@@ -1472,6 +1490,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     view.verificationBar = bar;
     appendResolvedService(view);
     pane.classList.add("has-verification");
+    if (shouldReloadForVerification && runId === serviceProbeRunId) {
+      frame.src = safeUrl;
+    }
     finishLookupProgress(lookupProgressRunId);
   }
 
@@ -1625,6 +1646,10 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         }
 
         if (message.type === "aynayn-direct-frame-ready") {
+          if (isVerificationChallengeUrl(service, message.url)) {
+            requireVerification(message.url);
+            return;
+          }
           requestPresence();
           return;
         }

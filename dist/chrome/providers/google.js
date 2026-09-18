@@ -81,6 +81,19 @@ import * as providerNetwork from "./provider-network.js";
     regexFilter: "^https://www\\.google\\.com/search\\?.*",
     requestFilter: "https://www.google.com/*"
   };
+  const GOOGLE_VERIFICATION_FRAME_SANDBOX =
+    "allow-forms allow-scripts allow-same-origin allow-popups allow-storage-access-by-user-activation";
+
+  function googleDirectFrameSandbox(frameSandbox) {
+    const tokens = String(frameSandbox || "allow-forms allow-scripts allow-same-origin allow-popups")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!tokens.includes("allow-storage-access-by-user-activation")) {
+      tokens.push("allow-storage-access-by-user-activation");
+    }
+    return tokens.join(" ");
+  }
 
   function buildGoogleAiModeBrowserTabAction() {
     return {
@@ -101,7 +114,7 @@ import * as providerNetwork from "./provider-network.js";
       note: options.note,
       url: options.url,
       embedDirect: true,
-      frameSandbox: options.frameSandbox,
+      frameSandbox: googleDirectFrameSandbox(options.frameSandbox),
       frameCredentialless: Boolean(options.frameCredentialless),
       frameOptions: options.frameOptions,
       browserTabActions: Array.isArray(options.browserTabActions)
@@ -682,7 +695,7 @@ import * as providerNetwork from "./provider-network.js";
       group: "google",
       label: "Google",
       origins: ["https://www.google.com", "https://translate.google.com"],
-      frameSandbox: "allow-forms allow-scripts allow-same-origin",
+      frameSandbox: GOOGLE_VERIFICATION_FRAME_SANDBOX,
       challenge: {
         urlPrefixes: ["https://www.google.com/sorry/"],
         selector: 'form[action*="/sorry/"] .g-recaptcha, form[action*="/sorry/"] iframe[src*="/recaptcha/"]'
