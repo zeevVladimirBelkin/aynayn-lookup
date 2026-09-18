@@ -29,7 +29,7 @@ const heb2syr_tab = (
           var t=transTable[cc];
           if (t&&!t.opt&&t.h) {
             var h=t.h.charAt(0);
-            if (hebLetters[h]&&!tab[h]) {
+            if (hebLetters.has(h)&&!tab[h]) {
                tab[h]=String.fromCharCode(cc);
  //              alert(h+' '+tab[h]);
             }
@@ -46,7 +46,7 @@ const heb2phoe_tab = (
     	          var t=transTable[cc];
     	          if (t&&!t.opt&&t.h) {
     	            var h=t.h.charAt(0);
-    	            if (hebLetters[h]&&!tab[h]) {
+            if (hebLetters.has(h)&&!tab[h]) {
     	               tab[h]=String.fromCodePoint(cc);
     	            }
     	          }
@@ -59,7 +59,7 @@ function heb2syr(text,nsof) {
       var r='',tl=text.length-1;
       if (text) for (var i=0;i<=tl;i++) {
          var c=text.charAt(i),sr=heb2syr_tab[c];
-         if (niqud[c]) continue;
+         if (niqud.has(c)) continue;
          var sof=!nsof;
          if (sr) {
              //alert(c+' '+sr)
@@ -108,7 +108,7 @@ function heb2lat(text) {
       var r='';
       if (text) for (var i=0;i<text.length;i++) {
          var c=text.charAt(i);
-         if (niqud[c]) continue;
+         if (niqud.has(c)) continue;
          var lat=heb2lat_tab[c];
          if (lat) c=lat;
          r+=c;
@@ -179,7 +179,7 @@ function firstWord(text) {
 	 return r;
 }
 
-const hebFilterable = hebConsonants.or(hebWordPunctuation);
+const hebFilterable = new Set([...hebConsonants, ...hebWordPunctuation]);
 
 function filterOutOpts(s) {
     var r='';
@@ -189,7 +189,7 @@ function filterOutOpts(s) {
         if (t.opt) continue;
         if (t.alif_wasla) c=ar.alif;
       }
-      if (isHeb(c)&&!hebFilterable[c]) continue;
+      if (isHeb(c)&&!hebFilterable.has(c)) continue;
       r+=c;
     }
     return r;

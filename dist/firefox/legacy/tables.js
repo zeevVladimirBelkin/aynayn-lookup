@@ -381,15 +381,15 @@ function anySemitic(s) {
     return anySyr(s)||anyHejazi(s)||anyGeez(s)||anyHeb(s)||anyPhoe(s)||anyImpar(s);
 }
 
-const hebLetters = new utils.HashSet(utils.valuesOf(heb));
+const hebLetters = new Set(utils.valuesOf(heb));
 
 function anyHeb(s) {
-    for (var i=0;i<s.length;i++) if (hebLetters[s.charAt(i)]) return true;
+    for (var i=0;i<s.length;i++) if (hebLetters.has(s.charAt(i))) return true;
     return false;
 }
 
 function anySyr(s,hebIsSyr) {
-    for (var i=0;i<s.length;i++) if (isSyr(s.charAt(i))||(hebIsSyr&&hebLetters[s.charAt(i)])) return true;
+    for (var i=0;i<s.length;i++) if (isSyr(s.charAt(i))||(hebIsSyr&&hebLetters.has(s.charAt(i)))) return true;
     return false;
 }
 

@@ -297,27 +297,6 @@ if (!globalThis.com.zeevbelkin) globalThis.com.zeevbelkin={};
             for (var i in obj) res.push(obj[i]);
             return res;
         },
-        HashSet:function(a) { // set class constuctor
-            var x;
-            this.or=function() {
-               var r={},key;
-               for (key in this)  r[key]=this[key];
-               if (arguments) for (var i=0;i<arguments.length;i++) {
-                 var a1=arguments[i];
-                 for (key in a1) r[key]=a1[key];
-               }
-               return r;
-            };
-            try {
-                if (legacyUtils.isArray(a)) {
-                    for (var i=0;i<a.length;i++) this[a[i]]=true;
-                    return;
-                }
-                for (var i in a) this[a[i]]=true;
-            } catch(x) {
-                alert(x);
-            }
-        },
         lastChar:function(s,n) {
            if (!n) n=0;
            return s?s.charAt(s.length-1-n):''

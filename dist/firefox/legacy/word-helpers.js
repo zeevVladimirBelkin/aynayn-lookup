@@ -8,11 +8,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import { heb, ar, isHeb } from "./tables.js";
 
-const hebConsonants = new utils.HashSet([
+const hebConsonants = new Set([
   heb.alef, heb.beth, heb.gimel, heb.daleth, heb.hey, heb.waw,
   heb.zayn, heb.heth, heb.teth, heb.yud, heb.kaf, heb.kaf_sofit,
   heb.lamed, heb.mem, heb.mem_sofit, heb.nun, heb.nun_sofit,
@@ -20,19 +19,19 @@ const hebConsonants = new utils.HashSet([
   heb.tsadi_sofit, heb.quf, heb.reysh, heb.shin, heb.tab
 ]);
 
-const niqud = new utils.HashSet([
+const niqud = new Set([
   heb.shva, heb.patah, heb.qamats, heb.kubuts, heb.hiriq,
   heb.hataf_qamats, heb.hataf_patah, heb.hataf_segol, heb.tzeyre,
   heb.segol, heb.holam, heb.dagesh, ar.shadda
 ]);
 
-const vowelNiqud = new utils.HashSet([
+const vowelNiqud = new Set([
   heb.shva, heb.patah, heb.qamats, heb.kubuts, heb.hiriq,
   heb.hataf_qamats, heb.hataf_patah, heb.hataf_segol, heb.tzeyre,
   heb.segol, heb.holam
 ]);
 
-const hebWordPunctuation = new utils.HashSet([
+const hebWordPunctuation = new Set([
   heb.geresh, heb.gershayim
 ]);
 
@@ -66,7 +65,7 @@ function makeSofit(text, dontUseSofiyot) {
       if (!(notHeb||isHeb(character))) {
         notHeb = character;
       }
-      if (hebConsonants[character]) {
+      if (hebConsonants.has(character)) {
         const tail = text.substr(index + 1);
 
         if (notHeb) {
@@ -85,7 +84,7 @@ function makeSofit(text, dontUseSofiyot) {
         return text.substring(0, index) +
           (pointed ? _makeSofitMenuqad : _makeSofit)(character) + tail;
       }
-      if (!dontUseSofiyot) pointed = vowelNiqud[character];
+      if (!dontUseSofiyot) pointed = vowelNiqud.has(character);
     }
   }
   return text;
@@ -94,7 +93,7 @@ function makeSofit(text, dontUseSofiyot) {
 function anyVowel(text) {
   if (text) {
     for (let index = 0; index < text.length; index += 1) {
-      if (vowelNiqud[text.charAt(index)]) return text.charAt(index);
+      if (vowelNiqud.has(text.charAt(index))) return text.charAt(index);
     }
   }
   return false;
@@ -107,9 +106,9 @@ function concat(a, b) {
   if (a.length > 1 && b) {
     const aLast = a.charAt(a.length - 1);
     const bFirst = b.charAt(0);
-    if (vowelNiqud[bFirst]) {
+    if (vowelNiqud.has(bFirst)) {
       const aPreLast = a.charAt(a.length - 2);
-      if (!vowelNiqud[aPreLast] && b === shortA_accusative && aLast === heb.alef) {
+      if (!vowelNiqud.has(aPreLast) && b === shortA_accusative && aLast === heb.alef) {
         return concat(a.substr(0, a.length - 1), longA_accusative);
       }
       if (aLast === heb.geresh) {
