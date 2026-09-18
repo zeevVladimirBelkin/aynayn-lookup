@@ -420,16 +420,12 @@ import { englishWordlist } from "./wordlists/english.js";
     return Boolean(findResponseQueryMatch(response, queryMatch, query));
   }
 
-  function stripEmbeddedScripts(html) {
-    return String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
-  }
-
 export {
   classifyCyrillicLanguage, combineLanguageDetection, dedupeLinks, detectScript,
   ensureQueries,
   filterQueries, findResponseQueryMatch, hasPhoenician, isNotRussianCyrillicModel,
   providerSourceLanguageCodesFor, responseMatchesQuery,
-  sourceLanguageCodeFor, sourceLanguageCodesFor, stripEmbeddedScripts,
+  sourceLanguageCodeFor, sourceLanguageCodesFor,
   unreliableNonRussianCyrillicSourceLanguageCodesFor,
   valueAtPath, wordCount, wordLookupQueries
 };

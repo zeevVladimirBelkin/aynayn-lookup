@@ -234,15 +234,22 @@ function firstPath(text,options, context) {
     var nchunk=0,firstIsAlif=false, firstIsWasla = false;
     var prevWord = (context||{}).prevWord;
     var res='',chunk='',damma=false, silent_letter=false;
+    const chunks=[];
+    var activeChunk=null;
     var currentAttributes=false,tanwin=false;
     var syr=false,geresh=false,syame=false,lastVowel=false,prevVowel=false;
 
-    function appendChunk(cnk,eow) {
-      let cons = parseWord(cnk).at(0);
-      var attrs = cons?.attributes;
+    function startChunk(value,attributes) {
+      activeChunk={attributes};
+      chunks.push(activeChunk);
+      chunk=value;
+    }
+
+    function appendChunk(cnk,eow,chunkInfo=activeChunk) {
+      var attrs=chunkInfo?.attributes;
       if (eow)  {
         if (attrs?.arabic_hey) {
-           cnk=cons+heb.dagesh+cnk.substring(1);
+           cnk=cnk.charAt(0)+heb.dagesh+cnk.substring(1);
         }
 
         if (syame) {
@@ -295,12 +302,12 @@ function firstPath(text,options, context) {
     }
 
     function fireEow() {
-      appendChunk(chunk,true);chunk='';
+      appendChunk(chunk,true,activeChunk);
+      chunk='';activeChunk=null;
     }
 
     function setChunkStart(c) {
       chunk=c+chunk.substring(1);
-      currentAttributes=parseWord(c).at(0)?.attributes||{};
     }
 
     function applyAttributes(c) {
@@ -348,7 +355,6 @@ function firstPath(text,options, context) {
 
       if (attributes.madda&&currentAttributes?.alif) {
         chunk=ar.alif_madda+chunk.substring(1);
-        currentAttributes=parseWord(ar.alif_madda).at(0)?.attributes||{};
       }
       if (attributes.hamza_above&&!attributes.base_hamza_above) {
         chunk+=ar.hamza_above;
@@ -365,18 +371,21 @@ function firstPath(text,options, context) {
 
     if (text) {
       const word=typeof text==='string'?text:String.fromCodePoint(...text);
-      for (const c of parseWord(word)) {
+      const attributedWord=parseWord(word);
+      for (const c of attributedWord) {
         var character=c.char,
             attributes=c?.attributes||{},
             lit=attributes.h&&!attributes.opt&&!attributes.nol;
 
         if (!lit) {
           if (!attributes.t) {
-            fireEow();damma=false;syr=false;chunk=character;
+            fireEow();damma=false;syr=false;
+            startChunk(character,attributes);
             applyAttributes(c);
             continue;
           }
-          chunk+=character;
+          if (activeChunk) chunk+=character;
+          else startChunk(character,attributes);
           continue;
         }
 
@@ -388,14 +397,18 @@ function firstPath(text,options, context) {
         syr=isSyr(charcode(character));
         var shuruk=attributes.waw&&damma&&!attributes.shadda&&
             !attributes.sukoon;
-        appendChunk(shuruk?removeFromChunk(chunk,'damma'):chunk);
-        chunk=shuruk?character+heb.dagesh:character;
+        appendChunk(
+          shuruk?removeFromChunk(chunk,'damma'):chunk,
+          false,
+          activeChunk
+        );
+        startChunk(shuruk?character+heb.dagesh:character,attributes);
         damma=false;silent_letter=false;
         applyAttributes(c);
       }
     }
 
-    appendChunk(chunk,true);
+    appendChunk(chunk,true,activeChunk);
     return res;
 }
 

@@ -11,7 +11,6 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab } from "./service-tab-open.js";
-import { scrollRules } from "./scroll-rules-module.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 
 (function () {
@@ -2687,10 +2686,6 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
 
     await lockChromiumResultWindowZoom();
     lockChromiumResultWindowZoomGestures();
-
-    if (scrollRules && scrollRules.loadLegacyUtilsSource) {
-      await scrollRules.loadLegacyUtilsSource();
-    }
 
     preferences = await AynAyn.loadPreferences();
     historyEntries = await AynAyn.loadLookupHistory();
