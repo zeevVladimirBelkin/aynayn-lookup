@@ -313,7 +313,8 @@ function firstPath(text,options, context) {
         let articleAssimilation=(index===1)&&
             (firstAttributes.alif||firstAttributes.wasla)&&
             attrs?.lam&&nextAttributes?.sun&&!nextAttributes?.lam&&
-              (rendered.indexOf(ar.shadda)<0)
+              (rendered.indexOf(ar.shadda)<0) &&
+              parsedWord.length < 6
         ;
 
         let wasla = index === 0 &&
