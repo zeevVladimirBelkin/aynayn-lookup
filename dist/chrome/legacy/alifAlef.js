@@ -222,7 +222,7 @@ function isArabPreposition(word) {
 function firstPath(text,options, context) {
     options=options||{};
     var pos = 0;
-    var prevWord = (context||{}).prevWord;
+    var prevWord = context?.prevWord;
     var res='';
     var parsedWord;
 
@@ -232,7 +232,7 @@ function firstPath(text,options, context) {
         var previousAttributes = parsedWord.at(index-1)?.attributes || {},
             theNext = parsedWord.at(index+1),
             nextAttributes = theNext?.attributes,
-            firstAttributes = parsedWord.at(0)?.attributes||{},
+            firstAttributes = parsedWord.first?.attributes||{},
             attrs=attributedCharacter.attributes,
             rendered=String(attributedCharacter),
             vowels=attrs.vowels_without_tanwin??
@@ -311,15 +311,23 @@ function firstPath(text,options, context) {
         if (geresh) rendered+=heb.geresh;
 
         let articleAssimilation=(index===1)&&
-            (firstAttributes.alif||firstAttributes.wasla)&&
+            (firstAttributes.alif&&!
+                    (
+                        firstAttributes.t.hamza_above||
+                        firstAttributes.t.hamza_below||
+                        firstAttributes.t.alif_madda||
+                        firstAttributes?.vowels
+                    )
+                ||firstAttributes.wasla)&&
             attrs?.lam&&nextAttributes?.sun&&!nextAttributes?.lam&&
-              (rendered.indexOf(ar.shadda)<0) &&
-              parsedWord.length < 6
+            (parsedWord.menuqqad && !attrs?.vowels) &&
+              (rendered.indexOf(ar.shadda)<0) /*&&
+              parsedWord.numberOfConsonants < 6*/
         ;
 
         let wasla = index === 0 &&
             (firstAttributes.wasla ||
-                firstAttributes.alif&&prevWord?.isArabPreposition);
+                firstAttributes.alif&&prevWord);
 
         if (!options.suppressComments&&(
             (attrs.silent_letter&&syr)||articleAssimilation||wasla
@@ -517,6 +525,13 @@ const hebrewVowels = new Set(
     [...niqud].filter(char => char !== heb.dagesh && char !== ar.shadda)
 );
 
+function isSemiticVowelMark(character) {
+    const t = transTable[charcode(character)];
+
+    return hebrewVowels.has(character) ||
+        (anySemitic(character) && Boolean(t?.vowel));
+}
+
 function isSemiticConsonant(character) {
     const t = transTable[charcode(character)];
 
@@ -536,6 +551,7 @@ function parseWord(word) {
     const characters = [];
     let numberOfConsonants = 0;
     let previousConsonant = null;
+    const menuqqad = [...word].some(isSemiticVowelMark);
 
     function updateNonConsonantAttributes(
         baseCharacter,
@@ -648,6 +664,7 @@ function parseWord(word) {
 
     const parsedWord = new AttributedString(characters);
     parsedWord.numberOfConsonants = numberOfConsonants;
+    parsedWord.menuqqad = menuqqad;
     return parsedWord;
 }
 
