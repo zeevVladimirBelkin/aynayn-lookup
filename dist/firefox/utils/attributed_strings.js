@@ -162,11 +162,11 @@ class AttributedString {
     }
 
     at(index) {
-        return (index<this.chars.length && index>=0)?this.chars.at(index):undefined;
+        return ((index<this.chars.length) && index>=0)?this.chars.at(index):undefined;
     }
 
     get first() {
-        this.at(0)
+        return this.at(0)
     }
 
 
