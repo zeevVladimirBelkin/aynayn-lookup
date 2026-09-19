@@ -25,7 +25,9 @@ class AttributedChar {
         }
 
         this.char = char;
-        this.attributes = { ...attributes };
+        this.attributes = typeof attributes.clone === "function"
+            ? attributes.clone()
+            : { ...attributes };
     }
 
     getAttributes() {
@@ -107,7 +109,7 @@ class AttributedChar {
     clone() {
         return new AttributedChar(
             this.char,
-            { ...this.attributes }
+            this.attributes
         );
     }
 

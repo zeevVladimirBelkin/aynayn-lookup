@@ -313,9 +313,7 @@ function firstPath(text,options, context) {
         let articleAssimilation=(index===1)&&
             (firstAttributes.alif&&!
                     (
-                        firstAttributes.t.hamza_above||
-                        firstAttributes.t.hamza_below||
-                        firstAttributes.t.alif_madda||
+                        firstAttributes.hasTableHamzaOrMadda?.()||
                         firstAttributes?.vowels
                     )
                 ||firstAttributes.wasla)&&
@@ -543,6 +541,49 @@ function isSemiticConsonant(character) {
 }
 
 
+class CharacterAttributes {
+    #tableEntry;
+
+    constructor(attributes = {}, tableEntry = null) {
+        Object.assign(this, attributes);
+        this.#tableEntry = tableEntry;
+    }
+
+    static forConsonant(t) {
+        if (!t) return new CharacterAttributes();
+
+        return new CharacterAttributes({
+            ...t,
+            t,
+            base_hamza_above: Boolean(
+                t.hamza_above || t.alif_hamza_above ||
+                t.hamza_above_waw || t.hamza_above_ya
+            ),
+            base_hamza_below: Boolean(t.hamza_below || t.alif_hamza_below)
+        }, t);
+    }
+
+    static forModifier(t) {
+        return new CharacterAttributes(t ? { t } : {});
+    }
+
+    hasTableHamzaOrMadda() {
+        const t = this.#tableEntry;
+
+        return Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
+    }
+
+    appendString(name, value) {
+        this[name] = (this[name] || "") + value;
+        return this;
+    }
+
+    clone() {
+        return new CharacterAttributes(this, this.#tableEntry);
+    }
+}
+
+
 function parseWord(word) {
     if (typeof word !== 'string') {
         throw new TypeError('parseWord expects a plain string');
@@ -558,6 +599,7 @@ function parseWord(word) {
         modifierCharacter,
         appendTail = true
     ) {
+        const attributes = baseCharacter.attributes;
         const character = String(modifierCharacter);
         const t = modifierCharacter?.attributes?.t;
         const isShadda = character === ar.shadda || Boolean(t?.shadda);
@@ -582,37 +624,37 @@ function parseWord(word) {
         const isSyame = Boolean(t?.syame);
 
         if (isVowel) {
-            baseCharacter.appendStringAttribute("vowels", character);
+            attributes.appendString("vowels", character);
             if (!isTanwin) {
-                baseCharacter.appendStringAttribute(
+                attributes.appendString(
                     "vowels_without_tanwin",
                     character
                 );
-                if (t?.h) baseCharacter.attributes.last_vowel = t.h;
+                if (t?.h) attributes.last_vowel = t.h;
             }
         }
-        if (isTanwin) baseCharacter.appendStringAttribute("tanwin", character);
-        if (isDagesh) baseCharacter.attributes.dagesh = isDagesh;
+        if (isTanwin) attributes.appendString("tanwin", character);
+        if (isDagesh) attributes.dagesh = isDagesh;
         if (isAntidagesh) {
-            baseCharacter.appendStringAttribute("antidagesh", character);
+            attributes.appendString("antidagesh", character);
         }
-        if (isGeresh) baseCharacter.appendStringAttribute("geresh", character);
+        if (isGeresh) attributes.appendString("geresh", character);
         if (isSilentLetter) {
-            baseCharacter.appendStringAttribute("silent_letter", character);
+            attributes.appendString("silent_letter", character);
         }
-        if (isDamma) baseCharacter.attributes.damma = isDamma;
-        if (isSukoon) baseCharacter.attributes.sukoon = isSukoon;
-        if (isNol) baseCharacter.appendStringAttribute("nol", character);
-        if (isShadda) baseCharacter.attributes.shadda = isShadda;
+        if (isDamma) attributes.damma = isDamma;
+        if (isSukoon) attributes.sukoon = isSukoon;
+        if (isNol) attributes.appendString("nol", character);
+        if (isShadda) attributes.shadda = isShadda;
         if (isHamzaAbove) {
-            baseCharacter.attributes.hamza_above = isHamzaAbove;
+            attributes.hamza_above = isHamzaAbove;
         }
         if (isHamzaBelow) {
-            baseCharacter.attributes.hamza_below = isHamzaBelow;
+            attributes.hamza_below = isHamzaBelow;
         }
-        if (isMadda) baseCharacter.attributes.madda = isMadda;
-        if (isWasla) baseCharacter.attributes.wasla = isWasla;
-        if (isSyame) baseCharacter.attributes.syame = isSyame;
+        if (isMadda) attributes.madda = isMadda;
+        if (isWasla) attributes.wasla = isWasla;
+        if (isSyame) attributes.syame = isSyame;
 
         if (
             appendTail &&
@@ -620,7 +662,7 @@ function parseWord(word) {
             !isGeresh && !isSilentLetter && !isNol && !isShadda &&
             !isHamzaAbove && !isHamzaBelow && !isMadda && !isWasla && !isSyame
         ) {
-            baseCharacter.appendStringAttribute("tail", character);
+            attributes.appendString("tail", character);
         }
     }
 
@@ -630,16 +672,10 @@ function parseWord(word) {
         const t = transTable[codePoint];
 
         if (isSemiticConsonant(character)) {
-            const attributes = t ? {
-                ...t,
-                t,
-                base_hamza_above: Boolean(
-                    t.hamza_above || t.alif_hamza_above ||
-                    t.hamza_above_waw || t.hamza_above_ya
-                ),
-                base_hamza_below: Boolean(t.hamza_below || t.alif_hamza_below)
-            } : {};
-            const attributedCharacter = new AttributedChar(character, attributes);
+            const attributedCharacter = new AttributedChar(
+                character,
+                CharacterAttributes.forConsonant(t)
+            );
             if (t?.maksura) attributedCharacter.attributes.maksura = t.maksura;
             characters.push(attributedCharacter);
             numberOfConsonants++;
@@ -652,7 +688,10 @@ function parseWord(word) {
             continue;
         }
 
-        const attributedCharacter = new AttributedChar(character, t ? { t } : {});
+        const attributedCharacter = new AttributedChar(
+            character,
+            CharacterAttributes.forModifier(t)
+        );
         if (previousConsonant && (t || anySemitic(character))) {
             updateNonConsonantAttributes(previousConsonant, attributedCharacter);
             continue;
