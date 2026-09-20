@@ -171,6 +171,10 @@ class AttributedString {
         return this.at(0)
     }
 
+    find(callback, thisArg = undefined) {
+        return this.chars.find(callback, thisArg);
+    }
+
 
     charAt(index) {
         return this.chars[index] ?? "";

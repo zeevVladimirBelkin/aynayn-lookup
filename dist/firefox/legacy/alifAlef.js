@@ -301,7 +301,10 @@ function firstPath(text,options, context) {
                 }
                 if (!options.suppressComments) rendered+='(רבים)';
             }
-            if (attrs.tanwin) rendered+=attrs.tanwin;
+
+            let tw = parsedWord.find((v)=>v?.attributes.tanwin)?.attributes?.tanwin;
+            if (tw) rendered += tw;
+
         } else { // ! eow
             if (attrs?.maksura) {
                 rendered=ar.yeh+rendered.substring(1);
