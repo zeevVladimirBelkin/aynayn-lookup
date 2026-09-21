@@ -16,8 +16,6 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   const READY_MARKER = "data-aynayn-ai-overview-ready";
   const UNAVAILABLE_MARKER = "data-aynayn-ai-overview-unavailable";
   const UNAVAILABLE_MESSAGE_SELECTOR = '[jsname="L1sC6e"]';
-  const UNAVAILABLE_MESSAGE_TEXT =
-    "Can't generate an AI overview right now. Try again later.";
   const CLICK_RETRY_MS = 500;
   const CONTENT_SETTLE_MS = 2000;
   const MAX_CLICK_ATTEMPTS = 5;
@@ -152,6 +150,44 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     );
   }
 
+  function normalizedUnavailableText(text) {
+    let normalized = String(text || "");
+    if (typeof normalized.normalize === "function") {
+      normalized = normalized.normalize("NFKC");
+    }
+    return normalized
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  }
+
+  function renderedTextReportsUnavailableOverview(text) {
+    const normalized = normalizedUnavailableText(text);
+    const overviewPhrase = "ai overview";
+    let overviewIndex = normalized.indexOf(overviewPhrase);
+    while (overviewIndex >= 0) {
+      const context = normalized.slice(
+        Math.max(0, overviewIndex - 96),
+        overviewIndex + overviewPhrase.length + 192
+      );
+      const generationFailed =
+        /\b(?:can(?:not|'t)|could(?: not|n't)|unable to|not able to|failed to)\s+(?:generate|create)\b/.test(context) ||
+        /\b(?:can(?:not|'t)|could(?: not|n't)|was(?: not|n't)|failed to)\s+be\s+(?:generated|created)\b/.test(context);
+      const unavailable = /\b(?:unavailable|not available)\b/.test(context);
+      const temporaryOrRetryable =
+        /\b(?:right now|at this time|at the moment|temporarily|currently|try again|retry(?: again)?(?: later)?)\b/.test(context);
+      if ((generationFailed || unavailable) && temporaryOrRetryable) {
+        return true;
+      }
+      overviewIndex = normalized.indexOf(
+        overviewPhrase,
+        overviewIndex + overviewPhrase.length
+      );
+    }
+    return false;
+  }
+
   function overviewIsUnavailable(root) {
     if (!root || typeof root.querySelector !== "function") {
       return false;
@@ -162,10 +198,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return true;
     }
 
-    const renderedText = String(
-      typeof root.innerText === "string" ? root.innerText : root.textContent || ""
-    ).replace(/\s+/g, " ").trim();
-    return renderedText.indexOf(UNAVAILABLE_MESSAGE_TEXT) >= 0;
+    const renderedText =
+      typeof root.innerText === "string" ? root.innerText : root.textContent || "";
+    return renderedTextReportsUnavailableOverview(renderedText);
   }
 
   function reportUnavailable() {

@@ -302,7 +302,7 @@ function firstPath(text,options, context) {
                 if (!options.suppressComments) rendered+='(רבים)';
             }
 
-            let tw = parsedWord.find((v)=>v?.attributes.tanwin)?.attributes?.tanwin;
+            let tw = parsedWord.tanwin;
             if (tw) rendered += tw;
 
         } else { // ! eow
@@ -313,12 +313,15 @@ function firstPath(text,options, context) {
 
         if (geresh) rendered+=heb.geresh;
 
+        if (parsedWord.menuqqad && attrs.simpleAlif && pos<parsedWord.length-1) {
+            let p = parsedWord.at(pos-1)?.attributes;
+            if (p&&!p.last_vowel) {
+                appendVowel(ar.fatha);
+            }
+        }
+
         let articleAssimilation=(index===1)&&
-            (firstAttributes.alif&&!
-                    (
-                        firstAttributes.hasTableHamzaOrMadda?.()||
-                        firstAttributes?.vowels
-                    )
+            (firstAttributes.alif&&firstAttributes.simpleAlif
                 ||firstAttributes.wasla)&&
             attrs?.lam&&nextAttributes?.sun&&!nextAttributes?.lam&&
             (parsedWord.menuqqad && !attrs?.vowels) &&
@@ -335,8 +338,9 @@ function firstPath(text,options, context) {
         )
         ) {
             res+='['+rendered+']';
-        } else
-            res+=rendered;
+        } else {
+            res += rendered;
+        }
         res+=attrs.nol||'';
     }
 
@@ -576,6 +580,12 @@ class CharacterAttributes {
         return Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
     }
 
+    get simpleAlif() {
+        const t = this.#tableEntry;
+        return t?.alif &&  !Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
+    }
+
+
     appendString(name, value) {
         this[name] = (this[name] || "") + value;
         return this;
@@ -705,8 +715,11 @@ function parseWord(word) {
     }
 
     const parsedWord = new AttributedString(characters);
+
     parsedWord.numberOfConsonants = numberOfConsonants;
     parsedWord.menuqqad = menuqqad;
+    parsedWord.tanwin = parsedWord.find((v)=>v?.attributes.tanwin)?.attributes?.tanwin;
+
     return parsedWord;
 }
 
