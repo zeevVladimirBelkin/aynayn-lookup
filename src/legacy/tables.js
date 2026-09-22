@@ -118,7 +118,8 @@ const ar = {
        yeh: '\u064a',
        lam: '\u0644',
        dagger_alif: '\u0670',
-       damma:  '\u064F'
+       damma:  '\u064F',
+       a_dead_mother_mark:  '\u06DF'
 };
 
 const syr = {
@@ -766,7 +767,7 @@ const transTable = {
     0xFE7f:{h:heb.shva,vowel:1,opt:true,sukoon:1},
     0x6E0:{h:heb.shva,vowel:1,opt:true,sukoon:1}, // ARABIC SMALL HIGH UPRIGHT RECTANGULAR ZERO
     0x6E1:{h:heb.shva,vowel:1,opt:true,sukoon:1},
-    0x6df:{h:heb.shva,vowel:1,opt:true,sukoon:1},
+    0x6df:{h:'',vowel:0,opt:true, a_dead_mother:1,  dsc:'Arabic Small High Rounded Zero', href: "https://en.wikipedia.org/wiki/Arabic_script_in_Unicode#mwC1Y"},
 
 
     0x670: {h:heb.qamats,vowel:1,alif:1,opt:1,dsc:'DAGGER ALIF',href:"http://en.wikipedia.org/wiki/Arabic_diacritics#Dagger_.CA.BCalif"},//

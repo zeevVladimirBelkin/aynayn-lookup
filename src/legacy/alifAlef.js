@@ -9,15 +9,15 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
-import { AttributedChar, AttributedString } from "../utils/attributed_strings.js";
 import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import {
     heb, ar, syr, et, patchHebTransTab, heb2lat_tab, isHeb,
     isGeneralPunctuation, isApostrophe, isCombiningDiacriticalMark,
-    isSyr, allHejazi, anySemitic, anyTransliterable, isWordLetter, hebLetters,
+    isSyr, allHejazi, anyTransliterable, isWordLetter, hebLetters,
     transTable, isGeezDigit, anyHejazi, arabPrepositions
 } from "./tables.js";
+import { expandLigatures, parseWord } from "../parsed-word.js";
 import { transliterate_word } from "./translitWord.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 
@@ -215,6 +215,16 @@ function isArabPreposition(word) {
     return utils.containsAnyString(word,_arabPrepositions);
 }
 
+let wordsWhereFirstWaWIsSilent =
+ [
+    "أُولَٰئِكَ",
+    "أُولاءِ",
+    "أُولُو",
+    "أُولِي",
+    "أُولَات",
+//    "عَمْرٌو" // this is special case
+ ].map((v,i)=>filterOutOpts(v))
+;
 
 /*
  * applicable to the input text and not to the output !
@@ -224,7 +234,11 @@ function firstPath(text,options, context) {
     var pos = 0;
     var prevWord = context?.prevWord;
     var res='';
-    var parsedWord;
+    var parsedWord, consonantsOnly;
+
+    let wawCounter = 0;
+    let foundSww = false, foundSwwOffset;
+
 
     function appendChunk(attributedCharacter,eow,index) {
         if (!attributedCharacter) return;
@@ -242,14 +256,42 @@ function firstPath(text,options, context) {
             prevVowel=previousAttributes.last_vowel||false,
             effectiveEow=eow||Boolean(attrs.nol);
 
-        var shuruk=attrs.waw&&previousAttributes.damma&&
-                !attrs.shadda&&!attrs.sukoon,
-            nextShuruk=nextAttributes?.waw&&attrs.damma&&
-                !nextAttributes.shadda&&!nextAttributes.sukoon;
+
+
+        var shuruk=attrs.waw&&
+                !attrs.a_dead_mother&&
+                previousAttributes.damma&&
+                !attrs.shadda&&!attrs.sukoon;
+
+        var nextShuruk=nextAttributes?.waw&&attrs.damma&&
+            !(nextAttributes.shadda||nextAttributes.sukoon||nextAttributes.a_dead_mother);
+
+
+        if (nextShuruk&&!nextAttributes.a_dead_mother) {
+           if (!(foundSww||foundSwwOffset)) {
+               foundSwwOffset=-1;
+               for (let sww of wordsWhereFirstWaWIsSilent) {
+                   let ix = consonantsOnly.indexOf(sww);
+                   if (ix >= 0) {
+                       foundSww = sww;
+                       foundSwwOffset = ix;
+                       break;
+                   }
+               }
+           }
+           if (foundSww&&pos>=foundSwwOffset&&wawCounter++===0) {
+              nextAttributes.addModifierCharacter(ar.a_dead_mother_mark);
+              nextShuruk = false;
+           }
+        }
+
+
         if (nextShuruk) attrs.damma=false;
         if (shuruk) attrs.dagesh=true;
 
+
         if (attrs.damma===false) vowels=vowels.replaceAll(ar.damma,"");
+
         if (attrs.madda&&attrs.alif) {
             rendered=ar.alif_madda+rendered.substring(1);
         }
@@ -321,8 +363,7 @@ function firstPath(text,options, context) {
         }
 
         let articleAssimilation=(index===1)&&
-            (firstAttributes.alif&&firstAttributes.simpleAlif
-                ||firstAttributes.wasla)&&
+            (firstAttributes.simpleAlif ||firstAttributes.wasla)&&
             attrs?.lam&&nextAttributes?.sun&&!nextAttributes?.lam&&
             (parsedWord.menuqqad && !attrs?.vowels) &&
               (rendered.indexOf(ar.shadda)<0) /*&&
@@ -331,11 +372,15 @@ function firstPath(text,options, context) {
 
         let wasla = index === 0 &&
             (firstAttributes.wasla ||
-                firstAttributes.alif&&prevWord);
+                firstAttributes.simpleAlif&&prevWord);
 
-        if (!options.suppressComments&&(
-            (attrs.silent_letter&&syr)||articleAssimilation||wasla
-        )
+        if (!options.suppressComments&&
+            (
+                (attrs.silent_letter&&syr)||
+                articleAssimilation||
+                wasla||
+                attrs.a_dead_mother
+            )
         ) {
             res+='['+rendered+']';
         } else {
@@ -354,6 +399,7 @@ function firstPath(text,options, context) {
     if (text) {
         const word=typeof text==='string'?text:String.fromCodePoint(...text);
         parsedWord = parseWord(word);
+        consonantsOnly = String(parsedWord);
 
         for (pos = 0; pos < parsedWord.length; pos++) {
             let c=parsedWord.at(pos),
@@ -525,212 +571,6 @@ function transliterate_none_word(text) {
     return res;
 }
 
-
-const hebrewVowels = new Set(
-    [...niqud].filter(char => char !== heb.dagesh && char !== ar.shadda)
-);
-
-function isSemiticVowelMark(character) {
-    const t = transTable[charcode(character)];
-
-    return hebrewVowels.has(character) ||
-        (anySemitic(character) && Boolean(t?.vowel));
-}
-
-function isSemiticConsonant(character) {
-    const t = transTable[charcode(character)];
-
-    if (!anySemitic(character)) return false;
-    if (hebConsonants.has(character)) return true;
-    if (!isWordLetter(character)) return false;
-
-    return !t || Boolean(t.h && !t.opt && !t.nol);
-}
-
-
-class CharacterAttributes {
-    #tableEntry;
-
-    constructor(attributes = {}, tableEntry = null) {
-        Object.assign(this, attributes);
-        this.#tableEntry = tableEntry;
-    }
-
-    static forConsonant(t) {
-        if (!t) return new CharacterAttributes();
-
-        return new CharacterAttributes({
-            ...t,
-            t,
-            base_hamza_above: Boolean(
-                t.hamza_above || t.alif_hamza_above ||
-                t.hamza_above_waw || t.hamza_above_ya
-            ),
-            base_hamza_below: Boolean(t.hamza_below || t.alif_hamza_below)
-        }, t);
-    }
-
-    static forModifier(t) {
-        return new CharacterAttributes(t ? { t } : {});
-    }
-
-    hasTableHamzaOrMadda() {
-        const t = this.#tableEntry;
-
-        return Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
-    }
-
-    get simpleAlif() {
-        const t = this.#tableEntry;
-        return t?.alif &&  !Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
-    }
-
-
-    appendString(name, value) {
-        this[name] = (this[name] || "") + value;
-        return this;
-    }
-
-    clone() {
-        return new CharacterAttributes(this, this.#tableEntry);
-    }
-}
-
-
-function parseWord(word) {
-    if (typeof word !== 'string') {
-        throw new TypeError('parseWord expects a plain string');
-    }
-
-    const characters = [];
-    let numberOfConsonants = 0;
-    let previousConsonant = null;
-    const menuqqad = [...word].some(isSemiticVowelMark);
-
-    function updateNonConsonantAttributes(
-        baseCharacter,
-        modifierCharacter,
-        appendTail = true
-    ) {
-        const attributes = baseCharacter.attributes;
-        const character = String(modifierCharacter);
-        const t = modifierCharacter?.attributes?.t;
-        const isShadda = character === ar.shadda || Boolean(t?.shadda);
-        const isTanwin = Boolean(t?.forward) ||
-            (character >= "\u064B" && character <= "\u064D");
-        const isVowel = !isShadda &&
-            (hebrewVowels.has(character) || Boolean(t?.vowel));
-        const isDagesh = character === heb.dagesh || Boolean(t?.dagesh);
-        const isAntidagesh = Boolean(t?.antidagesh);
-        const isGeresh = Boolean(t?.geresh);
-        const isSilentLetter = Boolean(t?.silent_letter);
-        const isDamma = Boolean(t?.damma);
-        const isSukoon = Boolean(t?.sukoon);
-        const isNol = Boolean(t?.nol);
-        const isHamzaAbove = character === ar.hamza_above ||
-            Boolean(t?.hamza_above || t?.alif_hamza_above ||
-                t?.hamza_above_waw || t?.hamza_above_ya);
-        const isHamzaBelow = character === ar.hamza_below ||
-            Boolean(t?.hamza_below || t?.alif_hamza_below);
-        const isMadda = Boolean(t?.madda_above || t?.alif_madda);
-        const isWasla = Boolean(t?.alif_wasla);
-        const isSyame = Boolean(t?.syame);
-
-        if (isVowel) {
-            attributes.appendString("vowels", character);
-            if (!isTanwin) {
-                attributes.appendString(
-                    "vowels_without_tanwin",
-                    character
-                );
-                if (t?.h) attributes.last_vowel = t.h;
-            }
-        }
-        if (isTanwin) attributes.appendString("tanwin", character);
-        if (isDagesh) attributes.dagesh = isDagesh;
-        if (isAntidagesh) {
-            attributes.appendString("antidagesh", character);
-        }
-        if (isGeresh) attributes.appendString("geresh", character);
-        if (isSilentLetter) {
-            attributes.appendString("silent_letter", character);
-        }
-        if (isDamma) attributes.damma = isDamma;
-        if (isSukoon) attributes.sukoon = isSukoon;
-        if (isNol) attributes.appendString("nol", character);
-        if (isShadda) attributes.shadda = isShadda;
-        if (isHamzaAbove) {
-            attributes.hamza_above = isHamzaAbove;
-        }
-        if (isHamzaBelow) {
-            attributes.hamza_below = isHamzaBelow;
-        }
-        if (isMadda) attributes.madda = isMadda;
-        if (isWasla) attributes.wasla = isWasla;
-        if (isSyame) attributes.syame = isSyame;
-
-        if (
-            appendTail &&
-            !isVowel && !isTanwin && !isDagesh && !isAntidagesh &&
-            !isGeresh && !isSilentLetter && !isNol && !isShadda &&
-            !isHamzaAbove && !isHamzaBelow && !isMadda && !isWasla && !isSyame
-        ) {
-            attributes.appendString("tail", character);
-        }
-    }
-
-    const codePoints = decodeUnicode(expandLigatures(word));
-    for (const codePoint of codePoints) {
-        const character = String.fromCodePoint(codePoint);
-        const t = transTable[codePoint];
-
-        if (isSemiticConsonant(character)) {
-            const attributedCharacter = new AttributedChar(
-                character,
-                CharacterAttributes.forConsonant(t)
-            );
-            if (t?.maksura) attributedCharacter.attributes.maksura = t.maksura;
-            characters.push(attributedCharacter);
-            numberOfConsonants++;
-            previousConsonant = attributedCharacter;
-            updateNonConsonantAttributes(
-                attributedCharacter,
-                attributedCharacter,
-                false
-            );
-            continue;
-        }
-
-        const attributedCharacter = new AttributedChar(
-            character,
-            CharacterAttributes.forModifier(t)
-        );
-        if (previousConsonant && (t || anySemitic(character))) {
-            updateNonConsonantAttributes(previousConsonant, attributedCharacter);
-            continue;
-        }
-
-        characters.push(attributedCharacter);
-        previousConsonant = null;
-    }
-
-    const parsedWord = new AttributedString(characters);
-
-    parsedWord.numberOfConsonants = numberOfConsonants;
-    parsedWord.menuqqad = menuqqad;
-    parsedWord.tanwin = parsedWord.find((v)=>v?.attributes.tanwin)?.attributes?.tanwin;
-
-    return parsedWord;
-}
-
-function expandLigatures(s) {
-    var rv='';
-    for (const c of s) {
-        var t=transTable[charcode(c)];
-        rv+=(t&&t.ligature)?t.ligature:c;
-    }
-    return rv;
-}
 
 export {
     expandLigatures, filterOutOpts, firstArabicWord, getAttribute,

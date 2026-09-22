@@ -187,7 +187,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
 
                  }
                  if (t.marbuta&&(p.alif||p.vowel)) {
-                      return /*heb.qamats+*/t.h.substr(1);
+                      return /*heb.qamats+*/t.h.substring(1);
                  }
                  if (p.hamza_below&&t.kasrah) return false; // skip the kasrah because previews hamza alredy created a hiriq.
              }
