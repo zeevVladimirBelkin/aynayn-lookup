@@ -43,7 +43,7 @@ function arStemming(word,filteredOnly,hasSpaces,woArticleOnly) {
                };
 
                if (getAttribute(w.charAt(0),['beth','lam'])) {
-                   w=w.substrig(1);
+                   w=w.substring(1);
                    rv.push(w);    
                    if (w.length<3) break;
                }
