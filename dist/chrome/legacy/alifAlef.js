@@ -328,6 +328,8 @@ function firstPath(text,options, context) {
         if (attrs.hamza_below&&!attrs.base_hamza_below) rendered+=ar.hamza_below;
         rendered+=attrs.tail||'';
 
+        let tanwinBeforeBracket = false,
+            tanwinConsonantAfterBracket = '';
         if (effectiveEow)  {
             if (attrs?.arabic_hey) {
                 rendered=rendered.charAt(0)+heb.dagesh+rendered.substring(1);
@@ -345,7 +347,15 @@ function firstPath(text,options, context) {
             }
 
             let tw = parsedWord.tanwin;
-            if (tw) rendered += tw;
+            tanwinBeforeBracket = Boolean(tw && index > 0 &&
+                !options.suppressComments &&
+                (attrs.maksura || attrs.a_dead_mother ||
+                    (attrs.silent_letter && syr)));//tw&&res.endsWith('[');
+            if (tanwinBeforeBracket) {
+                const tanwinTransliteration = transTable[charcode(tw)]?.h || tw;
+                res += tanwinTransliteration.slice(0,-1);
+                tanwinConsonantAfterBracket = tanwinTransliteration.slice(-1);
+            } else if (tw) rendered += tw;
 
         } else { // ! eow
             if (attrs?.maksura) {
@@ -379,13 +389,15 @@ function firstPath(text,options, context) {
                 (attrs.silent_letter&&syr)||
                 articleAssimilation||
                 wasla||
-                attrs.a_dead_mother
+                attrs.a_dead_mother||
+                (tanwinBeforeBracket&&attrs.maksura)
             )
         ) {
             res+='['+rendered+']';
         } else {
             res += rendered;
         }
+        res+=tanwinConsonantAfterBracket;
         res+=attrs.nol||'';
     }
 
