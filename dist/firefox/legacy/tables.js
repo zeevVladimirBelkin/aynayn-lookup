@@ -778,17 +778,17 @@ const transTable = {
 
     0x617: {h:'\u0617',dsc:'ARABIC SMALL HIGH ZAIN',scpd:1}, //
 
-    // tanwun
-    0x64B: {h:heb.patah+heb.nun_sofit,vowel:1, accusative:1, forward:true,dsc:'(/-an/) - accusative case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Accusative_case_.28al-man.E1.B9.A3.C5.ABb.2C_.D8.A7.D9.84.D9.85.D9.86.D8.B5.D9.88.D8.A8.29"},  //(/-an/) - accusative case, also serves as an adverbial marker.
-    0xFE70:{h:heb.patah+heb.nun_sofit,vowel:1, accusative:1, forward:true},
-    0xFE71:{h:heb.patah+heb.nun_sofit,vowel:1, accusative:1, forward:true},
+    // tanwin
+    0x64B: {h:heb.patah+heb.nun_sofit,vowel:1, opt:1, accusative:1, forward:true,dsc:'(/-an/) - accusative case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Accusative_case_.28al-man.E1.B9.A3.C5.ABb.2C_.D8.A7.D9.84.D9.85.D9.86.D8.B5.D9.88.D8.A8.29"},  //(/-an/) - accusative case, also serves as an adverbial marker.
+    0xFE70:{h:heb.patah+heb.nun_sofit,vowel:1, opt:1, accusative:1, forward:true},
+    0xFE71:{h:heb.patah+heb.nun_sofit,vowel:1, opt:1, accusative:1, forward:true},
 
-    0x64C: {h:heb.kubuts+heb.nun_sofit,vowel:1, forward:true,dsc:'(/-un/) - nominative case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Nominative_case_.28al-marf.C5.AB.E2.80.98.2C_.D8.A7.D9.84.D9.85.D8.B1.D9.81.D9.88.D8.B9.29"}, //ٌ(/-un/) - nominative case
-    0xFE72:  {h:heb.kubuts+heb.nun_sofit,vowel:1, forward:true},
+    0x64C: {h:heb.kubuts+heb.nun_sofit,vowel:1, opt:1, forward:true,dsc:'(/-un/) - nominative case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Nominative_case_.28al-marf.C5.AB.E2.80.98.2C_.D8.A7.D9.84.D9.85.D8.B1.D9.81.D9.88.D8.B9.29"}, //ٌ(/-un/) - nominative case
+    0xFE72:  {h:heb.kubuts+heb.nun_sofit,vowel:1, opt:1, forward:true},
 
 
-    0x64D: {h:heb.hiriq+heb.nun_sofit,vowel:1, forward:true,dsc:'(/-in/) - genitive case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Genitive_case_.28al-majr.C5.ABr.2C_.D8.A7.D9.84.D9.85.D8.AC.D8.B1.D9.88.D8.B1.29"}, //(/-in/) - genitive case
-    0xFE74:{h:heb.hiriq+heb.nun_sofit,vowel:1, forward:true},
+    0x64D: {h:heb.hiriq+heb.nun_sofit,vowel:1,  opt:1,  forward:true,dsc:'(/-in/) - genitive case',href:"http://en.wikipedia.org/wiki/%CA%BCI%CA%BBr%C4%81b#Genitive_case_.28al-majr.C5.ABr.2C_.D8.A7.D9.84.D9.85.D8.AC.D8.B1.D9.88.D8.B1.29"}, //(/-in/) - genitive case
+    0xFE74:{h:heb.hiriq+heb.nun_sofit,vowel:1,  opt:1, forward:true},
 
     0xFDF2: {h:heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey+heb.dagesh}, // Allah
 

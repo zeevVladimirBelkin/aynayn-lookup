@@ -221,9 +221,13 @@ let wordsWhereFirstWaWIsSilent =
     "أُولُو",
     "أُولِي",
     "أُولَات",
-//    "عَمْرٌو" // this is special case
+//    "عَمْرٌو"
+//    this is special case
  ].map((v,i)=>filterOutOpts(v))
 ;
+
+console.log("!!!! "+filterOutOpts("عَمْرٍو"));
+let AMR = filterOutOpts("عَمْرٍو");
 
 const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     replaceShadda: AynAyn.DEFAULT_PREFERENCES.replaceShadda,
@@ -276,6 +280,8 @@ function transliterateWord2(text, options, context = undefined) {
         (groups.at(-1)?.tokens || leading).push(vowel);
     }
 
+    let amrOffset = consonantsOnly.indexOf(AMR);
+
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
         const attrs = character.attributes;
@@ -283,6 +289,14 @@ function transliterateWord2(text, options, context = undefined) {
         const next = characters[index + 1]?.attributes;
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
+
+       if (amrOffset>=0) /*&& (index>=amrOffset) /*&& (index < (amrOffset+AMR.length))*/ {
+            if (endOfWord && attrs.waw && previous.tanwin) {
+                // واو عَمْرٍو
+                attrs.addModifierCharacter(ar.a_dead_mother_mark);
+            }
+        }
+
         const syriac = isSyr(String(character));
         let base = mark(String(character), attrs.sourceAttributes);
         let vowels = marks(attrs.vowels_without_tanwin ??
@@ -551,7 +565,7 @@ function transliterateWord2(text, options, context = undefined) {
 
 
 
-    if (res==allah0) return allah1;
+    if (res===allah0) return allah1;
 
     return res;
 
