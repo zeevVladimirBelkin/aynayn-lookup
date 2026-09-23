@@ -235,35 +235,6 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
         		 res=concat(res,c);
         	 }
          }
-         if (res.length>1) res=makeSofit(res,dontUseSofiyot);
-         res=res.replace(rx01,rp01,'g')
-                .replace(rx02,rp02,'g')
-              //  .replace(rx3,'$1') // أُمّ
-                .replace(rx1,heb.patah,'g')
-                .replace(rx2,heb.qamats,'g')
-                .replace(rx4,rp4,'g')
-                .replace(rx_ala,rp_ala)
-                .replace(alef2,alef2_rp)
-                .replace(alef3,alef3_rp)
-                .replace(alef7, alef7_rp, 'g')
-         ;
-
-            switch (use4AlifHamzaBelow) {
-                case 'alefWithHatafHiriq':
-                    res = res.replace(alef4, alef4_rp_alefWithHatafHiriq, 'g');
-                    break;
-                case 'alefWithHatafSegol':
-                    res = res.replace(alef4, alef4_rp_alefWithHatafSegol, 'g');
-            }
-
-            if (useHatafPatah4AlifHamzaAbove === true) {
-              res=res.replace(alef5,alef5_rp,'g');
-            }
-               //    .replace(alef6,alef6_rp,'g')
-
-
-
-         if (res==allah0) return allah1;
 
          return res;
       }

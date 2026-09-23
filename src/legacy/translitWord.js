@@ -37,11 +37,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
       },*/
       function transliterate_word(text, options, context=undefined) {
          options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
-         var replaceShadda=options.replaceShadda/*tashdid & shuruk*/,
-             prevWord=(context||{}).prevWord,
-             suppressComments=options.suppressComments,
-             dontUseSofiyot=options.dontUseSofiyot,
-             useHatafPatah4AlifHamzaAbove=options.useHatafPatah4AlifHamzaAbove,
+         var suppressComments=options.suppressComments,
              use4AlifHamzaBelow =  options.use4AlifHamzaBelow
          ;
        //  var wl=wordlength(text);
@@ -235,76 +231,9 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
         		 res=concat(res,c);
         	 }
          }
-         if (res.length>1) res=makeSofit(res,dontUseSofiyot);
-         res=res.replace(rx01,rp01,'g')
-                .replace(rx02,rp02,'g')
-              //  .replace(rx3,'$1') // أُمّ
-                .replace(rx1,heb.patah,'g')
-                .replace(rx2,heb.qamats,'g')
-                .replace(rx4,rp4,'g')
-                .replace(rx_ala,rp_ala)
-                .replace(alef2,alef2_rp)
-                .replace(alef3,alef3_rp)
-                .replace(alef7, alef7_rp, 'g')
-         ;
-
-            switch (use4AlifHamzaBelow) {
-                case 'alefWithHatafHiriq':
-                    res = res.replace(alef4, alef4_rp_alefWithHatafHiriq, 'g');
-                    break;
-                case 'alefWithHatafSegol':
-                    res = res.replace(alef4, alef4_rp_alefWithHatafSegol, 'g');
-            }
-
-            if (useHatafPatah4AlifHamzaAbove === true) {
-              res=res.replace(alef5,alef5_rp,'g');
-            }
-               //    .replace(alef6,alef6_rp,'g')
-
-
-
-         if (res==allah0) return allah1;
 
          return res;
       }
-
-      const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
-      alef2_rp=heb.qamats+heb.alef+heb.shva,
-      alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef,"g"),
-      alef3_rp=heb.shva+heb.alef,
-
-      alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
-      alef4_rp_alefWithHatafHiriq = heb.alef+heb.shva+heb.hiriq,
-      alef4_rp_alefWithHatafSegol = heb.alef+heb.hataf_segol,
-      alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
-      alef5_rp = heb.alef+heb.hataf_patah,
-    //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
-    //  alef6_rp = heb.alef+heb.hataf_qamats,
-
-      alef7 = heb.alef+heb.hataf_patah+heb.alef,
-      alef7_rp = heb.alef+heb.shva+heb.alef+heb.qamats,
-
-      allah0 =heb.alef+heb.lamed+heb.lamed+heb.hey,
-      allah1 =heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,
-
-      rx_ala =new RegExp("(^)"+heb.alef+heb.lamed+heb.alef+heb.shva+heb.alef),
-      rp_ala =heb.alef+heb.lamed+heb.shva+heb.alef,
-
-      rx1=new RegExp(heb.patah+"+","g"),
-      rx2=new RegExp(
-          heb.patah+'*'+heb.qamats+'+'+heb.patah+'*',
-       // "("+heb.patah+heb.qamats+")|("+heb.qamats+heb.patah+")|("+heb.qamats+")+",
-        "g"
-      ),
-      rx3 = new RegExp("(^)"+heb.alef+heb.shva,"g"),
-      rx4 = new RegExp("("+heb.alef+heb.shva+")+","g"),
-      rp4 =heb.alef+heb.shva,
-
-      rx01 = new RegExp(heb.qamats+'('+heb.geresh+')?'+heb.alef+heb.alef+heb.shva,'g'),
-      rp01 = heb.qamats+'$1'+heb.alef+heb.shva,
-      rx02 =new RegExp(heb.shva+'('+heb.geresh+')?'+heb.alef+heb.shva,"g"),
-      rp02 =heb.shva+'$1'+heb.alef+heb.shva
-;
 
 export {
   transliterate_word

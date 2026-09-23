@@ -19,7 +19,7 @@ import {
 } from "./tables.js";
 import { expandLigatures, parseWord } from "../parsed-word.js";
 import { transliterate_word } from "./translitWord.js";
-import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
+import {hebConsonants, niqud, hebWordPunctuation, makeSofit} from "./word-helpers.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -226,11 +226,31 @@ let wordsWhereFirstWaWIsSilent =
  ].map((v,i)=>filterOutOpts(v))
 ;
 
+const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
+    replaceShadda: AynAyn.DEFAULT_PREFERENCES.replaceShadda,
+    suppressComments: false,
+    dontUseSofiyot: AynAyn.DEFAULT_PREFERENCES.dontUseSofiyot,
+    useHatafPatah4AlifHamzaAbove:
+    AynAyn.DEFAULT_PREFERENCES.useHatafPatah4AlifHamzaAbove,
+    use4AlifHamzaBelow:
+    AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
+});
+
+
 /*
  * applicable to the input text and not to the output !
  **/
-function firstPath(text,options, context) {
-    options=options||{};
+function transliterateWord2(text,options, context) {
+    options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
+
+    var replaceShadda=options.replaceShadda/*tashdid & shuruk*/,
+        prevWord=(context||{}).prevWord,
+        suppressComments=options.suppressComments,
+        dontUseSofiyot=options.dontUseSofiyot,
+        useHatafPatah4AlifHamzaAbove=options.useHatafPatah4AlifHamzaAbove,
+        use4AlifHamzaBelow =  options.use4AlifHamzaBelow
+    ;
+
     var pos = 0;
     var prevWord = context?.prevWord;
     var res='';
@@ -328,8 +348,7 @@ function firstPath(text,options, context) {
         if (attrs.hamza_below&&!attrs.base_hamza_below) rendered+=ar.hamza_below;
         rendered+=attrs.tail||'';
 
-        let tanwinBeforeBracket = false,
-            tanwinConsonantAfterBracket = '';
+        let tw = false;
         if (effectiveEow)  {
             if (attrs?.arabic_hey) {
                 rendered=rendered.charAt(0)+heb.dagesh+rendered.substring(1);
@@ -343,19 +362,10 @@ function firstPath(text,options, context) {
                         rendered+=heb.tzeyre;
                     }
                 }
-                if (!options.suppressComments) rendered+='(רבים)';
+                if (!suppressComments) rendered+='(רבים)';
             }
 
-            let tw = parsedWord.tanwin;
-            tanwinBeforeBracket = Boolean(tw && index > 0 &&
-                !options.suppressComments &&
-                (attrs.maksura || attrs.a_dead_mother ||
-                    (attrs.silent_letter && syr)));//tw&&res.endsWith('[');
-            if (tanwinBeforeBracket) {
-                const tanwinTransliteration = transTable[charcode(tw)]?.h || tw;
-                res += tanwinTransliteration.slice(0,-1);
-                tanwinConsonantAfterBracket = tanwinTransliteration.slice(-1);
-            } else if (tw) rendered += tw;
+            tw = parsedWord.tanwin;
 
         } else { // ! eow
             if (attrs?.maksura) {
@@ -384,20 +394,31 @@ function firstPath(text,options, context) {
             (firstAttributes.wasla ||
                 firstAttributes.simpleAlif&&prevWord);
 
-        if (!options.suppressComments&&
+        var renderedStart = res.length;
+        if (!suppressComments&&
             (
                 (attrs.silent_letter&&syr)||
                 articleAssimilation||
                 wasla||
                 attrs.a_dead_mother||
-                (tanwinBeforeBracket&&attrs.maksura)
+                parsedWord.tanwin&&attrs.maksura
             )
         ) {
             res+='['+rendered+']';
         } else {
             res += rendered;
         }
-        res+=tanwinConsonantAfterBracket;
+        if (tw) {
+            if (utils.endsWith(res,']')) {
+                const tanwinTransliteration = transTable[charcode(tw)]?.h || tw;
+                res=res.substring(0,renderedStart)+
+                    tanwinTransliteration.slice(0,-1)+
+                    res.substring(renderedStart)+
+                    tanwinTransliteration.slice(-1);
+            } else {
+                res+=tw;
+            }
+        }
         res+=attrs.nol||'';
     }
 
@@ -426,8 +447,80 @@ function firstPath(text,options, context) {
         }
     }
 
+    res =transliterate_word(res, options, context);
+
+    if (res.length>1) res=makeSofit(res,dontUseSofiyot);
+    res=res.replace(rx01,rp01,'g')
+        .replace(rx02,rp02,'g')
+        //  .replace(rx3,'$1') // أُمّ
+        .replace(rx1,heb.patah,'g')
+        .replace(rx2,heb.qamats,'g')
+        .replace(rx4,rp4,'g')
+        .replace(rx_ala,rp_ala)
+        .replace(alef2,alef2_rp)
+        .replace(alef3,alef3_rp)
+        .replace(alef7, alef7_rp, 'g')
+    ;
+
+    switch (use4AlifHamzaBelow) {
+        case 'alefWithHatafHiriq':
+            res = res.replace(alef4, alef4_rp_alefWithHatafHiriq, 'g');
+            break;
+        case 'alefWithHatafSegol':
+            res = res.replace(alef4, alef4_rp_alefWithHatafSegol, 'g');
+    }
+
+    if (useHatafPatah4AlifHamzaAbove === true) {
+        res=res.replace(alef5,alef5_rp,'g');
+    }
+    //    .replace(alef6,alef6_rp,'g')
+
+
+
+    if (res==allah0) return allah1;
+
     return res;
-}
+
+} // transliterateWord2
+
+const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
+    alef2_rp=heb.qamats+heb.alef+heb.shva,
+    alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef,"g"),
+    alef3_rp=heb.shva+heb.alef,
+
+    alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
+    alef4_rp_alefWithHatafHiriq = heb.alef+heb.shva+heb.hiriq,
+    alef4_rp_alefWithHatafSegol = heb.alef+heb.hataf_segol,
+    alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
+    alef5_rp = heb.alef+heb.hataf_patah,
+    //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
+    //  alef6_rp = heb.alef+heb.hataf_qamats,
+
+    alef7 = heb.alef+heb.hataf_patah+heb.alef,
+    alef7_rp = heb.alef+heb.shva+heb.alef+heb.qamats,
+
+    allah0 =heb.alef+heb.lamed+heb.lamed+heb.hey,
+    allah1 =heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,
+
+    rx_ala =new RegExp("(^)"+heb.alef+heb.lamed+heb.alef+heb.shva+heb.alef),
+    rp_ala =heb.alef+heb.lamed+heb.shva+heb.alef,
+
+    rx1=new RegExp(heb.patah+"+","g"),
+    rx2=new RegExp(
+        heb.patah+'*'+heb.qamats+'+'+heb.patah+'*',
+        // "("+heb.patah+heb.qamats+")|("+heb.qamats+heb.patah+")|("+heb.qamats+")+",
+        "g"
+    ),
+    rx3 = new RegExp("(^)"+heb.alef+heb.shva,"g"),
+    rx4 = new RegExp("("+heb.alef+heb.shva+")+","g"),
+    rp4 =heb.alef+heb.shva,
+
+    rx01 = new RegExp(heb.qamats+'('+heb.geresh+')?'+heb.alef+heb.alef+heb.shva,'g'),
+    rp01 = heb.qamats+'$1'+heb.alef+heb.shva,
+    rx02 =new RegExp(heb.shva+'('+heb.geresh+')?'+heb.alef+heb.shva,"g"),
+    rp02 =heb.shva+'$1'+heb.alef+heb.shva
+;
+
 
 function sheepsAndGoatsNG(
     text,handleSheep,handleGoat,isASheep,shouldSkip
@@ -443,12 +536,6 @@ function sheepsAndGoatsNG(
         else handleGoat(segments[i].text);
     }
 }
-
-
-let transliterateWord2 = (s, options, context)=>
-    transliterate_word(
-        firstPath(s, options, context), options, context
-    );
 
 
 function transliterate2(text,options) {
