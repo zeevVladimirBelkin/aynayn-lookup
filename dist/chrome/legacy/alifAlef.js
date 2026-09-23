@@ -221,12 +221,9 @@ let wordsWhereFirstWaWIsSilent =
     "أُولُو",
     "أُولِي",
     "أُولَات",
-//    "عَمْرٌو"
-//    this is special case
  ].map((v,i)=>filterOutOpts(v))
 ;
 
-console.log("!!!! "+filterOutOpts("عَمْرٍو"));
 let AMR = filterOutOpts("عَمْرٍو");
 
 const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
@@ -280,7 +277,7 @@ function transliterateWord2(text, options, context = undefined) {
         (groups.at(-1)?.tokens || leading).push(vowel);
     }
 
-    let amrOffset = consonantsOnly.indexOf(AMR);
+    let amrOffset = silentWawOffset<0 ? consonantsOnly.indexOf(AMR) : -1;
 
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
@@ -290,11 +287,10 @@ function transliterateWord2(text, options, context = undefined) {
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
 
-       if (amrOffset>=0) /*&& (index>=amrOffset) /*&& (index < (amrOffset+AMR.length))*/ {
-            if (endOfWord && attrs.waw && previous.tanwin) {
-                // واو عَمْرٍو
-                attrs.addModifierCharacter(ar.a_dead_mother_mark);
-            }
+       if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
+            // واو عَمْرٍو
+            //attrs.addModifierCharacter(ar.a_dead_mother_mark);
+           attrs.a_dead_mother = true;
         }
 
         const syriac = isSyr(String(character));

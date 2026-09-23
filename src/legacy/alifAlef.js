@@ -287,11 +287,10 @@ function transliterateWord2(text, options, context = undefined) {
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
 
-       if (amrOffset>=0 && (index>=amrOffset) && (index < (amrOffset+AMR.length))) {
-            if (attrs.waw) {
-                // واو عَمْرٍو
-                attrs.addModifierCharacter(ar.a_dead_mother_mark);
-            }
+       if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
+            // واو عَمْرٍو
+            //attrs.addModifierCharacter(ar.a_dead_mother_mark);
+           attrs.a_dead_mother = true;
         }
 
         const syriac = isSyr(String(character));
