@@ -76,7 +76,20 @@ class CharacterAttributes {
     }
 
     static forModifier(t) {
-        return new CharacterAttributes(t ? { t } : {});
+        return new CharacterAttributes(t ? { t } : {}, t);
+    }
+
+    // Rendering consumes these snapshots without looking up characters again.
+    // Keep the base letter separate from flags accumulated from its modifiers.
+    get sourceAttributes() {
+        return this.#tableEntry ? { ...this.#tableEntry } : null;
+    }
+
+    get modifiers() {
+        return this.#modifierCharacters.filter(record => record.appendTail).map(record => ({
+            character: record.character,
+            attributes: record.tableEntry ? { ...record.tableEntry } : null
+        }));
     }
 
     hasTableHamzaOrMadda() {
