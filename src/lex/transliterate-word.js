@@ -51,25 +51,33 @@ function transliterateWord2(text, options, context = undefined) {
         .map(candidate => consonantsOnly.indexOf(candidate)).find(offset => offset >= 0) ?? -1;
     const groups = [];
     const leading = [];
+    const lengthenedAOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
     const tanwinOwner = characters.find(character => character.attributes.tanwin);
     const tanwin = tanwinOwner ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes) : [];
     let silentWawUsed = false;
 
-    function literal(character) {
-        return { character, attributes: null };
+    function literal(character, vowelOwner = null) {
+        return { character, attributes: null, vowelOwner };
     }
 
-    function mark(character, attributes) {
-        return { character, attributes };
+    function mark(character, attributes, vowelOwner = null) {
+        return { character, attributes, vowelOwner };
     }
 
-    function marks(value, attributes) {
+    function marks(value, attributes, vowelOwner = attributes) {
         const modifiers = attributes.modifiers;
         return Array.from(value || '', character => {
             const modifier = modifiers.find(item => item.character === character);
-            return modifier || literal(character);
+            return modifier ? { ...modifier, vowelOwner } : literal(character, vowelOwner);
         });
+    }
+
+    function lengthenA(item) {
+        const owner = item.vowelOwner;
+        if (owner && lengthenedAOwners.has(owner)) return '';
+        if (owner) lengthenedAOwners.add(owner);
+        return heb.qamats;
     }
 
     function appendPreviousVowel(vowel) {
@@ -85,6 +93,7 @@ function transliterateWord2(text, options, context = undefined) {
         const next = characters[index + 1]?.attributes;
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
+        const vowelOwner = attrs.simpleAlif && index > 0 ? previous : attrs;
 
        if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
             // واو عَمْرٍو
@@ -93,9 +102,9 @@ function transliterateWord2(text, options, context = undefined) {
         }
 
         const syriac = isSyr(String(character));
-        let base = mark(String(character), attrs.sourceAttributes);
+        let base = mark(String(character), attrs.sourceAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
-            (attrs.tanwin ? '' : attrs.vowels), attrs);
+            (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
         let nextShuruk = next?.waw && attrs.damma &&
             !(next.shadda || next.sukoon || next.a_dead_mother);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
@@ -113,12 +122,12 @@ function transliterateWord2(text, options, context = undefined) {
         if (attrs.madda && attrs.alif) {
             base = mark(ar.alif_madda, {
                 h: heb.alef + heb.shva + heb.alef + heb.qamats, alif_madda: true
-            });
+            }, vowelOwner);
         }
         if (attrs.maksura && (attrs.shadda || !endOfWord)) {
-            base = mark(ar.yeh, { h: heb.yud, yud: true });
+            base = mark(ar.yeh, { h: heb.yud, yud: true }, vowelOwner);
         }
-        if (syriac && attrs.geresh && attrs.kaf) base = literal(heb.tsadi);
+        if (syriac && attrs.geresh && attrs.kaf) base = literal(heb.tsadi, vowelOwner);
 
         const tokens = [base];
         if (attrs.shadda) {
@@ -158,7 +167,11 @@ function transliterateWord2(text, options, context = undefined) {
         }
         if (syriacGeresh) tokens.push(literal(heb.geresh));
         if (parsedWord.menuqqad && attrs.simpleAlif && next && index > 0 && !previous.last_vowel) {
-            appendPreviousVowel(mark(ar.fatha, { h: heb.patah, vowel: true, fatha: true }));
+            appendPreviousVowel(mark(
+                ar.fatha,
+                { h: heb.patah, vowel: true, fatha: true },
+                previous
+            ));
         }
 
         const articleAssimilation = index === 1 &&
@@ -208,7 +221,7 @@ function transliterateWord2(text, options, context = undefined) {
         if (next) {
             const shadda = attrs.shadda ? ar.shadda : '';
             if (attrs.fatha && next.alif && !(next.hamza_above || next.hamza_below)) {
-                const result = [shadda + heb.qamats];
+                const result = [shadda + lengthenA(item)];
                 if (next.maksura) {
                     skip++;
                     result.push(suppressComments ? heb.yud : annotation(heb.yud));
@@ -221,12 +234,12 @@ function transliterateWord2(text, options, context = undefined) {
                     if (!previous.sukoon) {
                         result.push(heb.shva);
                         if (!suppressComments) result = [annotation(...result)];
-                        result.push(heb.alef + heb.qamats);
+                        result.push(heb.alef + lengthenA(item));
                     }
-                    result.push(heb.qamats);
+                    result.push(lengthenA(item));
                 } else {
                     if (!suppressComments) result = [annotation(heb.alef + heb.shva), heb.alef];
-                    result.push(heb.qamats);
+                    result.push(lengthenA(item));
                 }
                 return result;
             }
@@ -273,17 +286,20 @@ function transliterateWord2(text, options, context = undefined) {
                 if (previous?.h?.endsWith(heb.shva)) return heb.alef;
                 if (next.fatha && afterNext?.alif && !(afterNext.hamza_below || afterNext.hamza_above)) {
                     skip += 2;
-                    return attrs.h + heb.alef + heb.qamats;
+                    return attrs.h + heb.alef + lengthenA(item);
                 }
                 return attrs.h + heb.alef;
             }
             if (attrs.alif && next.marbuta) {
-                return previous?.fatha ? attrs.h : heb.qamats + attrs.h;
+                return previous?.fatha ? attrs.h : lengthenA(item) + attrs.h;
             }
             if (previous && !previous.vowel && attrs.alif && next.fatha) {
                 skip++;
-                return heb.qamats + heb.alef;
+                return lengthenA(item) + heb.alef;
             }
+        }
+        if (attrs.alif && attrs.vowel && attrs.h === heb.qamats) {
+            return lengthenA(item);
         }
         if (previous) {
             if (attrs.hamza_above_ya) {
