@@ -19,6 +19,7 @@ import {
 import { expandLigatures, parseWord } from "./parsed-word.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 import { transliterateWord2 } from "./transliterate-word.js";
+import { buildFinalYudEvidence } from "./final-yud-recovery.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -287,6 +288,9 @@ function transliterate2(text,options) {
     } while (rv.textParts.length);
     while (a.length) concatenated.push(a.shift());
     rv.textParts=concatenated;
+    const finalYudEvidence = /[ىیﻯﻰ]/u.test(text)
+        ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
+        : undefined;
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         if (!rv.textParts[i].isword) {
@@ -297,7 +301,7 @@ function transliterate2(text,options) {
         }
         rv.nwords++;
         if (anyTransliterable(rv.textParts[i].src)) {
-            let context =  { prevWord:prevWord };
+            let context =  { prevWord:prevWord, finalYudEvidence };
             let s = rv.textParts[i].src;
 
             rv.textParts[i].trans = transliterateWord2(

@@ -12,16 +12,19 @@ import * as tables from "./tables.js";
 import * as wordHelpers from "../lex/word-helpers.js";
 import * as transliteration from "../lex/alifAlef.js";
 import * as stemming from "./stemming.js";
+import { analyzeArabicWord } from "../lex/arabic-morphology.js";
 
 export { debug, unicodeConverter } from "../legacy-shim.js";
 export { transTable, calcTextMetrics, fillMappingTable } from "./tables.js";
 export { transliterate, transliterate2, heb2syr, heb2phoe } from "../lex/alifAlef.js";
 export { transliterateWord2 } from "../lex/transliterate-word.js";
 export { arStemming, hebStemming } from "./stemming.js";
+export { analyzeArabicWord };
 
 export const legacyCore = Object.freeze({
   ...tables,
   ...wordHelpers,
   ...transliteration,
-  ...stemming
+  ...stemming,
+  analyzeArabicWord
 });

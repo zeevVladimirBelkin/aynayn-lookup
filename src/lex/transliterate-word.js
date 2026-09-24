@@ -11,6 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "../common-module.js";
 import { heb, ar, isSyr } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
+import { recoverFinalYud } from "./final-yud-recovery.js";
 import { makeSofit, concat } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
@@ -35,7 +36,6 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
 
-
 // Resolve context from parsed letters and modifiers; serialize only after rendering.
 function transliterateWord2(text, options, context = undefined) {
     options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
@@ -45,6 +45,7 @@ function transliterateWord2(text, options, context = undefined) {
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const parsedWord = parseWord(word);
+    recoverFinalYud(parsedWord, context?.finalYudEvidence);
     const characters = Array.from(parsedWord, character => character.clone());
     const consonantsOnly = String(parsedWord);
     const silentWawOffset = wordsWhereFirstWaWIsSilent
