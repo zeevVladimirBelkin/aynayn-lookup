@@ -318,7 +318,11 @@ function nominalAnalyses(letters, prefix, pronoun) {
         const lookupBase = pronoun && base.at(-1)?.letter === 'ا'
             ? base.map((record, index) => index === base.length - 1 ? { ...record, letter: 'ى' } : record)
             : base;
-        const lexical = lexicalAnalyses(lookupBase);
+        const marked = markedReading(base);
+        const lexical = lexicalAnalyses(lookupBase).filter(candidate =>
+            (!marked || candidate.finalLetter === (marked === YUD ? 'yud' : 'maksura')) &&
+            !(base.at(-1)?.letter === 'ي' && candidate.finalLetter === 'maksura' &&
+                !segment.suffix && !pronoun));
         let candidates = lexical.length ? lexical : nominalPatterns.flatMap(model => {
             const candidate = matchTemplate(base, model);
             return candidate ? [candidate] : [];
