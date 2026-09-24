@@ -219,6 +219,10 @@ import { AynAyn } from "./common-module.js";
               label: "Use Hataf Patah for Hamza sitting on Alif"
             },
             {
+              id: "useHatafQamatz4WawHamzaAbove",
+              label: "Use Hataf Qamatz for Hamza sitting on Waw"
+            },
+            {
               id: "use4AlifHamzaBelow",
               kind: "select",
               label: "For Alif Hamza Below use",

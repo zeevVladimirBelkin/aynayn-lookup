@@ -32,6 +32,8 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     dontUseSofiyot: AynAyn.DEFAULT_PREFERENCES.dontUseSofiyot,
     useHatafPatah4AlifHamzaAbove:
     AynAyn.DEFAULT_PREFERENCES.useHatafPatah4AlifHamzaAbove,
+    useHatafQamatz4WawHamzaAbove:
+    AynAyn.DEFAULT_PREFERENCES.useHatafQamatz4WawHamzaAbove,
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
@@ -41,7 +43,8 @@ function transliterateWord2(text, options, context = undefined) {
     options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
     const {
         replaceShadda, suppressComments, dontUseSofiyot,
-        useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow
+        useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
+        useHatafQamatz4WawHamzaAbove
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const parsedWord = parseWord(word);
@@ -373,9 +376,10 @@ function transliterateWord2(text, options, context = undefined) {
     if (useHatafPatah4AlifHamzaAbove === true) {
         res=res.replace(alef5,alef5_rp,'g');
     }
-    //    .replace(alef6,alef6_rp,'g')
 
-
+    if (useHatafQamatz4WawHamzaAbove) {
+        res=res.replace(alef6,alef6_rp,'g');
+    }
 
     if (res===allah0) return allah1;
 
@@ -393,8 +397,8 @@ const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
     alef4_rp_alefWithHatafSegol = heb.alef+heb.hataf_segol,
     alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
     alef5_rp = heb.alef+heb.hataf_patah,
-    //  alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
-    //  alef6_rp = heb.alef+heb.hataf_qamats,
+    alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
+    alef6_rp = heb.alef+heb.hataf_qamats,
 
     alef7 = heb.alef+heb.hataf_patah+heb.alef,
     alef7_rp = heb.alef+heb.shva+heb.alef+heb.qamats,
