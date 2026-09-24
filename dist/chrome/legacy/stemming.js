@@ -11,7 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import { heb } from "./tables.js";
-import { getAttribute, firstArabicWord, filterOutOpts, expandLigatures } from "./alifAlef.js";
+import { getAttribute, firstArabicWord, filterOutOpts, expandLigatures } from "../lex/alifAlef.js";
 
 const { isArray, lastChar, woLastChar, insertStringByLength, ArrayPlus } = utils;
 

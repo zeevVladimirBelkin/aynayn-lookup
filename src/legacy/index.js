@@ -9,13 +9,14 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import * as tables from "./tables.js";
-import * as wordHelpers from "./word-helpers.js";
-import * as transliteration from "./alifAlef.js";
+import * as wordHelpers from "../lex/word-helpers.js";
+import * as transliteration from "../lex/alifAlef.js";
 import * as stemming from "./stemming.js";
 
 export { debug, unicodeConverter } from "../legacy-shim.js";
 export { transTable, calcTextMetrics, fillMappingTable } from "./tables.js";
-export { transliterate, transliterate2, transliterateWord2, heb2syr, heb2phoe } from "./alifAlef.js";
+export { transliterate, transliterate2, heb2syr, heb2phoe } from "../lex/alifAlef.js";
+export { transliterateWord2 } from "../lex/transliterate-word.js";
 export { arStemming, hebStemming } from "./stemming.js";
 
 export const legacyCore = Object.freeze({

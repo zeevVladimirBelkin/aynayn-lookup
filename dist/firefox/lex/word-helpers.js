@@ -9,7 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { debug } from "../legacy-shim.js";
-import { heb, ar, isHeb } from "./tables.js";
+import { heb, ar, isHeb } from "../legacy/tables.js";
 
 const hebConsonants = new Set([
   heb.alef, heb.beth, heb.gimel, heb.daleth, heb.hey, heb.waw,

@@ -8,10 +8,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { AttributedChar, AttributedString } from "./utils/attributed_strings.js";
-import { legacyUtils as utils } from "./legacy/utils-module.js";
-import { heb, ar, anySemitic, isWordLetter, transTable } from "./legacy/tables.js";
-import { hebConsonants, niqud } from "./legacy/word-helpers.js";
+import { AttributedChar, AttributedString } from "../utils/attributed_strings.js";
+import { legacyUtils as utils } from "../legacy/utils-module.js";
+import { heb, ar, anySemitic, isWordLetter, transTable } from "../legacy/tables.js";
+import { hebConsonants, niqud } from "./word-helpers.js";
 
 const { charcode, decodeUnicode } = utils;
 const hebrewVowels = new Set(
