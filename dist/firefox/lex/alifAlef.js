@@ -19,7 +19,7 @@ import {
 import { expandLigatures, parseWord } from "./parsed-word.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 import { transliterateWord2 } from "./transliterate-word.js";
-import { buildFinalYudEvidence } from "./final-yud-recovery.js";
+import { buildFinalYudEvidence } from "./recovery.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
