@@ -284,6 +284,11 @@ function transliterateWord2(text, options, context = undefined) {
                 }
                 return result;
             }
+            // Preserve the existing single carrier in ماءٌ / سواءٌ without
+            // depending on a default hamza shva during final string cleanup.
+            // The hamza owns the tanwin; a vowel sign or madda is not omitted.
+            if (attrs.alif && !attrs.vowel && !(attrs.hamza_above || attrs.hamza_below) &&
+                next.hamza && afterNext?.forward) return '';
             if (next.hamza_above_waw &&
                 !(attrs.vowel || (attrs.alif && previous?.fatha && !(attrs.hamza_above || attrs.hamza_below)))) {
                 return heb.kubuts;
@@ -324,6 +329,12 @@ function transliterateWord2(text, options, context = undefined) {
                 return suppressComments ? result : annotation(result);
             }
             if (attrs.hamza && next.vowel) {
+                if (next.forward) {
+                    // Dammatan needs the normal hamza + vowel carrier. The
+                    // existing hataf-qamats option then contracts אְאֻ to אֳ.
+                    return next.h === heb.kubuts + heb.nun_sofit
+                        ? attrs.h + heb.alef : heb.alef;
+                }
                 if (previous?.h?.endsWith(heb.shva)) return heb.alef;
                 if (next.fatha && afterNext?.alif && !(afterNext.hamza_below || afterNext.hamza_above)) {
                     skip += 2;
@@ -426,7 +437,10 @@ function transliterateWord2(text, options, context = undefined) {
 
 const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
     alef2_rp=heb.qamats+heb.alef+heb.shva,
-    alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef,"g"),
+    // Keep the explicit dammatan carrier until the hataf-qamats option applies;
+    // other legacy adjacent-hamza simplifications retain their old behavior.
+    alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
+        "(?!"+heb.kubuts+heb.nun_sofit+")","g"),
     alef3_rp=heb.shva+heb.alef,
 
     alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
