@@ -32,22 +32,35 @@ const yudWords = wordSet(`
     تونسي جزائري مغربي ليبي سوداني عماني قطري كويتي بحريني
     تركي عبري روسي إنجليزي انجليزي فرنسي ألماني الماني أمريكي امريكي
     أوروبي اوروبي آسيوي افريقي أفريقي صيني هندي إسلامي اسلامي
-    علمي عملي رسمي وطني دولي سياسي اجتماعي اقتصادي تاريخي ثقافي
+    علمي عملي رسمي وطني دولي سياسي اجتماعي اقتصادي تاريخي ثقافي دركي
 `);
 const pronounSuffixes = ['هما', 'كما', 'كم', 'كن', 'هم', 'هن', 'ها', 'نا', 'ه', 'ك'];
 const punctuation = /^[\p{P}\p{Z}\p{S}\s]$/u;
 const arabicLetter = /^[ء-غف-يٱ]$/u;
+const formatControl = /^[\u061C\u200C-\u200F\u202A-\u202E\u2066-\u2069]$/u;
+const articlePrefix = /^(?:أ)?(?:[وف])?(?:[بك]?ال|لل|آل)$/u;
+const relativePronouns = new Set('الذي التي الذين اللذان اللذين اللتان اللتين اللاتي اللائي اللواتي'.split(' '));
+
+function isSunLetter(record) {
+    return Boolean(record && (record.attributes.sun || 'تثدذرزسشصضطظلن'.includes(record.letter)));
+}
 
 function wordCharacters(parsedWord) {
-    const letters = Array.from(parsedWord);
-    while (letters.length && punctuation.test(String(letters.at(-1)))) letters.pop();
-    while (letters.length && punctuation.test(String(letters[0]))) letters.shift();
-    const records = letters.map(character => ({
-        character,
-        letter: String(character).normalize('NFKC').replace('ی', 'ى').replace('ٱ', 'ا'),
-        attributes: character.attributes
-    }));
-    return records.every(record => arabicLetter.test(record.letter)) ? records : [];
+    const letters = Array.from(parsedWord, (character, index) => ({ character, index }))
+        .filter(record => !formatControl.test(String(record.character)));
+    while (letters.length && punctuation.test(String(letters.at(-1).character))) letters.pop();
+    while (letters.length && punctuation.test(String(letters[0].character))) letters.shift();
+    const records = letters.map(({ character, index }) => {
+        // Canonically equivalent hamza/madda spellings must behave alike.
+        const combining = character.attributes.modifiers
+            .filter(item => /^[\u0653-\u0655]$/u.test(item.character)).map(item => item.character).join('');
+        return { character, index,
+            letter: (String(character).normalize('NFKC') + combining).normalize('NFC')
+                .replace('ی', 'ى').replace('ک', 'ك').replace('ٱ', 'ا'),
+            attributes: character.attributes };
+    });
+    return records.every((record, index) => arabicLetter.test(record.letter) &&
+        (index === records.length - 1 || !record.attributes.nol)) ? records : [];
 }
 
 function spelling(letters) {
@@ -57,15 +70,73 @@ function spelling(letters) {
 function stemVariants(letters) {
     const text = spelling(letters);
     const starts = new Set([0]);
-    if (/^[وف]/u.test(text)) starts.add(1);
+    if (text.startsWith('أ')) starts.add(1);
+    for (const start of [...starts]) {
+        if (/^[وف]/u.test(text.slice(start))) starts.add(start + 1);
+    }
     for (const start of [...starts]) {
         if (/^[بكل]/u.test(text.slice(start))) starts.add(start + 1);
     }
     for (const start of [...starts]) {
-        if (text.startsWith('ال', start) || text.startsWith('لل', start)) starts.add(start + 2);
+        if (text.startsWith('ال', start) || text.startsWith('لل', start) || text.startsWith('آل', start)) starts.add(start + 2);
     }
     return [...starts].filter(start => letters.length - start >= 2)
         .sort((a, b) => a - b).map(start => letters.slice(start));
+}
+
+function isRelativeCompound(text) {
+    const bases = new Set([text.replace(/ى/g, 'ي')]);
+    for (const base of [...bases]) if (base.startsWith('أ')) bases.add(base.slice(1));
+    for (const base of [...bases]) if (/^[وف]/u.test(base)) bases.add(base.slice(1));
+    for (const base of [...bases]) if (/^[بك]/u.test(base)) bases.add(base.slice(1));
+    return [...bases].some(base => relativePronouns.has(base) ||
+        (base.startsWith('لل') && (relativePronouns.has('ا' + base.slice(1)) ||
+            relativePronouns.has('ال' + base.slice(1)))));
+}
+
+// Locate the written article independently of vocabulary/pattern coverage.
+// Indices refer to parsed characters, not UTF-16 offsets or vowel positions.
+function articleCandidatesFor(letters) {
+    const text = spelling(letters);
+    if (isRelativeCompound(text)) return [];
+    const match = /^(?:أ)?(?:[وف])?(?:[بك]?ال|لل|آل)/u.exec(text);
+    if (!match) return [];
+    const prefix = match[0], end = prefix.length;
+    const contracted = prefix.endsWith('لل');
+    const alif = contracted ? null : letters[end - 2];
+    if (alif && !prefix.endsWith('آل') && (alif.attributes.hamza_above || alif.attributes.hamza_below || alif.attributes.madda)) return [];
+    const lam = letters[end - 1];
+    // Hamzat al-wasl of the article has a fatha when pronounced initially.
+    // In اِلتهاب / اُلعب the opening alif and lam belong to the lexical word.
+    if (alif && ['i', 'u', '0'].includes(vowelName(alif.attributes))) return [];
+    const lamVowel = vowelName(lam.attributes);
+    const linkingKasra = lamVowel === 'i' && letters[end]?.letter === 'ا';
+    const result = [];
+    function add(stemOffset, sharedLam) {
+        if (letters.length - stemOffset < 2) return;
+        result.push({ prefix, stem: spelling(letters.slice(stemOffset)),
+            alifIndex: alif?.index ?? -1, lamIndex: lam.index,
+            stemIndex: letters[stemOffset].index, stemOffset,
+            contracted, sharedLam, sunLetter: isSunLetter(letters[stemOffset]) });
+    }
+    if (!lam.attributes.shadda && (!lamVowel || lamVowel === '0' || linkingKasra)) add(end, false);
+    // ل + ال + ليل may be written للّيل: the second lam also begins the stem.
+    if (contracted && (lam.attributes.shadda || !lamVowel)) add(end - 1, true);
+    return result;
+}
+
+function resolveArticle(candidates, analyses) {
+    if (!candidates.length) return { hasArticle: false, article: null, articleCandidates: [] };
+    const supported = analyses.filter(item => item.article).map(item => item.article);
+    const independent = analyses.some(item => !item.article);
+    const possible = [...new Map((supported.length ? supported : candidates)
+        .map(item => [JSON.stringify(item), item])).values()];
+    const hasArticle = independent ? null : true;
+    // Several candidates may agree that an article is present but disagree
+    // whether its lam also starts the stem. Return only their common facts.
+    const article = hasArticle === true ? Object.fromEntries(Object.entries(possible[0])
+        .map(([field, value]) => [field, possible.every(item => item[field] === value) ? value : null])) : null;
+    return { hasArticle, article, articleCandidates: possible };
 }
 
 function markedReading(letters) {
@@ -141,11 +212,19 @@ function buildFinalYudEvidence(words) {
 const elatives = wordSet('كبرى صغرى عظمى أولى اولى أخرى وسطى عليا سفلى قصوى دنيا مثلى فضلى');
 const places = wordSet('مستشفى منتهى منتدى ملتقى مأوى مرعى مسعى مقهى');
 const functionYuds = wordSet('في الذي التي اللاتي اللائي');
+// Common two-letter nouns cannot match a triliteral surface template.
+const shortNouns = new Set('أب أخ أم يد دم فم'.split(' '));
 const knownRoots = new Map(Object.entries({
     'قاضى': 'قضي', 'محامى': 'حمي', 'مفتى': 'فتي', 'مربى': 'ربو',
     'مستشفى': 'شفي', 'منتهى': 'نهي', 'هدى': 'هدي', 'فتى': 'فتي',
-    'كبرى': 'كبر', 'عظمى': 'عظم', 'صغرى': 'صغر'
+    'كبرى': 'كبر', 'عظمى': 'عظم', 'صغرى': 'صغر',
+    'تاج': 'توج', // Cairo Arabic Academy, entry التاج (root توج).
+    'دركى': 'درك'
 }));
+
+// Inherent gender is lexical: a consonantal pattern cannot supply it.
+// This enriches successful noun analyses without restricting pattern matching.
+const nounGenders = new Map([['شمس', 'feminine'], ['تاج', 'masculine']]);
 
 function vowelName(attrs) {
     const v = attrs.modifiers.findLast(item => item.attributes?.fatha ||
@@ -178,6 +257,17 @@ nominalPatterns.push(
     template('مَفْعِل', { pos: 'noun', derivation: 'place' }),
     template('مَفْعَلَة', { pos: 'noun', derivation: 'place', gender: 'feminine' })
 );
+nominalPatterns.push(
+    template('فَعْلَان', { pos: 'adjective', derivation: 'intensive', gender: 'masculine' }),
+    { ...template('فَعْلَٰن', { pos: 'adjective', derivation: 'intensive', gender: 'masculine' }),
+        pattern: 'فَعْلَان', superscriptAlef: true },
+    template('فَعَلِيّ', { pos: 'adjective', derivation: 'nisba', gender: 'masculine' }, 'yud'),
+    // Includes lexical initial ال in التزام / التهاب, not a definite article.
+    template('اِفْتِعَال', { pos: 'noun', derivation: 'verbal-noun', form: 8 })
+);
+// Surface long-a pattern: the middle weak radical is absent from the spelling.
+const hollowNounPattern = { ...template('فَال', { pos: 'noun' }), weakMiddle: true };
+
 const perfectPatterns = [
     ['فَعَل', 1, 'active'], ['فَعِل', 1, 'active'], ['فَعُل', 1, 'active'], ['فُعِل', 1, 'passive'],
     ['فَعَّل', 2, 'active'], ['فُعِّل', 2, 'passive'],
@@ -210,8 +300,10 @@ const imperativePatterns = [
 ].map(([pattern, form]) => template(pattern,
     { pos: 'verb', aspect: 'imperative', form, voice: 'active', person: 2, mood: null }));
 
-function matchTemplate(letters, model) {
+function matchTemplate(letters, model, articleAssimilation = false) {
     if (letters.length !== model.letters.length) return null;
+    if (model.superscriptAlef && spelling(letters) !== 'رحمن' &&
+        !letters[2].attributes.modifiers.some(item => item.character === '\u0670')) return null;
     const radicals = {};
     for (let i = 0; i < letters.length; i++) {
         const actual = letters[i], expected = model.letters[i];
@@ -229,7 +321,10 @@ function matchTemplate(letters, model) {
             const actualVowel = vowelName(actual.attributes), expectedVowel = vowelName(expected.attributes);
             if (actualVowel && actualVowel !== expectedVowel) return null;
         }
-        if (actual.attributes.shadda && !expected.attributes.shadda) return null;
+        // A definite article contributes the first sun letter's shadda.
+        // It is not a doubled root consonant; all other shaddas remain lexical.
+        if (actual.attributes.shadda && !expected.attributes.shadda &&
+            !(articleAssimilation && i === 0)) return null;
         if (expected.attributes.shadda && !actual.attributes.shadda &&
             letters.every(record => vowelName(record.attributes) || record.letter === 'ا')) return null;
     }
@@ -240,20 +335,28 @@ function matchTemplate(letters, model) {
     const rootLetters = ['ف', 'ع', 'ل'].map(radical => radicals[radical]);
     if (model.pattern === 'مَفْعِيّ') rootLetters[2] = 'ى';
     const weak = rootLetters[2] === 'ى' || (ending && /[يو]/u.test(rootLetters[2] || ''));
+    const weakRootCandidates = model.weakMiddle
+        ? ['و', 'ي'].map(middle => rootLetters[0] + middle + rootLetters[2])
+        : weak ? ['ي', 'و'].map(last => rootLetters.slice(0, 2).join('') + last) : [];
     const lexicalRoot = knownRoots.get(key(spelling(letters)));
-    const known = lexicalRoot?.startsWith(rootLetters.slice(0, 2).join('')) ? lexicalRoot : null;
+    const known = model.weakMiddle
+        ? (weakRootCandidates.includes(lexicalRoot) ? lexicalRoot : null)
+        : lexicalRoot?.startsWith(rootLetters.slice(0, 2).join('')) ? lexicalRoot : null;
     return {
         pattern: model.pattern, grammar: { ...model.grammar }, finalLetter: ending,
         root: known || (rootLetters.every(Boolean) && !weak ? rootLetters.join('') : null),
-        rootCandidates: weak && !known ? ['ي', 'و'].map(last => rootLetters.slice(0, 2).join('') + last) : [],
-        evidence: ['pattern']
+        rootCandidates: known ? [] : weakRootCandidates,
+        evidence: model.weakMiddle && known ? ['pattern', 'lexicon'] : ['pattern']
     };
 }
 
 function lexicalAnalyses(letters) {
     const word = key(spelling(letters));
     let grammar, ending;
-    if (maksuraParticles.has(word) || functionYuds.has(word)) {
+    if (shortNouns.has(word)) {
+        grammar = { pos: 'noun' };
+        ending = null;
+    } else if (maksuraParticles.has(word) || functionYuds.has(word)) {
         const relative = /^(الذي|التي|اللاتي|اللائي)$/u.test(spelling(letters).replace(/ى$/, 'ي'));
         grammar = { pos: relative ? 'pronoun' : ['أنى', 'انى', 'متى', 'لدى'].includes(word)
             ? 'adverb' : word === 'بلى' ? 'particle' : 'preposition', inflectable: false,
@@ -311,23 +414,29 @@ function nominalCases(letters) {
 
 function nominalAnalyses(letters, prefix, pronoun) {
     const results = [];
-    const definite = prefix.includes('ال') || prefix.endsWith('لل');
-    const preposition = /^(?:[وف])?(?:[بكل](?:ال)?|لل)$/u.test(prefix);
+    const definite = articlePrefix.test(prefix);
+    const preposition = /^(?:أ)?(?:[وف])?(?:[بكل](?:ال)?|لل)$/u.test(prefix);
     for (const segment of nominalSegments(letters)) {
         const base = segment.letters;
+        const articleAssimilation = Boolean(definite && isSunLetter(base[0]) && base[0].attributes.shadda);
         const lookupBase = pronoun && base.at(-1)?.letter === 'ا'
             ? base.map((record, index) => index === base.length - 1 ? { ...record, letter: 'ى' } : record)
             : base;
         const marked = markedReading(base);
         const lexical = lexicalAnalyses(lookupBase).filter(candidate =>
-            (!marked || candidate.finalLetter === (marked === YUD ? 'yud' : 'maksura')) &&
+            (!candidate.finalLetter || !marked || candidate.finalLetter === (marked === YUD ? 'yud' : 'maksura')) &&
             !(base.at(-1)?.letter === 'ي' && candidate.finalLetter === 'maksura' &&
                 !segment.suffix && !pronoun));
-        let candidates = lexical.length ? lexical : nominalPatterns.flatMap(model => {
-            const candidate = matchTemplate(base, model);
+        // A surface such as قال also matches فَال. Require a nominal cue or
+        // a known noun before proposing this otherwise ambiguous reading.
+        const patterns = definite || preposition || letters.some(record => record.attributes.tanwin) ||
+            nounGenders.has(spelling(base)) ? [...nominalPatterns, hollowNounPattern] : nominalPatterns;
+        let candidates = lexical.length ? lexical : patterns.flatMap(model => {
+            const candidate = matchTemplate(base, model, articleAssimilation);
             return candidate ? [candidate] : [];
         });
-        if (!candidates.length && /[يى]$/u.test(spelling(base)) && base.at(-1).attributes.shadda) {
+        if (!candidates.length && !articleCandidatesFor(base).length &&
+            /[يى]$/u.test(spelling(base)) && base.at(-1).attributes.shadda) {
             candidates = [{ grammar: { pos: 'adjective', derivation: 'nisba', gender: 'masculine' },
                 finalLetter: 'yud', root: null, rootCandidates: [], pattern: null, evidence: ['shadda'] }];
         }
@@ -343,9 +452,13 @@ function nominalAnalyses(letters, prefix, pronoun) {
             const stem = spelling(base).replace(/[يىا]$/u, final => candidate.finalLetter === 'yud'
                 ? 'ي' : candidate.finalLetter === 'maksura' ? 'ى' : final);
             results.push({ ...candidate, stem, prefix, suffix: segment.suffix, pronoun,
+                evidence: articleAssimilation ? [...candidate.evidence, 'article-assimilation'] : candidate.evidence,
                 grammar: { ...candidate.grammar, number: candidate.grammar.inflectable === false
                     ? candidate.grammar.number : segment.number,
-                    gender: segment.gender || candidate.grammar.gender || null,
+                    gender: segment.gender || candidate.grammar.gender ||
+                        (candidate.grammar.pos === 'noun' ? nounGenders.get(stem) : null) || null,
+                    articleAssimilation,
+                    hasArticle: definite,
                     definite: candidate.grammar.inflectable === false ? null : definite || Boolean(pronoun),
                     state: candidate.grammar.inflectable === false ? null : pronoun ? 'construct' : definite ? 'definite' : letters.some(record => record.attributes.tanwin)
                         ? 'indefinite' : null,
@@ -435,8 +548,17 @@ function analyzeArabicWord(word, context = {}) {
     const parsedWord = typeof word === 'string' ? parseWord(word) : word;
     const letters = wordCharacters(parsedWord);
     const normalized = spelling(letters), analyses = [];
-    for (const variant of stemVariants(letters)) {
-        const prefix = normalized.slice(0, letters.length - variant.length);
+    const articleCandidates = articleCandidatesFor(letters);
+    const variants = stemVariants(letters).map(variant => {
+        const stemOffset = letters.length - variant.length;
+        const prefix = normalized.slice(0, stemOffset);
+        return { variant, prefix, article: articleCandidates.find(item => item.prefix === prefix && item.stemOffset === stemOffset) };
+    });
+    for (const article of articleCandidates.filter(item => item.sharedLam)) {
+        variants.push({ variant: letters.slice(article.stemOffset), prefix: article.prefix, article });
+    }
+    for (const { variant, prefix, article } of variants) {
+        if (articlePrefix.test(prefix) && !article) continue;
         const segments = [{ base: variant, pronoun: '' }];
         for (const suffix of pronounSuffixes) {
             if (spelling(variant).endsWith(suffix) && variant.length - suffix.length >= 2) {
@@ -445,7 +567,7 @@ function analyzeArabicWord(word, context = {}) {
         }
         for (const { base, pronoun } of segments) {
             const nominal = nominalAnalyses(base, prefix, pronoun);
-            analyses.push(...nominal);
+            analyses.push(...nominal.map(item => ({ ...item, article: article || null })));
             if (!nominal.some(candidate => candidate.evidence.includes('lexicon'))) {
                 analyses.push(...verbalAnalyses(base, prefix, pronoun));
             }
@@ -472,8 +594,18 @@ function analyzeArabicWord(word, context = {}) {
     }
     const selected = analyses.filter(candidate => !candidate.finalLetter || !reading || reading === 3 ||
         candidate.finalLetter === (reading === YUD ? 'yud' : 'maksura'));
-    const unique = [...new Map(selected.map(candidate => [JSON.stringify(candidate), candidate])).values()];
-    return { normalized, analyses: unique, stems: [...new Set(unique.map(candidate => candidate.stem))],
+    let unique = [...new Map(selected.map(candidate => [JSON.stringify(candidate), candidate])).values()];
+    // An attested article+noun split outranks a bare verb formed solely by
+    // fitting arbitrary radicals (e.g. الأب must not invent the root لأب).
+    if (unique.some(item => item.article && item.evidence.includes('lexicon'))) {
+        unique = unique.filter(item => item.article || item.evidence.includes('lexicon'));
+    }
+    const article = resolveArticle(articleCandidates, unique);
+    const stems = [...new Set(unique.map(candidate => candidate.stem))];
+    if (!stems.length && article.hasArticle === true) {
+        stems.push(...new Set(article.articleCandidates.map(item => item.stem)));
+    }
+    return { normalized, analyses: unique, stems, ...article,
         status: unique.length > 1 ? 'ambiguous' : unique.length ? 'recognized' : 'unknown',
         finalLetter: reading === YUD ? 'yud' : reading === MAKSURA ? 'maksura' : reading === 3 ? 'ambiguous' : null,
         finalCharacterIndex: letters.length ? Array.from(parsedWord).indexOf(letters.at(-1).character) : -1 };

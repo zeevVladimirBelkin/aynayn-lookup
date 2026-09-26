@@ -11,6 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "../common-module.js";
 import { heb, ar, isSyr } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
+import { analyzeArabicWord } from "./arabic-morphology.js";
 import { recoverFinalYud, recoverMissingDaggerAlif } from "./recovery.js";
 import { makeSofit, concat } from "./word-helpers.js";
 
@@ -48,8 +49,13 @@ function transliterateWord2(text, options, context = undefined) {
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const parsedWord = parseWord(word);
+    const analysis = analyzeArabicWord(parsedWord, context);
+    const article = analysis.hasArticle === true ? analysis.article : null;
+
+    parsedWord.analysis = analysis;
     recoverMissingDaggerAlif(parsedWord);
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
+
     const characters = Array.from(parsedWord, character => character.clone());
     const consonantsOnly = String(parsedWord);
     const silentWawOffset = wordsWhereFirstWaWIsSilent
@@ -94,6 +100,9 @@ function transliterateWord2(text, options, context = undefined) {
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
         const attrs = character.attributes;
+
+//        if (attrs.hamza_below) attrs.addModifierCharacter(ar.kasrah);
+
         const previous = characters[index - 1]?.attributes || {};
         const next = characters[index + 1]?.attributes;
         const endOfWord = Boolean(attrs.nol) || !next ||
@@ -179,16 +188,38 @@ function transliterateWord2(text, options, context = undefined) {
             ));
         }
 
-        const articleAssimilation = index === 1 &&
+        // Parser indices also cover prefixed/contracted articles. Never hide
+        // a shared stem lam, or choose one of several article/no-article readings.
+        const articleAssimilation = article?.sharedLam === false &&
+            index === article.lamIndex && article.sunLetter &&
+            !characters[article.stemIndex]?.attributes.lam;
+
+        const articleAssimilationCrutch =
+            index === 1 &&
             (firstAttributes.simpleAlif || firstAttributes.wasla) &&
             attrs.lam && next?.sun && !next.lam &&
             parsedWord.menuqqad && !attrs.vowels && !(attrs.shadda && !replaceShadda);
+
+        if (
+            index === 1 &&
+            //consonantsOnly.startsWith('ال') &&
+            articleAssimilationCrutch && !articleAssimilation
+        ) {
+            console.log('article found at: '+articleFoundAt);
+            console.log(text);
+            console.log(analysis);
+        }
+
+
+
         const wasla = index === 0 &&
             (firstAttributes.wasla || (firstAttributes.simpleAlif && context?.prevWord));
         groups.push({
             tokens,
             bracketed: !suppressComments && Boolean(
-                (attrs.silent_letter && syriac) || articleAssimilation || wasla ||
+                (attrs.silent_letter && syriac) || articleAssimilation ||
+                articleAssimilationCrutch ||
+                wasla ||
                 attrs.a_dead_mother || (tanwin.length && attrs.maksura)
             ),
             tanwin: endOfWord ? tanwin : [],

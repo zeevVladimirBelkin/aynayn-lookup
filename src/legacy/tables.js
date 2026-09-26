@@ -515,13 +515,13 @@ const transTable = {
 
 
     0x62F: {h:heb.daleth+heb.dagesh,sun:1,dsc:"דָּאל", href:"http://he.wikipedia.org/wiki/%D8%AF"}, //
-    0xFEa9: {h:heb.daleth+heb.dagesh},
-    0xFEaa: {h:heb.daleth+heb.dagesh},
+    0xFEa9: {h:heb.daleth+heb.dagesh,sun:1},
+    0xFEaa: {h:heb.daleth+heb.dagesh,sun:1},
 
 
     0x630: {h:heb.daleth+heb.rafe,sun:1,dsc:["דָֿאל  (",{tag:"b",add:"th"},"is)"],href:"http://he.wikipedia.org/wiki/%D8%B0"}, //
-    0xFEab:{h:heb.daleth+heb.rafe},
-    0xFEac:{h:heb.daleth+heb.rafe},
+    0xFEab:{h:heb.daleth+heb.rafe,sun:1},
+    0xFEac:{h:heb.daleth+heb.rafe,sun:1},
 
 
     0x631: {h:heb.reysh,sun:1,dsc:"רָאְ",href:"http://he.wikipedia.org/wiki/%D8%B1"}, //

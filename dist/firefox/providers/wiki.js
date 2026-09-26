@@ -383,7 +383,7 @@ import * as providerNetwork from "./provider-network.js";
     if (
       wiki.code === "he" &&
       sourceModel &&
-      sourceModel.script === "syr" &&
+      (sourceModel.script === "syr" || sourceModel.script === "impar") &&
       !preferences.translateSyriacAsHebrew
     ) {
       return null;

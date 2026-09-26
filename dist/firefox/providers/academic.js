@@ -120,9 +120,9 @@ import * as providerNetwork from "./provider-network.js";
         addAcademicSource(sources, "yi", hebrewQueries, model.input);
       }
     } else if (
-      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
-      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew) ||
-      model.script === "impar"
+      ((model.script === "syr" || model.script === "impar") &&
+        preferences.translateSyriacAsHebrew) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew)
     ) {
       const hebrewQueries = providerUtils.wordLookupQueries(
         model,

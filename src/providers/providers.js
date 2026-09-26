@@ -398,7 +398,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const links = [];
     const wantsHebrewDictionaries =
       model.script === "heb" ||
-      (model.script === "syr" && preferences.translateSyriacAsHebrew) ||
+      ((model.script === "syr" || model.script === "impar") &&
+        preferences.translateSyriacAsHebrew) ||
       (model.script === "phoen" && preferences.translatePhoenicianAsHebrew);
 
     if (wantsHebrewDictionaries && hebrewQueries.length) {
@@ -904,13 +905,23 @@ import { legacyUtils } from "../legacy/utils-module.js";
       );
     }
 
-    if (preferences.daat) {
+    const daatSourceEnabled =
+      model.script === "heb" ||
+      ((model.script === "syr" || model.script === "impar") &&
+        preferences.translateSyriacAsHebrew) ||
+      (model.script === "phoen" && preferences.translatePhoenicianAsHebrew);
+    const daatQuery = model.script === "heb" ? query : model.transliteration;
+    const daatQueries = daatSourceEnabled
+      ? providerUtils.wordLookupQueries(model, daatQuery, "heb")
+      : [];
+
+    if (preferences.daat && daatQueries.length) {
       links.push(
         providerNetwork.buildLegacyRequestLink({
           title: "דעת",
-          primaryQuery: query,
+          primaryQuery: daatQuery,
           charset:'windows-1255',
-          queries: queryCandidates,
+          queries: daatQueries,
           requestFactory: function (candidate) {
             return {
               method: "GET",

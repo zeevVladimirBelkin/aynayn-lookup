@@ -96,7 +96,8 @@ function recoverMissingDaggerAlif(parsedWord) {
 
 function recoverFinalYud(parsedWord, finalYudEvidence) {
     if (!Array.from(parsedWord).some(character => character.attributes.maksura)) return;
-    const analysis = analyzeArabicWord(parsedWord, { finalYudEvidence });
+    const analysis =
+       parsedWord?.analysis || analyzeArabicWord(parsedWord, { finalYudEvidence });
     if (analysis.finalLetter !== 'yud') return;
     const finalCharacter = parsedWord.at(analysis.finalCharacterIndex);
     const modifiers = finalCharacter.attributes.modifiers.map(modifier => modifier.character).join('');
