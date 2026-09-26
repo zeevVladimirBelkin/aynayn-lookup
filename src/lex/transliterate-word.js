@@ -118,7 +118,11 @@ function transliterateWord2(text, options, context = undefined) {
         }
 
         const syriac = isSyr(String(character));
-        let base = mark(String(character), attrs.sourceAttributes, vowelOwner);
+        // The shared table contains a pre-bracketed wasla for legacy callers.
+        // Here the group owns that annotation, including comment suppression.
+        const baseAttributes = attrs.wasla
+            ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes;
+        let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
         let nextShuruk = next?.waw && attrs.damma &&
@@ -213,8 +217,8 @@ function transliterateWord2(text, options, context = undefined) {
 
 
 
-        const wasla = index === 0 &&
-            (firstAttributes.wasla || (firstAttributes.simpleAlif && context?.prevWord));
+        const wasla = attrs.wasla ||
+            (index === 0 && firstAttributes.simpleAlif && context?.prevWord);
         groups.push({
             tokens,
             bracketed: !suppressComments && Boolean(
