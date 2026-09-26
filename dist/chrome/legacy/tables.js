@@ -434,7 +434,7 @@ const transTable = {
     0xFE83: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},
     0xFE84: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},  // final, medial
 
-    0x672: {h:heb.alef,alif:1, hamza_above:1, dsc:"ALEF WITH WAVY HAMZA ABOVE (Kashmiri vowel mark)", href:"http://www.omniglot.com/writing/kashmiri.htm"},
+    0x672: {h:heb.alef,alif:1, /*hamza_above:1,*/ dsc:"ALEF WITH WAVY HAMZA ABOVE (Kashmiri vowel mark)", href:"http://www.omniglot.com/writing/kashmiri.htm"},
 
 
     0x624: {h:/*heb.waw+ar.hamza_above+*/heb.alef+heb.shva, hamza_above_waw:1, moon:1, dsc:"המזה על כֻרְסִי וָו",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // WAW WITH HAMZA ABOVE
