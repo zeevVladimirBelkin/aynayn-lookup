@@ -51,6 +51,7 @@ function transliterateWord2(text, options, context = undefined) {
     const parsedWord = parseWord(word);
     const analysis = analyzeArabicWord(parsedWord, context);
     const article = analysis.hasArticle === true ? analysis.article : null;
+    const articleFoundAt = article ? (article.alifIndex >= 0 ? article.alifIndex : article.lamIndex) : -1;
 
     parsedWord.analysis = analysis;
     recoverMissingDaggerAlif(parsedWord);
@@ -218,7 +219,7 @@ function transliterateWord2(text, options, context = undefined) {
             tokens,
             bracketed: !suppressComments && Boolean(
                 (attrs.silent_letter && syriac) || articleAssimilation ||
-                articleAssimilationCrutch || 
+                articleAssimilationCrutch ||
                 wasla ||
                 attrs.a_dead_mother || (tanwin.length && attrs.maksura)
             ),
