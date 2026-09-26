@@ -743,12 +743,16 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
     attachPartHandlers();
   }
 
-  function buildTranslitWordMarkup(part, text, modifierClass) {
-    const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
-    return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\">" +
-      AynAyn.escapeHtml(text) +
-      "</span>";
-  }
+function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) {
+  const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
+  // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
+  // Only apply to transliterated Hebrew text, not original Arabic
+  const escapedText = AynAyn.escapeHtml(text);
+  const processedText = liftShadda ? escapedText.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escapedText;
+  return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\">" +
+    processedText +
+    "</span>";
+}
 
   function prepareTransliteratedContent(model) {
     const displayMode = normalizeTranslitDisplayMode(
@@ -781,12 +785,12 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         markup += "<span class=\"translit-pair\">" +
           buildTranslitWordMarkup(part, part.src, "translit-word--original") +
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
-          buildTranslitWordMarkup(part, part.trans, "translit-word--transliterated") +
+          buildTranslitWordMarkup(part, part.trans, "translit-word--transliterated", true) +
           ")</span>";
         continue;
       }
 
-      markup += buildTranslitWordMarkup(part, part.trans);
+      markup += buildTranslitWordMarkup(part, part.trans, "", true);
     }
 
     markup += "</div>";
