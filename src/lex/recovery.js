@@ -94,6 +94,18 @@ function recoverMissingDaggerAlif(parsedWord) {
     }
 }
 
+// Restore the gemination of an initial sun letter only when morphology resolves
+// a separate article lam. Do not guess shared-lam splits or overwrite sukun.
+function recoverArticleShadda(parsedWord) {
+    const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
+    const article = analysis.hasArticle === true ? analysis.article : null;
+    if (!article || article.sharedLam !== false || !article.sunLetter) return;
+    const attributes = parsedWord.at(article.stemIndex)?.attributes;
+    if (!attributes || attributes.shadda || attributes.sukoon) return;
+    attributes.addModifierCharacter(ar.shadda);
+    // Shadda is not a vowel: keep menuqqad as determined by the original marks.
+}
+
 function recoverFinalYud(parsedWord, finalYudEvidence) {
     if (!Array.from(parsedWord).some(character => character.attributes.maksura)) return;
     const analysis =
@@ -106,4 +118,4 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda };

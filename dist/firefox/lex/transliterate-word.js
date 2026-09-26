@@ -12,7 +12,7 @@ import { AynAyn } from "../common-module.js";
 import { heb, ar, isSyr } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
-import { recoverFinalYud, recoverMissingDaggerAlif } from "./recovery.js";
+import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda } from "./recovery.js";
 import { makeSofit, concat } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
@@ -56,6 +56,7 @@ function transliterateWord2(text, options, context = undefined) {
     parsedWord.analysis = analysis;
     recoverMissingDaggerAlif(parsedWord);
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
+    recoverArticleShadda(parsedWord);
 
     const characters = Array.from(parsedWord, character => character.clone());
     const consonantsOnly = String(parsedWord);
@@ -192,8 +193,7 @@ function transliterateWord2(text, options, context = undefined) {
         // Parser indices also cover prefixed/contracted articles. Never hide
         // a shared stem lam, or choose one of several article/no-article readings.
         const articleAssimilation = article?.sharedLam === false &&
-            index === article.lamIndex && article.sunLetter &&
-            !characters[article.stemIndex]?.attributes.lam;
+            index === article.lamIndex && article.sunLetter;
 
         const articleAssimilationCrutch =
             index === 1 &&
@@ -325,7 +325,7 @@ function transliterateWord2(text, options, context = undefined) {
                     skip += 2;
                     return attrs.h + heb.alef + lengthenA(item);
                 }
-                return attrs.h + heb.alef;
+                return attrs.h/* + heb.alef*/;
             }
             if (attrs.alif && next.marbuta) {
                 return previous?.fatha ? attrs.h : lengthenA(item) + attrs.h;
