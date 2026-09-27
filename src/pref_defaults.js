@@ -21,6 +21,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     useHatafPatah4AlifHamzaAbove: true,
     // Use Hataf Qamatz for Hamza sitting on Waw.
     useHatafQamatz4WawHamzaAbove: true,
+    // Use Shva under/before Alef only; preserve all Hataf vowels, including Shva+Hiriq.
+    useShvaForHamzaOnly: true,
     // Choose the transliteration form for Alif with Hamza Below:
     // - "alefWithShvaAndAlefWithHiriq": Alef with Shva & Alef with Hiriq.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).

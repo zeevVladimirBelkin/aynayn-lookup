@@ -223,6 +223,10 @@ import { AynAyn } from "./common-module.js";
               label: "Use Hataf Qamatz for Hamza sitting on Waw"
             },
             {
+              id: "useShvaForHamzaOnly",
+              label: "Use Shva for Hamza only"
+            },
+            {
               id: "use4AlifHamzaBelow",
               kind: "select",
               label: "For Alif Hamza Below use",

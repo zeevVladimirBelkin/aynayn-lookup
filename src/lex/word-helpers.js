@@ -119,10 +119,49 @@ function concat(a, b) {
   return a + b;
 }
 
+// Filter completed Hebrew spelling, after hamza/hataf substitutions. Keep
+// combining marks with their letter; annotations do not participate in adjacency.
+function restrictShvaToAlef(text) {
+  const characters = Array.from(text), letters = [], removed = new Set();
+  const reducedVowels = new Set([heb.hataf_patah, heb.hataf_segol, heb.hataf_qamats]);
+  let current = null, annotationDepth = 0;
+  function startLetter(character) {
+    const letter = { character, shvas: [], hataf: false, next: null };
+    if (current) current.next = letter;
+    letters.push(letter);
+    current = letter;
+  }
+  for (let index = 0; index < characters.length; index++) {
+    const character = characters[index];
+    if (character === '[') { annotationDepth++; continue; }
+    if (character === ']') { annotationDepth = Math.max(0, annotationDepth - 1); continue; }
+    if (annotationDepth) continue;
+    if (hebConsonants.has(character)) {
+      startLetter(character);
+    } else if (character === heb.shva) {
+      if (!current) startLetter(null);
+      current.shvas.push(index);
+    } else if (reducedVowels.has(character)) {
+      if (current) current.hataf = true;
+    } else if (!hebWordPunctuation.has(character) && !/^\p{M}$/u.test(character)) {
+      current = null;
+    }
+  }
+  for (const letter of letters) {
+    // Keeping alef's own shva also preserves the custom shva+hiriq vowel.
+    if (letter.character === heb.alef) continue;
+    const next = letter.next;
+    if (next?.character === heb.alef && !next.hataf && !next.shvas.length) continue;
+    for (const position of letter.shvas) removed.add(position);
+  }
+  return characters.filter((character, index) => !removed.has(index)).join('');
+}
+
 export {
   concat,
   hebConsonants,
   hebWordPunctuation,
   makeSofit,
+  restrictShvaToAlef,
   niqud
 };

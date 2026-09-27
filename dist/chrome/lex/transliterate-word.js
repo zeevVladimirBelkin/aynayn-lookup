@@ -13,7 +13,7 @@ import { heb, ar, isSyr } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda } from "./recovery.js";
-import { makeSofit, concat } from "./word-helpers.js";
+import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
  [
@@ -35,6 +35,8 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     AynAyn.DEFAULT_PREFERENCES.useHatafPatah4AlifHamzaAbove,
     useHatafQamatz4WawHamzaAbove:
     AynAyn.DEFAULT_PREFERENCES.useHatafQamatz4WawHamzaAbove,
+    useShvaForHamzaOnly:
+    AynAyn.DEFAULT_PREFERENCES.useShvaForHamzaOnly,
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
@@ -45,7 +47,8 @@ function transliterateWord2(text, options, context = undefined) {
     const {
         replaceShadda, suppressComments, dontUseSofiyot,
         useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
-        useHatafQamatz4WawHamzaAbove
+        useHatafQamatz4WawHamzaAbove,
+        useShvaForHamzaOnly
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const parsedWord = parseWord(word);
@@ -431,7 +434,8 @@ function transliterateWord2(text, options, context = undefined) {
 
   //  if (res===allah0) return allah1;
 
-    return res;
+    // Apply only after every legacy spelling cleanup and hamza preference.
+    return useShvaForHamzaOnly ? restrictShvaToAlef(res) : res;
 
 } // transliterateWord2
 
