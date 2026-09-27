@@ -102,6 +102,7 @@ function transliterateWord2(text, options, context = undefined) {
 
     const amrOffset = silentWawOffset<0 ? consonantsOnly.indexOf(AMR) : -1;
 
+
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
         const attrs = character.attributes;
@@ -109,6 +110,19 @@ function transliterateWord2(text, options, context = undefined) {
 //        if (attrs.hamza_below) attrs.addModifierCharacter(ar.kasrah);
 
         const previous = characters[index - 1]?.attributes || {};
+
+        { //remove sukoon above mothers of lecture
+            if (
+                attrs?.sukoon  && !attrs.shadda &&
+                (
+                  attrs.waw && previous.damma ||
+                  attrs.yud && previous.kasrah
+                )
+            ) {
+                attrs.removeModifierByAttribute('sukoon');
+            }
+        }
+
         const next = characters[index + 1]?.attributes;
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
@@ -129,14 +143,14 @@ function transliterateWord2(text, options, context = undefined) {
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
         let nextShuruk = next?.waw && attrs.damma &&
-            !(next.shadda || next.sukoon || next.a_dead_mother);
+            !(next.shadda || next.hasAnySoundingVowel || next.a_dead_mother);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
             next.addModifierCharacter(ar.a_dead_mother_mark);
             silentWawUsed = true;
             nextShuruk = false;
         }
         const shuruk = attrs.waw && !attrs.a_dead_mother &&
-            previous.damma && !attrs.shadda && !attrs.sukoon;
+            previous.damma && !attrs.shadda && !attrs.hasAnySoundingVowel;
         // These are rendering choices; retain the original vowel on the parsed
         // preceding consonant so the following waw can still recognize shuruk.
         if (nextShuruk) vowels = vowels.filter(vowel => !vowel.attributes?.damma);

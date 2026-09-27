@@ -98,6 +98,11 @@ class CharacterAttributes {
         return Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
     }
 
+    get hasAnySoundingVowel() {
+        const t = this.#tableEntry;
+        return Boolean(t?.fatha || t?.kasra || t?.damma);
+    }
+
     get simpleAlif() {
         const t = this.#tableEntry;
         return t?.alif &&  !Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
@@ -129,6 +134,17 @@ class CharacterAttributes {
         this.#modifierCharacters.push(record);
         this.#applyModifierCharacter(record);
         return this;
+    }
+
+    removeModifierByAttribute(attr) {
+       if (this[attr]&&this.#modifierCharacters) {
+         let ac=[];
+         for (let c of this.#modifierCharacters) if (!c?.tableEntry?.[attr]) {
+             ac.push(c);
+         }
+         this.#modifierCharacters = ac;
+         this.#recalculateModifierAttributes();
+       }
     }
 
     removeModifierCharacter(modifierCharacter) {
