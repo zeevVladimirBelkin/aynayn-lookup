@@ -183,7 +183,7 @@ class CharacterAttributes {
                 t?.hamza_above_waw || t?.hamza_above_ya);
         const isHamzaBelow = character === ar.hamza_below ||
             Boolean(t?.hamza_below || t?.alif_hamza_below);
-        const isMadda = Boolean(t?.madda_above || t?.alif_madda);
+        const isMadda = Boolean( /*t?.madda_above&&t?.alif ||*/ t?.alif_madda);
         const isWasla = Boolean(t?.alif_wasla);
         const isSyame = Boolean(t?.syame);
 
@@ -268,6 +268,8 @@ function parseWord(word) {
     for (const codePoint of codePoints) {
         const character = String.fromCodePoint(codePoint);
         const t = transTable[codePoint];
+        // Standalone maddah is ignored; the distinct alif-maddah letter stays.
+        if (t?.madda_above) continue;
 
         if (isSemiticConsonant(character)) {
             const attributedCharacter = new AttributedChar(

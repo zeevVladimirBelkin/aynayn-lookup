@@ -116,7 +116,8 @@ function transliterateWord2(text, options, context = undefined) {
                 attrs?.sukoon  && !attrs.shadda &&
                 (
                   attrs.waw && previous.damma ||
-                  attrs.yud && previous.kasrah
+                  attrs.yud && previous.kasrah ||
+                  attrs.simpleAlif && previous.fatha
                 )
             ) {
                 attrs.removeModifierByAttribute('sukoon');
@@ -139,6 +140,13 @@ function transliterateWord2(text, options, context = undefined) {
         // Here the group owns that annotation, including comment suppression.
         const baseAttributes = attrs.wasla
             ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes;
+        if (baseAttributes && (attrs.hamza || attrs.hamza_above || attrs.hamza_below)) {
+            baseAttributes.hamzaConsonant = true;
+            baseAttributes.hamza_above = attrs.hamza_above;
+            baseAttributes.hamza_below = attrs.hamza_below;
+            if (attrs.waw && attrs.hamza_above) baseAttributes.hamza_above_waw = true;
+            if (attrs.yud && attrs.hamza_above) baseAttributes.hamza_above_ya = true;
+        }
         let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
@@ -156,7 +164,7 @@ function transliterateWord2(text, options, context = undefined) {
         if (nextShuruk) vowels = vowels.filter(vowel => !vowel.attributes?.damma);
         if (shuruk) attrs.dagesh = true;
 
-        if (attrs.madda && attrs.alif) {
+        if (attrs.alif_madda && attrs.alif) {
             base = mark(ar.alif_madda, {
                 h: heb.alef + heb.shva + heb.alef + heb.qamats, alif_madda: true
             }, vowelOwner);
@@ -188,8 +196,8 @@ function transliterateWord2(text, options, context = undefined) {
         if (attrs.geresh && !syriacGeresh) tokens.push(...marks(attrs.geresh, attrs));
         if (attrs.silent_letter && !syriac) tokens.push(...marks(attrs.silent_letter, attrs));
         tokens.push(...vowels);
-        if (attrs.hamza_above && !attrs.base_hamza_above) tokens.push(...marks(ar.hamza_above, attrs));
-        if (attrs.hamza_below && !attrs.base_hamza_below) tokens.push(...marks(ar.hamza_below, attrs));
+        if (attrs.hamza_above && !attrs.base_hamza_above && !baseAttributes?.hamzaConsonant) tokens.push(...marks(ar.hamza_above, attrs));
+        if (attrs.hamza_below && !attrs.base_hamza_below && !baseAttributes?.hamzaConsonant) tokens.push(...marks(ar.hamza_below, attrs));
         tokens.push(...marks(attrs.tail, attrs));
 
         if (endOfWord) {
@@ -272,11 +280,47 @@ function transliterateWord2(text, options, context = undefined) {
         }
     }
 
+    function hamzaVowel(vowel) {
+        const h = vowel.forward ? vowel.h.slice(0, -1) : vowel.h;
+        if (h === heb.hiriq) return vowel.forward && use4AlifHamzaBelow === 'alefWithHatafSegol'
+            ? heb.shva + heb.hiriq : hamzaKasrah({ h });
+        if (h === heb.kubuts) return useHatafQamatz4WawHamzaAbove
+            ? heb.hataf_qamats : heb.shva + heb.alef + h;
+        if (h === heb.patah) return useHatafPatah4AlifHamzaAbove === true
+            ? heb.hataf_patah : heb.shva + heb.alef + h;
+        return null;
+    }
+
+    function simpleAlif(attrs) {
+        return attrs?.alif && !attrs.vowel && !attrs.maksura &&
+            !(attrs.hamzaConsonant || attrs.hamza_above || attrs.hamza_below || attrs.alif_madda);
+    }
+
     let skip = 0;
     function renderToken(item, previous, next, afterNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
         if (next) {
+            // The same hamza vowel policy applies to a short vowel and its
+            // tanwin form. Retain nun separately from the hamza's vowel/seat.
+            const accusativeCarrier = simpleAlif(next) && afterNext?.forward && afterNext.accusative;
+            const hamzaMark = accusativeCarrier ? afterNext : next;
+            const hamzaMarkSpelling = attrs.hamzaConsonant && hamzaMark.vowel
+                ? hamzaVowel(hamzaMark) : null;
+            if (hamzaMarkSpelling !== null) {
+                skip += accusativeCarrier ? 2 : 1;
+                let spelling = heb.alef + hamzaMarkSpelling;
+                if (!hamzaMark.forward && hamzaMark.fatha && simpleAlif(afterNext)) {
+                    skip++;
+                    spelling = heb.alef + heb.shva + heb.alef + lengthenA(item);
+                }
+                const nun = hamzaMark.forward ? heb.nun_sofit : '';
+                if (attrs.hamza_above_waw) {
+                    return [suppressComments ? heb.waw : annotation(heb.waw), spelling, nun];
+                }
+                if (attrs.hamza_above_ya && !suppressComments) return [spelling, annotation(heb.yud), nun];
+                return spelling + nun;
+            }
             const shadda = attrs.shadda ? ar.shadda : '';
             if (attrs.fatha && next.alif && !(next.hamza_above || next.hamza_below)) {
                 const result = [shadda + lengthenA(item)];
@@ -304,8 +348,8 @@ function transliterateWord2(text, options, context = undefined) {
             // Preserve the existing single carrier in ماءٌ / سواءٌ without
             // depending on a default hamza shva during final string cleanup.
             // The hamza owns the tanwin; a vowel sign or madda is not omitted.
-            if (attrs.alif && !attrs.vowel && !(attrs.hamza_above || attrs.hamza_below) &&
-                next.hamza && afterNext?.forward) return '';
+            if (simpleAlif(attrs) && next.hamzaConsonant && afterNext?.vowel &&
+                hamzaVowel(afterNext) !== null) return '';
             if (next.hamza_above_waw &&
                 !(attrs.vowel || (attrs.alif && previous?.fatha && !(attrs.hamza_above || attrs.hamza_below)))) {
                 return heb.kubuts;
@@ -346,12 +390,6 @@ function transliterateWord2(text, options, context = undefined) {
                 return suppressComments ? result : annotation(result);
             }
             if (attrs.hamza && next.vowel) {
-                if (next.forward) {
-                    // Dammatan needs the normal hamza + vowel carrier. The
-                    // existing hataf-qamats option then contracts אְאֻ to אֳ.
-                    return next.h === heb.kubuts + heb.nun_sofit
-                        ? attrs.h + heb.alef : heb.alef;
-                }
                 if (previous?.h?.endsWith(heb.shva)) return heb.alef;
                 if (next.fatha && afterNext?.alif && !(afterNext.hamza_below || afterNext.hamza_above)) {
                     skip += 2;
@@ -455,10 +493,10 @@ function transliterateWord2(text, options, context = undefined) {
 
 const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
     alef2_rp=heb.qamats+heb.alef+heb.shva,
-    // Keep the explicit dammatan carrier until the hataf-qamats option applies;
-    // other legacy adjacent-hamza simplifications retain their old behavior.
+    // A vowel carrier after hamza is selected by the vowel preferences.
+    // Do not collapse it after a preceding consonant with shva.
     alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
-        "(?!"+heb.kubuts+heb.nun_sofit+")","g"),
+        "(?!["+heb.kubuts+heb.hiriq+heb.patah+"])","g"),
     alef3_rp=heb.shva+heb.alef,
 
     alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
