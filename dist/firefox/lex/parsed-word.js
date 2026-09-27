@@ -99,8 +99,8 @@ class CharacterAttributes {
     }
 
     get hasAnySoundingVowel() {
-        const t = this.#tableEntry;
-        return Boolean(t?.fatha || t?.kasra || t?.damma);
+        return this.#modifierCharacters.some(({ character, tableEntry }) =>
+            character !== heb.shva && !tableEntry?.sukoon && isSemiticVowelMark(character));
     }
 
     get simpleAlif() {

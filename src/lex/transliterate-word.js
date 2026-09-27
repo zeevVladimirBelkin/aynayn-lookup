@@ -162,7 +162,14 @@ function transliterateWord2(text, options, context = undefined) {
             previous.damma && !attrs.shadda && !attrs.hasAnySoundingVowel;
         // These are rendering choices; retain the original vowel on the parsed
         // preceding consonant so the following waw can still recognize shuruk.
-        if (nextShuruk) vowels = vowels.filter(vowel => !vowel.attributes?.damma);
+        if (nextShuruk) {
+            vowels = vowels.filter(vowel => !vowel.attributes?.damma);
+            // Waw now carries the vowel. Hamza retains just its consonant
+            // alef with shva, without the extra alef used for short damma.
+            if (baseAttributes?.hamzaConsonant && baseAttributes.alif) {
+                baseAttributes.h = heb.alef + heb.shva;
+            }
+        }
         if (shuruk) attrs.dagesh = true;
 
         if (attrs.alif_madda && attrs.alif) {
