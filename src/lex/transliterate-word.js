@@ -117,10 +117,11 @@ function transliterateWord2(text, options, context = undefined) {
                 (
                   attrs.waw && previous.damma ||
                   attrs.yud && previous.kasrah ||
-                  attrs.simpleAlif && previous.fatha
+                  attrs.simpleAlif //&& previous.fatha
                 )
             ) {
                 attrs.removeModifierByAttribute('sukoon');
+                //if (attrs.simpleAlif) attrs.addModifierCharacter(ar.a_dead_mother_mark);
             }
         }
 
