@@ -352,6 +352,23 @@ textarea:focus,
   grid-template-columns: 1fr;
 }
 
+.tab-header {
+  margin-top: -1em;
+  text-align: left;
+  padding-left: 1em;
+}
+
+.translit-header-link {
+  color: black;
+  font-size: 1.3em;
+  font-weight: 300;
+}
+
+.translit-header-link a {
+  color: black;
+  font-weight: 600;
+}
+
 .meta-value {
   margin: 6px 0 0;
   font-size: 1rem;

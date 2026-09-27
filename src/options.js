@@ -195,6 +195,10 @@ import { AynAyn } from "./common-module.js";
       id: "translit",
       label: "Translit",
       layout: "stacked",
+      header:
+          `<p class="translit-header-link">
+             See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
+           </p>`,
       groups: [
         {
           items: [
@@ -508,6 +512,13 @@ import { AynAyn } from "./common-module.js";
     wrapper.setAttribute("data-panel-id", tab.id);
     wrapper.setAttribute("role", "tabpanel");
     wrapper.hidden = !active;
+
+    if (tab.header) {
+      const headerDiv = document.createElement("div");
+      headerDiv.className = "tab-header";
+      headerDiv.innerHTML = tab.header;
+      wrapper.appendChild(headerDiv);
+    }
 
     const grid = document.createElement("div");
     grid.className = "options-grid" + (tab.layout === "stacked" ? " options-grid--stacked" : "");
