@@ -149,7 +149,7 @@ function restrictShvaToAlef(text) {
   }
   for (const letter of letters) {
     // Keeping alef's own shva also preserves the custom shva+hiriq vowel.
-    if (letter.character === heb.alef) continue;
+    if ([heb.alef, heb.waw, heb.yud].indexOf(letter.character)>=0) continue;
     const next = letter.next;
     if (next?.character === heb.alef && !next.hataf && !next.shvas.length) continue;
     for (const position of letter.shvas) removed.add(position);

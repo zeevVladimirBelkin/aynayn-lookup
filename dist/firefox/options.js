@@ -224,7 +224,7 @@ import { AynAyn } from "./common-module.js";
             },
             {
               id: "useShvaForHamzaOnly",
-              label: "Use Shva for Hamza only"
+              label: "Use Shva for Hamza, WaW and Yud only"
             },
             {
               id: "use4AlifHamzaBelow",
