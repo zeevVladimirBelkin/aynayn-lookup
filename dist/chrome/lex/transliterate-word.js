@@ -69,6 +69,7 @@ function transliterateWord2(text, options, context = undefined) {
     const leading = [];
     const lengthenedAOwners = new WeakSet();
     const wawDaggerAlifOwners = new WeakSet();
+    const alifLengtheningOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
     const tanwinOwner = characters.find(character => character.attributes.tanwin);
     const tanwin = tanwinOwner ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes) : [];
@@ -107,7 +108,14 @@ function transliterateWord2(text, options, context = undefined) {
     }
 
     function isKasrahLengthener(candidate, preceding) {
-        return candidate?.yud && preceding?.last_vowel === heb.hiriq && isBareLengthener(candidate);
+        return candidate?.yud && preceding?.last_vowel === heb.hiriq &&
+            (isBareLengthener(candidate) || isYudAfterSeatedHamza(candidate, preceding));
+    }
+
+    function isYudAfterSeatedHamza(candidate, preceding) {
+        return candidate?.yud &&
+            !(candidate.hamza_above || candidate.hamza_below || candidate.a_dead_mother) &&
+            (preceding?.hamza_above_ya || preceding?.yud && preceding.hamza_above);
     }
 
     const amrOffset = silentWawOffset<0 ? consonantsOnly.indexOf(AMR) : -1;
@@ -120,6 +128,12 @@ function transliterateWord2(text, options, context = undefined) {
 //        if (attrs.hamza_below) attrs.addModifierCharacter(ar.kasrah);
 
         const previous = characters[index - 1]?.attributes || {};
+        const next = characters[index + 1]?.attributes;
+        // In unvocalized ئي, the following yud carries the implicit kasra.
+        // Keep it on hamza's rendering clone, not on the preceding letter.
+        if (isYudAfterSeatedHamza(next, attrs) && !attrs.vowels && !attrs.tanwin) {
+            attrs.addModifierCharacter(ar.kasrah);
+        }
         const transferWawDaggerAlif = attrs.waw &&
             !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
             attrs.modifiers.some(modifier => modifier.character === ar.dagger_alif) &&
@@ -143,10 +157,19 @@ function transliterateWord2(text, options, context = undefined) {
             }
         }
 
-        const next = characters[index + 1]?.attributes;
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
         const vowelOwner = attrs.simpleAlif && index > 0 ? previous : attrs;
+        if (attrs.simpleAlif && !attrs.maksura && index > 0) {
+            // Shadda/dagesh tokens must not separate this alif from the
+            // preceding consonant's fatha when the output is rendered.
+            alifLengtheningOwners.add(previous);
+        }
+        const lengtheningAndConsonantalYud = attrs.shadda && isKasrahLengthener(attrs, previous);
+        if (lengtheningAndConsonantalYud && endOfWord && parsedWord.menuqqad &&
+            !attrs.hasAnySoundingVowel && !attrs.sukoon) {
+            attrs.addModifierCharacter(ar.kasrah);
+        }
 
        if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
             // واو عَمْرٍو
@@ -214,16 +237,18 @@ function transliterateWord2(text, options, context = undefined) {
         }
         if (syriac && attrs.geresh && attrs.kaf) base = literal(heb.tsadi, vowelOwner);
 
-        const tokens = [base];
+        // The first yud is the mater of long /i/, not a shadda duplicate.
+        const tokens = lengtheningAndConsonantalYud ? [literal(heb.yud), base] : [base];
+        const yudShadda = attrs.shadda && base.attributes?.yud && !base.attributes?.hamzaConsonant;
         if (attrs.shadda) {
-            if (replaceShadda) {
+            if (replaceShadda && !yudShadda) {
                 tokens.push(mark(ar.sukoon, { h: heb.shva, vowel: true, sukoon: true }), base);
-            } else {
+            } else if (!replaceShadda) {
                 tokens.push(...vowels, mark(ar.shadda, { h: ar.shadda, shadda: true }));
                 vowels = [];
             }
         }
-        if (attrs.dagesh) {
+        if (attrs.dagesh || yudShadda) {
             tokens.push(literal(attrs.mem ? heb.patah : syriac && attrs.waw ? heb.holam : heb.dagesh));
         }
         if (attrs.antidagesh) {
@@ -344,7 +369,8 @@ function transliterateWord2(text, options, context = undefined) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
         if (attrs.silentDaggerWaw) return suppressComments ? heb.waw : annotation(heb.waw);
-        if (attrs.fatha && wawDaggerAlifOwners.has(item.vowelOwner)) return lengthenA(item);
+        if (attrs.fatha && (wawDaggerAlifOwners.has(item.vowelOwner) ||
+            alifLengtheningOwners.has(item.vowelOwner))) return lengthenA(item);
         if (next) {
             // The same hamza vowel policy applies to a short vowel and its
             // tanwin form. Retain nun separately from the hamza's vowel/seat.
@@ -391,11 +417,20 @@ function transliterateWord2(text, options, context = undefined) {
                 }
                 return result;
             }
-            // Preserve the existing single carrier in ماءٌ / سواءٌ without
-            // depending on a default hamza shva during final string cleanup.
-            // The hamza owns the tanwin; a vowel sign or madda is not omitted.
-            if (simpleAlif(attrs) && next.hamzaConsonant && afterNext?.vowel &&
-                hamzaVowel(afterNext) !== null) return '';
+            // A written alif before yud-seated hamza remains an independent
+            // long-a carrier, whether or not its fatha/seat is displayed.
+            // Resolve the legacy single carrier in ماء / ماءٌ here instead
+            // of merging arbitrary alefs after the seat metadata is lost.
+            if (simpleAlif(attrs) && next.hamzaConsonant && !next.hamza_above_ya) {
+                if (afterNext?.vowel && hamzaVowel(afterNext) !== null) return '';
+                // An unmarked terminal waw-hamza keeps its legacy bare
+                // hamza spelling; it does not render a separate waw seat.
+                const terminalWawHamza = next.hamza_above_waw && !afterNext && previous?.fatha;
+                if ((!next.hamza_above_waw || terminalWawHamza) &&
+                    !(next.hamza_below && use4AlifHamzaBelow === 'alefWithHatafSegol')) {
+                    return lengthenA(item);
+                }
+            }
             if (next.hamza_above_waw &&
                 !(attrs.vowel || (attrs.alif && previous?.fatha && !(attrs.hamza_above || attrs.hamza_below)))) {
                 return heb.kubuts;
@@ -508,13 +543,11 @@ function transliterateWord2(text, options, context = undefined) {
     let res = serialize(output);
 
     if (res.length>1) res=makeSofit(res,dontUseSofiyot);
-    res=res.replace(rx01,rp01,'g')
-        .replace(rx02,rp02,'g')
+    res=res.replace(rx02,rp02,'g')
         //  .replace(rx3,'$1') // أُمّ
         .replace(rx1,heb.patah,'g')
         .replace(rx2,heb.qamats,'g')
         .replace(rx4,rp4,'g')
-        .replace(alef2,alef2_rp)
         .replace(alef3,alef3_rp)
         .replace(alef7, alef7_rp, 'g')
     ;
@@ -534,11 +567,9 @@ function transliterateWord2(text, options, context = undefined) {
 
 } // transliterateWord2
 
-const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
-    alef2_rp=heb.qamats+heb.alef+heb.shva,
-    // A vowel carrier after hamza is selected by the vowel preferences.
-    // Do not collapse it after a preceding consonant with shva.
-    alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
+// A vowel carrier after hamza is selected by the vowel preferences.
+// Do not collapse it after a preceding consonant with shva.
+const alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
         "(?!["+heb.kubuts+heb.hiriq+heb.patah+"])","g"),
     alef3_rp=heb.shva+heb.alef,
 
@@ -564,8 +595,6 @@ const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
     rx4 = new RegExp("("+heb.alef+heb.shva+")+","g"),
     rp4 =heb.alef+heb.shva,
 
-    rx01 = new RegExp(heb.qamats+'('+heb.geresh+')?'+heb.alef+heb.alef+heb.shva,'g'),
-    rp01 = heb.qamats+'$1'+heb.alef+heb.shva,
     rx02 =new RegExp(heb.shva+'('+heb.geresh+')?'+heb.alef+heb.shva,"g"),
     rp02 =heb.shva+'$1'+heb.alef+heb.shva
 ;
