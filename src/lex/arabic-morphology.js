@@ -225,6 +225,9 @@ const knownRoots = new Map(Object.entries({
 // Inherent gender is lexical: a consonantal pattern cannot supply it.
 // This enriches successful noun analyses without restricting pattern matching.
 const nounGenders = new Map([['شمس', 'feminine'], ['تاج', 'masculine']]);
+// Attested noun patterns can resolve article readings against speculative
+// suffix splits (الركن must not turn into an invented verb الرك + ن).
+const attestedNounPatterns = new Map([['ركن', 'فُعْل']]);
 
 function vowelName(attrs) {
     const v = attrs.modifiers.findLast(item => item.attributes?.fatha ||
@@ -435,6 +438,14 @@ function nominalAnalyses(letters, prefix, pronoun) {
             const candidate = matchTemplate(base, model, articleAssimilation);
             return candidate ? [candidate] : [];
         });
+        // Require a matching pattern, including any written vowels. Without
+        // an article, retain possible verb readings of the same bare stem.
+        const attestedPattern = definite && attestedNounPatterns.get(spelling(base));
+        const attested = candidates.filter(candidate => candidate.pattern === attestedPattern);
+        if (attested.length) {
+            candidates = attested.map(candidate => ({ ...candidate,
+                evidence: [...candidate.evidence, 'lexicon'] }));
+        }
         if (!candidates.length && !articleCandidatesFor(base).length &&
             /[يى]$/u.test(spelling(base)) && base.at(-1).attributes.shadda) {
             candidates = [{ grammar: { pos: 'adjective', derivation: 'nisba', gender: 'masculine' },
