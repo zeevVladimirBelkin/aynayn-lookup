@@ -615,15 +615,18 @@ import * as providerNetwork from "./provider-network.js";
       preferences,
       primaryQuery
     )) {
-      const effectiveSource = googleTranslationSource(model, source);
-      // Detection filters same-language targets, but Google Translate detects
-      // its own source unless the user explicitly forces a compatible language.
+      const detectedSource = googleTranslationSource(model, source);
+      // Detection filters same-language targets. Only an explicitly forced
+      // source belongs in a Google AI prompt or service label.
+      const effectiveSource = source.forcedSourceCode
+        ? source
+        : Object.assign({}, source, { code: "auto", label: "Auto" });
       const requestSourceCode = source.forcedSourceCode ||
         (model.script === "phoen" ? source.code : "auto");
       for (const target of TRANSLATION_TARGETS) {
         if (
           !translationTargetIsEnabled(model, preferences, target) ||
-          target.code === effectiveSource.code
+          target.code === detectedSource.code
         ) {
           continue;
         }
