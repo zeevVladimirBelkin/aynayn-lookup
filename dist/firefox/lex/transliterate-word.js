@@ -68,6 +68,7 @@ function transliterateWord2(text, options, context = undefined) {
     const groups = [];
     const leading = [];
     const lengthenedAOwners = new WeakSet();
+    const wawDaggerAlifOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
     const tanwinOwner = characters.find(character => character.attributes.tanwin);
     const tanwin = tanwinOwner ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes) : [];
@@ -119,6 +120,14 @@ function transliterateWord2(text, options, context = undefined) {
 //        if (attrs.hamza_below) attrs.addModifierCharacter(ar.kasrah);
 
         const previous = characters[index - 1]?.attributes || {};
+        const transferWawDaggerAlif = attrs.waw &&
+            !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
+            attrs.modifiers.some(modifier => modifier.character === ar.dagger_alif) &&
+            previous.modifiers?.some(modifier => modifier.attributes?.fatha);
+        if (transferWawDaggerAlif) {
+            wawDaggerAlifOwners.add(previous);
+            attrs.removeModifierByAttribute('alif');
+        }
 
         { //remove sukoon above mothers of lecture
             if (
@@ -161,6 +170,15 @@ function transliterateWord2(text, options, context = undefined) {
         let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
+        const silentDaggerWaw = transferWawDaggerAlif && !attrs.tanwin &&
+            vowels.every(vowel => vowel.attributes?.sukoon || vowel.character === heb.shva);
+        if (silentDaggerWaw) {
+            attrs.removeModifierByAttribute('sukoon');
+            vowels = [];
+            // This token is the silent carrier of the preceding long vowel.
+            // Retain that role for following letters such as ta marbuta.
+            Object.assign(baseAttributes, { silentDaggerWaw: true, vowel: true });
+        }
         let nextShuruk = next?.waw && attrs.damma && isBareLengthener(next);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
             next.addModifierCharacter(ar.a_dead_mother_mark);
@@ -268,7 +286,7 @@ function transliterateWord2(text, options, context = undefined) {
             (index === 0 && firstAttributes.simpleAlif && context?.prevWord);
         groups.push({
             tokens,
-            bracketed: !suppressComments && Boolean(
+            bracketed: !suppressComments && !silentDaggerWaw && Boolean(
                 (attrs.silent_letter && syriac) || articleAssimilation || wawCarrierAfterHamza ||
                 articleAssimilationCrutch ||
                 wasla ||
@@ -325,6 +343,8 @@ function transliterateWord2(text, options, context = undefined) {
     function renderToken(item, previous, next, afterNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
+        if (attrs.silentDaggerWaw) return suppressComments ? heb.waw : annotation(heb.waw);
+        if (attrs.fatha && wawDaggerAlifOwners.has(item.vowelOwner)) return lengthenA(item);
         if (next) {
             // The same hamza vowel policy applies to a short vowel and its
             // tanwin form. Retain nun separately from the hamza's vowel/seat.
@@ -335,8 +355,9 @@ function transliterateWord2(text, options, context = undefined) {
             if (hamzaMarkSpelling !== null) {
                 skip += accusativeCarrier ? 2 : 1;
                 let spelling = heb.alef + hamzaMarkSpelling;
-                if (!hamzaMark.forward && hamzaMark.fatha && simpleAlif(afterNext)) {
-                    skip++;
+                if (!hamzaMark.forward && hamzaMark.fatha &&
+                    (simpleAlif(afterNext) || wawDaggerAlifOwners.has(item.vowelOwner))) {
+                    if (simpleAlif(afterNext)) skip++;
                     spelling = heb.alef + heb.shva + heb.alef + lengthenA(item);
                 }
                 const nun = hamzaMark.forward ? heb.nun_sofit : '';

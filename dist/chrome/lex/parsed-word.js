@@ -137,7 +137,9 @@ class CharacterAttributes {
     }
 
     removeModifierByAttribute(attr) {
-       if (this[attr]&&this.#modifierCharacters) {
+       // Some modifier attributes (e.g. dagger alif's "alif") are not copied
+       // onto the consonant. Match the modifier records themselves.
+       if (this.#modifierCharacters) {
          let ac=[];
          for (let c of this.#modifierCharacters) if (!c?.tableEntry?.[attr]) {
              ac.push(c);
