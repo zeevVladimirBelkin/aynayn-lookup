@@ -182,6 +182,10 @@ function transliterateWord2(text, options, context = undefined) {
         // Here the group owns that annotation, including comment suppression.
         const baseAttributes = attrs.wasla
             ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes;
+        if (baseAttributes?.marbuta) {
+            // Shadda/dagesh may follow the vowel in the rendered sequence.
+            baseAttributes.precedingVowel = Boolean(previous.vowels);
+        }
         if (baseAttributes && (attrs.hamza || attrs.hamza_above || attrs.hamza_below)) {
             baseAttributes.hamzaConsonant = true;
             baseAttributes.lengthenedKasrah = Boolean(isKasrahLengthener(next, attrs));
@@ -493,8 +497,10 @@ function transliterateWord2(text, options, context = undefined) {
             return [previous && !previous.vowel ? heb.hiriq : '',
                 suppressComments ? '' : annotation(heb.yud), heb.alef + heb.shva];
         }
+        if (attrs.marbuta && (attrs.precedingVowel || previous?.alif || previous?.vowel)) {
+            return attrs.h.substring(1);
+        }
         if (previous) {
-            if (attrs.marbuta && (previous.alif || previous.vowel)) return attrs.h.substring(1);
             if (previous.hamza_below && attrs.kasrah) return '';
         }
         // Hamza-below's table spelling supplies an implicit kasra even when
