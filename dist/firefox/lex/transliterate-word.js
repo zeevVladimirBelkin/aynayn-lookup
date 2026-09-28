@@ -100,6 +100,15 @@ function transliterateWord2(text, options, context = undefined) {
         (groups.at(-1)?.tokens || leading).push(vowel);
     }
 
+    function isBareLengthener(candidate) {
+        return candidate && !(candidate.hasAnySoundingVowel || candidate.shadda ||
+            candidate.hamza_above || candidate.hamza_below || candidate.a_dead_mother);
+    }
+
+    function isKasrahLengthener(candidate, preceding) {
+        return candidate?.yud && preceding?.last_vowel === heb.hiriq && isBareLengthener(candidate);
+    }
+
     const amrOffset = silentWawOffset<0 ? consonantsOnly.indexOf(AMR) : -1;
 
 
@@ -115,8 +124,8 @@ function transliterateWord2(text, options, context = undefined) {
             if (
                 attrs?.sukoon  && !attrs.shadda &&
                 (
-                  attrs.waw && previous.damma ||
-                  attrs.yud && previous.kasrah ||
+                  attrs.waw && previous.damma && isBareLengthener(attrs) ||
+                  isKasrahLengthener(attrs, previous) ||
                   attrs.simpleAlif //&& previous.fatha
                 )
             ) {
@@ -143,6 +152,7 @@ function transliterateWord2(text, options, context = undefined) {
             ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes;
         if (baseAttributes && (attrs.hamza || attrs.hamza_above || attrs.hamza_below)) {
             baseAttributes.hamzaConsonant = true;
+            baseAttributes.lengthenedKasrah = Boolean(isKasrahLengthener(next, attrs));
             baseAttributes.hamza_above = attrs.hamza_above;
             baseAttributes.hamza_below = attrs.hamza_below;
             if (attrs.waw && attrs.hamza_above) baseAttributes.hamza_above_waw = true;
@@ -151,15 +161,13 @@ function transliterateWord2(text, options, context = undefined) {
         let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
-        let nextShuruk = next?.waw && attrs.damma &&
-            !(next.shadda || next.hasAnySoundingVowel || next.a_dead_mother);
+        let nextShuruk = next?.waw && attrs.damma && isBareLengthener(next);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
             next.addModifierCharacter(ar.a_dead_mother_mark);
             silentWawUsed = true;
             nextShuruk = false;
         }
-        const shuruk = attrs.waw && !attrs.a_dead_mother &&
-            previous.damma && !attrs.shadda && !attrs.hasAnySoundingVowel;
+        const shuruk = attrs.waw && previous.damma && isBareLengthener(attrs);
         // These are rendering choices; retain the original vowel on the parsed
         // preceding consonant so the following waw can still recognize shuruk.
         if (nextShuruk) {
@@ -170,6 +178,12 @@ function transliterateWord2(text, options, context = undefined) {
                 baseAttributes.h = heb.alef + heb.shva;
             }
         }
+        // In ؤْوُو, the last waw carries shuruk. Mark the intermediate waw,
+        // whose damma was transferred, separately from hamza's own waw seat.
+        const wawCarrierAfterHamza = nextShuruk && attrs.waw &&
+            (previous.hamza_above_waw || (previous.waw && previous.hamza_above)) &&
+            !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
+            vowels.every(vowel => vowel.attributes?.sukoon);
         if (shuruk) attrs.dagesh = true;
 
         if (attrs.alif_madda && attrs.alif) {
@@ -255,7 +269,7 @@ function transliterateWord2(text, options, context = undefined) {
         groups.push({
             tokens,
             bracketed: !suppressComments && Boolean(
-                (attrs.silent_letter && syriac) || articleAssimilation ||
+                (attrs.silent_letter && syriac) || articleAssimilation || wawCarrierAfterHamza ||
                 articleAssimilationCrutch ||
                 wasla ||
                 attrs.a_dead_mother || (tanwin.length && attrs.maksura)
@@ -288,8 +302,11 @@ function transliterateWord2(text, options, context = undefined) {
         }
     }
 
-    function hamzaVowel(vowel) {
+    function hamzaVowel(vowel, lengthenedKasrah = false) {
         const h = vowel.forward ? vowel.h.slice(0, -1) : vowel.h;
+        if (lengthenedKasrah && !vowel.forward && h === heb.hiriq) {
+            return heb.shva + heb.alef + heb.hiriq;
+        }
         if (h === heb.hiriq) return vowel.forward && use4AlifHamzaBelow === 'alefWithHatafSegol'
             ? heb.shva + heb.hiriq : hamzaKasrah({ h });
         if (h === heb.kubuts) return useHatafQamatz4WawHamzaAbove
@@ -314,7 +331,7 @@ function transliterateWord2(text, options, context = undefined) {
             const accusativeCarrier = simpleAlif(next) && afterNext?.forward && afterNext.accusative;
             const hamzaMark = accusativeCarrier ? afterNext : next;
             const hamzaMarkSpelling = attrs.hamzaConsonant && hamzaMark.vowel
-                ? hamzaVowel(hamzaMark) : null;
+                ? hamzaVowel(hamzaMark, attrs.lengthenedKasrah) : null;
             if (hamzaMarkSpelling !== null) {
                 skip += accusativeCarrier ? 2 : 1;
                 let spelling = heb.alef + hamzaMarkSpelling;
@@ -326,7 +343,7 @@ function transliterateWord2(text, options, context = undefined) {
                 if (attrs.hamza_above_waw) {
                     return [suppressComments ? heb.waw : annotation(heb.waw), spelling, nun];
                 }
-                if (attrs.hamza_above_ya && !suppressComments) return [spelling, annotation(heb.yud), nun];
+                if (attrs.hamza_above_ya && !suppressComments) return [annotation(heb.yud), spelling, nun];
                 return spelling + nun;
             }
             const shadda = attrs.shadda ? ar.shadda : '';
@@ -390,7 +407,7 @@ function transliterateWord2(text, options, context = undefined) {
                     skip++;
                     result += hamzaKasrah(next);
                 }
-                return suppressComments ? result : [result, annotation(heb.yud)];
+                return suppressComments ? result : [annotation(heb.yud), result];
             }
             if (attrs.maksura) {
                 if (next.alif && next.vowel) skip++;
@@ -416,13 +433,19 @@ function transliterateWord2(text, options, context = undefined) {
         if (attrs.alif && attrs.vowel && attrs.h === heb.qamats) {
             return lengthenA(item);
         }
+        if (attrs.hamza_above_ya) {
+            return [previous && !previous.vowel ? heb.hiriq : '',
+                suppressComments ? '' : annotation(heb.yud), heb.alef + heb.shva];
+        }
         if (previous) {
-            if (attrs.hamza_above_ya) {
-                return [previous.vowel ? '' : heb.hiriq,
-                    suppressComments ? '' : annotation(heb.yud), heb.alef + heb.shva];
-            }
             if (attrs.marbuta && (previous.alif || previous.vowel)) return attrs.h.substring(1);
             if (previous.hamza_below && attrs.kasrah) return '';
+        }
+        // Hamza-below's table spelling supplies an implicit kasra even when
+        // no vowel mark was written. Resolve its option here, like explicit
+        // kasra, so a later string replacement cannot contract a long /i/.
+        if (attrs.hamza_below && attrs.h === alef4) {
+            return heb.alef + hamzaKasrah({ h: heb.hiriq });
         }
         return attrs.h ?? item.character;
     }
@@ -470,19 +493,10 @@ function transliterateWord2(text, options, context = undefined) {
         .replace(rx1,heb.patah,'g')
         .replace(rx2,heb.qamats,'g')
         .replace(rx4,rp4,'g')
-        .replace(rx_ala,rp_ala)
         .replace(alef2,alef2_rp)
         .replace(alef3,alef3_rp)
         .replace(alef7, alef7_rp, 'g')
     ;
-
-    switch (use4AlifHamzaBelow) {
-        case 'alefWithHatafHiriq':
-            res = res.replace(alef4, alef4_rp_alefWithHatafHiriq, 'g');
-            break;
-        case 'alefWithHatafSegol':
-            res = res.replace(alef4, alef4_rp_alefWithHatafSegol, 'g');
-    }
 
     if (useHatafPatah4AlifHamzaAbove === true) {
         res=res.replace(alef5,alef5_rp,'g');
@@ -508,8 +522,6 @@ const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
     alef3_rp=heb.shva+heb.alef,
 
     alef4 = heb.alef+heb.shva+heb.alef+heb.hiriq,
-    alef4_rp_alefWithHatafHiriq = heb.alef+heb.shva+heb.hiriq,
-    alef4_rp_alefWithHatafSegol = heb.alef+heb.hataf_segol,
     alef5 = heb.alef+heb.shva+heb.alef+heb.patah,
     alef5_rp = heb.alef+heb.hataf_patah,
     alef6 = heb.alef+heb.shva+heb.alef+heb.kubuts,
@@ -520,9 +532,6 @@ const alef2=new RegExp("("+heb.qamats+")?"+heb.alef+heb.alef+heb.shva,"g"),
 
     allah0 =heb.alef+heb.lamed+heb.lamed+heb.hey,
     allah1 =heb.alef+heb.patah+heb.lamed+heb.lamed+heb.qamats+heb.hey,
-
-    rx_ala =new RegExp("(^)"+heb.alef+heb.lamed+heb.alef+heb.shva+heb.alef),
-    rp_ala =heb.alef+heb.lamed+heb.shva+heb.alef,
 
     rx1=new RegExp(heb.patah+"+","g"),
     rx2=new RegExp(
