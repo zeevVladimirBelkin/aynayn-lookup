@@ -236,17 +236,16 @@ import { legacyUtils } from "../legacy/utils-module.js";
   function buildLegacyUnicodeHtml(s) {
     const html = legacyUtils.html;
     var r = '<html><head><title>Unicode</title></head><body>';
-    for (var i = 0; i < s.length; i++) {
-      var cc = s.charCodeAt(i), c = s.charAt(i);
+    for (const c of s) {
+      const cc = c.codePointAt(0);
       if (cc == 0x20) {
         r += ' ';
         continue;
       }
-      var h = cc.toString(16), hh = h;
-      while (hh.length < 4) hh = '0' + hh;
-      // http://www.fileformat.info/info/unicode/char/0985/index.htm
-      r += "<a href='http://www.fileformat.info/info/unicode/char/" + hh + "'> " +
-        html.encode(c) + " " + html.encode("&x" + h + ";") + "</a>";
+      const h = cc.toString(16);
+      const hh = h.toUpperCase().padStart(4, '0');
+      r += "<a href='https://www.fileformat.info/info/unicode/char/" + hh + "/index.htm'> " +
+        "&#" + cc + "; " + html.encode("&#x" + h + ";") + "</a>";
     }
     r += "</body>";
     return r;
