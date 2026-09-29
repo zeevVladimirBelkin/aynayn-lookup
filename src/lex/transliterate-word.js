@@ -266,7 +266,7 @@ function transliterateWord2(text, options, context = undefined) {
         const yudShadda = attrs.shadda && base.attributes?.yud && !base.attributes?.hamzaConsonant;
         if (attrs.shadda) {
             if (replaceShadda && !yudShadda) {
-                tokens.push(mark(ar.sukoon, { h: heb.shva, vowel: true, sukoon: true }), base);
+                tokens.push(mark(ar.sukoon, { h: heb.shva, vowel: true, sukoon: true, geminationShva: true }), base);
             } else if (!replaceShadda) {
                 tokens.push(...vowels, mark(ar.shadda, { h: ar.shadda, shadda: true }));
                 vowels = [];
@@ -392,6 +392,7 @@ function transliterateWord2(text, options, context = undefined) {
     function renderToken(item, previous, next, afterNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
+        if (attrs.geminationShva) return { geminationShva: true };
         if (attrs.tanwinCarrier) return suppressComments ? '' : annotation(heb.alef);
         if (attrs.lengtheningMaksura) return attrs.h;
         if (attrs.silentDaggerWaw) return suppressComments ? heb.waw : annotation(heb.waw);
@@ -567,33 +568,62 @@ function transliterateWord2(text, options, context = undefined) {
 
     // Final Hebrew spelling/mark ordering; contextual rules above use parser records.
     function serialize(parts) {
-        return parts.reduce((result, part) => concat(result,
-            typeof part === 'string' ? part : '[' + serialize(part.children) + ']'), '');
+        let text = '';
+        const geminationEnds = [];
+        for (const part of parts) {
+            const child = typeof part === 'string' ? { text: part, geminationEnds: [] }
+                : part.geminationShva ? { text: heb.shva, geminationEnds: [1] }
+                : serialize(part.children);
+            const bracketed = typeof part !== 'string' && !part.geminationShva;
+            const fragment = bracketed ? '[' + child.text + ']' : child.text;
+            const combined = concat(text, fragment);
+            const offset = combined.length - fragment.length + (bracketed ? 1 : 0);
+            geminationEnds.push(...child.geminationEnds.map(end => offset + end));
+            text = combined;
+        }
+        return { text, geminationEnds };
     }
-    let res = serialize(output);
+    const serialized = serialize(output);
+    let res = serialized.text;
 
     if (res.length>1) res=makeSofit(res,dontUseSofiyot);
-    res=res.replace(rx02,rp02,'g')
-        //  .replace(rx3,'$1') // أُمّ
-        .replace(rx1,heb.patah,'g')
-        .replace(rx2,heb.qamats,'g')
-        .replace(rx4,rp4,'g')
-        .replace(alef3,alef3_rp)
-        .replace(alef7, alef7_rp, 'g')
-    ;
+    function cleanSpelling(spelling) {
+        spelling=spelling.replace(rx02,rp02,'g')
+            //  .replace(rx3,'$1') // أُمّ
+            .replace(rx1,heb.patah,'g')
+            .replace(rx2,heb.qamats,'g')
+            .replace(rx4,rp4,'g')
+            .replace(alef3,alef3_rp)
+            .replace(alef7, alef7_rp, 'g');
 
-    if (useHatafPatah4AlifHamzaAbove === true) {
-        res=res.replace(alef5,alef5_rp,'g');
+        if (useHatafPatah4AlifHamzaAbove === true) {
+            spelling=spelling.replace(alef5,alef5_rp,'g');
+        }
+
+        if (useHatafQamatz4WawHamzaAbove) {
+            spelling=spelling.replace(alef6,alef6_rp,'g');
+        }
+        return spelling;
     }
 
-    if (useHatafQamatz4WawHamzaAbove) {
-        res=res.replace(alef6,alef6_rp,'g');
+    // Keep the shadda-generated shva as a spelling boundary. Cleanup cannot
+    // merge its two consonants, and shifted offsets still refer to that mark.
+    const preservedShvas = new Set(), fragments = [];
+    let start = 0, characterOffset = 0;
+    for (const end of serialized.geminationEnds) {
+        const fragment = cleanSpelling(res.slice(start, end));
+        const characters = Array.from(fragment);
+        const shvaIndex = characters.lastIndexOf(heb.shva);
+        if (shvaIndex >= 0) preservedShvas.add(characterOffset + shvaIndex);
+        fragments.push(fragment);
+        characterOffset += characters.length;
+        start = end;
     }
-
-  //  if (res===allah0) return allah1;
+    fragments.push(cleanSpelling(res.slice(start)));
+    res = fragments.join('');
 
     // Apply only after every legacy spelling cleanup and hamza preference.
-    return useShvaForHamzaOnly ? restrictShvaToAlef(res) : res;
+    return useShvaForHamzaOnly ? restrictShvaToAlef(res, preservedShvas) : res;
 
 } // transliterateWord2
 
