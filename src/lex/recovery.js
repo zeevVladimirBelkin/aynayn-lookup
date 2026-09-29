@@ -14,6 +14,63 @@ import { analyzeArabicWord } from "./arabic-morphology.js";
 
 export { buildFinalYudEvidence } from "./arabic-morphology.js";
 
+// Closed lexical readings; these marks are not inferred from a hamza seat.
+const lexicalVowels = new Map([
+    ['أو', 'أَوْ'], ['في', 'فِي'], ['إلى', 'إِلَى'], ['على', 'عَلَى'],
+    ['حتى', 'حَتَّى'], ['منذ', 'مُنْذُ'], ['مذ', 'مُذْ'], ['لدى', 'لَدَى'],
+    ['ما', 'مَا'], ['لا', 'لَا'], ['ذا', 'ذَا'], ['ذو', 'ذُو'], ['يا', 'يَا'],
+    ['أب', 'أَب'], ['أخ', 'أَخ'], ['أم', 'أُمّ', [[1, 'shadda']]],
+    // Prefer the nominal stem kull; preserve, but never infer, its case vowel.
+    ['كل', 'كُلّ', null, true],
+    // These spellings have other readings: require a distinguishing mark.
+    ['من', 'مِنْ', [[0, 'kasrah']]], ['عن', 'عَنْ', [[1, 'sukoon']]],
+    ['رب', 'رُبَّ', [[0, 'damma'], [1, 'fatha']]]
+].map(([word, vocalized, required, preserveCaseEnding = false]) =>
+    [word, { letters: Array.from(parseWord(vocalized)), required, preserveCaseEnding }]));
+
+function sameLexicalMark(actual, expected) {
+    return actual.character === expected.character ||
+        ['fatha', 'kasrah', 'damma', 'sukoon', 'shadda'].some(attribute =>
+            actual.attributes?.[attribute] && expected.attributes?.[attribute]);
+}
+
+function recoverLexicalVowels(parsedWord) {
+    const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
+    const normalized = analysis.finalLetter === 'yud'
+        ? analysis.normalized.replace(/ى$/u, 'ي') : analysis.normalized;
+    const entry = lexicalVowels.get(normalized);
+    if (!entry) return;
+    // The analyser validates the entire word and normalizes hamza spellings.
+    // Retain the original letters, punctuation and formatting characters.
+    const letters = Array.from(parsedWord).filter(character =>
+        /^\p{L}$/u.test(String(character).normalize('NFKC')));
+    if (letters.length !== entry.letters.length ||
+        entry.required?.some(([index, attribute]) => !letters[index].attributes.modifiers.some(
+            modifier => modifier.attributes?.[attribute]))) return;
+    if (!letters.every((letter, index) => {
+        const expected = entry.letters[index].attributes;
+        const previous = entry.letters[index - 1]?.attributes;
+        const caseEnding = entry.preserveCaseEnding && index === letters.length - 1;
+        const mater = !expected.vowels && (expected.yud && previous?.modifiers.some(mark => mark.attributes?.kasrah) ||
+            expected.simpleAlif && previous?.modifiers.some(mark => mark.attributes?.fatha));
+        return (!letter.attributes.tanwin || caseEnding) && letter.attributes.modifiers.every(modifier =>
+            modifier.attributes?.nol || modifier.character === ar.hamza_above || modifier.character === ar.hamza_below ||
+            caseEnding && modifier.attributes?.vowel && !modifier.attributes?.sukoon ||
+            expected.modifiers.some(mark => sameLexicalMark(modifier, mark)) ||
+            mater && (modifier.attributes?.sukoon || expected.maksura && modifier.character === ar.dagger_alif));
+    })) return;
+    // Check every existing mark before adding any: explicit conflicting
+    // vowels, shadda or silent-letter marks override the lexical reading.
+    letters.forEach((letter, index) => {
+        for (const mark of entry.letters[index].attributes.modifiers) {
+            if (!letter.attributes.modifiers.some(modifier => sameLexicalMark(modifier, mark))) {
+                letter.attributes.addModifierCharacter(mark.character);
+            }
+        }
+    });
+    parsedWord.menuqqad = true;
+}
+
 const dualJoiningRanges = [
     [0x0620, 0x0620], [0x0626, 0x0626], [0x0628, 0x0628],
     [0x062A, 0x062E], [0x0633, 0x063F], [0x0641, 0x0647],
@@ -118,4 +175,4 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels };
