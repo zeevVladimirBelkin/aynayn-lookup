@@ -1973,6 +1973,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
   function ensureServiceFrame(service, options) {
     const pane = ensureServicePane(service);
     const frame = service.frame || document.createElement("iframe");
+    if (!frame.name) {
+      frame.name = "aynayn-service-frame-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+    }
 
     frame.className = "dict-browser-frame";
     frame.title = service.title;
