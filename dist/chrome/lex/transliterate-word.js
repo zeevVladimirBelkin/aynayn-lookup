@@ -196,6 +196,8 @@ function transliterateWord2(text, options, context = undefined) {
         }
 
         const syriac = isSyr(String(character));
+        const syriacSilent = syriac && Boolean(syriacMark
+            ? syriacMark.kind === 'mtalqana' : attrs.silent_letter);
         // The shared table contains a pre-bracketed wasla for legacy callers.
         // Here the group owns that annotation, including comment suppression.
         const baseAttributes = attrs.wasla
@@ -310,7 +312,13 @@ function transliterateWord2(text, options, context = undefined) {
         tokens.push(...marks(attrs.tail, attrs));
 
         if (endOfWord) {
-            if (attrs.arabic_hey) tokens.splice(1, 0, literal(heb.dagesh));
+            // A pronounced final Syriac he is consonantal /h/: mark Hebrew
+            // he with mappiq. Silence and unresolved readings cannot assert it.
+            const syriacHe = syriac && baseAttributes?.h === heb.hey &&
+                !syriacSilent && !attrs.a_dead_mother && syriacMark?.kind !== 'unknown';
+            if (attrs.arabic_hey || (syriacHe && !attrs.dagesh)) {
+                tokens.splice(1, 0, literal(heb.dagesh));
+            }
             if (attrs.syame) {
                 if (tokens.length === 1) {
                     if (!previous.last_vowel) appendPreviousVowel(literal(heb.tzeyre));
@@ -356,7 +364,7 @@ function transliterateWord2(text, options, context = undefined) {
         groups.push({
             tokens,
             bracketed: !suppressComments && !silentDaggerWaw && !silentTanwinCarrier && Boolean(
-                (syriac && (syriacMark ? syriacMark.kind === 'mtalqana' : attrs.silent_letter)) ||
+                syriacSilent ||
                 articleAssimilation || wawCarrierAfterHamza ||
                 articleAssimilationCrutch ||
                 wasla ||
