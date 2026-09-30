@@ -44,7 +44,7 @@ class CharacterAttributes {
         "vowels", "vowels_without_tanwin", "last_vowel", "tanwin",
         "dagesh", "antidagesh", "geresh", "silent_letter", "a_dead_mother", "damma",
         "sukoon", "nol", "shadda", "hamza_above", "hamza_below",
-        "madda", "wasla", "syame", "tail"
+        "madda", "wasla", "syame", "tail", "marhetana_or_mtalqana"
     ]);
 
     constructor(
@@ -201,6 +201,7 @@ class CharacterAttributes {
         if (isAntidagesh) this.appendString("antidagesh", character);
         if (isGeresh) this.appendString("geresh", character);
         if (isSilentLetter) this.appendString("silent_letter", character);
+        if (t?.marhetana_or_mtalqana) this.marhetana_or_mtalqana = true;
         if (isADeadMother) this.appendString("a_dead_mother", character);
         if (isDamma) this.damma = isDamma;
         if (isSukoon) this.sukoon = isSukoon;

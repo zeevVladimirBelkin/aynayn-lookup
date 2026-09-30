@@ -9,9 +9,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
-import { heb, ar, isSyr } from "../legacy/tables.js";
+import { heb, ar, isSyr, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
+import { analyzeSyriacMarks } from "./syriac-marks.js";
 import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels } from "./recovery.js";
 import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
@@ -63,6 +64,12 @@ function transliterateWord2(text, options, context = undefined) {
     recoverArticleShadda(parsedWord);
 
     const characters = Array.from(parsedWord, character => character.clone());
+    const sourceLetters = characters.map(String).filter(isWordLetter).join('');
+    const arabicWord = sourceLetters.length > 0 && allHejazi(sourceLetters);
+    const syriacMarks = analyzeSyriacMarks(characters);
+    const resolvedSyriacConsonants = new Set(Array.from(syriacMarks)
+        .filter(([, reading]) => reading.kind !== 'unknown')
+        .map(([index]) => characters[index].attributes));
     const consonantsOnly = String(parsedWord);
     const silentWawOffset = wordsWhereFirstWaWIsSilent
         .map(candidate => consonantsOnly.indexOf(candidate)).find(offset => offset >= 0) ?? -1;
@@ -104,7 +111,7 @@ function transliterateWord2(text, options, context = undefined) {
     }
 
     function isBareLengthener(candidate) {
-        return candidate && !(candidate.hasAnySoundingVowel || candidate.shadda ||
+        return candidate && !resolvedSyriacConsonants.has(candidate) && !(candidate.hasAnySoundingVowel || candidate.shadda ||
             candidate.hamza_above || candidate.hamza_below || candidate.a_dead_mother);
     }
 
@@ -125,6 +132,8 @@ function transliterateWord2(text, options, context = undefined) {
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
         const attrs = character.attributes;
+        const syriacMark = syriacMarks.get(index);
+        const reducedModifiers = new Set(syriacMark?.vowels.map(vowel => vowel.character));
 
 //        if (attrs.hamza_below) attrs.addModifierCharacter(ar.kasrah);
 
@@ -217,6 +226,13 @@ function transliterateWord2(text, options, context = undefined) {
         let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
+        if (syriacMark?.kind === 'marhetana') {
+            vowels = vowels.filter(vowel => !reducedModifiers.has(vowel.character) &&
+                !vowel.attributes?.sukoon && vowel.character !== heb.shva);
+            const spellings = syriacMark.vowels.length
+                ? [...new Set(syriacMark.vowels.map(vowel => vowel.spelling))] : [heb.shva];
+            vowels.push(...spellings.map(h => literal(h, vowelOwner)));
+        }
         const silentDaggerWaw = transferWawDaggerAlif && !attrs.tanwin &&
             vowels.every(vowel => vowel.attributes?.sukoon || vowel.character === heb.shva);
         if (silentDaggerWaw) {
@@ -226,13 +242,13 @@ function transliterateWord2(text, options, context = undefined) {
             // Retain that role for following letters such as ta marbuta.
             Object.assign(baseAttributes, { silentDaggerWaw: true, vowel: true });
         }
-        let nextShuruk = next?.waw && attrs.damma && isBareLengthener(next);
+        let nextShuruk = next?.waw && attrs.damma && !syriacMark?.vowels.length && isBareLengthener(next);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
             next.addModifierCharacter(ar.a_dead_mother_mark);
             silentWawUsed = true;
             nextShuruk = false;
         }
-        const shuruk = attrs.waw && previous.damma && isBareLengthener(attrs);
+        const shuruk = attrs.waw && previous.damma && !syriacMarks.get(index - 1)?.vowels.length && isBareLengthener(attrs);
         // These are rendering choices; retain the original vowel on the parsed
         // preceding consonant so the following waw can still recognize shuruk.
         if (nextShuruk) {
@@ -272,14 +288,18 @@ function transliterateWord2(text, options, context = undefined) {
                 vowels = [];
             }
         }
-        if (attrs.dagesh || yudShadda) {
+        const reducedDagesh = attrs.modifiers.some(modifier =>
+            modifier.attributes?.dagesh && reducedModifiers.has(modifier.character));
+        if (attrs.dagesh && !reducedDagesh || yudShadda) {
             tokens.push(literal(attrs.mem ? heb.patah : syriac && attrs.waw ? heb.holam : heb.dagesh));
         }
-        if (attrs.antidagesh) {
+        const antidagesh = marks(attrs.antidagesh, attrs)
+            .filter(modifier => !reducedModifiers.has(modifier.character));
+        if (antidagesh.length) {
             if (attrs.mem) tokens.push(literal(heb.hiriq));
             else if (syriac && attrs.waw) tokens.push(literal(heb.shuruk));
             else if (syriac && attrs.yud) appendPreviousVowel(literal(heb.hiriq));
-            else tokens.push(...marks(attrs.antidagesh, attrs));
+            else tokens.push(...antidagesh);
         }
         const syriacGeresh = syriac && attrs.geresh && (attrs.gamal || attrs.kaf);
         if (attrs.geresh && !syriacGeresh) tokens.push(...marks(attrs.geresh, attrs));
@@ -336,7 +356,8 @@ function transliterateWord2(text, options, context = undefined) {
         groups.push({
             tokens,
             bracketed: !suppressComments && !silentDaggerWaw && !silentTanwinCarrier && Boolean(
-                (attrs.silent_letter && syriac) || articleAssimilation || wawCarrierAfterHamza ||
+                (syriac && (syriacMark ? syriacMark.kind === 'mtalqana' : attrs.silent_letter)) ||
+                articleAssimilation || wawCarrierAfterHamza ||
                 articleAssimilationCrutch ||
                 wasla ||
                 attrs.a_dead_mother || lengtheningMaksura || (tanwin.length && attrs.maksura)
@@ -588,6 +609,7 @@ function transliterateWord2(text, options, context = undefined) {
 
     if (res.length>1) res=makeSofit(res,dontUseSofiyot);
     function cleanSpelling(spelling) {
+        if (!arabicWord) return spelling;
         spelling=spelling.replace(rx02,rp02,'g')
             //  .replace(rx3,'$1') // أُمّ
             .replace(rx1,heb.patah,'g')
@@ -622,8 +644,9 @@ function transliterateWord2(text, options, context = undefined) {
     fragments.push(cleanSpelling(res.slice(start)));
     res = fragments.join('');
 
-    // Apply only after every legacy spelling cleanup and hamza preference.
-    return useShvaForHamzaOnly ? restrictShvaToAlef(res, preservedShvas) : res;
+    // This option describes Arabic hamza, not the resulting Hebrew script.
+    // Syriac, Hebrew and mixed-script input must retain their own shvas.
+    return arabicWord && useShvaForHamzaOnly ? restrictShvaToAlef(res, preservedShvas) : res;
 
 } // transliterateWord2
 

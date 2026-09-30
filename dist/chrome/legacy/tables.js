@@ -864,8 +864,8 @@ const transTable = {
     0x739:{h:heb.tzeyre,vowel:1,opt:true,dsc:"SYRIAC DOTTED ZLAMA ANGULAR"},
     //0x707:{h:heb.tzeyre,vowel:1,opt:true},
 
-    0x73A:{h:heb.hiriq,vowel:1,opt:true/*,kasrah:1*/,dsc:"SYRIAC HBASA ABOVE"},
-    0x73B:{h:heb.hiriq,vowel:1,opt:true/*,kasrah:1*/,dsc:"SYRIAC HBASA BELOW"},
+    0x73A:{h:heb.hiriq,vowel:1,opt:true,dsc:"SYRIAC HBASA ABOVE"},
+    0x73B:{h:heb.hiriq,vowel:1,opt:true,dsc:"SYRIAC HBASA BELOW"},
     0x73C:{h:heb.rafe,antidagesh:1,opt:1,dsc:"SYRIAC HBASA-ESASA DOTTED"},/*heb.hiriq,vowel:1*/
 
     0x73D:{h:/*heb.waw+heb.dagesh*/heb.kubuts,vowel:1,opt:true,	dsc:"SYRIAC ESASA ABOVE", damma:1},
@@ -875,9 +875,9 @@ const transTable = {
     0x737:{h:heb.tzeyre,vowel:1,opt:true,	dsc:"SYRIAC RBASA BELOW"},
     0x73F:{h:heb.holam,vowel:1,opt:true,  dsc:"SYRIAC RWAHA"},
 
-    0x749:{h:'\u0749',opt:1,dsc:'a music mark',scpd:1,silent_letter:1},
-    0x748:{h:'[ ]',opt:1,dsc:'indication of a silent letter',silent_letter:1},
-    0x747:{h:'[ ]',opt:1,dsc:'indication of a silent letter',silent_letter:1},
+    0x749:{h:'\u0749',opt:1,dsc:'a music mark',scpd:1},
+    0x748:{h:'[ ]',opt:1,dsc:'indication of a silent letter',silent_letter:1, marhetana_or_mtalqana:1},
+    0x747:{h:'[ ]',opt:1,dsc:'indication of a silent letter',silent_letter:1, marhetana_or_mtalqana:1},
 
     0x740:{h:"",opt:1,dsc:"SYRIAC FEMININE DOT"},
 
