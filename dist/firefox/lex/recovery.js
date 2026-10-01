@@ -20,39 +20,43 @@ function hasWrittenShortVowel(character) {
     return Boolean(shortVowel(source) || attrs.modifiers.some(mark => shortVowel(mark.attributes)));
 }
 
-function hasRecoveryMarker({ attributes: a }) {
-    return Boolean(a.hamza || a.hamza_above || a.hamza_below || a.madda || a.shadda);
+function hasRecoveryMarker(characters, sourceWord = '') {
+    // Standalone maddah is omitted by the parser, but remains source evidence.
+    // Also recognize bare Arabic marks that segmentation can put outside a word.
+    return /[\u064B-\u064D\u0651\u0653-\u0655]/u.test(sourceWord) || characters.some(({ attributes: a }) =>
+        a.hamza || a.hamza_above || a.hamza_below || a.madda || a.shadda || a.tanwin);
 }
 
-// Determine runs from the original text, before lexical or vowel recovery.
-// Punctuation/numbers bridge a run; ordinary short vowels and other scripts break it.
+// Inspect the entire original text, before lexical or vowel recovery.
+// Pointed Arabic words and other scripts are skipped, not boundaries. Only
+// eligible Arabic words (or bare Arabic marks) contribute recovery evidence.
 // Keep each parser result so rendering does not need to parse the same word again.
 function buildMissingVowelEvidence(textParts) {
     const evidence = new Map();
-    let run = [], hasMarker = false;
-    function finishRun() {
-        for (const index of run) evidence.get(index).hasMarker = hasMarker;
-        run = [];
-        hasMarker = false;
-    }
+    const eligible = [];
+    let hasMarker = false;
     for (let index = 0; index < textParts.length; index++) {
         const part = textParts[index];
         if (!part.isword) {
-            if (/\p{L}/u.test(part.src)) finishRun();
+            if (!/\p{L}/u.test(part.src) && !/[\u064E-\u0650]/u.test(part.src)) {
+                hasMarker ||= hasRecoveryMarker([], part.src);
+            }
             continue;
         }
         const parsedWord = parseWord(part.src), characters = Array.from(parsedWord);
         evidence.set(index, { word: part.src, parsedWord, hasMarker: false });
         const letters = characters.map(String).filter(isWordLetter).join('');
-        if (!letters) continue;
-        if (!allHejazi(letters) || characters.some(hasWrittenShortVowel)) {
-            finishRun();
+        if (!letters) {
+            if (!/\p{L}/u.test(part.src) && !characters.some(hasWrittenShortVowel)) {
+                hasMarker ||= hasRecoveryMarker(characters, part.src);
+            }
             continue;
         }
-        run.push(index);
-        hasMarker ||= characters.some(hasRecoveryMarker);
+        if (!allHejazi(letters) || characters.some(hasWrittenShortVowel)) continue;
+        eligible.push(index);
+        hasMarker ||= hasRecoveryMarker(characters, part.src);
     }
-    finishRun();
+    for (const index of eligible) evidence.get(index).hasMarker = hasMarker;
     return evidence;
 }
 
@@ -63,13 +67,13 @@ function seatedYudHamza(attrs) {
 // Inspect original pointing before any recovery adds vowels. Only written
 // fatha/kasra/damma veto inference; tanwin, sukun and dagger alif do not.
 // Return this source policy for rendering's older implicit long-a spellings.
-function recoverMissingLongVowels(parsedWord, context = undefined) {
+function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = '') {
     const characters = Array.from(parsedWord);
     const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
     if (!analysis.normalized || characters.some(hasWrittenShortVowel)) return false;
     const evidence = context?.missingVowelEvidence?.get(context.partIndex);
     const hasMarker = evidence && evidence.word === context?.textParts?.[context.partIndex]?.src
-        ? evidence.hasMarker : characters.some(hasRecoveryMarker);
+        ? evidence.hasMarker : hasRecoveryMarker(characters, sourceWord);
     if (!hasMarker) return true;
 
     // Fill only inherent vowels agreed on by every possible lexical reading.

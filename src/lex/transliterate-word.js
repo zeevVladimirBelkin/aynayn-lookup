@@ -59,7 +59,7 @@ function transliterateWord2(text, options, context = undefined) {
     const articleFoundAt = article ? (article.alifIndex >= 0 ? article.alifIndex : article.lamIndex) : -1;
 
     parsedWord.analysis = analysis;
-    const canInferMissingVowels = recoverMissingLongVowels(parsedWord, context);
+    const canInferMissingVowels = recoverMissingLongVowels(parsedWord, context, word);
     recoverBoundPrepositionVowels(parsedWord);
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
