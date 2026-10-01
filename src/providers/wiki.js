@@ -183,6 +183,9 @@ import * as providerNetwork from "./provider-network.js";
           };
         },
         presenceRule: {
+          unavailableUrlPrefixes: [
+            "//inactivesite.cet.ac.il/"
+          ],
           notFoundString: "אין עדיין טקסט בדף זה"
         }
       })

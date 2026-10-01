@@ -115,8 +115,20 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
     return found;
   }
 
-  function checkAccessResponse(response, verification) {
+  function checkAccessResponse(response, verification, presenceRule) {
     const responseUrl = String(response.url || "");
+    const isUnavailable = Boolean(presenceRule && (presenceRule.unavailableUrlPrefixes || [])
+      .some(prefix => {
+        const url = prefix.indexOf("//") === 0
+          ? responseUrl.replace(/^[a-z][a-z\d+.-]*:/i, "")
+          : responseUrl;
+        return url.indexOf(prefix) === 0;
+      }));
+    if (isUnavailable) {
+      const error = new Error("Provider is unavailable");
+      error.providerAccess = { status: "probe_failed", url: responseUrl };
+      throw error;
+    }
     const challenge = verification && verification.challenge;
     const isChallenge = Boolean(challenge && (challenge.urlPrefixes || [])
       .some(prefix => responseUrl.indexOf(prefix) === 0));
@@ -167,7 +179,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
     }
   }
 
-  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs, verification) {
+  function fetchTextRequestWithLegacyCharset(request, headers, charset, timeoutMs, verification, presenceRule) {
     return new Promise(function (resolve, reject) {
       const xhr = new XMLHttpRequest();
       let settled = false;
@@ -197,7 +209,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
             status: xhr.status,
             url: xhr.responseURL,
             headers: { get: function (name) { return xhr.getResponseHeader(name); } }
-          }, verification);
+          }, verification, presenceRule);
           finish(resolve, xhr.responseText);
         } catch (error) {
           finish(reject, error);
@@ -216,7 +228,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
     });
   }
 
-  async function fetchRequestWithTimeout(request, responseType, charset, verification) {
+  async function fetchRequestWithTimeout(request, responseType, charset, verification, presenceRule) {
     const normalizedRequest = Object.assign(
       {
         method: "GET"
@@ -233,7 +245,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
     }
 
     if (responseType === "text" && charset) {
-      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs, verification);
+      return fetchTextRequestWithLegacyCharset(normalizedRequest, headers, charset, effectiveTimeoutMs, verification, presenceRule);
     }
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -253,7 +265,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
         signal: controller ? controller.signal : undefined
       });
 
-      checkAccessResponse(response, verification);
+      checkAccessResponse(response, verification, presenceRule);
 
       if (responseType === "json") {
         return response.json();
@@ -306,7 +318,7 @@ import { legacyUtils as legacyUtilsApi } from "../legacy/utils-module.js";
       try {
         let responsePromise = probe.reuseResponse ? responseCache.get(cacheKey) : null;
         if (!responsePromise) {
-          responsePromise = fetchRequestWithTimeout(request, responseType, charset, service.verification);
+          responsePromise = fetchRequestWithTimeout(request, responseType, charset, service.verification, probe.presenceRule);
           if (probe.reuseResponse) {
             responseCache.set(cacheKey, responsePromise);
           }
