@@ -25,7 +25,7 @@
 			      <li>added language-neutral word segmentation for unspaced scripts, preserving punctuation and choosing the appropriate Google AI or ordinary Google Translate route.</li>
 		      </ul>
 	      <li>
-		      2026-09-03  ver 2.3.0 :
+		      2026-09-03  ver 3.0.0 :
 		      <ul>
 			      <li>added direct SyriacDictionary results between Syriac and configured English or Arabic sources, and made Translate to Aramaic independently enable English-to-Syriac results.</li>
 			      <li>added Forvo pronunciation lookups for any one-to-three-word query and improved their result positioning.</li>
@@ -60,6 +60,22 @@
 			      <li>raised Shadda in transliterated Hebrew text for clearer display.</li>
 			      <li style="display:none;">improved Hebrew-source routing for Syriac and Imperial Aramaic queries, including Daat and Hebrew Wikipedia.</li>
 			      <li style="display:none;">recognized more temporary Google AI Overview failure messages so retries and translation fallback can run.</li>
+			      <li>added the Use Shva for Hamza, WaW and Yud only option for Arabic transliteration while preserving reduced vowels and Shva produced by doubled consonants.</li>
+			      <li>added a link to Principles of the Transliteration from the Translit options tab.</li>
+			      <li>refined Hamza transliteration with Tanwin and following Waw or Yud, preserving long vowels and placing silent seat annotations before Hamza.</li>
+			      <li>kept accusative Tanwin's supporting Alif silent and ignored standalone Maddah marks without changing Alif Madda handling.</li>
+			      <li>corrected Alif and Yud vowel lengthening, including Dagger Alif on Waw and Shadda on Yud, and removed redundant long-vowel Alefs before vocalized Alefs.</li>
+			      <li>improved definite-article analysis for ambiguous unpointed Arabic nouns and prevented an extra Fatha before Ta Marbuta when a preceding vowel is already present.</li>
+			      <li>recovered lexical vowels for common Arabic particles, prepositions, and short nouns while preserving conflicting written vowel marks.</li>
+			      <li>added recovery of missing Arabic long vowels using Hamza, Shadda, Tanwin, and Maddah evidence across the full original text, while preserving written vowels and pronounced initial Alifs.</li>
+			      <li>recovered vowels on confirmed attached Arabic prepositions without guessing ambiguous word splits.</li>
+			      <li>preserved a clicked word's displayed transliteration and original text context through new lookups, history, and preference refreshes.</li>
+			      <li>kept each transliterated word together when text wraps onto another line.</li>
+			      <li>kept automatic Google AI translation prompts and source labels language-neutral unless a source language is explicitly forced.</li>
+			      <li>fixed Unicode information for supplementary characters, showing each character as one code point with correct hexadecimal references and secure character links.</li>
+			      <li>fixed Sureth POST searches to stay in the result preview without opening an extra browser tab.</li>
+			      <li>distinguished Syriac Marhetana and Mtalqana marks using written vowels and known word forms, showing reduced vowels or silent letters only when supported and leaving ambiguous pronunciation unresolved.</li>
+			      <li>corrected Syriac Hbasa vowels to avoid an extra Yud, preserved letters bearing musical marks, and marked pronounced final Syriac He with Mappiq.</li>
 		      </ul>
 	      </li>
 	    </ul>
