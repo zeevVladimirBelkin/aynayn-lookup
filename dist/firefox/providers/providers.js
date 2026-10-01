@@ -1088,12 +1088,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
     };
   }
 
-  function buildTextParts(legacy, text, preferences) {
-    return legacy
-      .transliterate2(
-        text,
-        preferences
-      )
+  function buildTextParts(transliterated) {
+    return transliterated
       .textParts.map(function (part, index) {
         return {
           id: index,
@@ -1104,7 +1100,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       });
   }
 
-  function buildModel(input, preferences, languageDetection, contextLanguageInfo) {
+  function buildModel(input, preferences, languageDetection, contextLanguageInfo, wordContext) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const wordCount = providerUtils.wordCount(normalizedInput);
@@ -1112,14 +1108,22 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const script = providerUtils.detectScript(metrics);
     const languageInfo =
       providerUtils.classifyCyrillicLanguage(normalizedInput, script);
-    const transliteration = legacy.anyTransliterable(normalizedInput)
-      ? legacy.transliterate(
-          normalizedInput,
-          preferences
-        )
-      : normalizedInput;
-
-    const parts = buildTextParts(legacy, normalizedInput, preferences);
+    const queryContext = typeof wordContext?.word === 'string' && AynAyn.normalizeText(wordContext.word) !== normalizedInput
+      ? null : wordContext;
+    const displayedWord = queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&
+      Number.isInteger(queryContext.partIndex) && queryContext.partIndex >= 0 &&
+      typeof queryContext.word === 'string' && AynAyn.normalizeText(queryContext.word) === normalizedInput &&
+      typeof queryContext.transliteration === 'string'
+      ? { text: queryContext.text, partIndex: queryContext.partIndex,
+          word: normalizedInput, transliteration: queryContext.transliteration } : null;
+    // Word clicks reuse exactly the already displayed form. Keep source context
+    // for future search-variant generation, without retransliterating the word.
+    const transliterated = displayedWord
+      ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration }], wordContext: displayedWord }
+      : legacy.transliterate2(normalizedInput, preferences, queryContext);
+    const parts = buildTextParts(transliterated);
+    const transliteration = displayedWord ? displayedWord.transliteration : legacy.anyTransliterable(normalizedInput)
+      ? transliterated.textParts.map(part => part.trans).join('') : normalizedInput;
 
     const combinedLanguageDetection =
       providerUtils.combineLanguageDetection(normalizedInput, languageDetection);
@@ -1138,6 +1142,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       scriptLabel: SCRIPT_LABELS[script],
       languageInfo: languageInfo,
       contextLanguageInfo: contextLanguageInfo || null,
+      wordContext: transliterated.wordContext || null,
       sourceLanguageCode:
         providerUtils.sourceLanguageCodeFor(combinedLanguageDetection),
       sourceLanguageCodes: sourceLanguageCodes,
@@ -1198,7 +1203,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     });
   }
 
-  async function buildModelWithLanguageDetection(input, preferences, contextLanguageInfo) {
+  async function buildModelWithLanguageDetection(input, preferences, contextLanguageInfo, wordContext) {
     const normalizedInput = AynAyn.normalizeText(input);
     let languageDetection = null;
     try {
@@ -1210,7 +1215,8 @@ import { legacyUtils } from "../legacy/utils-module.js";
       normalizedInput,
       preferences,
       languageDetection,
-      contextLanguageInfo
+      contextLanguageInfo,
+      wordContext
     );
   }
 

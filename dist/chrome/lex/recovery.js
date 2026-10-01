@@ -8,11 +8,155 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { ar } from "../legacy/tables.js";
+import { ar, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 
 export { buildFinalYudEvidence } from "./arabic-morphology.js";
+
+function hasWrittenShortVowel(character) {
+    const attrs = character.attributes, source = attrs.sourceAttributes;
+    const shortVowel = mark => mark && !mark.forward && (mark.fatha || mark.kasrah || mark.damma);
+    return Boolean(shortVowel(source) || attrs.modifiers.some(mark => shortVowel(mark.attributes)));
+}
+
+function hasRecoveryMarker({ attributes: a }) {
+    return Boolean(a.hamza || a.hamza_above || a.hamza_below || a.madda || a.shadda);
+}
+
+// Determine runs from the original text, before lexical or vowel recovery.
+// Punctuation/numbers bridge a run; ordinary short vowels and other scripts break it.
+// Keep each parser result so rendering does not need to parse the same word again.
+function buildMissingVowelEvidence(textParts) {
+    const evidence = new Map();
+    let run = [], hasMarker = false;
+    function finishRun() {
+        for (const index of run) evidence.get(index).hasMarker = hasMarker;
+        run = [];
+        hasMarker = false;
+    }
+    for (let index = 0; index < textParts.length; index++) {
+        const part = textParts[index];
+        if (!part.isword) {
+            if (/\p{L}/u.test(part.src)) finishRun();
+            continue;
+        }
+        const parsedWord = parseWord(part.src), characters = Array.from(parsedWord);
+        evidence.set(index, { word: part.src, parsedWord, hasMarker: false });
+        const letters = characters.map(String).filter(isWordLetter).join('');
+        if (!letters) continue;
+        if (!allHejazi(letters) || characters.some(hasWrittenShortVowel)) {
+            finishRun();
+            continue;
+        }
+        run.push(index);
+        hasMarker ||= characters.some(hasRecoveryMarker);
+    }
+    finishRun();
+    return evidence;
+}
+
+function seatedYudHamza(attrs) {
+    return attrs?.hamza_above_ya || attrs?.yud && attrs.hamza_above;
+}
+
+// Inspect original pointing before any recovery adds vowels. Only written
+// fatha/kasra/damma veto inference; tanwin, sukun and dagger alif do not.
+// Return this source policy for rendering's older implicit long-a spellings.
+function recoverMissingLongVowels(parsedWord, context = undefined) {
+    const characters = Array.from(parsedWord);
+    const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
+    if (!analysis.normalized || characters.some(hasWrittenShortVowel)) return false;
+    const evidence = context?.missingVowelEvidence?.get(context.partIndex);
+    const hasMarker = evidence && evidence.word === context?.textParts?.[context.partIndex]?.src
+        ? evidence.hasMarker : characters.some(hasRecoveryMarker);
+    if (!hasMarker) return true;
+
+    // Fill only inherent vowels agreed on by every possible lexical reading.
+    // Missing evidence in even one analysis prevents inference. Case vowels
+    // are absent from these profiles and remain unknown.
+    if (analysis.analyses.length && analysis.analyses.every(reading => reading.inherentVowels)) {
+        for (const { index, vowels } of analysis.analyses[0].inherentVowels) {
+            const attrs = characters[index]?.attributes;
+            if (!vowels || !attrs || attrs.vowels || attrs.tanwin || attrs.a_dead_mother || attrs.silent_letter) continue;
+            if (analysis.analyses.every(reading => reading.inherentVowels.some(record => record.index === index && record.vowels === vowels))) {
+                for (const vowel of vowels) attrs.addModifierCharacter(vowel);
+            }
+        }
+    }
+
+    const letters = characters.map((character, index) => ({ character, index, attrs: character.attributes }))
+        .filter(({ character }) => /^\p{L}$/u.test(String(character).normalize('NFKC')));
+    if (letters.length !== analysis.normalized.length) return false;
+    const excluded = new Set(), longAlifs = new Set();
+    for (const article of analysis.articleCandidates || []) {
+        excluded.add(article.alifIndex);
+        if (characters[article.stemIndex]?.attributes.simpleAlif) excluded.add(article.stemIndex);
+    }
+    for (const form of analysis.analyses) {
+        if (form.prefix && form.stem?.startsWith('ا')) {
+            excluded.add(letters[form.prefix.length]?.index);
+        }
+    }
+    // Prefixed hamzat al-wasl is inside the written token, but is not long /a/.
+    // Include derived stems beyond the current analyser's pattern coverage.
+    for (let start = 1; start <= Math.min(3, letters.length - 1); start++) {
+        if (!/^(?:أ)?(?:[وف])?(?:[بكل])?$/u.test(analysis.normalized.slice(0, start))) continue;
+        const stem = analysis.normalized.slice(start);
+        if (stem.length >= 5 && /^(?:است|ان|ات|ا[ء-ي]ت)/u.test(stem) ||
+            /^(?:اسم|ابن|ابنة|امرؤ|امرأة|اثنان|اثنتان)(?:هما|كما|كم|كن|هم|هن|ها|نا|ه|ك)?$/u.test(stem)) {
+            excluded.add(letters[start].index);
+        }
+    }
+    // The alif of مائة and its compounds/inflections is silent. Forms such as
+    // مائتين also admit other readings: do not choose a vowel for this alif.
+    // https://chss.ksu.edu.sa/ar/node/5045
+    for (const match of analysis.normalized.matchAll(/مائ(?:ة|تان|تين|ت(?:هما|كما|كم|كن|هم|هن|ها|نا|ه|ك))/gu)) {
+        excluded.add(letters[match.index + 1].index);
+    }
+    for (let position = 1; position < letters.length - 1; position++) {
+        const current = letters[position], previous = letters[position - 1].attrs;
+        const a = current.attrs;
+        if (excluded.has(current.index) || !a.simpleAlif || a.maksura || a.wasla ||
+            a.hamza_above || a.hamza_below || a.madda || a.shadda || a.hasAnySoundingVowel ||
+            a.a_dead_mother || a.silent_letter || previous.vowels || previous.tanwin ||
+            previous.sukoon || previous.hamza_below || previous.wasla || previous.marbuta || previous.nol ||
+            previous.a_dead_mother || previous.silent_letter ||
+            previous.simpleAlif && !(previous.hamza_above || previous.hamza_below || previous.madda)) continue;
+        const beforePrevious = letters[position - 2];
+        if (seatedYudHamza(previous) &&
+            (longAlifs.has(beforePrevious?.index) || beforePrevious?.attrs.alif_madda)) continue;
+        previous.addModifierCharacter(ar.fatha);
+        longAlifs.add(current.index);
+    }
+    // Once hamza's /a/ is established, its seat can establish the stronger
+    // preceding /i/ or /u/. Do not choose a vowel for an ambiguous mater.
+    for (let position = 1; position < letters.length; position++) {
+        const a = letters[position].attrs, previous = letters[position - 1].attrs;
+        if (!longAlifs.has(letters[position + 1]?.index) || !a.vowels) continue;
+        const vowel = a.hamza_above_waw || a.waw && a.hamza_above ? ar.damma :
+            seatedYudHamza(a) ? ar.kasrah : null;
+        if (!vowel || previous.vowels || previous.tanwin || previous.a_dead_mother ||
+            previous.silent_letter || previous.wasla || previous.madda ||
+            vowel === ar.damma && previous.hamza_below ||
+            (previous.simpleAlif || previous.waw || previous.yud) &&
+                !(previous.hamza_above || previous.hamza_below)) continue;
+        previous.addModifierCharacter(vowel);
+    }
+    for (let position = 0; position < letters.length; position++) {
+        const a = letters[position].attrs;
+        if (!seatedYudHamza(a) || a.vowels || a.tanwin || a.sukoon || a.a_dead_mother || a.silent_letter) continue;
+        // A yud seat after confirmed long /a/ establishes hamza's own /i/.
+        // Bare ئي, even with a final shadda, can also belong to a dual form
+        // or its possessive suffix: do not infer /i/ from those signs alone.
+        const next = letters[position + 1]?.attrs;
+        if (next?.simpleAlif && !next.maksura && !next.hamza_above && !next.hamza_below && !next.wasla) continue;
+        const longA = longAlifs.has(letters[position - 1]?.index) || letters[position - 1]?.attrs.alif_madda;
+        if (longA) a.addModifierCharacter(ar.kasrah);
+    }
+    // Keep menuqqad as determined from the source, not the inferred marks.
+    return true;
+}
 
 // Closed lexical readings; these marks are not inferred from a hamza seat.
 const lexicalVowels = new Map([
@@ -175,4 +319,4 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverMissingLongVowels, buildMissingVowelEvidence };

@@ -19,7 +19,7 @@ import {
 import { expandLigatures, parseWord } from "./parsed-word.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 import { transliterateWord2 } from "./transliterate-word.js";
-import { buildFinalYudEvidence } from "./recovery.js";
+import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -234,12 +234,14 @@ function sheepsAndGoatsNG(
 }
 
 
-function transliterate2(text,options) {
+function transliterate2(text,options,wordContext=undefined) {
     options=options||{};
+    const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
+    const sourceText = contextualWord ? wordContext.text : text;
     var rv={textParts:[],nwords:0};
     var prevWord = false;
     sheepsAndGoatsNG(
-        text,
+        sourceText,
         function(s) { // sheep
             rv.textParts.push(
                 {
@@ -288,9 +290,19 @@ function transliterate2(text,options) {
     } while (rv.textParts.length);
     while (a.length) concatenated.push(a.shift());
     rv.textParts=concatenated;
-    const finalYudEvidence = /[ىیﻯﻰ]/u.test(text)
+    let selectedPartIndex = null;
+    if (contextualWord) {
+        const selected = rv.textParts[wordContext.partIndex];
+        if (!selected?.isword || AynAyn.normalizeText(selected.src) !== AynAyn.normalizeText(text)) {
+            return transliterate2(text, options);
+        }
+        selectedPartIndex = wordContext.partIndex;
+        rv.wordContext = { text: sourceText, partIndex: selectedPartIndex };
+    }
+    const finalYudEvidence = /[ىیﻯﻰ]/u.test(sourceText)
         ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
         : undefined;
+    const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts);
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         if (!rv.textParts[i].isword) {
@@ -301,8 +313,14 @@ function transliterate2(text,options) {
         }
         rv.nwords++;
         if (anyTransliterable(rv.textParts[i].src)) {
-            let context =  { prevWord:prevWord, finalYudEvidence };
             let s = rv.textParts[i].src;
+            if (selectedPartIndex !== null && i !== selectedPartIndex) {
+                prevWord = { ar: anyHejazi(s), src: s, isArabPreposition: isArabPreposition(s) };
+                continue;
+            }
+            let context = { text: sourceText, textParts: rv.textParts, partIndex: i,
+                prevWord, finalYudEvidence, missingVowelEvidence,
+                standaloneWord: selectedPartIndex !== null };
 
             rv.textParts[i].trans = transliterateWord2(
                 s, options, context
@@ -320,13 +338,18 @@ function transliterate2(text,options) {
             }
             rv.textParts[i].trans = rv.textParts[i].src;
         }
+        if (i === selectedPartIndex) break;
     }
     ///////////////////////
+    if (selectedPartIndex !== null) {
+        rv.textParts = [rv.textParts[selectedPartIndex]];
+        rv.nwords = 1;
+    }
     return rv;
 }
 
-function transliterate(text,options) {
-    return transliterate2(text,options).textParts.map(function(part) {
+function transliterate(text,options,wordContext=undefined) {
+    return transliterate2(text,options,wordContext).textParts.map(function(part) {
         return part.trans;
     }).join('');
 }

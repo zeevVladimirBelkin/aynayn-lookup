@@ -175,8 +175,21 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       source: payload && payload.source ? payload.source : null,
       updatedAt: payload && payload.updatedAt ? payload.updatedAt : new Date().toISOString()
     };
+    const wordContext = sanitizeWordContext(payload && payload.wordContext);
+    if (wordContext) lookup.wordContext = wordContext;
     await storageSet("local", { currentLookup: lookup });
     return lookup;
+  }
+
+  function sanitizeWordContext(context) {
+    if (!context || typeof context.text !== "string" || !context.text.trim() ||
+      !Number.isInteger(context.partIndex) || context.partIndex < 0) return null;
+    const sanitized = { text: context.text, partIndex: context.partIndex };
+    if (typeof context.word === "string" && normalizeText(context.word) && typeof context.transliteration === "string") {
+      sanitized.word = normalizeText(context.word);
+      sanitized.transliteration = context.transliteration;
+    }
+    return sanitized;
   }
 
   function sanitizeHistoryEntries(entries) {
@@ -190,13 +203,16 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       }
 
       seen.add(text);
-      result.push({
+      const record = {
         text: text,
         label: normalizeText(entry && entry.label) || text,
         scriptLabel: normalizeText(entry && entry.scriptLabel) || "",
         sourceDescription: normalizeText(entry && entry.sourceDescription) || "",
         updatedAt: entry && entry.updatedAt ? entry.updatedAt : new Date().toISOString()
-      });
+      };
+      const wordContext = sanitizeWordContext(entry && entry.wordContext);
+      if (wordContext) record.wordContext = wordContext;
+      result.push(record);
 
       if (result.length >= LOOKUP_HISTORY_LIMIT) {
         break;

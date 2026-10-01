@@ -271,6 +271,19 @@ nominalPatterns.push(
 // Surface long-a pattern: the middle weak radical is absent from the spelling.
 const hollowNounPattern = { ...template('فَال', { pos: 'noun' }), weakMiddle: true };
 
+// Attested nominal readings, not guesses from four consonants alone.
+// Cairo Arabic Academy: حمر / سود / أسد. أسود admits both black and lions.
+const attestedNominalReadings = [
+    { words: wordSet('أحمر أصفر أخضر أزرق أبيض أسمر أشقر أسود'),
+        model: template('أَفْعَل', { pos: 'adjective', derivation: 'color', gender: 'masculine' }) },
+    { words: wordSet('أعور أعرج أبكم'),
+        model: template('أَفْعَل', { pos: 'adjective', derivation: 'defect', gender: 'masculine' }) },
+    { words: wordSet('أكبر أصغر أكثر أفضل أحسن أقرب أبعد أجمل أقدم أحدث أطول أقصر'),
+        model: template('أَفْعَل', { pos: 'adjective', derivation: 'elative', gender: 'masculine' }) },
+    { words: wordSet('أسود'), root: 'أسد',
+        model: template('فُعُول', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) }
+];
+
 const perfectPatterns = [
     ['فَعَل', 1, 'active'], ['فَعِل', 1, 'active'], ['فَعُل', 1, 'active'], ['فُعِل', 1, 'passive'],
     ['فَعَّل', 2, 'active'], ['فُعِّل', 2, 'passive'],
@@ -355,6 +368,16 @@ function matchTemplate(letters, model, articleAssimilation = false) {
 
 function lexicalAnalyses(letters) {
     const word = key(spelling(letters));
+    const attested = attestedNominalReadings.filter(reading => reading.words.has(word)).flatMap(reading => {
+        const candidate = matchTemplate(letters, reading.model);
+        if (!candidate) return [];
+        return [{ ...candidate, root: reading.root || candidate.root,
+            evidence: [...candidate.evidence, 'lexicon'],
+            inherentVowels: reading.model.letters.map((record, index) => ({
+                index: letters[index].index, vowels: record.attributes.vowels_without_tanwin || ''
+            })) }];
+    });
+    if (attested.length) return attested;
     let grammar, ending;
     if (shortNouns.has(word)) {
         grammar = { pos: 'noun' };
@@ -465,7 +488,7 @@ function nominalAnalyses(letters, prefix, pronoun) {
             results.push({ ...candidate, stem, prefix, suffix: segment.suffix, pronoun,
                 evidence: articleAssimilation ? [...candidate.evidence, 'article-assimilation'] : candidate.evidence,
                 grammar: { ...candidate.grammar, number: candidate.grammar.inflectable === false
-                    ? candidate.grammar.number : segment.number,
+                    ? candidate.grammar.number : segment.suffix ? segment.number : candidate.grammar.number || segment.number,
                     gender: segment.gender || candidate.grammar.gender ||
                         (candidate.grammar.pos === 'noun' ? nounGenders.get(stem) : null) || null,
                     articleAssimilation,
@@ -579,7 +602,9 @@ function analyzeArabicWord(word, context = {}) {
         for (const { base, pronoun } of segments) {
             const nominal = nominalAnalyses(base, prefix, pronoun);
             analyses.push(...nominal.map(item => ({ ...item, article: article || null })));
-            if (!nominal.some(candidate => candidate.evidence.includes('lexicon'))) {
+            // A color/elative can also spell a verb without an article:
+            // أحمر must retain أُحْمِرَ, not acquire a guessed initial fatha.
+            if (!nominal.some(candidate => candidate.evidence.includes('lexicon') && !candidate.inherentVowels)) {
                 analyses.push(...verbalAnalyses(base, prefix, pronoun));
             }
         }

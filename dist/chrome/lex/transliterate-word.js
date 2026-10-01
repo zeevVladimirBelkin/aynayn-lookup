@@ -13,7 +13,7 @@ import { heb, ar, isSyr, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { analyzeSyriacMarks } from "./syriac-marks.js";
-import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels } from "./recovery.js";
+import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverMissingLongVowels } from "./recovery.js";
 import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
@@ -52,12 +52,14 @@ function transliterateWord2(text, options, context = undefined) {
         useShvaForHamzaOnly
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
-    const parsedWord = parseWord(word);
+    const sourceEvidence = context?.missingVowelEvidence?.get(context.partIndex);
+    const parsedWord = sourceEvidence?.word === word ? sourceEvidence.parsedWord : parseWord(word);
     const analysis = analyzeArabicWord(parsedWord, context);
     const article = analysis.hasArticle === true ? analysis.article : null;
     const articleFoundAt = article ? (article.alifIndex >= 0 ? article.alifIndex : article.lamIndex) : -1;
 
     parsedWord.analysis = analysis;
+    const canInferMissingVowels = recoverMissingLongVowels(parsedWord, context);
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
@@ -78,6 +80,7 @@ function transliterateWord2(text, options, context = undefined) {
     const lengthenedAOwners = new WeakSet();
     const wawDaggerAlifOwners = new WeakSet();
     const alifLengtheningOwners = new WeakSet();
+    const expandedHamzaLongAOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
     const tanwinOwner = characters.find(character => character.attributes.tanwin);
     const tanwin = tanwinOwner ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes) : [];
@@ -115,14 +118,21 @@ function transliterateWord2(text, options, context = undefined) {
             candidate.hamza_above || candidate.hamza_below || candidate.a_dead_mother);
     }
 
-    function isKasrahLengthener(candidate, preceding) {
-        return candidate?.yud && preceding?.last_vowel === heb.hiriq &&
+    function isKasrahLengthener(candidate, preceding, following) {
+        if (!candidate?.shadda && (following?.marbuta || following?.simpleAlif &&
+            !following.hamza_above && !following.hamza_below && !following.madda && !following.wasla)) return false;
+        const source = preceding?.sourceAttributes;
+        const kasrah = preceding?.last_vowel === heb.hiriq ||
+            preceding?.hamza_below && !preceding.vowels && !preceding.tanwin &&
+            (source?.alif || source?.h === alef4);
+        return candidate?.yud && kasrah &&
             (isBareLengthener(candidate) || isYudAfterSeatedHamza(candidate, preceding));
     }
 
     function isYudAfterSeatedHamza(candidate, preceding) {
         return candidate?.yud &&
             !(candidate.hamza_above || candidate.hamza_below || candidate.a_dead_mother) &&
+            (!candidate.hasAnySoundingVowel || candidate.shadda) &&
             (preceding?.hamza_above_ya || preceding?.yud && preceding.hamza_above);
     }
 
@@ -132,6 +142,10 @@ function transliterateWord2(text, options, context = undefined) {
     for (let index = 0; index < characters.length; index++) {
         const character = characters[index];
         const attrs = character.attributes;
+        // simpleAlif describes the base table entry; a separately encoded
+        // hamza can turn that alif into a consonant seat instead of a mater.
+        const plainAlif = attrs.simpleAlif &&
+            !(attrs.hamza_above || attrs.hamza_below || attrs.madda || attrs.wasla || attrs.shadda);
         const syriacMark = syriacMarks.get(index);
         const reducedModifiers = new Set(syriacMark?.vowels.map(vowel => vowel.character));
 
@@ -139,11 +153,6 @@ function transliterateWord2(text, options, context = undefined) {
 
         const previous = characters[index - 1]?.attributes || {};
         const next = characters[index + 1]?.attributes;
-        // In unvocalized ئي, the following yud carries the implicit kasra.
-        // Keep it on hamza's rendering clone, not on the preceding letter.
-        if (isYudAfterSeatedHamza(next, attrs) && !attrs.vowels && !attrs.tanwin) {
-            attrs.addModifierCharacter(ar.kasrah);
-        }
         const transferWawDaggerAlif = attrs.waw &&
             !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
             attrs.modifiers.some(modifier => modifier.character === ar.dagger_alif) &&
@@ -158,8 +167,8 @@ function transliterateWord2(text, options, context = undefined) {
                 attrs?.sukoon  && !attrs.shadda &&
                 (
                   attrs.waw && previous.damma && isBareLengthener(attrs) ||
-                  isKasrahLengthener(attrs, previous) ||
-                  attrs.simpleAlif //&& previous.fatha
+                  isKasrahLengthener(attrs, previous, next) ||
+                  plainAlif //&& previous.fatha
                 )
             ) {
                 attrs.removeModifierByAttribute('sukoon');
@@ -169,7 +178,7 @@ function transliterateWord2(text, options, context = undefined) {
 
         const endOfWord = Boolean(attrs.nol) || !next ||
             (!next.h && !next.sourceAttributes);
-        const silentTanwinCarrier = index > 0 && endOfWord && attrs.simpleAlif && !attrs.maksura &&
+        const silentTanwinCarrier = index > 0 && endOfWord && plainAlif && !attrs.maksura &&
             tanwin.some(mark => mark.attributes?.accusative) &&
             (tanwinOwner === characters[index - 1] || tanwinOwner === character &&
                 !previous.modifiers?.some(mark => mark.attributes?.fatha)) &&
@@ -177,13 +186,13 @@ function transliterateWord2(text, options, context = undefined) {
                 mark.attributes?.sukoon || mark.attributes?.nol || mark.attributes?.a_dead_mother);
         const lengtheningMaksura = attrs.maksura && endOfWord && !attrs.shadda &&
             previous.modifiers?.some(mark => mark.attributes?.fatha);
-        const vowelOwner = attrs.simpleAlif && index > 0 ? previous : attrs;
-        if (attrs.simpleAlif && !silentTanwinCarrier && (!attrs.maksura || lengtheningMaksura) && index > 0) {
+        const vowelOwner = plainAlif && index > 0 ? previous : attrs;
+        if (plainAlif && !silentTanwinCarrier && (!attrs.maksura || lengtheningMaksura) && index > 0) {
             // Shadda/dagesh tokens must not separate this alif from the
             // preceding consonant's fatha when the output is rendered.
             alifLengtheningOwners.add(previous);
         }
-        const lengtheningAndConsonantalYud = attrs.shadda && isKasrahLengthener(attrs, previous);
+        const lengtheningAndConsonantalYud = attrs.shadda && isKasrahLengthener(attrs, previous, next);
         if (lengtheningAndConsonantalYud && endOfWord && parsedWord.menuqqad &&
             !attrs.hasAnySoundingVowel && !attrs.sukoon) {
             attrs.addModifierCharacter(ar.kasrah);
@@ -214,7 +223,7 @@ function transliterateWord2(text, options, context = undefined) {
         if (baseAttributes && (alifHamzaAbove || attrs.hamza || attrs.hamza_above || attrs.hamza_below)) {
             baseAttributes.hamzaConsonant = true;
             if (alifHamzaAbove) baseAttributes.alif = true;
-            baseAttributes.lengthenedKasrah = Boolean(isKasrahLengthener(next, attrs));
+            baseAttributes.lengthenedKasrah = Boolean(isKasrahLengthener(next, attrs, characters[index + 2]?.attributes));
             baseAttributes.hamza_above = attrs.hamza_above || alifHamzaAbove;
             baseAttributes.hamza_below = attrs.hamza_below;
             // The extra alef carries a written vowel, not an unknown one.
@@ -284,6 +293,7 @@ function transliterateWord2(text, options, context = undefined) {
         const yudShadda = attrs.shadda && base.attributes?.yud && !base.attributes?.hamzaConsonant;
         if (attrs.shadda) {
             if (replaceShadda && !yudShadda) {
+                tokens[0] = { ...base, attributes: { ...base.attributes, geminationFirstHalf: true } };
                 tokens.push(mark(ar.sukoon, { h: heb.shva, vowel: true, sukoon: true, geminationShva: true }), base);
             } else if (!replaceShadda) {
                 tokens.push(...vowels, mark(ar.shadda, { h: ar.shadda, shadda: true }));
@@ -328,13 +338,6 @@ function transliterateWord2(text, options, context = undefined) {
             }
         }
         if (syriacGeresh) tokens.push(literal(heb.geresh));
-        if (parsedWord.menuqqad && attrs.simpleAlif && !silentTanwinCarrier && next && index > 0 && !previous.last_vowel) {
-            appendPreviousVowel(mark(
-                ar.fatha,
-                { h: heb.patah, vowel: true, fatha: true },
-                previous
-            ));
-        }
 
         // Parser indices also cover prefixed/contracted articles. Never hide
         // a shared stem lam, or choose one of several article/no-article readings.
@@ -344,6 +347,7 @@ function transliterateWord2(text, options, context = undefined) {
         const articleAssimilationCrutch =
             index === 1 &&
             (firstAttributes.simpleAlif || firstAttributes.wasla) &&
+            !firstAttributes.modifiers?.some(mark => mark.attributes?.kasrah) &&
             attrs.lam && next?.sun && !next.lam &&
             parsedWord.menuqqad && !attrs.vowels && !(attrs.shadda && !replaceShadda);
 
@@ -360,13 +364,12 @@ function transliterateWord2(text, options, context = undefined) {
 
 
         const wasla = attrs.wasla ||
-            (index === 0 && firstAttributes.simpleAlif && context?.prevWord);
+            (index === 0 && plainAlif && context?.prevWord && !context.standaloneWord);
         groups.push({
             tokens,
             bracketed: !suppressComments && !silentDaggerWaw && !silentTanwinCarrier && Boolean(
                 syriacSilent ||
                 articleAssimilation || wawCarrierAfterHamza ||
-                articleAssimilationCrutch ||
                 wasla ||
                 attrs.a_dead_mother || lengtheningMaksura || (tanwin.length && attrs.maksura)
             ),
@@ -421,7 +424,15 @@ function transliterateWord2(text, options, context = undefined) {
     function renderToken(item, previous, next, afterNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
+        const knownFatha = item.vowelOwner?.modifiers.some(mark => mark.attributes?.fatha);
         if (attrs.geminationShva) return { geminationShva: true };
+        if (attrs.geminationFirstHalf && attrs.hamzaConsonant &&
+            (attrs.alif || attrs.hamza || attrs.hamza_above_ya || attrs.hamza_above_waw || attrs.h === alef4)) {
+            const seat = attrs.hamza_above_waw ? (suppressComments ? heb.waw : annotation(heb.waw)) :
+                attrs.hamza_above_ya && !suppressComments ? annotation(heb.yud) : '';
+            return [seat, heb.alef];
+        }
+        if (simpleAlif(attrs) && expandedHamzaLongAOwners.has(item.vowelOwner)) return '';
         if (attrs.tanwinCarrier) return suppressComments ? '' : annotation(heb.alef);
         if (attrs.lengtheningMaksura) return attrs.h;
         if (attrs.silentDaggerWaw) return suppressComments ? heb.waw : annotation(heb.waw);
@@ -438,9 +449,14 @@ function transliterateWord2(text, options, context = undefined) {
                 skip += accusativeCarrier ? 2 : 1;
                 let spelling = heb.alef + hamzaMarkSpelling;
                 if (!hamzaMark.forward && hamzaMark.fatha &&
-                    (simpleAlif(afterNext) || wawDaggerAlifOwners.has(item.vowelOwner))) {
+                    (simpleAlif(afterNext) || alifLengtheningOwners.has(item.vowelOwner) || wawDaggerAlifOwners.has(item.vowelOwner))) {
                     if (simpleAlif(afterNext)) skip++;
                     spelling = heb.alef + heb.shva + heb.alef + lengthenA(item);
+                    expandedHamzaLongAOwners.add(item.vowelOwner);
+                }
+                if (!hamzaMark.forward && afterNext?.shadda && spelling.startsWith(heb.alef + heb.shva + heb.alef)) {
+                    skip++;
+                    spelling = heb.alef + heb.shva + ar.shadda + spelling.slice(2);
                 }
                 const nun = hamzaMark.forward ? heb.nun_sofit : '';
                 const ending = accusativeCarrier && next.tanwinCarrier && !suppressComments
@@ -480,18 +496,20 @@ function transliterateWord2(text, options, context = undefined) {
             // Resolve the legacy single carrier in ماء / ماءٌ here instead
             // of merging arbitrary alefs after the seat metadata is lost.
             if (simpleAlif(attrs) && next.hamzaConsonant && !next.hamza_above_ya) {
-                if (afterNext?.vowel && hamzaVowel(afterNext) !== null) return '';
+                if (afterNext?.vowel && hamzaVowel(afterNext) !== null) return knownFatha ? '' : attrs.h;
                 // An unmarked terminal waw-hamza keeps its legacy bare
                 // hamza spelling; it does not render a separate waw seat.
                 const terminalWawHamza = next.hamza_above_waw && !afterNext && previous?.fatha;
-                if ((!next.hamza_above_waw || terminalWawHamza) &&
+                if ((canInferMissingVowels || knownFatha) && (!next.hamza_above_waw || terminalWawHamza) &&
                     !(next.hamza_below && use4AlifHamzaBelow === 'alefWithHatafSegol')) {
                     return lengthenA(item);
                 }
             }
             if (next.hamza_above_waw &&
                 !(attrs.vowel || (attrs.alif && previous?.fatha && !(attrs.hamza_above || attrs.hamza_below)))) {
-                return heb.kubuts;
+                // The seat alone cannot distinguish the two possible dammas.
+                // Proven preceding damma was attached during source recovery.
+                return attrs.h ?? item.character;
             }
             if (attrs.hamza_above_waw) {
                 const seat = suppressComments ? heb.waw : annotation(heb.waw);
@@ -536,10 +554,11 @@ function transliterateWord2(text, options, context = undefined) {
                 }
                 return attrs.h/* + heb.alef*/;
             }
-            if (attrs.alif && next.marbuta) {
-                return previous?.fatha ? attrs.h : lengthenA(item) + attrs.h;
+            if (simpleAlif(attrs) && next.marbuta) {
+                return previous?.fatha || !canInferMissingVowels && !knownFatha
+                    ? attrs.h : lengthenA(item) + attrs.h;
             }
-            if (previous && !previous.vowel && attrs.alif && next.fatha) {
+            if (previous && !previous.vowel && attrs.alif && next.fatha && (canInferMissingVowels || knownFatha)) {
                 skip++;
                 return lengthenA(item) + heb.alef;
             }
@@ -548,8 +567,7 @@ function transliterateWord2(text, options, context = undefined) {
             return lengthenA(item);
         }
         if (attrs.hamza_above_ya) {
-            return [previous && !previous.vowel ? heb.hiriq : '',
-                suppressComments ? '' : annotation(heb.yud), heb.alef + heb.shva];
+            return [suppressComments ? '' : annotation(heb.yud), heb.alef + heb.shva];
         }
         if (attrs.marbuta && (attrs.precedingVowel || previous?.alif || previous?.vowel)) {
             return attrs.h.substring(1);
@@ -560,8 +578,8 @@ function transliterateWord2(text, options, context = undefined) {
         // Hamza-below's table spelling supplies an implicit kasra even when
         // no vowel mark was written. Resolve its option here, like explicit
         // kasra, so a later string replacement cannot contract a long /i/.
-        if (attrs.hamza_below && attrs.h === alef4) {
-            return heb.alef + hamzaKasrah({ h: heb.hiriq });
+        if (attrs.hamza_below && (attrs.h === alef4 || attrs.alif)) {
+            return heb.alef + hamzaVowel({ h: heb.hiriq }, attrs.lengthenedKasrah);
         }
         return attrs.h ?? item.character;
     }

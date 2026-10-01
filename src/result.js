@@ -722,7 +722,9 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         markActivePart(partId);
         saveAndApplyLookup(part.src, "Derived from word breakdown", {
           preserveTranslitPane: true,
-          contextLanguageInfo: contextLanguageInfo
+          contextLanguageInfo: contextLanguageInfo,
+          wordContext: { ...(translitPaneLookup.wordContext || { text: translitPaneLookup.input, partIndex: partId }),
+            word: part.src, transliteration: part.trans }
         }).catch(function () {
           return null;
         });
@@ -840,6 +842,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
         label: model.transliteration,
         scriptLabel: model.scriptLabel,
         sourceDescription: sourceDescription || "",
+        wordContext: model.wordContext,
         updatedAt: new Date().toISOString()
       }
     ].concat(historyEntries));
@@ -2542,11 +2545,13 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
 
       const inheritedContextLanguageInfo =
         options && options.contextLanguageInfo ? options.contextLanguageInfo : null;
+      const wordContext = options && options.wordContext || lookup && lookup.wordContext;
       const model =
         await AynAynProviders.buildModelWithLanguageDetection(
           normalized,
           preferences,
-          inheritedContextLanguageInfo
+          inheritedContextLanguageInfo,
+          wordContext
         );
       if (progressRunId !== lookupProgressRunId) {
         return;
@@ -2580,6 +2585,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     const lookup = await AynAyn.saveLookup({
       text: normalized,
       source: null,
+      wordContext: options && options.wordContext,
       updatedAt: lookupStamp
     });
     currentLookupStamp = lookup.updatedAt || lookupStamp;
@@ -2805,7 +2811,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
         return;
       }
 
-      saveAndApplyLookup(option.value, option.dataset.sourceDescription || "History").catch(function () {
+      const entry = historyEntries.find(item => item.text === option.value);
+      saveAndApplyLookup(option.value, option.dataset.sourceDescription || "History", {
+        wordContext: entry && entry.wordContext
+      }).catch(function () {
         return null;
       });
     });
@@ -2886,7 +2895,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
             {
               remember: false,
               preserveTranslitPane: activeLookupPreservesTranslitPane,
-              contextLanguageInfo: contextLanguageInfo
+              contextLanguageInfo: contextLanguageInfo,
+              wordContext: activeLookup.wordContext
             }
           ).catch(function () {
             return null;
