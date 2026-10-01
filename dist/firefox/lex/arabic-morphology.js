@@ -227,12 +227,54 @@ const knownRoots = new Map(Object.entries({
 const nounGenders = new Map([['شمس', 'feminine'], ['تاج', 'masculine']]);
 // Attested noun patterns can resolve article readings against speculative
 // suffix splits (الركن must not turn into an invented verb الرك + ن).
-const attestedNounPatterns = new Map([['ركن', 'فُعْل']]);
+const attestedNounPatterns = new Map([['ركن', 'فُعْل'], ['كتاب', 'فِعَال']]);
 
 function vowelName(attrs) {
     const v = attrs.modifiers.findLast(item => item.attributes?.fatha ||
         item.attributes?.kasrah || item.attributes?.damma || item.attributes?.sukoon)?.attributes;
     return v?.fatha ? 'a' : v?.kasrah ? 'i' : v?.damma ? 'u' : v?.sukoon ? '0' : null;
+}
+
+// A written prefix is not a grammatical role. In particular, lam admits
+// preposition, emphasis, purpose and imperative readings with different vowels.
+// Segment indices refer to parser characters, including leading punctuation.
+function prefixForms(letters, prefix) {
+    const segments = [], source = letters.slice(0, prefix.length);
+    let offset = 0;
+    for (const [pattern, kind] of [[/^أ/u, 'interrogative'], [/^[وف]/u, 'conjunction']]) {
+        if (!pattern.test(prefix.slice(offset))) continue;
+        segments.push({ kind, letter: source[offset].letter, index: source[offset].index, vowel: 'fatha' });
+        offset++;
+    }
+    const bound = /^[بكل]/u.test(prefix.slice(offset)) ? source[offset++] : null;
+    const rest = prefix.slice(offset);
+    if (rest && !/^(?:ال|آل|ل)$/u.test(rest)) return [];
+    if (rest === 'ل' && bound?.letter !== 'ل') return [];
+    const article = rest ? { kind: 'article', letter: 'ل', index: source.at(-1).index, text: rest } : null;
+    let readings = bound?.letter === 'ل'
+        ? [['preposition', 'kasrah'], ['emphasis', 'fatha'],
+            ...(!rest ? [['purpose', 'kasrah'], ['imperative', 'kasrah'],
+                ...(segments.some(segment => segment.kind === 'conjunction') ? [['imperative', 'sukoon']] : [])] : [])]
+        : bound ? [['preposition', bound.letter === 'ب' ? 'kasrah' : 'fatha']] : [[null, null]];
+    if (bound) {
+        const actual = vowelName(bound.attributes);
+        const names = { kasrah: 'i', fatha: 'a', sukoon: '0' };
+        readings = readings.filter(([, vowel]) => (!actual || actual === names[vowel]) &&
+            !(bound.attributes.shadda || bound.attributes.tanwin || bound.attributes.a_dead_mother ||
+              bound.attributes.silent_letter));
+    }
+    return readings.map(([role, vowel]) => ({ role,
+        segments: [...segments, ...(bound ? [{ kind: role, letter: bound.letter, index: bound.index, vowel }] : []),
+            ...(article ? [article] : [])] }));
+}
+
+function withPrefixSegments(reading, form) {
+    const stem = key(reading.stem);
+    const attested = ['noun', 'adjective', 'participle', 'pronoun'].includes(reading.grammar.pos) &&
+        (reading.evidence.includes('lexicon') || knownRoots.has(stem) || nounGenders.has(stem) ||
+            attestedNounPatterns.has(stem));
+    return { ...reading, prefixSegments: form.segments.map(segment => segment.kind === 'preposition'
+        ? { ...segment, confirmed: attested } : { ...segment }) };
 }
 
 // Template vowels are parsed by the same parser as the input.
@@ -438,10 +480,12 @@ function nominalCases(letters) {
     return [];
 }
 
-function nominalAnalyses(letters, prefix, pronoun) {
+function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
+    if (prefixRole && !['preposition', 'emphasis'].includes(prefixRole)) return [];
     const results = [];
     const definite = articlePrefix.test(prefix);
-    const preposition = /^(?:أ)?(?:[وف])?(?:[بكل](?:ال)?|لل)$/u.test(prefix);
+    const preposition = prefixRole === 'preposition';
+    const emphasis = prefixRole === 'emphasis';
     for (const segment of nominalSegments(letters)) {
         const base = segment.letters;
         const articleAssimilation = Boolean(definite && isSunLetter(base[0]) && base[0].attributes.shadda);
@@ -475,6 +519,7 @@ function nominalAnalyses(letters, prefix, pronoun) {
                 finalLetter: 'yud', root: null, rootCandidates: [], pattern: null, evidence: ['shadda'] }];
         }
         for (const candidate of candidates) {
+            if (prefixRole && !['noun', 'adjective', 'participle', 'pronoun'].includes(candidate.grammar.pos)) continue;
             if (candidate.grammar.inflectable === false && (segment.suffix || definite)) continue;
             if (base.at(-1)?.letter === 'ي' && candidate.finalLetter === 'maksura' &&
                 !segment.suffix && !pronoun) continue;
@@ -483,6 +528,8 @@ function nominalAnalyses(letters, prefix, pronoun) {
             let cases = segment.cases.length ? segment.cases : caseMarks;
             if (preposition) cases = cases.length ? cases.filter(value => value === 'genitive') : ['genitive'];
             if (preposition && !cases.length) continue;
+            if (emphasis) cases = cases.length ? cases.filter(value => value === 'nominative') : ['nominative'];
+            if (emphasis && !cases.length) continue;
             const stem = spelling(base).replace(/[يىا]$/u, final => candidate.finalLetter === 'yud'
                 ? 'ي' : candidate.finalLetter === 'maksura' ? 'ى' : final);
             results.push({ ...candidate, stem, prefix, suffix: segment.suffix, pronoun,
@@ -504,8 +551,8 @@ function nominalAnalyses(letters, prefix, pronoun) {
     return results;
 }
 
-function verbalAnalyses(letters, prefix, pronoun) {
-    if (prefix && !/^[وف]$/u.test(prefix)) return [];
+function verbalAnalyses(letters, prefix, pronoun, prefixRole = null) {
+    if (prefixRole === 'preposition' || prefix && !/^[وف]$/u.test(prefix) && !prefixRole) return [];
     const results = [], text = spelling(letters);
     const endings = [
         ['', 3, 'singular', 'masculine', null], ['ت', 1, 'singular', null, 'u'],
@@ -571,7 +618,12 @@ function verbalAnalyses(letters, prefix, pronoun) {
                 grammar: { ...candidate.grammar, number, gender } });
         }
     }
-    return results;
+    if (!prefixRole) return results;
+    const mood = prefixRole === 'purpose' ? 'subjunctive' : prefixRole === 'imperative' ? 'jussive' : 'indicative';
+    return results.filter(reading => prefixRole === 'emphasis' && reading.grammar.aspect === 'perfect' ||
+        reading.grammar.aspect === 'imperfect' && (!reading.grammar.mood || reading.grammar.mood === mood))
+        .map(reading => ({ ...reading, grammar: { ...reading.grammar,
+            mood: reading.grammar.aspect === 'imperfect' ? mood : reading.grammar.mood } }));
 }
 
 /** Read a string or parseWord result. Analysis never mutates its input.
@@ -600,12 +652,15 @@ function analyzeArabicWord(word, context = {}) {
             }
         }
         for (const { base, pronoun } of segments) {
-            const nominal = nominalAnalyses(base, prefix, pronoun);
-            analyses.push(...nominal.map(item => ({ ...item, article: article || null })));
-            // A color/elative can also spell a verb without an article:
-            // أحمر must retain أُحْمِرَ, not acquire a guessed initial fatha.
-            if (!nominal.some(candidate => candidate.evidence.includes('lexicon') && !candidate.inherentVowels)) {
-                analyses.push(...verbalAnalyses(base, prefix, pronoun));
+            for (const form of prefixForms(letters, prefix)) {
+                const nominal = nominalAnalyses(base, prefix, pronoun, form.role);
+                analyses.push(...nominal.map(item => withPrefixSegments({ ...item, article: article || null }, form)));
+                // A color/elative can also spell a verb without an article:
+                // أحمر must retain أُحْمِرَ, not acquire a guessed initial fatha.
+                if (!nominal.some(candidate => candidate.evidence.includes('lexicon') && !candidate.inherentVowels)) {
+                    analyses.push(...verbalAnalyses(base, prefix, pronoun, form.role)
+                        .map(item => withPrefixSegments(item, form)));
+                }
             }
         }
     }

@@ -13,7 +13,7 @@ import { heb, ar, isSyr, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { analyzeSyriacMarks } from "./syriac-marks.js";
-import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverMissingLongVowels } from "./recovery.js";
+import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverMissingLongVowels } from "./recovery.js";
 import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
@@ -60,12 +60,14 @@ function transliterateWord2(text, options, context = undefined) {
 
     parsedWord.analysis = analysis;
     const canInferMissingVowels = recoverMissingLongVowels(parsedWord, context);
+    recoverBoundPrepositionVowels(parsedWord);
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
     recoverArticleShadda(parsedWord);
 
     const characters = Array.from(parsedWord, character => character.clone());
+    const firstLetterIndex = characters.findIndex(character => isWordLetter(String(character)));
     const sourceLetters = characters.map(String).filter(isWordLetter).join('');
     const arabicWord = sourceLetters.length > 0 && allHejazi(sourceLetters);
     const syriacMarks = analyzeSyriacMarks(characters);
@@ -146,6 +148,7 @@ function transliterateWord2(text, options, context = undefined) {
         // hamza can turn that alif into a consonant seat instead of a mater.
         const plainAlif = attrs.simpleAlif &&
             !(attrs.hamza_above || attrs.hamza_below || attrs.madda || attrs.wasla || attrs.shadda);
+        const articleAlif = index === article?.alifIndex;
         const syriacMark = syriacMarks.get(index);
         const reducedModifiers = new Set(syriacMark?.vowels.map(vowel => vowel.character));
 
@@ -168,7 +171,7 @@ function transliterateWord2(text, options, context = undefined) {
                 (
                   attrs.waw && previous.damma && isBareLengthener(attrs) ||
                   isKasrahLengthener(attrs, previous, next) ||
-                  plainAlif //&& previous.fatha
+                  plainAlif && index > firstLetterIndex && !articleAlif
                 )
             ) {
                 attrs.removeModifierByAttribute('sukoon');
@@ -186,8 +189,8 @@ function transliterateWord2(text, options, context = undefined) {
                 mark.attributes?.sukoon || mark.attributes?.nol || mark.attributes?.a_dead_mother);
         const lengtheningMaksura = attrs.maksura && endOfWord && !attrs.shadda &&
             previous.modifiers?.some(mark => mark.attributes?.fatha);
-        const vowelOwner = plainAlif && index > 0 ? previous : attrs;
-        if (plainAlif && !silentTanwinCarrier && (!attrs.maksura || lengtheningMaksura) && index > 0) {
+        const vowelOwner = plainAlif && !articleAlif && index > 0 ? previous : attrs;
+        if (plainAlif && !articleAlif && !silentTanwinCarrier && (!attrs.maksura || lengtheningMaksura) && index > 0) {
             // Shadda/dagesh tokens must not separate this alif from the
             // preceding consonant's fatha when the output is rendered.
             alifLengtheningOwners.add(previous);
@@ -213,9 +216,11 @@ function transliterateWord2(text, options, context = undefined) {
             ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes ||
                 (String(character) === heb.alef ? { h: heb.alef } : null);
         if (baseAttributes) {
+            baseAttributes.initialAlef = index === firstLetterIndex;
+            baseAttributes.articleAlif = articleAlif;
             baseAttributes.tanwinCarrier = silentTanwinCarrier;
             baseAttributes.lengtheningMaksura = lengtheningMaksura;
-            baseAttributes.pureLongAlif = plainAlif && index > 0 && !attrs.maksura && !silentTanwinCarrier &&
+            baseAttributes.pureLongAlif = plainAlif && !articleAlif && index > 0 && !attrs.maksura && !silentTanwinCarrier &&
                 !(attrs.hasAnySoundingVowel || attrs.a_dead_mother || attrs.silent_letter ||
                   attrs.dagesh || attrs.antidagesh || attrs.geresh);
         }
@@ -292,7 +297,8 @@ function transliterateWord2(text, options, context = undefined) {
 
         if (attrs.alif_madda && attrs.alif) {
             base = mark(ar.alif_madda, {
-                h: heb.alef + heb.shva + heb.alef + heb.qamats, alif_madda: true
+                h: heb.alef + heb.shva + heb.alef + heb.qamats, alif_madda: true,
+                initialAlef: index === firstLetterIndex
             }, vowelOwner);
         }
         if (attrs.maksura && (attrs.shadda || !endOfWord)) {
@@ -377,9 +383,12 @@ function transliterateWord2(text, options, context = undefined) {
 
         const wasla = attrs.wasla ||
             (index === 0 && plainAlif && context?.prevWord && !context.standaloneWord);
+        const initialVocalizedAlef = index === firstLetterIndex &&
+            (baseAttributes?.hamzaConsonant || baseAttributes?.h?.startsWith(heb.alef)) &&
+            (attrs.vowels || attrs.sukoon || attrs.madda || baseAttributes?.hamzaConsonant);
         groups.push({
             tokens,
-            bracketed: !suppressComments && !silentDaggerWaw && !silentTanwinCarrier && Boolean(
+            bracketed: !suppressComments && !initialVocalizedAlef && !silentDaggerWaw && !silentTanwinCarrier && Boolean(
                 syriacSilent ||
                 articleAssimilation || wawCarrierAfterHamza ||
                 wasla ||
@@ -429,7 +438,7 @@ function transliterateWord2(text, options, context = undefined) {
 
     function simpleAlif(attrs) {
         return attrs?.alif && !attrs.vowel && !attrs.maksura &&
-            !(attrs.hamzaConsonant || attrs.hamza_above || attrs.hamza_below || attrs.alif_madda);
+            !(attrs.articleAlif || attrs.hamzaConsonant || attrs.hamza_above || attrs.hamza_below || attrs.alif_madda);
     }
 
     let skip = 0;
@@ -449,6 +458,9 @@ function transliterateWord2(text, options, context = undefined) {
     function renderToken(item, previous, next, afterNext, vocalizedAlefNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
+        // Initial maddah begins with pronounced /ʔ/, not silent hamzat al-wasl.
+        // Keep its glottal alef and the separate long-vowel alef visible.
+        if (attrs.alif_madda && attrs.initialAlef) return heb.alef + heb.shva + heb.alef + lengthenA(item);
         const knownFatha = item.vowelOwner?.modifiers.some(mark => mark.attributes?.fatha);
         // Qamats already preserves /a:/. Omit only its bare source alif before
         // any vocalized alef; annotated letters do not block this.
@@ -499,7 +511,7 @@ function transliterateWord2(text, options, context = undefined) {
                 return [spelling, ...ending];
             }
             const shadda = attrs.shadda ? ar.shadda : '';
-            if (attrs.fatha && next.alif && !(next.hamza_above || next.hamza_below)) {
+            if (attrs.fatha && next.alif && !(next.articleAlif || next.hamza_above || next.hamza_below)) {
                 const result = [shadda + lengthenA(item)];
                 if (next.maksura) {
                     skip++;

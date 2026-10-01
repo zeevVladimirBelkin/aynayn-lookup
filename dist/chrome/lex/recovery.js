@@ -178,6 +178,25 @@ function sameLexicalMark(actual, expected) {
             actual.attributes?.[attribute] && expected.attributes?.[attribute]);
 }
 
+// Recover only bi/ka supported by every reading and an attested nominal stem.
+// An article spelling or a pattern-only split is insufficient. Lam's typed
+// alternatives are retained by morphology, but are not vocalized here.
+function recoverBoundPrepositionVowels(parsedWord) {
+    const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
+    const readings = analysis.analyses;
+    if (!readings.length) return;
+    for (const segment of readings[0].prefixSegments || []) {
+        if (segment.kind !== 'preposition' || !segment.confirmed || !['ب', 'ك'].includes(segment.letter)) continue;
+        if (!readings.every(reading => reading.prefixSegments?.some(candidate =>
+            candidate.kind === segment.kind && candidate.confirmed && candidate.index === segment.index &&
+            candidate.letter === segment.letter && candidate.vowel === segment.vowel))) continue;
+        const attrs = parsedWord.at(segment.index)?.attributes;
+        if (!attrs || attrs.vowels || attrs.tanwin || attrs.shadda || attrs.a_dead_mother || attrs.silent_letter) continue;
+        attrs.addModifierCharacter(segment.vowel === 'kasrah' ? ar.kasrah : ar.fatha);
+    }
+    // Do not change menuqqad: the inferred prefix is not source pointing.
+}
+
 function recoverLexicalVowels(parsedWord) {
     const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
     const normalized = analysis.finalLetter === 'yud'
@@ -319,4 +338,4 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverMissingLongVowels, buildMissingVowelEvidence };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverMissingLongVowels, buildMissingVowelEvidence };
