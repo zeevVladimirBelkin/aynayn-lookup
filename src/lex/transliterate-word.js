@@ -210,10 +210,14 @@ function transliterateWord2(text, options, context = undefined) {
         // The shared table contains a pre-bracketed wasla for legacy callers.
         // Here the group owns that annotation, including comment suppression.
         const baseAttributes = attrs.wasla
-            ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes;
+            ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes ||
+                (String(character) === heb.alef ? { h: heb.alef } : null);
         if (baseAttributes) {
             baseAttributes.tanwinCarrier = silentTanwinCarrier;
             baseAttributes.lengtheningMaksura = lengtheningMaksura;
+            baseAttributes.pureLongAlif = plainAlif && index > 0 && !attrs.maksura && !silentTanwinCarrier &&
+                !(attrs.hasAnySoundingVowel || attrs.a_dead_mother || attrs.silent_letter ||
+                  attrs.dagesh || attrs.antidagesh || attrs.geresh);
         }
         if (baseAttributes?.marbuta) {
             // Shadda/dagesh may follow the vowel in the rendered sequence.
@@ -277,6 +281,14 @@ function transliterateWord2(text, options, context = undefined) {
             !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
             vowels.every(vowel => vowel.attributes?.sukoon);
         if (shuruk) attrs.dagesh = true;
+
+        if (baseAttributes?.h === heb.alef) {
+            // Use the remaining rendered vowels: damma transferred to shuruk
+            // does not vocalize this alef. Gemination and final tanwin can.
+            const vowelSpelling = vowels.map(vowel => vowel.attributes?.h ?? vowel.character).join('');
+            baseAttributes.vocalizedAlef = !silentTanwinCarrier && Boolean(vowelSpelling ||
+                attrs.shadda && replaceShadda || endOfWord && tanwin.length);
+        }
 
         if (attrs.alif_madda && attrs.alif) {
             base = mark(ar.alif_madda, {
@@ -383,7 +395,7 @@ function transliterateWord2(text, options, context = undefined) {
     const sequence = [...leading];
     for (const group of groups) {
         if (group.bracketed) sequence.push({ boundary: 'open' });
-        sequence.push(...group.tokens);
+        sequence.push(...group.tokens.map(item => ({ ...item, sourceBracketed: group.bracketed })));
         if (group.bracketed) sequence.push({ boundary: 'close' });
         sequence.push(...group.tanwin);
         sequence.push(...group.tail);
@@ -421,10 +433,29 @@ function transliterateWord2(text, options, context = undefined) {
     }
 
     let skip = 0;
-    function renderToken(item, previous, next, afterNext) {
+    function nextUnbracketedAlefIsVocalized(index) {
+        for (let nextIndex = index + 1; nextIndex < sequence.length; nextIndex++) {
+            const item = sequence[nextIndex];
+            if (item.boundary || item.sourceBracketed) continue;
+            const attrs = item.attributes;
+            if (!attrs) return false;
+            // Hamza has shva/hataf; maddah has a pointed alef even when its
+            // glottal alef is annotated. Neither seat annotation blocks this.
+            return Boolean(attrs.hamzaConsonant || attrs.vocalizedAlef || attrs.alif_madda);
+        }
+        return false;
+    }
+
+    function renderToken(item, previous, next, afterNext, vocalizedAlefNext) {
         const attrs = item.attributes;
         if (!attrs) return item.character;
         const knownFatha = item.vowelOwner?.modifiers.some(mark => mark.attributes?.fatha);
+        // Qamats already preserves /a:/. Omit only its bare source alif before
+        // any vocalized alef; annotated letters do not block this.
+        // Hamza and inserted vowel-carrier alefs have no pureLongAlif flag.
+        const hasLongA = lengthenedAOwners.has(item.vowelOwner) || item.vowelOwner?.last_vowel === heb.qamats ||
+            item.vowelOwner?.vowels?.includes(heb.qamats);
+        if (attrs.pureLongAlif && hasLongA && vocalizedAlefNext) return '';
         if (attrs.geminationShva) return { geminationShva: true };
         if (attrs.geminationFirstHalf && attrs.hamzaConsonant &&
             (attrs.alif || attrs.hamza || attrs.hamza_above_ya || attrs.hamza_above_waw || attrs.h === alef4)) {
@@ -491,8 +522,8 @@ function transliterateWord2(text, options, context = undefined) {
                 }
                 return result;
             }
-            // A written alif before yud-seated hamza remains an independent
-            // long-a carrier, whether or not its fatha/seat is displayed.
+            // Without a confirmed qamats, retain an unvocalized source alif.
+            // The vocalized-alef cleanup above never guesses a missing vowel.
             // Resolve the legacy single carrier in ماء / ماءٌ here instead
             // of merging arbitrary alefs after the seat metadata is lost.
             if (simpleAlif(attrs) && next.hamzaConsonant && !next.hamza_above_ya) {
@@ -609,7 +640,7 @@ function transliterateWord2(text, options, context = undefined) {
         }
         const rendered = renderToken(item,
             sequence[index - 1]?.attributes, sequence[index + 1]?.attributes,
-            sequence[index + 2]?.attributes);
+            sequence[index + 2]?.attributes, item.attributes?.pureLongAlif && nextUnbracketedAlefIsVocalized(index));
         if (rendered) destination.push(...(Array.isArray(rendered) ? rendered : [rendered]));
     }
 
