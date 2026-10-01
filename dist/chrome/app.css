@@ -1651,6 +1651,10 @@ textarea:focus,
   color: var(--muted);
 }
 
+.translit-word--transliterated {
+  white-space: nowrap;
+}
+
 @media (max-width: 920px) {
   .doc-frame,
   .doc-frame--nested {
