@@ -231,6 +231,10 @@ import { AynAyn } from "./common-module.js";
               label: "Use Shva for Hamza, WaW and Yud only"
             },
             {
+              id: "ancientHejaziReading",
+              label: "Ancient Hejazi reading: no hamza, long vowels instead; fricative ج"
+            },
+            {
               id: "use4AlifHamzaBelow",
               kind: "select",
               label: "For Alif Hamza Below use",

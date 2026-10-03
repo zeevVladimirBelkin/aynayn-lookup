@@ -23,6 +23,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     useHatafQamatz4WawHamzaAbove: true,
     // Use Shva under/before Alef only; preserve all Hataf vowels, including Shva+Hiriq.
     useShvaForHamzaOnly: true,
+    // Ancient Hejazi reading: no hamza, long vowels instead; fricative ج.
+    ancientHejaziReading: false,
     // Choose the transliteration form for Alif with Hamza Below:
     // - "alefWithShvaAndAlefWithHiriq": Alef with Shva & Alef with Hiriq.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).

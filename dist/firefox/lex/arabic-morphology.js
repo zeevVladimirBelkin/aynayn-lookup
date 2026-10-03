@@ -400,8 +400,16 @@ function matchTemplate(letters, model, articleAssimilation = false) {
     const known = model.weakMiddle
         ? (weakRootCandidates.includes(lexicalRoot) ? lexicalRoot : null)
         : lexicalRoot?.startsWith(rootLetters.slice(0, 2).join('')) ? lexicalRoot : null;
+    // Fixed-prefix derivations can prove a consonantal zero before hamza.
+    // Bare triliteral noun templates alone cannot: e.g. الخطأ is not خَطْأ.
+    const preHamzaSukuns = 'فعل'.includes(model.letters[0]?.letter) ? [] : model.letters.flatMap((record, index) => {
+        const next = letters[index + 1]?.attributes;
+        return record.attributes.sukoon && next && (next.hamza || next.hamza_above || next.hamza_below || next.madda)
+            ? [letters[index].index] : [];
+    });
     return {
         pattern: model.pattern, grammar: { ...model.grammar }, finalLetter: ending,
+        preHamzaSukuns,
         root: known || (rootLetters.every(Boolean) && !weak ? rootLetters.join('') : null),
         rootCandidates: known ? [] : weakRootCandidates,
         evidence: model.weakMiddle && known ? ['pattern', 'lexicon'] : ['pattern']

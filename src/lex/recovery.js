@@ -182,6 +182,50 @@ function sameLexicalMark(actual, expected) {
             actual.attributes?.[attribute] && expected.attributes?.[attribute]);
 }
 
+// Proven sukun is independent of the heuristic for missing long vowels.
+// Retain every written vowel and the original menuqqad classification.
+function recoverPreHamzaSukun(parsedWord) {
+    const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
+    if (!analysis.normalized) return;
+    const letters = Array.from(parsedWord, (character, index) => ({ character, index, attrs: character.attributes }))
+        .filter(({ character }) => /^\p{L}$/u.test(String(character).normalize('NFKC')));
+    if (letters.length !== analysis.normalized.length) return;
+    const isHamza = a => Boolean(a && (a.hamza || a.hamza_above || a.hamza_below || a.madda));
+    const candidates = new Set();
+    const readings = analysis.analyses;
+    for (const index of readings[0]?.preHamzaSukuns || []) {
+        if (readings.every(reading => reading.preHamzaSukuns?.includes(index))) candidates.add(index);
+    }
+    // The pronounced lam of a confirmed article is consonantal before hamzat al-qat.
+    const article = analysis.hasArticle === true ? analysis.article : null;
+    if (article?.sharedLam === false && article.lamIndex != null &&
+        isHamza(parsedWord.at(article.stemIndex)?.attributes)) candidates.add(article.lamIndex);
+
+    // Standard final hamza on the line follows sukun or a long vowel.
+    // https://chss.ksu.edu.sa/ar/node/5030
+    let ending = letters.length - 1;
+    const last = letters[ending]?.attrs;
+    const preceding = letters[ending - 1]?.attrs;
+    const accusative = a => a?.modifiers.some(mark => mark.attributes?.accusative);
+    if (last?.simpleAlif && !isHamza(last) && (accusative(last) || accusative(preceding))) ending--;
+    if (ending > 0 && letters[ending].attrs.hamza) candidates.add(letters[ending - 1].index);
+
+    for (let position = 0; position < letters.length - 1; position++) {
+        const { index, attrs: a } = letters[position];
+        const next = letters[position + 1].attrs;
+        if (!candidates.has(index) || !isHamza(next) || a.vowels || a.tanwin || a.shadda || a.nol ||
+            a.a_dead_mother || a.silent_letter || a.simpleAlif || a.maksura || a.wasla || a.marbuta || isHamza(a) ||
+            next.a_dead_mother || next.silent_letter) continue;
+        if (a.waw || a.yud) {
+            const before = letters[position - 1]?.attrs;
+            const consonantal = before?.sukoon || before?.modifiers.some(mark =>
+                mark.attributes?.fatha || (a.waw ? mark.attributes?.kasrah : mark.attributes?.damma));
+            if (!consonantal) continue;
+        }
+        a.addModifierCharacter(ar.sukoon);
+    }
+}
+
 // Recover only bi/ka supported by every reading and an attested nominal stem.
 // An article spelling or a pattern-only split is insufficient. Lam's typed
 // alternatives are retained by morphology, but are not vocalized here.
@@ -342,4 +386,4 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverMissingLongVowels, buildMissingVowelEvidence };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverPreHamzaSukun, recoverMissingLongVowels, buildMissingVowelEvidence };
