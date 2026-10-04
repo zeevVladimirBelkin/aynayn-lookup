@@ -232,7 +232,7 @@ import { AynAyn } from "./common-module.js";
             },
             {
               id: "ancientHejaziReading",
-              label: "Ancient Hejazi reading: no hamza, long vowels instead; fricative ج"
+              label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc"
             },
             {
               id: "use4AlifHamzaBelow",

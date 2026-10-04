@@ -1,0 +1,254 @@
+/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
+© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
+ **/
+import { ar, heb, isWordLetter } from '../legacy/tables.js';
+import { parseWord } from './parsed-word.js';
+
+// A pronunciation projection of the caller's PRIVATE character copies. Positions
+// still refer to the source spelling: even an elided seat keeps its own record.
+// Van Putten, Quranic Arabic (2022), Appendix A.3.2-A.3.3:
+// https://brill.com/display/book/9789004506251/BP000009.pdf
+// This phonological profile does not guess missing case, mood or construct state.
+// Written endings are retained; uncertain hamza environments keep their reading.
+const shortMarks = { a: ar.fatha, i: ar.kasrah, u: ar.damma };
+const longSpellings = { a: heb.qamats, i: heb.hiriq, u: heb.waw + heb.shuruk,
+    e: heb.tzeyre, o: heb.holam };
+const wawLongOStems = new Set(['صلوة', 'زكوة', 'حيوة', 'منوة', 'غدوة', 'نجوة', 'مشكوة']);
+
+function hasHamza(a) {
+    return Boolean(a.hamza || a.hamza_above || a.hamza_below || a.madda || a.alif_madda);
+}
+
+function writtenVowels(a) {
+    const values = new Set();
+    for (const { attributes: mark } of a.modifiers) {
+        const spelling = mark?.forward ? mark.h.slice(0, -1) : mark?.h;
+        if (spelling === heb.patah || mark?.fatha || mark?.accusative) values.add('a');
+        if (spelling === heb.hiriq || mark?.kasrah) values.add('i');
+        if (spelling === heb.kubuts || mark?.damma) values.add('u');
+    }
+    return values;
+}
+
+function conflictingPointing(a) {
+    const values = writtenVowels(a);
+    return values.size > 1 || a.sukoon && values.size > 0;
+}
+
+function vowelOf(a) {
+    const values = writtenVowels(a);
+    if (values.size) return values.size === 1 ? [...values][0] : null;
+    if (a.alif_madda || a.madda) return 'a';
+    if (a.hamza_below) return 'i';
+    return null;
+}
+
+function plainAlif(a) {
+    return a.simpleAlif && !a.maksura && !a.wasla && !hasHamza(a);
+}
+
+function bareMater(a, vowel) {
+    return a && !hasHamza(a) && !a.shadda && !a.hasAnySoundingVowel && !a.a_dead_mother &&
+        (vowel === 'a' ? plainAlif(a) : vowel === 'i' ? a.yud && !a.maksura : a.waw);
+}
+
+function seatOf(a) {
+    if (a.hamza) return null;
+    if (a.waw || a.hamza_above_waw) return 'و';
+    if (a.yud || a.maksura || a.hamza_above_ya) return ar.yeh;
+    return ar.alif;
+}
+
+function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1 } = {}) {
+    const source = characters.map(c => c.clone());
+    const indices = source.map((c, index) => isWordLetter(String(c)) ? index : -1).filter(i => i >= 0);
+    const word = indices.map(i => String(source[i]).normalize('NFKC')).join('').replace(/ٱ/gu, ar.alif);
+    const lexicalStem = word.replace(/^[وف]/u, '').replace(/^(?:بال|كال|لل|ال|ب|ك|ل)/u, '');
+    const readings = new Map();
+    const update = (index, values) => readings.set(index, { ...readings.get(index), ...values });
+    const silent = (index, reason, transferredVowel = false) => {
+        const seat = seatOf(source[index].attributes);
+        update(index, { kind: 'silent', reason, transferredVowel,
+            spelling: seat === 'و' ? heb.waw : seat === ar.yeh ? heb.yud :
+                seat ? heb.alef : heb.alef + heb.shva });
+    };
+    const replace = (index, base, keepVowels = true) => {
+        const a = characters[index].attributes;
+        const replacement = parseWord(base).first;
+        for (const m of a.modifiers) {
+            if (m.character === ar.hamza_above || m.character === ar.hamza_below ||
+                m.attributes?.madda_above || m.attributes?.alif_madda ||
+                !keepVowels && m.attributes?.vowel) continue;
+            replacement.attributes.addModifierCharacter(m.character);
+        }
+        characters[index] = replacement;
+        return replacement.attributes;
+    };
+    const vowel = (index, quality, long = false) => {
+        const a = characters[index].attributes;
+        a.removeModifierByAttribute('vowel');
+        a.addModifierCharacter(shortMarks[quality] || longSpellings[quality]);
+        update(index, { vowelSpelling: long ? longSpellings[quality] : null,
+            vowelQuality: quality, longVowel: long });
+    };
+    const lengthen = (before, index, quality, followingMater = false) => {
+        const seat = seatOf(source[index].attributes);
+        const matching = quality === 'a' ? ar.alif : quality === 'i' ? ar.yeh : 'و';
+        if (seat === matching && !followingMater) {
+            replace(index, matching, false);
+            vowel(before, quality);
+            update(index, { kind: 'mater', longVowel: true, vowelQuality: quality });
+        } else {
+            vowel(before, quality, !followingMater);
+            silent(index, 'vowel-contraction');
+        }
+    };
+    const glideReading = (index, base, quality, long = false) => {
+        const seat = seatOf(source[index].attributes);
+        replace(index, base);
+        if (quality) vowel(index, quality, long);
+        characters[index].attributes.hejaziConsonant = true;
+        update(index, { kind: 'glide', beforeSpelling: seat === base ? null :
+            seat === 'و' ? heb.waw : seat === ar.yeh ? heb.yud : seat ? heb.alef : heb.alef + heb.shva });
+    };
+
+    for (let position = 0; position < indices.length; position++) {
+        const index = indices[position], a = source[index].attributes;
+        const before = indices[position - 1], after = indices[position + 1];
+        const previous = source[before]?.attributes, next = source[after]?.attributes;
+        const key = String(source[index]).normalize('NFKC');
+        if (key === 'ج') update(index, { baseSpelling: heb.gimel });
+
+        // A dagger alif over an existing long alif is the same vowel, not a
+        // second qamats. Keep daggers on consonants (including Allah) intact.
+        if (plainAlif(a) && previous && vowelOf(previous) === 'a' &&
+            a.modifiers.some(m => m.character === ar.dagger_alif)) {
+            characters[index].attributes.removeModifierByAttribute('alif');
+        }
+
+        // Only a confirmed maqsurah gets /e:/. A recovered dotless yud must
+        // remain /y, i:/; unknown final-yud/maqsurah analyses stay untouched.
+        if (a.maksura && !hasHamza(a) && analysis.finalLetter === 'maksura' &&
+            index === analysis.finalCharacterIndex && before !== undefined &&
+            !a.shadda && !a.tanwin && !previous.tanwin && vowelOf(previous) === 'a') {
+            vowel(before, 'e', true);
+            update(index, { kind: 'silent', spelling: heb.yud, reason: 'maqsurah-e' });
+        }
+
+        // Distinctive Quranic -wh spellings have a bounded lexical /o:/
+        // reading. A separately vocalized waw, e.g. صلوات, stays consonantal.
+        if (a.waw && !hasHamza(a) && !a.shadda && !a.tanwin && previous && next?.marbuta &&
+            vowelOf(previous) === 'a' && a.modifiers.some(m => m.character === ar.dagger_alif) &&
+            a.modifiers.every(m => m.character === ar.dagger_alif || m.attributes?.sukoon) &&
+            (wawLongOStems.has(word) || wawLongOStems.has(lexicalStem))) {
+            vowel(before, 'o', true);
+            update(index, { kind: 'silent', spelling: heb.waw, reason: 'lexical-waw-o' });
+        }
+
+        if (!hasHamza(a) || a.a_dead_mother || a.silent_letter) continue;
+        if (conflictingPointing(a) || previous && conflictingPointing(previous)) continue;
+        const accusativeCarrier = next && plainAlif(next) && position === indices.length - 2 &&
+            (a.modifiers.some(m => m.attributes?.accusative) || next.modifiers.some(m => m.attributes?.accusative));
+        const own = vowelOf(a) || (accusativeCarrier ? vowelOf(next) : null);
+        const precedingVowel = previous && vowelOf(previous);
+        const ownLong = Boolean(a.madda || a.alif_madda ||
+            after !== silentWawIndex && own && bareMater(next, own));
+        const previousLongA = previous && (bareMater(previous, 'a') || previous.alif_madda || previous.madda ||
+            previous.modifiers.some(m => m.character === ar.dagger_alif));
+        const terminal = position === indices.length - 1 || accusativeCarrier;
+
+        // Final /a:ʔ/ survives. The braces identify a retained standalone
+        // hamza in this reconstruction, not a claim about a specific manuscript.
+        if (a.shadda || previousLongA && terminal) {
+            if (a.hamza) update(index, { reconstructedHamza: true, reason: 'retained-hamza' });
+            continue;
+        }
+        if (position === 0) {
+            if (own) {
+                replace(index, ar.alif);
+                vowel(index, own, ownLong && !bareMater(next, own));
+                update(index, { initialVowel: true, kind: 'vowel-carrier' });
+            } else if (a.hamza) update(index, { reconstructedHamza: true, reason: 'unresolved' });
+            continue;
+        }
+        // Word-final /u:ʔ/ becomes /uww/: the waw is now a geminate consonant,
+        // not a shuruk. Preserve any explicitly written ending on that consonant.
+        const beforePrevious = source[indices[position - 2]]?.attributes;
+        if (terminal && previous && bareMater(previous, 'u') && beforePrevious && vowelOf(beforePrevious) === 'u') {
+            if (own) vowel(before, own);
+            else characters[before].attributes.removeModifierByAttribute('sukoon');
+            characters[before].attributes.addModifierCharacter(ar.shadda);
+            characters[before].attributes.hejaziConsonant = true;
+            update(before, { kind: 'consonant' });
+            silent(index, 'final-long-u-hamza', Boolean(own));
+            if (own && accusativeCarrier && next.tanwin) update(after, { transferredVowel: true });
+            continue;
+        }
+        if (previous?.sukoon && !previous.hasAnySoundingVowel && !previous.shadda &&
+            !(previous.alif || previous.waw && vowelOf(source[indices[position - 2]]?.attributes || { modifiers: [] }) === 'u' ||
+                previous.yud && vowelOf(source[indices[position - 2]]?.attributes || { modifiers: [] }) === 'i')) {
+            if (own) {
+                if ((a.madda || a.alif_madda) && !bareMater(next, own)) {
+                    replace(index, ar.alif, false);
+                    vowel(before, 'a');
+                    update(index, { kind: 'mater', longVowel: true, vowelQuality: 'a' });
+                } else {
+                    vowel(before, own);
+                    silent(index, 'post-consonantal-hamza', true);
+                    if (accusativeCarrier && next.tanwin) update(after, { transferredVowel: true });
+                }
+            } else silent(index, 'post-consonantal-hamza');
+            continue;
+        }
+        if (precedingVowel && !previousLongA && !previous.tanwin &&
+            (a.sukoon || terminal && !own)) {
+            lengthen(before, index, precedingVowel);
+            continue;
+        }
+        if (!a.tanwin && own && precedingVowel && !previousLongA && !previous.tanwin) {
+            if (ownLong && ['i', 'u'].includes(precedingVowel) && ['i', 'u'].includes(own)) {
+                lengthen(before, index, own, bareMater(next, own));
+                continue;
+            }
+            if (precedingVowel === 'a' && own === 'a') {
+                lengthen(before, index, 'a', bareMater(next, 'a'));
+                continue;
+            }
+            const glide = precedingVowel === 'i' ? ar.yeh : precedingVowel === 'u' ? 'و' : own === 'i' ? ar.yeh : 'و';
+            if (glide === 'و' && after === silentWawIndex && bareMater(next, 'u')) {
+                // In prefixed أولئك/أولو/etc. the spelling already provides a
+                // waw for the new glide. Reuse it with short /u/, rather than
+                // emitting a synthetic waw followed by a second bracketed one.
+                vowel(after, own);
+                characters[after].attributes.hejaziConsonant = true;
+                update(after, { kind: 'glide', reason: 'reuse-orthographic-waw' });
+                silent(index, 'hamza-before-orthographic-waw');
+            } else glideReading(index, glide, own, Boolean(a.madda || a.alif_madda));
+            continue;
+        }
+        if (previousLongA && ['i', 'u'].includes(own) && !a.tanwin) {
+            glideReading(index, own === 'i' ? ar.yeh : 'و', own);
+            continue;
+        }
+        // Madda states the long vowel even when the preceding consonant's
+        // pointing is omitted; do not invent short vowels for other hamzas.
+        if ((a.madda || a.alif_madda) && !precedingVowel && !previousLongA &&
+            previous && !previous.waw && !previous.yud && !hasHamza(previous)) {
+            replace(index, ar.alif, false);
+            vowel(before, 'a');
+            update(index, { kind: 'mater', longVowel: true, vowelQuality: 'a' });
+            continue;
+        }
+        if (a.hamza) update(index, { reconstructedHamza: true, reason: 'unresolved' });
+    }
+    return readings;
+}
+
+export { resolveAncientHejaziReading };

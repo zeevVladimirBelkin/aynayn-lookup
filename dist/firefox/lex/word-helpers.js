@@ -55,7 +55,20 @@ function _makeSofitMenuqad(c) {
   }
 }
 
-function makeSofit(text, dontUseSofiyot) {
+function makeSofit(text, dontUseSofiyot, readingAnnotations = false) {
+  if (readingAnnotations) {
+    const characters = Array.from(text), audible = [], positions = [];
+    let silentDepth = 0;
+    characters.forEach((character, index) => {
+      if (character === '[') { silentDepth++; return; }
+      if (character === ']') { silentDepth = Math.max(0, silentDepth - 1); return; }
+      if (silentDepth || character === '{' || character === '}') return;
+      audible.push(character); positions.push(index);
+    });
+    const spelling = Array.from(makeSofit(audible.join(''), dontUseSofiyot));
+    spelling.forEach((character, index) => { characters[positions[index]] = character; });
+    return characters.join('');
+  }
   if (text) {
     debug.write(text);
     let pointed = false, notHeb ;
@@ -122,7 +135,7 @@ function concat(a, b) {
 // Filter completed Hebrew spelling, after hamza/hataf substitutions. Keep
 // combining marks with their letter; annotations do not participate in adjacency.
 // Preserved positions identify consonant-doubling shvas and source sukun before hamza.
-function restrictShvaToAlef(text, preservedShvas = new Set()) {
+function restrictShvaToAlef(text, preservedShvas = new Set(), readingAnnotations = false) {
   const characters = Array.from(text), letters = [], removed = new Set();
   const reducedVowels = new Set([heb.hataf_patah, heb.hataf_segol, heb.hataf_qamats]);
   let current = null, annotationDepth = 0;
@@ -137,6 +150,9 @@ function restrictShvaToAlef(text, preservedShvas = new Set()) {
     if (character === '[') { annotationDepth++; continue; }
     if (character === ']') { annotationDepth = Math.max(0, annotationDepth - 1); continue; }
     if (annotationDepth) continue;
+    // Unlike silent [], the letters in {} are pronounced. Only their delimiters
+    // are transparent, and only when the reading profile generated them.
+    if (readingAnnotations && (character === '{' || character === '}')) continue;
     if (hebConsonants.has(character)) {
       startLetter(character);
     } else if (character === heb.shva) {
