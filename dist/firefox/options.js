@@ -232,7 +232,22 @@ import { AynAyn } from "./common-module.js";
             },
             {
               id: "ancientHejaziReading",
-              label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc"
+              label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
+              description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",
+              references: [
+                {
+                  title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
+                  url: "https://doi.org/10.1163/9789004506251"
+                },
+                {
+                  title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
+                  url: "https://doi.org/10.2143/ORI.87.1.3293194"
+                },
+                {
+                  title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
+                  url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
+                }
+              ]
             },
             {
               id: "use4AlifHamzaBelow",
@@ -455,6 +470,27 @@ import { AynAyn } from "./common-module.js";
     }
 
     label.appendChild(copy);
+    if (item.references?.length) {
+      // Keep reference links outside the label so following a source does not
+      // activate the checkbox or autosave a changed reading preference.
+      const wrapper = document.createElement("div");
+      wrapper.className = "option-with-references";
+      wrapper.appendChild(label);
+      const references = document.createElement("ul");
+      references.className = "option-references";
+      for (const reference of item.references) {
+        const entry = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = reference.url;
+        link.textContent = reference.title;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        entry.appendChild(link);
+        references.appendChild(entry);
+      }
+      wrapper.appendChild(references);
+      return wrapper;
+    }
     return label;
   }
 

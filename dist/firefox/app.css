@@ -729,6 +729,27 @@ textarea:focus,
   gap: 3px;
 }
 
+.option-with-references {
+  padding: 10px 0;
+  border-top: 1px solid #edf1f4;
+}
+
+.option-with-references:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.option-with-references > .option-item {
+  border-top: 0;
+  padding: 0;
+}
+
+.option-references {
+  margin: 4px 0 0 28px;
+  padding-inline-start: 18px;
+  line-height: 1.4;
+}
+
 .legacy-search-tab-panel {
   padding: 8px;
 }
