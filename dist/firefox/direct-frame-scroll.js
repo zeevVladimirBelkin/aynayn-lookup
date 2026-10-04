@@ -175,6 +175,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
         }
 
         applyZoom(rule);
+        if (rule.scrollNested) {
+          target.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
+        }
         const maximumX = rule.right || rule.scrollRight || rule.scrollCenter ? maximumScrollX() : 0;
         const x = rule.scrollCenter ? maximumX / 2 : maximumX;
         window.scrollTo(x, targetPageY(target, rule));

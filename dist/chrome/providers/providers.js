@@ -229,7 +229,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
         readySelector: "#translation .splitter",
         waitMs: 10000
       },
-      scrollRule: { toElementId: "translation", scrollCenter: true, zoom: 0.4 }
+      scrollRule: { toSelector: "#translation .word", scrollNested: true, scrollCenter: true, targetWaitMs: 10000, zoom: 0.4 }
     });
   }
 
