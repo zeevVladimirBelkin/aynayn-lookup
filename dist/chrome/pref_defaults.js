@@ -47,7 +47,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     // Search Hebrew-compatible providers for Syriac input.
     translateSyriacAsHebrew: true,
     // Search Syriac-compatible providers for Hebrew input.
-    translateHebrewAsSyriac: true,
+    translateHebrewAsSyriac: false,
     // Search Hebrew-compatible providers for Phoenician input.
     translatePhoenicianAsHebrew: true,
     // Search Phoenician-compatible providers for Hebrew input.
