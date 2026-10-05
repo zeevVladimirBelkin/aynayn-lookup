@@ -770,9 +770,13 @@ function transliterateWord2(text, options, context = undefined) {
     fragments.push(cleanSpelling(res.slice(start)));
     res = fragments.join('');
 
-    // This option describes Arabic hamza, not the resulting Hebrew script.
-    // Syriac, Hebrew and mixed-script input must retain their own shvas.
-    return arabicWord && useShvaForHamzaOnly ? restrictShvaToAlef(res, preservedShvas, Boolean(hejaziReadings)) : res;
+    if (arabicWord) {
+        // This option describes Arabic hamza, not the resulting Hebrew script.
+        // Syriac, Hebrew and mixed-script input must retain their own shvas.
+        res = restrictShvaToAlef(res, preservedShvas, Boolean(hejaziReadings));
+        if (treatWordInitialAlefAsConsonantal) res = res.replace(rx3, '');
+    }
+    return res;
 
 } // transliterateWord2
 
@@ -800,7 +804,7 @@ const alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
         // "("+heb.patah+heb.qamats+")|("+heb.qamats+heb.patah+")|("+heb.qamats+")+",
         "g"
     ),
-    rx3 = new RegExp("(^)"+heb.alef+heb.shva,"g"),
+    rx3 = new RegExp("^"+heb.alef+heb.shva+"(?="+heb.alef+")"),
     rx4 = new RegExp("("+heb.alef+heb.shva+")+","g"),
     rp4 =heb.alef+heb.shva,
 
