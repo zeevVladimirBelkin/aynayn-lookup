@@ -16,7 +16,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     debug: false,
 
     // Replace Arabic shadda according to the legacy transliteration behavior.
-    replaceShadda: true,
+    replaceShadda: false,
     // Keep the Hataf Patah transcription preference enabled by default.
     useHatafPatah4AlifHamzaAbove: true,
     // Use Hataf Qamatz for Hamza sitting on Waw.
@@ -25,6 +25,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     useShvaForHamzaOnly: true,
     // Ancient Hejazi reading reconstruction.
     ancientHejaziReading: false,
+    // Treat a word-initial Alef as always consonantal.
+    treatWordInitialAlefAsConsonantal: true,
     // Choose the transliteration form for Alif with Hamza Below:
     // - "alefWithShvaAndAlefWithHiriq": Alef with Shva & Alef with Hiriq.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).

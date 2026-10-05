@@ -41,6 +41,8 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     AynAyn.DEFAULT_PREFERENCES.useShvaForHamzaOnly,
     ancientHejaziReading:
     AynAyn.DEFAULT_PREFERENCES.ancientHejaziReading,
+    treatWordInitialAlefAsConsonantal:
+    AynAyn.DEFAULT_PREFERENCES.treatWordInitialAlefAsConsonantal,
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
@@ -53,7 +55,8 @@ function transliterateWord2(text, options, context = undefined) {
         useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
         useHatafQamatz4WawHamzaAbove,
         useShvaForHamzaOnly,
-        ancientHejaziReading
+        ancientHejaziReading,
+        treatWordInitialAlefAsConsonantal
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const sourceEvidence = context?.missingVowelEvidence?.get(context.partIndex);

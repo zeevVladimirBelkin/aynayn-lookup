@@ -250,6 +250,10 @@ import { AynAyn } from "./common-module.js";
               ]
             },
             {
+              id: "treatWordInitialAlefAsConsonantal",
+              label: "Treat word-initial א as always consonantal"
+            },
+            {
               id: "use4AlifHamzaBelow",
               kind: "select",
               label: "For Alif Hamza Below use",

@@ -689,12 +689,16 @@ textarea:focus,
   border-top: 1px solid #edf1f4;
 }
 
+[data-panel-id="translit"] {
+  --option-row-padding: 6px;
+}
+
 .option-item {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
   align-items: start;
-  padding: 10px 0;
+  padding: var(--option-row-padding, 10px) 0;
   border-top: 1px solid #edf1f4;
 }
 
@@ -730,7 +734,7 @@ textarea:focus,
 }
 
 .option-with-references {
-  padding: 10px 0;
+  padding: var(--option-row-padding, 10px) 0;
   border-top: 1px solid #edf1f4;
 }
 
