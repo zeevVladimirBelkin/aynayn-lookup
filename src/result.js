@@ -1539,14 +1539,21 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       let challenged = false;
       let resolvedUrl = url;
       const origins = service.verification ? verificationOrigins(service) : [targetOrigin];
+      // Desktop application UIs need a live viewport while their rendered probe loads.
+      const requiresLayout = Boolean(service.probe && service.probe.requiresLayout);
+      const probeLeft = requiresLayout ? "0" : "-10000px";
+      const probeWidth = requiresLayout
+        ? String(Math.max(320, document.documentElement.clientWidth || 800)) + "px" : "1px";
+      const probeHeight = requiresLayout
+        ? String(Math.max(320, document.documentElement.clientHeight || 600)) + "px" : "1px";
 
       pane.className = "direct-frame-probe-pane";
       pane.setAttribute("aria-hidden", "true");
       pane.style.position = "fixed";
-      pane.style.left = "-10000px";
+      pane.style.left = probeLeft;
       pane.style.top = "0";
-      pane.style.width = "1px";
-      pane.style.height = "1px";
+      pane.style.width = probeWidth;
+      pane.style.height = probeHeight;
       pane.style.opacity = "0";
       pane.style.pointerEvents = "none";
 
@@ -1555,10 +1562,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       frame.setAttribute("referrerpolicy", "no-referrer");
       frame.tabIndex = -1;
       frame.style.position = "fixed";
-      frame.style.left = "-10000px";
+      frame.style.left = probeLeft;
       frame.style.top = "0";
-      frame.style.width = "1px";
-      frame.style.height = "1px";
+      frame.style.width = probeWidth;
+      frame.style.height = probeHeight;
       frame.style.opacity = "0";
       frame.style.pointerEvents = "none";
 
@@ -1705,10 +1712,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       frame.addEventListener("load", handleLoad);
       timeoutId = setTimeout(function () {
         finish("probe_failed");
-      }, EMBED_FETCH_TIMEOUT_MS);
+      }, directFrameProbeWaitMs(presenceRule));
       frame.src = url;
       pane.appendChild(frame);
-      (dictPaneStack || document.body).appendChild(pane);
+      (requiresLayout ? document.body : (dictPaneStack || document.body)).appendChild(pane);
       if (service._verificationUrl) requireVerification(service._verificationUrl);
     });
   }
@@ -1954,7 +1961,12 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     pane.style.visibility = "hidden";
     pane.style.pointerEvents = "none";
     if (pane.parentNode !== dictPaneStack) {
-      dictPaneStack.appendChild(pane);
+      if (pane.isConnected && typeof dictPaneStack.moveBefore === "function") {
+        // Preserve the loaded iframe when adopting a probe staged outside the hidden stack.
+        dictPaneStack.moveBefore(pane, null);
+      } else {
+        dictPaneStack.appendChild(pane);
+      }
     }
     service.pane = pane;
     return pane;

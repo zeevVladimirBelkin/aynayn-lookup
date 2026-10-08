@@ -83,8 +83,8 @@ import * as providerNetwork from "./provider-network.js";
   };
   const GOOGLE_TRANSLATE_FRAME_HEADER_SUPPORT = {
     id: "google_translate_frame_headers",
-    regexFilter: "^https://translate\\.google\\.com/m(?:\\?.*)?$",
-    requestFilter: "https://translate.google.com/m*"
+    regexFilter: "^https://translate\\.google\\.com/(?:\\?.*)?$",
+    requestFilter: "https://translate.google.com/*"
   };
   const GOOGLE_VERIFICATION_FRAME_SANDBOX =
     "allow-forms allow-scripts allow-same-origin allow-popups allow-storage-access-by-user-activation";
@@ -200,8 +200,8 @@ import * as providerNetwork from "./provider-network.js";
   }
 
   function buildTranslateUrl(query, sourceCode, targetCode) {
-    return "https://translate.google.com/m?sl=" + sourceCode +
-      "&tl=" + targetCode + "&q=" + encodeURIComponent(query);
+    return "https://translate.google.com/?sl=" + sourceCode +
+      "&tl=" + targetCode + "&op=translate&text=" + encodeURIComponent(query);
   }
 
   function normalizedTranslationWordCount(query) {
@@ -573,7 +573,7 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildGoogleTranslationLink(query, requestSourceCode, forcedSourceCode, target) {
     return {
-      verification: googleVerification({ foundSelector: ".result-container" }),
+      verification: googleVerification({ foundSelector: "span.ryNqvb", waitMs: 15000 }),
       title: "Google " + sourceLanguageLabel(requestSourceCode) + ">" + target.label,
       note: query,
       url: buildTranslateUrl(query, requestSourceCode, target.code),
@@ -582,17 +582,23 @@ import * as providerNetwork from "./provider-network.js";
       requiresFrameHeaderSupport: true,
       translationSourceCode: requestSourceCode,
       translationTargetCode: target.code,
-      scrollRule: { toClassName: "result-container" },
+      scrollRule: { toSelector: "span.ryNqvb", scrollNested: true, targetTopMargin: 90, targetTextRequired: true, targetTextStableMs: 1000, targetWaitMs: 15000 },
       probe: {
-        type: "google-translate",
+        type: "direct-frame",
+        requiresLayout: true,
         queries: [query],
+        requestFactory: function (candidate) {
+          return { url: buildTranslateUrl(candidate, requestSourceCode, target.code) };
+        },
         sourceCode: requestSourceCode,
         forcedSourceCode: forcedSourceCode || "",
         targetCode: target.code,
         presenceRule: {
+          foundSelector: "span.ryNqvb",
           notFoundString: [
             "We are not yet able to translate from"
-          ]
+          ],
+          waitMs: 15000
         }
       }
     };

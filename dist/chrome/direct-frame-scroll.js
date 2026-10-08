@@ -176,6 +176,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
         applyZoom(rule);
         if (rule.scrollNested) {
+          const topMargin = Math.max(0, finiteNumber(rule.targetTopMargin, 0));
+          if (topMargin && target.style) {
+            target.style.scrollMarginTop = String(topMargin) + "px";
+          }
           target.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
         }
         const maximumX = rule.right || rule.scrollRight || rule.scrollCenter ? maximumScrollX() : 0;
