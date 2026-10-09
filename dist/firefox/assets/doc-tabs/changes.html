@@ -25,7 +25,7 @@
 			      <li>added language-neutral word segmentation for unspaced scripts, preserving punctuation and choosing the appropriate Google AI or ordinary Google Translate route.</li>
 		      </ul>
 	      <li>
-		      2026-09-03  ver 3.0.0 :
+		      2026-10-09  ver 3.0.0 :
 		      <ul>
 			      <li>added direct SyriacDictionary results between Syriac and configured English or Arabic sources, and made Translate to Aramaic independently enable English-to-Syriac results.</li>
 			      <li>added Forvo pronunciation lookups for any one-to-three-word query and improved their result positioning.</li>
@@ -76,6 +76,19 @@
 			      <li>fixed Sureth POST searches to stay in the result preview without opening an extra browser tab.</li>
 			      <li>distinguished Syriac Marhetana and Mtalqana marks using written vowels and known word forms, showing reduced vowels or silent letters only when supported and leaving ambiguous pronunciation unresolved.</li>
 			      <li>corrected Syriac Hbasa vowels to avoid an extra Yud, preserved letters bearing musical marks, and marked pronounced final Syriac He with Mappiq.</li>
+			      <li>added optional Ancient Hejazi reading reconstruction, with research references and attribution in the Translit options tab.</li>
+			      <li>added the option to treat word-initial Alef as always consonantal, enabled by default.</li>
+			      <li  style="display:none;">disabled replacement of Arabic Shadda by default.</li>
+			      <li>improved Hamza and Alif Madda transliteration after consonantal Sukun and recovered missing pre-Hamza Sukun when supported by word analysis or spelling.</li>
+			      <li style="display:none;">disabled Hebrew-to-Syriac compatibility lookups by default while keeping the option available.</li>
+			      <li>fixed Iris previews to scroll to the requested article inside the provider's translation pane.</li>
+			      <li style="display:none;">excluded Pshita results when CET redirects to its inactive-site page, without treating the redirect as a missing word.</li>
+			      <li style="display:none;">clarified the lookup dialog with Enter a word or phrase and Look up wording.</li>
+			      <li style="display:none;">expanded Principles of the Transliteration with updated Hamza, Alif Maqsura, and word-initial Alef explanations.</li>
+			      <li style="display:none;">reduced spacing in the Translit options tab to accommodate its settings and research links.</li>
+			      <li>switched ordinary Google Translate previews to the live desktop site, preserving loaded translations and scrolling below Google's fixed header.</li>
+			      <li style="display:none;">made Syriac translation use the original Syriac text in Google AI at every text length, with automatic fallback to AI Mode when an AI answer is missing or disappears.</li>
+			      <li>improved Google AI answer detection and verification recovery, and retried AI Mode language-availability refusals after removing Google's restrictive URL flag.</li>
 		      </ul>
 	      </li>
 	    </ul>
