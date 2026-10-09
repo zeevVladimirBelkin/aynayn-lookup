@@ -114,7 +114,7 @@ import * as providerNetwork from "./provider-network.js";
 
   function buildDirectSearchLink(options) {
     return {
-      verification: googleVerification(),
+      verification: googleVerification(options.probe && options.probe.presenceRule),
       title: options.title,
       note: options.note,
       url: options.url,
@@ -294,20 +294,23 @@ import * as providerNetwork from "./provider-network.js";
       " with extended dictionary, reply in " + target.label;
   }
 
-  function buildGoogleAiTranslationUrl(query, source, target, includeEtymology) {
+  function buildGoogleAiTranslationUrl(query, source, target, includeEtymology, forceAiMode) {
     const usesEtymology = Boolean(includeEtymology) && isEtymologyLookupText(query);
-    const parameters = usesEtymology ? "?udm=50&q=" : "?q=";
+    const aiModeFallback = Boolean(source.aiModeFallback || target.aiModeFallback);
+    const parameters = forceAiMode || (usesEtymology && !aiModeFallback)
+      ? "?udm=50&q=" : "?q=";
     return "https://www.google.com/search" + parameters + encodeURIComponent(
       buildGoogleAiTranslationPrompt(query, source, target, usesEtymology)
     ) + "#aynayn-gaitr";
   }
 
-  function buildGoogleAiTranslationProbe(source, target, includeEtymology) {
-    return {
+  function buildGoogleAiTranslationProbe(source, target, includeEtymology, forceAiMode) {
+    const probe = {
       type: "direct-frame",
+      requiresLayout: true,
       requestFactory: function (query) {
         return {
-          url: buildGoogleAiTranslationUrl(query, source, target, includeEtymology)
+          url: buildGoogleAiTranslationUrl(query, source, target, includeEtymology, forceAiMode)
         };
       },
       presenceRule: {
@@ -316,6 +319,12 @@ import * as providerNetwork from "./provider-network.js";
         waitMs: 7000
       }
     };
+    if (source.aiModeFallback || target.aiModeFallback) {
+      probe.timeoutMs = 35000;
+      probe.presenceRule.waitMs = 15000;
+      if (!forceAiMode) probe.presenceRule.notFoundOnTimeout = true;
+    }
+    return probe;
   }
 
   function dedupeTranslationSources(sources) {
@@ -407,7 +416,8 @@ import * as providerNetwork from "./provider-network.js";
           label: "Auto",
           query: AynAyn.normalizeText(model.input),
           autoDetectSource: true,
-          aiOnly: true
+          aiOnly: true,
+          aiModeFallback: true
         });
         break;
       case "phoen":
@@ -661,7 +671,8 @@ import * as providerNetwork from "./provider-network.js";
                 : [buildGoogleAiModeBrowserTabAction()],
               frameSandbox: frameSandbox,
               frameOptions: {
-                expandedGoogleAiSearch: Boolean(preferences.expandedGoogleAiSearch)
+                expandedGoogleAiSearch: Boolean(preferences.expandedGoogleAiSearch),
+                removeUrlParameters: ["csuir"]
               },
               googleAiTranslation: true,
               notFoundFallbackService: buildGoogleTranslationLink(
@@ -687,6 +698,23 @@ import * as providerNetwork from "./provider-network.js";
               )
             })
           );
+          if (effectiveSource.aiModeFallback || target.aiModeFallback) {
+            const link = links[links.length - 1];
+            link.frameOptions = Object.assign({}, link.frameOptions, { aiModeFallback: true });
+            const aiModeProbe = buildGoogleAiTranslationProbe(
+              effectiveSource, target, includeEtymology, true
+            );
+            link.notFoundFallbackService = Object.assign({}, link, {
+              verification: googleVerification(aiModeProbe.presenceRule),
+              url: buildGoogleAiTranslationUrl(
+                source.query, effectiveSource, target, includeEtymology, true
+              ),
+              googleAiMode: true,
+              notFoundFallbackService: undefined,
+              scrollRule: Object.assign({}, link.scrollRule, { scrollNested: true }),
+              probe: aiModeProbe
+            });
+          }
           continue;
         }
 

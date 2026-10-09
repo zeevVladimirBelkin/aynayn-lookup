@@ -54,6 +54,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   let settleScheduled = false;
   let expandedGoogleAiSearch = false;
   let started = false;
+  let monitorPublishedAnswer = false;
+  let monitorMissingPublishedAnswer = false;
+  let publishedAnswer = false;
+  let missingCheckScheduled = false;
+  let missingGeneration = 0;
 
   function recoverStalledOverview(root, control) {
     // Some Google layouts finish the answer but leave their truncation controller inert.
@@ -188,6 +193,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return false;
   }
 
+  function overviewHasLanguageRefusal(root) {
+    if (!overviewHasRenderedText(root)) return false;
+    const text = normalizedUnavailableText(root.innerText || root.textContent || "");
+    return /^ai mode (?:isn't|is not) available in this language yet[,.!]/.test(text) ||
+      /^עדיין אי אפשר להשתמש במצב ai בשפה הזו[,.!]/u.test(text);
+  }
+
   function overviewIsUnavailable(root) {
     if (!root || typeof root.querySelector !== "function") {
       return false;
@@ -203,7 +215,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return renderedTextReportsUnavailableOverview(renderedText);
   }
 
-  function reportUnavailable() {
+  function reportUnavailable(reason) {
     if (
       unavailableReported ||
       !global.parent ||
@@ -212,24 +224,28 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
     const api = global.browser || global.chrome;
-    const extensionOrigin = api && api.runtime && typeof api.runtime.getURL === "function"
-      ? String(api.runtime.getURL("")).replace(/\/$/, "")
-      : "";
+    const bridgeOrigin = global.AynAynDirectFrameBridge && global.AynAynDirectFrameBridge.extensionOrigin;
+    const extensionOrigin = bridgeOrigin || (
+      api && api.runtime && typeof api.runtime.getURL === "function"
+        ? String(api.runtime.getURL("")).replace(/\/$/, "") : ""
+    );
     if (!extensionOrigin) {
       return;
     }
     unavailableReported = true;
-    global.parent.postMessage({
-      type: "aynayn-google-ai-overview-unavailable"
-    }, extensionOrigin);
+    const message = { type: "aynayn-google-ai-overview-unavailable" };
+    if (reason) message.reason = reason;
+    if (reason === "language") message.url = global.location.href;
+    global.parent.postMessage(message, extensionOrigin);
   }
 
-  function markUnavailable(root) {
+  function markUnavailable(root, reason) {
     if (!root) {
       return;
     }
+    root.removeAttribute(READY_MARKER);
     root.setAttribute(UNAVAILABLE_MARKER, "true");
-    reportUnavailable();
+    reportUnavailable(reason);
     ready = true;
     controlSettleGeneration += 1;
     retryGeneration += 1;
@@ -252,10 +268,23 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     );
   }
 
+  function overviewHasRenderedText(root) {
+    if (!root || !elementIsVisible(root)) return false;
+    // innerText can expose a hidden Google template, including its script text.
+    if (typeof root.getBoundingClientRect === "function") {
+      const bounds = root.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0) return false;
+    }
+    const text = typeof root.innerText === "string"
+      ? root.innerText : root.textContent || "";
+    return Boolean(String(text).trim());
+  }
+
   function markReady(root, final = true) {
-    if (!root) {
+    if (!overviewHasRenderedText(root)) {
       return;
     }
+    publishedAnswer = true;
     if (!scrollReady) {
       scrollReady = true;
       root.setAttribute(READY_MARKER, "true");
@@ -269,9 +298,34 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     retryGeneration += 1;
     settleGeneration += 1;
     settleScheduled = false;
-    if (observer) {
+    if (observer && !monitorPublishedAnswer) {
       observer.disconnect();
     }
+  }
+
+  function monitorMissingAnswer(root) {
+    if (!monitorMissingPublishedAnswer || !publishedAnswer || unavailableReported) return;
+    const text = root && (typeof root.innerText === "string" ? root.innerText : root.textContent);
+    if (root && String(text || "").trim()) {
+      missingGeneration += 1;
+      missingCheckScheduled = false;
+      return;
+    }
+    if (missingCheckScheduled) return;
+    missingCheckScheduled = true;
+    const generation = ++missingGeneration;
+    global.setTimeout(function () {
+      if (generation !== missingGeneration || unavailableReported) return;
+      missingCheckScheduled = false;
+      const currentRoot = global.document.querySelector(AI_ROOT_SELECTOR);
+      const currentText = currentRoot && (
+        typeof currentRoot.innerText === "string" ? currentRoot.innerText : currentRoot.textContent
+      );
+      // Google sometimes replaces a container while rendering the same answer.
+      if (currentRoot && String(currentText || "").trim()) return;
+      reportUnavailable("missing");
+      if (observer) observer.disconnect();
+    }, CONTENT_SETTLE_MS);
   }
 
   function scheduleSettledControlClick(root, control) {
@@ -352,11 +406,23 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   function inspectOverview() {
+    const root = global.document.querySelector(AI_ROOT_SELECTOR);
+    monitorMissingAnswer(root);
+    if (overviewHasLanguageRefusal(root)) {
+      markUnavailable(root, "language");
+      return;
+    }
     if (ready) {
       return;
     }
-    const root = global.document.querySelector(AI_ROOT_SELECTOR);
     if (!root) {
+      return;
+    }
+    if (!overviewHasRenderedText(root)) {
+      if (root.getAttribute(READY_MARKER) === "true") root.removeAttribute(READY_MARKER);
+      scrollReady = false;
+      settleGeneration += 1;
+      settleScheduled = false;
       return;
     }
     if (overviewIsUnavailable(root)) {
@@ -414,6 +480,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     expandedGoogleAiSearch = Boolean(
       frameOptions && frameOptions.expandedGoogleAiSearch
     );
+    monitorMissingPublishedAnswer = Boolean(
+      frameOptions && frameOptions.aiModeFallback && parameters.get("udm") !== "50"
+    );
+    monitorPublishedAnswer = Boolean(frameOptions && (
+      frameOptions.aiModeFallback ||
+      (Array.isArray(frameOptions.removeUrlParameters) && frameOptions.removeUrlParameters.length)
+    ));
     global.document.addEventListener("click", observeManualExpansion, true);
     observer = new MutationObserver(inspectOverview);
     observer.observe(global.document.documentElement, {

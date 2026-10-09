@@ -18,6 +18,30 @@ function isPersistableFrameUrl(url) {
   return normalized.indexOf("data:") !== 0 && normalized.indexOf("about:srcdoc") !== 0;
 }
 
+function normalizeServiceNavigationUrl(service, value) {
+  const original = String(value || "");
+  const parameters = service && service.frameOptions && service.frameOptions.removeUrlParameters;
+  if (!Array.isArray(parameters) || !parameters.length) return original;
+  try {
+    const url = new URL(original);
+    const providerUrl = new URL(service.url);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.origin !== providerUrl.origin || url.pathname !== providerUrl.pathname
+    ) return original;
+    let changed = false;
+    for (const name of parameters) {
+      if (typeof name === "string" && name && url.searchParams.has(name)) {
+        url.searchParams.delete(name);
+        changed = true;
+      }
+    }
+    return changed ? url.href : original;
+  } catch (error) {
+    return original;
+  }
+}
+
 function applyServiceTabAction(request, action) {
   const transform = action && action.requestTransform;
   if (!transform) {
@@ -59,7 +83,10 @@ function buildServiceTabRequest(service, frameUrl, action) {
     };
   }
 
-  return applyServiceTabAction(request, action);
+  const transformed = applyServiceTabAction(request, action);
+  return Object.assign({}, transformed, {
+    url: normalizeServiceNavigationUrl(service, transformed.url)
+  });
 }
 
 function submitFormEncodedPost(request, documentObject) {
@@ -105,6 +132,7 @@ function openServiceInBrowserTab(service, frameUrl, options, action) {
 }
 
 export {
+  normalizeServiceNavigationUrl,
   buildServiceTabRequest,
   openServiceInBrowserTab
 };

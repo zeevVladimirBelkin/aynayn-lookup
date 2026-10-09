@@ -31,6 +31,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
         ["boolean", "number", "string"].indexOf(typeof value) >= 0
       ) {
         normalized[key] = value;
+      } else if (
+        /^[A-Za-z][A-Za-z0-9]*$/.test(key) && Array.isArray(value) &&
+        value.every(function (entry) { return typeof entry === "string"; })
+      ) {
+        normalized[key] = Object.freeze(value.slice());
       }
     }
     return Object.freeze(normalized);
@@ -44,6 +49,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   const bridgeApi = Object.freeze({
+    extensionOrigin: extensionOrigin,
     subscribeFrameOptions: function (subscriber) {
       if (typeof subscriber !== "function") {
         return function () {};
@@ -402,6 +408,17 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       return;
     }
 
+    if (message.type === "aynayn-service-frame-clean-url") {
+      try {
+        const url = new URL(String(message.url || ""));
+        const current = new URL(window.location.href);
+        if (url.origin !== current.origin || url.pathname !== current.pathname) return;
+        window.history.replaceState(window.history.state, "", url.href);
+        reportFrameLocation(true);
+      } catch (error) { /* Ignore invalid or cross-origin cleanup requests. */ }
+      return;
+    }
+
     if (message.type === "aynayn-service-frame-back") {
       window.history.back();
       return;
@@ -419,6 +436,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       message.requestId
     ) {
       publishFrameOptions(message.frameOptions);
+      if (
+        message.frameOptions && Array.isArray(message.frameOptions.removeUrlParameters) &&
+        message.frameOptions.removeUrlParameters.length
+      ) {
+        reportFrameLocation(true);
+        startFrameLocationTracking();
+      }
       pollForRenderedPresence(message.presenceRule, message.requestId, message.verificationRule);
     }
   }, false);

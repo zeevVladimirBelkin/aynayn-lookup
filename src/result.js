@@ -10,7 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
-import { openServiceInBrowserTab } from "./service-tab-open.js";
+import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 
 (function () {
@@ -345,13 +345,17 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return;
     }
 
+    if (fallbackService.googleAiMode && service._aiModeInputs) {
+      service._aiModeInputs.add(service.note);
+    }
     service.notFoundFallbackPending = true;
     const runId = serviceProbeRunId;
     let resolution;
     try {
       if (fallbackService.verification) {
         fallbackService = Object.assign({}, fallbackService, {
-          probeOrder: service.probeOrder, _requestQueue: service._requestQueue
+          probeOrder: service.probeOrder, _requestQueue: service._requestQueue,
+          _aiModeInputs: service._aiModeInputs
         });
         const resolveFallback = async function () {
           const result = await resolveServiceCandidate(fallbackService, runId);
@@ -392,13 +396,15 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       frame: resolution.probeFrame || null,
       frameCredentialless: false,
       frameSandbox: resolution.probeFrame ? fallbackService.frameSandbox : "",
-      googleAiTranslation: false,
+      googleAiTranslation: Boolean(fallbackService.googleAiTranslation),
       loaded: Boolean(resolution.probeFrame),
       notFoundFallbackPending: false,
       notFoundFallbackService: null,
       pane: resolution.probePane || null,
       probeStatus: resolution.status || "found",
-      requiresFrameHeaderSupport: false,
+      requiresFrameHeaderSupport: Boolean(
+        fallbackService.googleAiTranslation && fallbackService.requiresFrameHeaderSupport
+      ),
       resolvedQuery: resolution.query || fallbackService.note || "",
       sourceUrl: resolution.sourceUrl || fallbackService.sourceUrl || fallbackService.url
     });
@@ -493,7 +499,48 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
       return;
     }
 
+    if (message.reason === "language") {
+      const url = message.url || service.currentUrl || service.url;
+      applyServiceFrameUrlCleanup(service, service.frame, url);
+      if (retryServiceFrameWithoutUrlParameters(service, service.frame, url)) return;
+      return replaceUnavailableGoogleAiService(service);
+    }
+    if (
+      message.reason === "missing" && service.notFoundFallbackService &&
+      service.notFoundFallbackService.googleAiMode
+    ) {
+      return replaceUnavailableGoogleAiService(service);
+    }
     return retryUnavailableGoogleAiService(service);
+  }
+
+  function applyServiceFrameUrlCleanup(service, frame, value) {
+    const cleanUrl = normalizeServiceNavigationUrl(service, value);
+    if (cleanUrl === value) return false;
+    service.currentUrl = cleanUrl;
+    frame.aynaynCurrentUrl = cleanUrl;
+    service._urlParameterRemoved = true;
+    // A soft URL update must not interrupt Google's still-loading answer.
+    // Clean history now; retry the initialized context only on an explicit refusal.
+    frame.contentWindow.postMessage({
+      type: "aynayn-service-frame-clean-url", url: cleanUrl
+    }, new URL(cleanUrl).origin);
+    return false;
+  }
+
+  function retryServiceFrameWithoutUrlParameters(service, frame, value) {
+    if (!service._urlParameterRemoved || service._urlParameterRedirectRetried) return false;
+    const cleanUrl = normalizeServiceNavigationUrl(service, value);
+    try {
+      const url = new URL(cleanUrl);
+      const providerUrl = new URL(service.url);
+      if (url.origin !== providerUrl.origin || url.pathname !== providerUrl.pathname) return false;
+    } catch (error) { return false; }
+    service._urlParameterRedirectRetried = true;
+    service.currentUrl = cleanUrl;
+    frame.aynaynCurrentUrl = cleanUrl;
+    frame.src = cleanUrl;
+    return true;
   }
 
   function handleServiceFrameLocationMessage(event) {
@@ -522,8 +569,10 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
         return;
       }
 
-      service.currentUrl = url.href;
-      service.frame.aynaynCurrentUrl = url.href;
+      const cleanUrl = normalizeServiceNavigationUrl(service, url.href);
+      service.currentUrl = cleanUrl;
+      service.frame.aynaynCurrentUrl = cleanUrl;
+      applyServiceFrameUrlCleanup(service, service.frame, url.href);
     } catch (error) {
       return;
     }
@@ -1521,6 +1570,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
   }
 
   function probeDirectFrameUrl(service, url, presenceRule, runId, signal, accessHooks) {
+    url = normalizeServiceNavigationUrl(service, url);
     return new Promise(function (resolve) {
       let targetOrigin;
       try {
@@ -1532,9 +1582,11 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
 
       const pane = document.createElement("div");
       const frame = document.createElement("iframe");
-      const requestId = "direct-frame-probe-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+      let requestId = "direct-frame-probe-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
       let settled = false;
       let presenceRequested = false;
+      let bridgeReadyReceived = false;
+      let requestedDocumentUrl = url;
       let timeoutId = 0;
       let challenged = false;
       let resolvedUrl = url;
@@ -1632,7 +1684,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
         }
         if (!challenged) {
           timeoutId = setTimeout(function () {
-            finish("probe_failed");
+            finish(bridgeReadyReceived && presenceRule.notFoundOnTimeout ? "not_found" : "probe_failed");
           }, directFrameProbeWaitMs(presenceRule) + DIRECT_FRAME_PROBE_GRACE_MS);
         }
 
@@ -1659,10 +1711,57 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
           return;
         }
 
+        if (![
+          "aynayn-direct-frame-ready", "aynayn-service-frame-location",
+          "aynayn-direct-frame-presence-result", "aynayn-google-ai-overview-unavailable"
+        ].includes(message.type)) return;
+        if (message.type === "aynayn-google-ai-overview-unavailable" && message.reason !== "language") return;
+        if (
+          message.type === "aynayn-direct-frame-presence-result" && (
+            message.requestId !== requestId ||
+            !["found", "not_found", "probe_failed", "verification_required", "verification_cleared"].includes(message.status)
+          )
+        ) return;
+
+        const reportedUrl = String(message.url || url);
+        const cleanUrl = normalizeServiceNavigationUrl(service, reportedUrl);
+        if (cleanUrl !== reportedUrl) {
+          resolvedUrl = cleanUrl;
+          applyServiceFrameUrlCleanup(service, frame, reportedUrl);
+        }
+        if (
+          message.type === "aynayn-google-ai-overview-unavailable" ||
+          (message.type === "aynayn-direct-frame-presence-result" && message.status === "not_found")
+        ) {
+          if (
+            service._urlParameterRemoved && !service._urlParameterRedirectRetried &&
+            retryServiceFrameWithoutUrlParameters(service, frame, cleanUrl)
+          ) {
+            presenceRequested = false;
+            bridgeReadyReceived = false;
+            requestedDocumentUrl = cleanUrl;
+            requestId = "direct-frame-probe-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+            if (timeoutId) clearTimeout(timeoutId);
+            timeoutId = setTimeout(function () { finish("probe_failed"); }, directFrameProbeWaitMs(presenceRule));
+            return;
+          }
+          if (message.type === "aynayn-google-ai-overview-unavailable") return;
+        }
+        if (message.type === "aynayn-service-frame-location") return;
+
         if (message.type === "aynayn-direct-frame-ready") {
           if (isVerificationChallengeUrl(service, message.url)) {
             requireVerification(message.url);
             return;
+          }
+          bridgeReadyReceived = true;
+          const readyUrl = cleanUrl;
+          if (readyUrl !== requestedDocumentUrl) {
+            requestedDocumentUrl = readyUrl;
+            if (presenceRequested) {
+              presenceRequested = false;
+              requestId = "direct-frame-probe-" + String(Date.now()) + "-" + String(++directFrameProbeSequence);
+            }
           }
           requestPresence();
           return;
@@ -1690,7 +1789,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
           return;
         }
         try {
-          if (origins.includes(new URL(message.url).origin)) resolvedUrl = message.url;
+          if (origins.includes(new URL(message.url).origin)) resolvedUrl = cleanUrl;
         } catch (error) { /* Keep the requested URL. */ }
         finish(message.status);
       }
@@ -1805,6 +1904,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
 
   async function probeDirectFrameService(service, runId) {
     const probe = service.probe || {};
+    const configuredTimeoutMs = Number(probe.timeoutMs);
+    const serviceTimeoutMs = isFinite(configuredTimeoutMs) && configuredTimeoutMs > 0
+      ? configuredTimeoutMs : DIRECT_FRAME_SERVICE_TIMEOUT_MS;
     const queries = probe.queries || [service.note];
     const controller = new AbortController();
     let deadlineReached = false;
@@ -1822,7 +1924,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
         deadlineId = setTimeout(function () {
           deadlineReached = true;
           controller.abort();
-        }, DIRECT_FRAME_SERVICE_TIMEOUT_MS);
+        }, serviceTimeoutMs);
       }
     };
     accessHooks.resume();
@@ -2093,7 +2195,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
 
   async function loadServiceFrame(service, frame, options) {
     const forceReload = Boolean(options && options.forceReload);
-    const nextUrl = service.currentUrl || service.url;
+    const nextUrl = service.frameOptions && service.frameOptions.removeUrlParameters
+      ? normalizeServiceNavigationUrl(service, service.currentUrl || service.url)
+      : service.currentUrl || service.url;
     const activeUrl = service.loaded && !forceReload
       ? currentFrameUrl(frame)
       : "";
@@ -2127,7 +2231,11 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       }
       if (service.pane) {
         if (service.pane.parentNode !== dictPaneStack) {
-          dictPaneStack.appendChild(service.pane);
+          if (service.pane.isConnected && typeof dictPaneStack.moveBefore === "function") {
+            dictPaneStack.moveBefore(service.pane, null);
+          } else {
+            dictPaneStack.appendChild(service.pane);
+          }
         }
         service.pane.hidden = !active;
         service.pane.setAttribute("aria-hidden", active ? "false" : "true");
@@ -2297,6 +2405,16 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
   }
 
   async function resolveServiceCandidate(candidate, runId) {
+    if (
+      candidate.notFoundFallbackService && candidate.notFoundFallbackService.googleAiMode &&
+      candidate._aiModeInputs && candidate._aiModeInputs.has(candidate.note)
+    ) {
+      candidate = Object.assign({}, notFoundFallbackServiceFor(candidate), {
+        probeOrder: candidate.probeOrder,
+        _requestQueue: candidate._requestQueue,
+        _aiModeInputs: candidate._aiModeInputs
+      });
+    }
     let activeCandidate = candidate;
     let resolution;
 
@@ -2334,6 +2452,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
           frameSandbox: candidate.verification.frameSandbox || candidate.frameSandbox,
           probe: {
             type: "direct-frame",
+            requiresLayout: candidate.probe && candidate.probe.requiresLayout,
+            timeoutMs: candidate.probe && candidate.probe.timeoutMs,
             queries: [candidate.note || ""],
             requestFactory: function () { return { url: challengeUrl }; },
             presenceRule: candidate.verification.presenceRule || candidate.probe.presenceRule
@@ -2344,12 +2464,16 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       }
     }
 
-    if (resolution.status === "not_found") {
+    if (resolution.status === "not_found" && runId === serviceProbeRunId) {
       const fallbackService = notFoundFallbackServiceFor(candidate);
       if (fallbackService) {
+        if (fallbackService.googleAiMode && candidate._aiModeInputs) {
+          candidate._aiModeInputs.add(candidate.note);
+        }
         activeCandidate = Object.assign({}, fallbackService, {
           probeOrder: candidate.probeOrder,
-          _requestQueue: candidate._requestQueue
+          _requestQueue: candidate._requestQueue,
+          _aiModeInputs: candidate._aiModeInputs
         });
         try {
           const fallback = await resolveServiceCandidate(activeCandidate, runId);
@@ -2396,6 +2520,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       total: candidates.length
     };
     const queue = createProviderRequestQueue(SERVICE_PROBE_CONCURRENCY);
+    const aiModeInputs = new Set();
     providerRequestQueue = queue;
     const candidateIndexes = candidates.map(function (_, index) {
       return index;
@@ -2408,7 +2533,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       const original = candidates[candidateIndex];
       return queue.run(original.verification && original.verification.group, async function () {
         if (runId !== serviceProbeRunId) return;
-        let candidate = Object.assign({}, original, { probeOrder: candidateIndex, _requestQueue: queue });
+        let candidate = Object.assign({}, original, {
+          probeOrder: candidateIndex, _requestQueue: queue, _aiModeInputs: aiModeInputs
+        });
         const resolvedCandidate = await resolveServiceCandidate(candidate, runId);
         candidate = resolvedCandidate.candidate;
         const resolution = resolvedCandidate.resolution;
