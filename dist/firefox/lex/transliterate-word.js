@@ -441,7 +441,7 @@ function transliterateWord2(text, options, context = undefined) {
 
 
         const wasla = attrs.wasla ||
-            (index === 0 && plainAlif && context?.prevWord && !context.standaloneWord);
+            (index === 0 && plainAlif && !attrs.maksura && context?.prevWord && !context.standaloneWord);
         const initialVocalizedAlef = reading?.initialVowel || index === firstLetterIndex &&
             (baseAttributes?.hamzaConsonant || baseAttributes?.h?.startsWith(heb.alef)) &&
             (attrs.vowels || attrs.sukoon || attrs.madda || baseAttributes?.hamzaConsonant);
