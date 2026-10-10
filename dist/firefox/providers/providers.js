@@ -1106,8 +1106,9 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const wordCount = providerUtils.wordCount(normalizedInput);
     const metrics = legacy.calcTextMetrics(normalizedInput);
     const script = providerUtils.detectScript(metrics);
-    const languageInfo =
-      providerUtils.classifyCyrillicLanguage(normalizedInput, script);
+    const languageInfo = script === "arab"
+      ? providerUtils.classifyArabicScriptLanguage(normalizedInput, script)
+      : providerUtils.classifyCyrillicLanguage(normalizedInput, script);
     const queryContext = typeof wordContext?.word === 'string' && AynAyn.normalizeText(wordContext.word) !== normalizedInput
       ? null : wordContext;
     const displayedWord = queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&

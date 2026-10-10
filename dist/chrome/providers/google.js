@@ -495,7 +495,10 @@ import * as providerNetwork from "./provider-network.js";
     const rejectsRussianDetection =
       detectedCode === "ru" &&
       providerUtils.isNotRussianCyrillicModel(model);
-    if (!detectedCode || rejectsRussianDetection) {
+    const rejectsArabicDetection =
+      detectedCode === "ar" &&
+      providerUtils.isNotArabicScriptModel(model);
+    if (!detectedCode || rejectsRussianDetection || rejectsArabicDetection) {
       return source;
     }
     return Object.assign({}, source, {
@@ -565,9 +568,14 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
-  function translationTargetIsEnabled(model, preferences, target) {
+  function translationTargetIsEnabled(model, preferences, target, source) {
     if (!preferences[target.pref]) {
       return false;
+    }
+    if (target.code === "ar" && model.script === "arab") {
+      return source.forcedSourceCode
+        ? source.forcedSourceCode !== "ar"
+        : providerUtils.isNotArabicScriptModel(model);
     }
     if (target.code !== "ru" || model.script !== "rus") {
       return true;
@@ -641,7 +649,7 @@ import * as providerNetwork from "./provider-network.js";
         (model.script === "phoen" ? source.code : "auto");
       for (const target of TRANSLATION_TARGETS) {
         if (
-          !translationTargetIsEnabled(model, preferences, target) ||
+          !translationTargetIsEnabled(model, preferences, target, source) ||
           target.code === detectedSource.code
         ) {
           continue;

@@ -61,6 +61,13 @@ import { englishWordlist } from "./wordlists/english.js";
   const LETTER = /\p{L}/u;
   const CYRILLIC_LETTER = /\p{Script=Cyrillic}/u;
   const RUSSIAN_CYRILLIC_LETTER = /[А-Яа-яЁё]/u;
+  // Distinctive Persian, Urdu, Pashto, Sindhi, Kurdish, Uyghur, and Kashmiri letters.
+  // Regional Arabic f/q forms, Quranic modifier letters, and digits are excluded.
+  const NON_ARABIC_SCRIPT_LETTER = /[\u0620\u063b-\u063f\u0679-\u06a0\u06a6\u06a9-\u06d3\u06d5\u06ee-\u06ef\u06fa-\u06fc\u06ff]/u;
+  const NON_ARABIC_SCRIPT_LANGUAGE_CODES = new Set([
+    "az", "bal", "ckb", "fa", "ff", "ha", "jv", "ks", "ku", "ms",
+    "pa", "pnb", "prs", "ps", "sd", "tg", "tk", "ug", "ur", "uz", "wo"
+  ]);
   const LOOKUP_SCRIPT_LETTERS = {
     arab: /\p{Script_Extensions=Arabic}/u,
     geez: /\p{Script_Extensions=Ethiopic}/u,
@@ -71,6 +78,46 @@ import { englishWordlist } from "./wordlists/english.js";
     syr: /\p{Script_Extensions=Syriac}/u,
     west: /\p{Script_Extensions=Latin}/u
   };
+
+  function classifyArabicScriptLanguage(text, script) {
+    const normalizedScript = String(script || "other");
+    return {
+      script: normalizedScript,
+      classification: normalizedScript !== "arab"
+        ? "not-arabic-script"
+        : NON_ARABIC_SCRIPT_LETTER.test(String(text || "").normalize("NFKC"))
+          ? "not-arabic"
+          : "arabic-or-unknown"
+    };
+  }
+
+  function isNotArabicScriptModel(model) {
+    if (!model || model.script !== "arab") {
+      return false;
+    }
+    const languageInfos = [
+      model.languageInfo || classifyArabicScriptLanguage(model.input, model.script),
+      model.contextLanguageInfo
+    ].filter(function (languageInfo) {
+      return languageInfo && languageInfo.script === "arab";
+    });
+    if (languageInfos.some(function (languageInfo) {
+      return languageInfo.classification === "not-arabic";
+    })) {
+      return true;
+    }
+
+    // The model and inherited context keep only reliable majority detections.
+    const detectedCodes = (model.sourceLanguageCodes || [model.sourceLanguageCode])
+      .concat(languageInfos.flatMap(function (languageInfo) {
+        return languageInfo.sourceLanguageCodes || [];
+      }));
+    return detectedCodes.some(function (code) {
+      return NON_ARABIC_SCRIPT_LANGUAGE_CODES.has(
+        String(code || "").toLowerCase().split(/[-_]/)[0]
+      );
+    });
+  }
 
   function wordHasNonRussianCyrillicLetter(word) {
     const characters = Array.from(word);
@@ -421,9 +468,9 @@ import { englishWordlist } from "./wordlists/english.js";
   }
 
 export {
-  classifyCyrillicLanguage, combineLanguageDetection, dedupeLinks, detectScript,
+  classifyArabicScriptLanguage, classifyCyrillicLanguage, combineLanguageDetection, dedupeLinks, detectScript,
   ensureQueries,
-  filterQueries, findResponseQueryMatch, hasPhoenician, isNotRussianCyrillicModel,
+  filterQueries, findResponseQueryMatch, hasPhoenician, isNotArabicScriptModel, isNotRussianCyrillicModel,
   providerSourceLanguageCodesFor, responseMatchesQuery,
   sourceLanguageCodeFor, sourceLanguageCodesFor,
   unreliableNonRussianCyrillicSourceLanguageCodesFor,
