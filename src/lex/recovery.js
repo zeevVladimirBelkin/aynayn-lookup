@@ -60,10 +60,6 @@ function buildMissingVowelEvidence(textParts) {
     return evidence;
 }
 
-function seatedYudHamza(attrs) {
-    return attrs?.hamza_above_ya || attrs?.yud && attrs.hamza_above;
-}
-
 // Inspect original pointing before any recovery adds vowels. Only written
 // fatha/kasra/damma veto inference; tanwin, sukun and dagger alif do not.
 // Return this source policy for rendering's older implicit long-a spellings.
@@ -113,9 +109,9 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
         }
     }
     // The alif of مائة and its compounds/inflections is silent. Forms such as
-    // مائتين also admit other readings: do not choose a vowel for this alif.
+    // مائتين / مائتي also admit other readings: do not choose a vowel for this alif.
     // https://chss.ksu.edu.sa/ar/node/5045
-    for (const match of analysis.normalized.matchAll(/مائ(?:ة|تان|تين|ت(?:هما|كما|كم|كن|هم|هن|ها|نا|ه|ك))/gu)) {
+    for (const match of analysis.normalized.matchAll(/مائ(?:ة|تان|تين|تا|ت(?:هما|كما|كم|كن|هم|هن|ها|نا|ه|ك|ي))/gu)) {
         excluded.add(letters[match.index + 1].index);
     }
     for (let position = 1; position < letters.length - 1; position++) {
@@ -128,7 +124,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
             previous.a_dead_mother || previous.silent_letter ||
             previous.simpleAlif && !(previous.hamza_above || previous.hamza_below || previous.madda)) continue;
         const beforePrevious = letters[position - 2];
-        if (seatedYudHamza(previous) &&
+        if (previous.hamzaOnYud &&
             (longAlifs.has(beforePrevious?.index) || beforePrevious?.attrs.alif_madda)) continue;
         previous.addModifierCharacter(ar.fatha);
         longAlifs.add(current.index);
@@ -138,8 +134,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
     for (let position = 1; position < letters.length; position++) {
         const a = letters[position].attrs, previous = letters[position - 1].attrs;
         if (!longAlifs.has(letters[position + 1]?.index) || !a.vowels) continue;
-        const vowel = a.hamza_above_waw || a.waw && a.hamza_above ? ar.damma :
-            seatedYudHamza(a) ? ar.kasrah : null;
+        const vowel = a.hamzaOnWaw ? ar.damma : a.hamzaOnYud ? ar.kasrah : null;
         if (!vowel || previous.vowels || previous.tanwin || previous.a_dead_mother ||
             previous.silent_letter || previous.wasla || previous.madda ||
             vowel === ar.damma && previous.hamza_below ||
@@ -149,7 +144,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
     }
     for (let position = 0; position < letters.length; position++) {
         const a = letters[position].attrs;
-        if (!seatedYudHamza(a) || a.vowels || a.tanwin || a.sukoon || a.a_dead_mother || a.silent_letter) continue;
+        if (!a.hamzaOnYud || a.vowels || a.tanwin || a.sukoon || a.a_dead_mother || a.silent_letter) continue;
         // A yud seat after confirmed long /a/ establishes hamza's own /i/.
         // Bare ئي, even with a final shadda, can also belong to a dual form
         // or its possessive suffix: do not infer /i/ from those signs alone.
@@ -175,6 +170,53 @@ const lexicalVowels = new Map([
     ['رب', 'رُبَّ', [[0, 'damma'], [1, 'fatha']]]
 ].map(([word, vocalized, required, preserveCaseEnding = false]) =>
     [word, { letters: Array.from(parseWord(vocalized)), required, preserveCaseEnding }]));
+
+// Closed numeral spellings. Retain case vowels and require distinguishing
+// pointing where old مائت- can also be the participle مَائِت (dying).
+// https://chss.ksu.edu.sa/ar/node/5045
+const hundredVowels = new Map();
+function addHundredVowels(vocalized, settings = {}) {
+    const letters = Array.from(parseWord(vocalized));
+    const silentAlifs = letters.flatMap((letter, index) => letter.attributes.simpleAlif &&
+        letters[index - 1]?.attributes.hasKasrah && letters[index + 1]?.attributes.hamzaOnYud ? [index] : []);
+    hundredVowels.set(letters.map(String).join(''), {
+        letters, silentAlifs, preserveCaseEnding: true, ...settings
+    });
+}
+for (const stem of ['مِائَ', 'مِئَ']) {
+    const oldSpelling = stem.includes('ا');
+    const requiredAny = oldSpelling ? [[0, 'kasrah'], [2, 'fatha']] : null;
+    addHundredVowels(stem + 'ة');
+    addHundredVowels(stem + 'ت', {requiresSuffix: true, suffixAllowed: true, requiredAny});
+    for (const ending of ['تَانِ', 'تَيْنِ', 'تَا', 'تَيْ']) {
+        addHundredVowels(stem + ending, {preserveCaseEnding: false, requiredAny,
+            suffixAllowed: !ending.includes('ن'),
+            // Bare مئتي also means "my hundred": recover only its shared
+            // mi'a- via the singular suffix entry, not a guessed /tay/.
+            requiresSuffix: ending === 'تَيْ'});
+    }
+    for (const count of ['ثَلَاث', 'أَرْبَع', 'خَمْس', 'سِتّ', 'سَبْع', 'ثَمَان', 'ثَمَانِي', 'تِسْع']) {
+        const preserveVowelIndices = [Array.from(parseWord(count)).length - 1];
+        addHundredVowels(count + stem + 'ة', {preserveVowelIndices});
+        addHundredVowels(count + stem + 'ت', {preserveVowelIndices, requiresSuffix: true, suffixAllowed: true});
+    }
+}
+addHundredVowels('مِئَات', {suffixAllowed: true});
+addHundredVowels('مِئُون');
+addHundredVowels('مِئِين');
+
+function hundredLexicalReading(normalized) {
+    const prefix = /^(?:[وف])?(?:[بك]?ال|لل|[بكل])?/u.exec(normalized)?.[0] || '';
+    const stem = normalized.slice(prefix.length);
+    const direct = hundredVowels.get(stem);
+    if (direct && !direct.requiresSuffix) return {entry: direct, offset: prefix.length};
+    for (const suffix of ['هما', 'كما', 'كم', 'كن', 'هم', 'هن', 'ها', 'نا', 'ه', 'ك', 'ي']) {
+        if (!stem.endsWith(suffix)) continue;
+        const entry = hundredVowels.get(stem.slice(0, -suffix.length));
+        if (entry?.suffixAllowed) return {entry, offset: prefix.length};
+    }
+    return null;
+}
 
 function sameLexicalMark(actual, expected) {
     return actual.character === expected.character ||
@@ -249,24 +291,37 @@ function recoverLexicalVowels(parsedWord) {
     const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
     const normalized = analysis.finalLetter === 'yud'
         ? analysis.normalized.replace(/ى$/u, 'ي') : analysis.normalized;
-    const entry = lexicalVowels.get(normalized);
-    if (!entry) return;
     // The analyser validates the entire word and normalizes hamza spellings.
     // Retain the original letters, punctuation and formatting characters.
-    const letters = Array.from(parsedWord).filter(character =>
+    let letters = Array.from(parsedWord).filter(character =>
         /^\p{L}$/u.test(String(character).normalize('NFKC')));
+    let entry = lexicalVowels.get(normalized);
+    if (!entry) {
+        const reading = hundredLexicalReading(normalized);
+        if (!reading) return;
+        entry = reading.entry;
+        letters = letters.slice(reading.offset, reading.offset + entry.letters.length);
+    }
     if (letters.length !== entry.letters.length ||
         entry.required?.some(([index, attribute]) => !letters[index].attributes.modifiers.some(
+            modifier => modifier.attributes?.[attribute])) ||
+        entry.requiredAny && !entry.requiredAny.some(([index, attribute]) => letters[index].attributes.modifiers.some(
             modifier => modifier.attributes?.[attribute]))) return;
+    const articleShadda = analysis.hasArticle === true && analysis.article?.sunLetter &&
+        parsedWord.at(analysis.article.stemIndex) === letters[0];
     if (!letters.every((letter, index) => {
         const expected = entry.letters[index].attributes;
         const previous = entry.letters[index - 1]?.attributes;
         const caseEnding = entry.preserveCaseEnding && index === letters.length - 1;
-        const mater = !expected.vowels && (expected.yud && previous?.modifiers.some(mark => mark.attributes?.kasrah) ||
-            expected.simpleAlif && previous?.modifiers.some(mark => mark.attributes?.fatha));
+        const preservedVowel = entry.preserveVowelIndices?.includes(index);
+        const mater = !expected.vowels && (expected.yud && previous?.hasKasrah ||
+            expected.simpleAlif && previous?.hasFatha);
         return (!letter.attributes.tanwin || caseEnding) && letter.attributes.modifiers.every(modifier =>
             modifier.attributes?.nol || modifier.character === ar.hamza_above || modifier.character === ar.hamza_below ||
             caseEnding && modifier.attributes?.vowel && !modifier.attributes?.sukoon ||
+            preservedVowel && modifier.attributes?.vowel ||
+            entry.silentAlifs?.includes(index) && modifier.attributes?.sukoon ||
+            articleShadda && index === 0 && modifier.attributes?.shadda ||
             expected.modifiers.some(mark => sameLexicalMark(modifier, mark)) ||
             mater && (modifier.attributes?.sukoon || expected.maksura && modifier.character === ar.dagger_alif));
     })) return;

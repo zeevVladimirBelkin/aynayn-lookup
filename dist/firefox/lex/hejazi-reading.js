@@ -22,10 +22,6 @@ const longSpellings = { a: heb.qamats, i: heb.hiriq, u: heb.waw + heb.shuruk,
     e: heb.tzeyre, o: heb.holam };
 const wawLongOStems = new Set(['صلوة', 'زكوة', 'حيوة', 'منوة', 'غدوة', 'نجوة', 'مشكوة']);
 
-function hasHamza(a) {
-    return Boolean(a.hamza || a.hamza_above || a.hamza_below || a.madda || a.alif_madda);
-}
-
 function writtenVowels(a) {
     const values = new Set();
     for (const { attributes: mark } of a.modifiers) {
@@ -51,11 +47,11 @@ function vowelOf(a) {
 }
 
 function plainAlif(a) {
-    return a.simpleAlif && !a.maksura && !a.wasla && !hasHamza(a);
+    return a.simpleAlif && !a.maksura && !a.wasla && !a.hasHamza;
 }
 
 function bareMater(a, vowel) {
-    return a && !hasHamza(a) && !a.shadda && !a.hasAnySoundingVowel && !a.a_dead_mother &&
+    return a && !a.hasHamza && !a.shadda && !a.hasAnySoundingVowel && !a.a_dead_mother &&
         (vowel === 'a' ? plainAlif(a) : vowel === 'i' ? a.yud && !a.maksura : a.waw);
 }
 
@@ -66,9 +62,10 @@ function seatOf(a) {
     return ar.alif;
 }
 
-function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1 } = {}) {
+function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1, omittedAlifIndices = new Set() } = {}) {
     const source = characters.map(c => c.clone());
-    const indices = source.map((c, index) => isWordLetter(String(c)) ? index : -1).filter(i => i >= 0);
+    const indices = source.map((c, index) => isWordLetter(String(c)) ? index : -1)
+        .filter(i => i >= 0 && !omittedAlifIndices.has(i));
     const word = indices.map(i => String(source[i]).normalize('NFKC')).join('').replace(/ٱ/gu, ar.alif);
     const lexicalStem = word.replace(/^[وف]/u, '').replace(/^(?:بال|كال|لل|ال|ب|ك|ل)/u, '');
     const readings = new Map();
@@ -135,7 +132,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
 
         // Only a confirmed maqsurah gets /e:/. A recovered dotless yud must
         // remain /y, i:/; unknown final-yud/maqsurah analyses stay untouched.
-        if (a.maksura && !hasHamza(a) && analysis.finalLetter === 'maksura' &&
+        if (a.maksura && !a.hasHamza && analysis.finalLetter === 'maksura' &&
             index === analysis.finalCharacterIndex && before !== undefined &&
             !a.shadda && !a.tanwin && !previous.tanwin && vowelOf(previous) === 'a') {
             vowel(before, 'e', true);
@@ -144,15 +141,15 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
 
         // Distinctive Quranic -wh spellings have a bounded lexical /o:/
         // reading. A separately vocalized waw, e.g. صلوات, stays consonantal.
-        if (a.waw && !hasHamza(a) && !a.shadda && !a.tanwin && previous && next?.marbuta &&
-            vowelOf(previous) === 'a' && a.modifiers.some(m => m.character === ar.dagger_alif) &&
+        if (a.waw && !a.hasHamza && !a.shadda && !a.tanwin && previous && next?.marbuta &&
+            vowelOf(previous) === 'a' && a.hasDaggerAlif &&
             a.modifiers.every(m => m.character === ar.dagger_alif || m.attributes?.sukoon) &&
             (wawLongOStems.has(word) || wawLongOStems.has(lexicalStem))) {
             vowel(before, 'o', true);
             update(index, { kind: 'silent', spelling: heb.waw, reason: 'lexical-waw-o' });
         }
 
-        if (!hasHamza(a) || a.a_dead_mother || a.silent_letter) continue;
+        if (!a.hasHamza || a.a_dead_mother || a.silent_letter) continue;
         if (conflictingPointing(a) || previous && conflictingPointing(previous)) continue;
         const accusativeCarrier = next && plainAlif(next) && position === indices.length - 2 &&
             (a.modifiers.some(m => m.attributes?.accusative) || next.modifiers.some(m => m.attributes?.accusative));
@@ -240,7 +237,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         // Madda states the long vowel even when the preceding consonant's
         // pointing is omitted; do not invent short vowels for other hamzas.
         if ((a.madda || a.alif_madda) && !precedingVowel && !previousLongA &&
-            previous && !previous.waw && !previous.yud && !hasHamza(previous)) {
+            previous && !previous.waw && !previous.yud && !previous.hasHamza) {
             replace(index, ar.alif, false);
             vowel(before, 'a');
             update(index, { kind: 'mater', longVowel: true, vowelQuality: 'a' });

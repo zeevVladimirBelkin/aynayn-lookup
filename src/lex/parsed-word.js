@@ -108,6 +108,75 @@ class CharacterAttributes {
         return t?.alif &&  !Boolean(t?.hamza_above || t?.hamza_below || t?.alif_madda);
     }
 
+    // Base identity stays separate from the current pointing. These getters
+    // are recomputed from retained modifiers, so edits and clones cannot
+    // leave stale vowel/hamza classifications behind.
+    get plainAlif() {
+        return Boolean(this.simpleAlif &&
+            !(this.hamza_above || this.hamza_below || this.madda || this.wasla || this.shadda));
+    }
+
+    get hasOnlySukunModifiers() {
+        return this.#modifierCharacters.every(record => !record.appendTail || record.tableEntry?.sukoon);
+    }
+
+    get bareAlif() {
+        return this.plainAlif && !this.maksura && this.hasOnlySukunModifiers;
+    }
+
+    get hasHamza() {
+        return Boolean(this.hamza || this.hamza_above || this.hamza_below || this.madda || this.alif_madda);
+    }
+
+    get alifHamzaAbove() {
+        return Boolean(this.alif_hamza_above || this.alif && this.hamza_above);
+    }
+
+    get hamzaOnYud() {
+        return Boolean(this.hamza_above_ya || this.yud && this.hamza_above);
+    }
+
+    get hamzaOnWaw() {
+        return Boolean(this.hamza_above_waw || this.waw && this.hamza_above);
+    }
+
+    get plainYud() {
+        return Boolean(this.yud && !(this.hamza_above || this.hamza_below || this.a_dead_mother));
+    }
+
+    // A neighbour still has to establish whether this candidate lengthens a
+    // vowel; a resolved Syriac reading is also a rendering-context decision.
+    get bareLengthener() {
+        return !this.hejaziConsonant && !(this.hasAnySoundingVowel || this.shadda ||
+            this.hamza_above || this.hamza_below || this.a_dead_mother);
+    }
+
+    get hasFatha() {
+        return this.#modifierCharacters.some(record => record.appendTail && record.tableEntry?.fatha);
+    }
+
+    get hasKasrah() {
+        return this.#modifierCharacters.some(record => record.appendTail && record.tableEntry?.kasrah);
+    }
+
+    get hasDaggerAlif() {
+        return this.#modifierCharacters.some(record => record.appendTail && record.character === ar.dagger_alif);
+    }
+
+    #hasOnlyVowel(attribute) {
+        let found = false;
+        for (const record of this.#modifierCharacters) {
+            const t = record.tableEntry;
+            if (!record.appendTail || !t?.vowel || t.sukoon) continue;
+            if (!t[attribute]) return false;
+            found = true;
+        }
+        return found;
+    }
+
+    get hasOnlyKasrah() { return this.#hasOnlyVowel('kasrah'); }
+    get hasOnlyDamma() { return this.#hasOnlyVowel('damma'); }
+
     appendString(name, value) {
         this[name] = (this[name] || "") + value;
         return this;
