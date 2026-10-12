@@ -17,6 +17,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
     // Replace Arabic shadda according to the legacy transliteration behavior.
     replaceShadda: false,
+    // Hide explanatory comments in generated transliterations.
+    suppressComments: false,
     // Keep the Hataf Patah transcription preference enabled by default.
     useHatafPatah4AlifHamzaAbove: true,
     // Use Hataf Qamatz for Hamza sitting on Waw.

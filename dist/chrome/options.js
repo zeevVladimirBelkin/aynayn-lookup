@@ -275,9 +275,9 @@ import { AynAyn } from "./common-module.js";
               description: "Matches the old option for final Hebrew letter forms when niqqud is present."
             },
             {
-              id: "translate",
-              label: "Translate w/online translation services",
-              description: "Turns the lower online-service pane on or off for new lookups."
+              id: "suppressComments",
+              label: "Suppress comments",
+              description: "Hide explanatory annotations in the transliterated text."
             }
           ]
         }
@@ -363,6 +363,11 @@ import { AynAyn } from "./common-module.js";
         {
           action: "reset",
           items: [
+            {
+              id: "translate",
+              label: "Translate w/online translation services",
+              description: "Turns the lower online-service pane on or off for new lookups."
+            },
             {
               id: "showUnicode",
               label: "Show unicode info (debug)",
