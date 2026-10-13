@@ -25,6 +25,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     useHatafQamatz4WawHamzaAbove: true,
     // Use Shva under/before Alef only; preserve all Hataf vowels, including Shva+Hiriq.
     useShvaForHamzaOnly: true,
+    // Ignore the ordinary standalone maddah used as a Quranic elongation mark.
+    ignoreStandaloneMadda: true,
     // Ancient Hejazi reading reconstruction.
     ancientHejaziReading: false,
     // Treat a word-initial Alef as always consonantal.

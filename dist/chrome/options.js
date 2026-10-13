@@ -231,6 +231,10 @@ import { AynAyn } from "./common-module.js";
               label: "Use Shva for Hamza, WaW and Yud only"
             },
             {
+              id: "ignoreStandaloneMadda",
+              label: "ignore standalone madda"
+            },
+            {
               id: "ancientHejaziReading",
               label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
               description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",

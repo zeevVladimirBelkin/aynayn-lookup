@@ -31,7 +31,7 @@ function hasRecoveryMarker(characters, sourceWord = '') {
 // Pointed Arabic words and other scripts are skipped, not boundaries. Only
 // eligible Arabic words (or bare Arabic marks) contribute recovery evidence.
 // Keep each parser result so rendering does not need to parse the same word again.
-function buildMissingVowelEvidence(textParts) {
+function buildMissingVowelEvidence(textParts, options = undefined) {
     const evidence = new Map();
     const eligible = [];
     let hasMarker = false;
@@ -43,8 +43,9 @@ function buildMissingVowelEvidence(textParts) {
             }
             continue;
         }
-        const parsedWord = parseWord(part.src), characters = Array.from(parsedWord);
-        evidence.set(index, { word: part.src, parsedWord, hasMarker: false });
+        const parsedWord = parseWord(part.src, options), characters = Array.from(parsedWord);
+        evidence.set(index, { word: part.src, parsedWord, hasMarker: false,
+            ignoreStandaloneMadda: options?.ignoreStandaloneMadda !== false });
         const letters = characters.map(String).filter(isWordLetter).join('');
         if (!letters) {
             if (!/\p{L}/u.test(part.src) && !characters.some(hasWrittenShortVowel)) {
@@ -171,8 +172,9 @@ const lexicalVowels = new Map([
 ].map(([word, vocalized, required, preserveCaseEnding = false]) =>
     [word, { letters: Array.from(parseWord(vocalized)), required, preserveCaseEnding }]));
 
-// Closed numeral spellings. Retain case vowels and require distinguishing
-// pointing where old مائت- can also be the participle مَائِت (dying).
+// Closed numeral spellings. Retain case vowels. Prefer 200 for the complete
+// dual forms مائتان / مائتين; other ambiguous old مائت- spellings still
+// require pointing to distinguish them from the participle مَائِت (dying).
 // https://chss.ksu.edu.sa/ar/node/5045
 const hundredVowels = new Map();
 function addHundredVowels(vocalized, settings = {}) {
@@ -189,7 +191,10 @@ for (const stem of ['مِائَ', 'مِئَ']) {
     addHundredVowels(stem + 'ة');
     addHundredVowels(stem + 'ت', {requiresSuffix: true, suffixAllowed: true, requiredAny});
     for (const ending of ['تَانِ', 'تَيْنِ', 'تَا', 'تَيْ']) {
-        addHundredVowels(stem + ending, {preserveCaseEnding: false, requiredAny,
+        // This is a lexical preference, not morphological disambiguation.
+        // The shared mark validation below still rejects conflicting pointing.
+        addHundredVowels(stem + ending, {preserveCaseEnding: false,
+            requiredAny: ending.includes('ن') ? null : requiredAny,
             suffixAllowed: !ending.includes('ن'),
             // Bare مئتي also means "my hundred": recover only its shared
             // mi'a- via the singular suffix entry, not a guessed /tay/.

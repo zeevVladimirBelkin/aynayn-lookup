@@ -302,7 +302,7 @@ function transliterate2(text,options,wordContext=undefined) {
     const finalYudEvidence = /[ىیﻯﻰ]/u.test(sourceText)
         ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
         : undefined;
-    const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts);
+    const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         if (!rv.textParts[i].isword) {

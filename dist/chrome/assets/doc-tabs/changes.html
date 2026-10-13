@@ -103,6 +103,15 @@
 			      <li>skipped redundant Google translations to Arabic for Arabic-script text unless a non-Arabic source is explicitly forced, distinctive non-Arabic letters are present, or another Arabic-script language is reliably detected, including language context inherited by clicked words.</li>
 			      <li>corrected Arabic transliteration to omit silent Alif before Hamza on Ya or Waw when the written vowels support it, including in ordinary and Ancient Hejazi reading modes.</li>
 			      <li>recovered missing vowels in Arabic words for one hundred and its plurals, dual forms, and compound numerals, including attached prefixes and suffixes, while preserving written case endings and leaving ambiguous readings unresolved.</li>
+			      <li>improved Arabic word analysis to recognize attested broken plurals such as <span lang="ar" dir="rtl">رِجَال</span>, <span lang="ar" dir="rtl">كُتُب</span>, and <span lang="ar" dir="rtl">مَسَاجِد</span>, including their case forms, while retaining compatible alternative readings in unpointed text.</li>
+			      <li>preferred the numeral 200 reading for unpointed <span lang="ar" dir="rtl">مائتان</span> and <span lang="ar" dir="rtl">مائتين</span>, recovering its vowels and omitting the silent Alif while preserving conflicting written vowel marks.</li>
+			      <li>fixed the Use Shva for Hamza, WaW and Yud only option to respect its disabled state, while keeping Sukun on letters that serve only to lengthen a vowel suppressed independently of the option.</li>
+			      <li>restored the Suppress comments setting in the Translit options tab and moved the online translation setting to Other.</li>
+			      <li>added an option to ignore standalone Maddah, enabled by default; turning it off lets typed Alif plus Maddah be read as Alif Madda.</li>
+			      <li>made separately typed Hamza marks behave like precomposed Hamza letters in Arabic transliteration, including Ancient Hejazi reading.</li>
+			      <li>fixed Suppress comments to omit a silent Waw seat for Hamza without removing the Hamza or its vowel.</li>
+			      <li>kept Arabic Tanwin attached once to the final letter before trailing punctuation and invisible marks.</li>
+			      <li>read marked Quranic initials such as Alif Lam Mim by their letter names while leaving ambiguous unmarked spellings to ordinary Arabic transliteration.</li>
 		      </ul>
 	      </li>
 	    </ul>

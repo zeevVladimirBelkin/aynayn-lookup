@@ -326,7 +326,7 @@ function expandLigatures(s) {
     return rv;
 }
 
-function parseWord(word) {
+function parseWord(word, options = undefined) {
     if (typeof word !== 'string') {
         throw new TypeError('parseWord expects a plain string');
     }
@@ -336,13 +336,17 @@ function parseWord(word) {
     let previousConsonant = null;
     const menuqqad = [...word].some(isSemiticVowelMark);
 
-    const codePoints = decodeUnicode(expandLigatures(word));
+    // By default, typed maddah is a Quranic elongation mark. Remove it before
+    // composition; disabling suppression lets alif + maddah form alif-maddah.
+    // Keep unrelated modifier order and the original word's evidence intact.
+    let parserInput = expandLigatures(word);
+    if (options?.ignoreStandaloneMadda !== false) parserInput = parserInput.replace(/\u0653/gu, '');
+    parserInput = parserInput.replace(/[\u0627\u0648\u064A]\p{M}*[\u0653-\u0655]\p{M}*/gu,
+        cluster => cluster.normalize('NFC'));
+    const codePoints = decodeUnicode(parserInput);
     for (const codePoint of codePoints) {
         const character = String.fromCodePoint(codePoint);
         const t = transTable[codePoint];
-        // Standalone maddah is ignored; the distinct alif-maddah letter stays.
-        if (t?.madda_above) continue;
-
         if (isSemiticConsonant(character)) {
             const attributedCharacter = new AttributedChar(
                 character,

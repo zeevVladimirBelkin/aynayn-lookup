@@ -323,7 +323,24 @@ const attestedNominalReadings = [
     { words: wordSet('أكبر أصغر أكثر أفضل أحسن أقرب أبعد أجمل أقدم أحدث أطول أقصر'),
         model: template('أَفْعَل', { pos: 'adjective', derivation: 'elative', gender: 'masculine' }) },
     { words: wordSet('أسود'), root: 'أسد',
-        model: template('فُعُول', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) }
+        model: template('فُعُول', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) },
+    // Number is lexical: فِعَال also occurs in singular كِتَاب / جِدَار.
+    // Cairo Arabic Academy, entries رجل / كتب; KSU, المثنى والجموع:
+    // https://chss.ksu.edu.sa/ar/node/5255
+    { words: wordSet('رجال'),
+        model: template('فِعَال', { pos: 'noun', derivation: 'broken-plural', number: 'plural', gender: 'masculine' }) },
+    { words: wordSet('رجال'),
+        model: template('فُعَّال', { pos: 'noun', derivation: 'broken-plural', number: 'plural', gender: 'masculine' }) },
+    // رَجَّال is also a singular foot soldier (Dozy, supplement, entry رجل).
+    // https://arabiclexicon.hawramani.com/رجل/
+    { words: wordSet('رجال'),
+        model: template('فَعَّال', { pos: 'noun', number: 'singular', gender: 'masculine' }) },
+    { words: wordSet('كتب'),
+        model: template('فُعُل', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) },
+    { words: wordSet('كتب'),
+        model: template('فَعْل', { pos: 'noun', derivation: 'verbal-noun', number: 'singular' }) },
+    { words: wordSet('مساجد'),
+        model: template('مَفَاعِل', { pos: 'noun', derivation: 'broken-plural', number: 'plural', declension: 'diptote' }) }
 ];
 
 const perfectPatterns = [
@@ -416,10 +433,10 @@ function matchTemplate(letters, model, articleAssimilation = false) {
     };
 }
 
-function lexicalAnalyses(letters) {
+function lexicalAnalyses(letters, articleAssimilation = false) {
     const word = key(spelling(letters));
     const attested = attestedNominalReadings.filter(reading => reading.words.has(word)).flatMap(reading => {
-        const candidate = matchTemplate(letters, reading.model);
+        const candidate = matchTemplate(letters, reading.model, articleAssimilation);
         if (!candidate) return [];
         return [{ ...candidate, root: reading.root || candidate.root,
             evidence: [...candidate.evidence, 'lexicon'],
@@ -501,7 +518,7 @@ function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
             ? base.map((record, index) => index === base.length - 1 ? { ...record, letter: 'ى' } : record)
             : base;
         const marked = markedReading(base);
-        const lexical = lexicalAnalyses(lookupBase).filter(candidate =>
+        const lexical = lexicalAnalyses(lookupBase, articleAssimilation).filter(candidate =>
             (!candidate.finalLetter || !marked || candidate.finalLetter === (marked === YUD ? 'yud' : 'maksura')) &&
             !(base.at(-1)?.letter === 'ي' && candidate.finalLetter === 'maksura' &&
                 !segment.suffix && !pronoun));
@@ -509,10 +526,15 @@ function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
         // a known noun before proposing this otherwise ambiguous reading.
         const patterns = definite || preposition || letters.some(record => record.attributes.tanwin) ||
             nounGenders.has(spelling(base)) ? [...nominalPatterns, hollowNounPattern] : nominalPatterns;
-        let candidates = lexical.length ? lexical : patterns.flatMap(model => {
+        // Unpointed مساجد also fits مُسَاجِد / مُسَاجَد. Keep those
+        // participles, but do not duplicate a known plural as a generic
+        // singular noun merely because it shares its consonantal pattern.
+        const retainParticiples = lexical.some(candidate => candidate.grammar.derivation === 'broken-plural');
+        let candidates = lexical.length && !retainParticiples ? lexical : [...lexical, ...patterns.flatMap(model => {
+            if (lexical.length && model.grammar.pos !== 'participle') return [];
             const candidate = matchTemplate(base, model, articleAssimilation);
             return candidate ? [candidate] : [];
-        });
+        })];
         // Require a matching pattern, including any written vowels. Without
         // an article, retain possible verb readings of the same bare stem.
         const attestedPattern = definite && attestedNounPatterns.get(spelling(base));
@@ -534,6 +556,12 @@ function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
             if (segment.suffix === 'ة' && candidate.grammar.pos === 'noun') continue;
             const caseMarks = segment.suffix && !['ة', 'ات'].includes(segment.suffix) ? [] : nominalCases(letters);
             let cases = segment.cases.length ? segment.cases : caseMarks;
+            // Indefinite diptotes such as مَسَاجِد take fatha in the genitive.
+            // Article/possessive forms use the ordinary case marks again.
+            if (candidate.grammar.declension === 'diptote' && !segment.suffix && !definite && !pronoun &&
+                !letters.at(-1).attributes.tanwin && caseMarks.includes('accusative')) {
+                cases = ['accusative', 'genitive'];
+            }
             if (preposition) cases = cases.length ? cases.filter(value => value === 'genitive') : ['genitive'];
             if (preposition && !cases.length) continue;
             if (emphasis) cases = cases.length ? cases.filter(value => value === 'nominative') : ['nominative'];
