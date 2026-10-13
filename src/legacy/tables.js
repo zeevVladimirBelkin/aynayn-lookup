@@ -100,7 +100,8 @@ const heb = {
 
         rafe: '\u05BF', // antidagesh
         geresh: '\u05f3',
-        gershayim:'\u05F4'
+        gershayim:'\u05F4',
+        metegOrSilluq: '\u05BD'
 };
 
 const ar = {
