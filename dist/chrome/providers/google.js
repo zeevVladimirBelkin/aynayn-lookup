@@ -408,6 +408,14 @@ import * as providerNetwork from "./provider-network.js";
         break;
       }
       case "heb":
+        if (preferences.translateFromYiddish) {
+          sources.push({
+            code: "yi",
+            label: "Yiddish",
+            query: primaryQuery,
+            forcedSourceCode: "yi"
+          });
+        }
         sources.push({ code: "he", label: "Hebrew", query: primaryQuery });
         break;
       case "syr":
@@ -633,19 +641,27 @@ import * as providerNetwork from "./provider-network.js";
     }
 
     const links = [];
+    const browserDetection = model.browserLanguageDetection;
+    const detectedYiddishSourceCode = model.script === "heb" &&
+      browserDetection && browserDetection.isReliable === true &&
+      providerUtils.sourceLanguageCodeFor(browserDetection) === "yi"
+      ? "yi" : "";
 
     for (const source of translationSourcesFor(
       model,
       preferences,
       primaryQuery
     )) {
-      const detectedSource = googleTranslationSource(model, source);
+      const detectedSource = detectedYiddishSourceCode && !source.forcedSourceCode
+        ? { code: "yi", label: "Yiddish" }
+        : googleTranslationSource(model, source);
       // Detection filters same-language targets. Only an explicitly forced
-      // source belongs in a Google AI prompt or service label.
+      // source belongs in a Google AI prompt or AI service label.
       const effectiveSource = source.forcedSourceCode
         ? source
         : Object.assign({}, source, { code: "auto", label: "Auto" });
       const requestSourceCode = source.forcedSourceCode ||
+        detectedYiddishSourceCode ||
         (model.script === "phoen" ? source.code : "auto");
       for (const target of TRANSLATION_TARGETS) {
         if (
