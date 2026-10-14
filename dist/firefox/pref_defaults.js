@@ -25,14 +25,12 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     useHatafQamatz4WawHamzaAbove: true,
     // Use Shva under/before Alef only; preserve all Hataf vowels, including Shva+Hiriq.
     useShvaForHamzaOnly: true,
-    // Ignore the ordinary standalone maddah used as a Quranic elongation mark.
+    // Read standalone maddah as elongation rather than composing Alif Madda.
     ignoreStandaloneMadda: true,
     // Ancient Hejazi reading reconstruction.
     ancientHejaziReading: false,
-    // Treat a word-initial Alef as always consonantal.
-    treatWordInitialAlefAsConsonantal: true,
     // Choose the transliteration form for Alif with Hamza Below:
-    // - "alefWithShvaAndAlefWithHiriq": Alef with Shva & Alef with Hiriq.
+    // - "alefWithShvaAndAlefWithHiriq": Hiriq; retain Shva + Alef for unwritten kasra.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).
     // - "alefWithHatafSegol": Alef with Hataf Segol.
     use4AlifHamzaBelow: "alefWithHatafHiriq",

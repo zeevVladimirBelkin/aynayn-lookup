@@ -232,7 +232,7 @@ import { AynAyn } from "./common-module.js";
             },
             {
               id: "ignoreStandaloneMadda",
-              label: "ignore standalone madda"
+              label: "Read standalone Madda as vowel elongation"
             },
             {
               id: "ancientHejaziReading",
@@ -254,17 +254,13 @@ import { AynAyn } from "./common-module.js";
               ]
             },
             {
-              id: "treatWordInitialAlefAsConsonantal",
-              label: "Treat word-initial א as always consonantal"
-            },
-            {
               id: "use4AlifHamzaBelow",
               kind: "select",
               label: "For Alif Hamza Below use",
               options: [
                 {
                   value: "alefWithShvaAndAlefWithHiriq",
-                  label: "Alef with Shva & Alef with Hiriq"
+                  label: "Alef with Hiriq"
                 },
                 {
                   value: "alefWithHatafHiriq",

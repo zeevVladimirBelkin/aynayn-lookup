@@ -79,9 +79,10 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
     const replace = (index, base, keepVowels = true) => {
         const a = characters[index].attributes;
         const replacement = parseWord(base).first;
+        if (a.madda || a.alif_madda) replacement.attributes.addModifierCharacter('\u06E4');
         for (const m of a.modifiers) {
             if (m.character === ar.hamza_above || m.character === ar.hamza_below ||
-                m.attributes?.madda_above || m.attributes?.alif_madda ||
+                m.attributes?.alif_madda ||
                 !keepVowels && m.attributes?.vowel) continue;
             replacement.attributes.addModifierCharacter(m.character);
         }

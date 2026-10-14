@@ -427,9 +427,9 @@ const transTable = {
     0x621: {h:heb.alef+heb.shva,hamza:1,dsc:"המזה בודדת",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // HAMZA
     0xFE80: {h:heb.alef+heb.shva,hamza:1},
 
-    0x622:  {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1, dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
-    0xFE81: {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1},
-    0xFE82: {h:heb.alef+heb.shva+heb.alef+heb.qamats, moon:1, alif_madda:1}, // final, medial
+    0x622:  {h:heb.alef+heb.qamats+heb.metegOrSilluq, moon:1, alif_madda:1, dsc:"אָלִיף מדּ‏ה",href:"http://he.wikipedia.org/wiki/%D7%97%D7%A8%D7%9B%D7%90%D7%AA#.D7.9E.D7.93.D7.94"}, // ALEF WITH MADDA ABOVE
+    0xFE81: {h:heb.alef+heb.qamats+heb.metegOrSilluq, moon:1, alif_madda:1},
+    0xFE82: {h:heb.alef+heb.qamats+heb.metegOrSilluq, moon:1, alif_madda:1}, // final, medial
 
     0x623:  {h:heb.alef+heb.shva+heb.alef,moon:1 ,alif_hamza_above:1, alif:1, hamza_above:1, dsc:"המזה על כֻרְסִי אָלִיף",href:"http://he.wikipedia.org/wiki/%D7%94%D7%9E%D7%96%D7%94"}, // ALEF WITH HAMZA ABOVE
     0xFE83: {h:heb.alef+heb.shva+heb.alef, alif_hamza_above:1},
@@ -774,6 +774,7 @@ const transTable = {
     0x670: {h:heb.qamats,vowel:1,alif:1,opt:1,dsc:'DAGGER ALIF',href:"http://en.wikipedia.org/wiki/Arabic_diacritics#Dagger_.CA.BCalif"},//
 
     0x653: {h:/*heb.qamats*/'',opt:true,madda_above:1,dsc:'ARABIC MADDAH ABOVE',scpd:1},
+    0x6E4: {h:'',opt:true,madda_above:1,dsc:'ARABIC SMALL HIGH MADDA',scpd:1},
 
 
 

@@ -21,10 +21,10 @@ function hasWrittenShortVowel(character) {
 }
 
 function hasRecoveryMarker(characters, sourceWord = '') {
-    // Standalone maddah is omitted by the parser, but remains source evidence.
-    // Also recognize bare Arabic marks that segmentation can put outside a word.
-    return /[\u064B-\u064D\u0651\u0653-\u0655]/u.test(sourceWord) || characters.some(({ attributes: a }) =>
-        a.hamza || a.hamza_above || a.hamza_below || a.madda || a.shadda || a.tanwin);
+    // Both maddah spellings are evidence, including bare marks that segmentation
+    // can put outside a word, without implying another hamza consonant.
+    return /[\u064B-\u064D\u0651\u0653-\u0655\u06E4]/u.test(sourceWord) || characters.some(({ attributes: a }) =>
+        a.hamza || a.hamza_above || a.hamza_below || a.madda || a.madda_above || a.shadda || a.tanwin);
 }
 
 // Inspect the entire original text, before lexical or vowel recovery.

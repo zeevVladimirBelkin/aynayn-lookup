@@ -51,9 +51,10 @@ function wordCharacters(parsedWord) {
     while (letters.length && punctuation.test(String(letters.at(-1).character))) letters.pop();
     while (letters.length && punctuation.test(String(letters[0].character))) letters.shift();
     const records = letters.map(({ character, index }) => {
-        // Canonically equivalent hamza/madda spellings must behave alike.
+        // Compose hamza modifiers only. Standalone maddah is vowel elongation;
+        // alif madda has already been resolved by the parser's composition policy.
         const combining = character.attributes.modifiers
-            .filter(item => /^[\u0653-\u0655]$/u.test(item.character)).map(item => item.character).join('');
+            .filter(item => /^[\u0654-\u0655]$/u.test(item.character)).map(item => item.character).join('');
         return { character, index,
             letter: (String(character).normalize('NFKC') + combining).normalize('NFC')
                 .replace('ی', 'ى').replace('ک', 'ك').replace('ٱ', 'ا'),

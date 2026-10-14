@@ -44,7 +44,7 @@ class CharacterAttributes {
         "vowels", "vowels_without_tanwin", "last_vowel", "tanwin",
         "dagesh", "antidagesh", "geresh", "silent_letter", "a_dead_mother", "damma",
         "sukoon", "nol", "shadda", "hamza_above", "hamza_below",
-        "madda", "wasla", "syame", "tail", "marhetana_or_mtalqana"
+        "madda", "madda_above", "wasla", "syame", "tail", "marhetana_or_mtalqana"
     ]);
 
     constructor(
@@ -255,6 +255,7 @@ class CharacterAttributes {
         const isHamzaBelow = character === ar.hamza_below ||
             Boolean(t?.hamza_below || t?.alif_hamza_below);
         const isMadda = Boolean( /*t?.madda_above&&t?.alif ||*/ t?.alif_madda);
+        const isMaddaAbove = Boolean(t?.madda_above);
         const isWasla = Boolean(t?.alif_wasla);
         const isSyame = Boolean(t?.syame);
 
@@ -279,6 +280,7 @@ class CharacterAttributes {
         if (isHamzaAbove) this.hamza_above = isHamzaAbove;
         if (isHamzaBelow) this.hamza_below = isHamzaBelow;
         if (isMadda) this.madda = isMadda;
+        if (isMaddaAbove) this.madda_above = true;
         if (isWasla) this.wasla = isWasla;
         if (isSyame) this.syame = isSyame;
 
@@ -286,7 +288,7 @@ class CharacterAttributes {
             appendTail &&
             !isVowel && !isTanwin && !isDagesh && !isAntidagesh &&
             !isGeresh && !isSilentLetter && !isADeadMother && !isNol && !isShadda &&
-            !isHamzaAbove && !isHamzaBelow && !isMadda && !isWasla && !isSyame
+            !isHamzaAbove && !isHamzaBelow && !isMadda && !isMaddaAbove && !isWasla && !isSyame
         ) {
             this.appendString("tail", character);
         }
@@ -336,17 +338,23 @@ function parseWord(word, options = undefined) {
     let previousConsonant = null;
     const menuqqad = [...word].some(isSemiticVowelMark);
 
-    // By default, typed maddah is a Quranic elongation mark. Remove it before
-    // composition; disabling suppression lets alif + maddah form alif-maddah.
-    // Keep unrelated modifier order and the original word's evidence intact.
+    // Keep Quranic elongation distinct from hamza-bearing alif madda. The
+    // legacy option controls composition, not whether elongation is retained.
+    // An alif after written fatha is already a vowel's mater in either mode.
     let parserInput = expandLigatures(word);
-    if (options?.ignoreStandaloneMadda !== false) parserInput = parserInput.replace(/\u0653/gu, '');
     parserInput = parserInput.replace(/[\u0627\u0648\u064A]\p{M}*[\u0653-\u0655]\p{M}*/gu,
-        cluster => cluster.normalize('NFC'));
+        (cluster, offset) => {
+            const preserveMadda = options?.ignoreStandaloneMadda !== false ||
+                /\u064E\p{M}*$/u.test(parserInput.slice(0, offset));
+            if (!preserveMadda) return cluster.normalize('NFC');
+            return cluster.replace(/\u0653/gu, '').normalize('NFC') +
+                (cluster.match(/\u0653/gu) || []).join('');
+        });
     const codePoints = decodeUnicode(parserInput);
     for (const codePoint of codePoints) {
         const character = String.fromCodePoint(codePoint);
         const t = transTable[codePoint];
+        if (t?.madda_above && !previousConsonant) continue;
         if (isSemiticConsonant(character)) {
             const attributedCharacter = new AttributedChar(
                 character,
