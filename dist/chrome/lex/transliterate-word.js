@@ -826,6 +826,8 @@ function transliterateWord2(text, options, context = undefined) {
         }
         // Word-initial alef is consonantal, so an auxiliary Alef+Shva is redundant.
         res = res.replace(rx3, '');
+        // Omit plain initial shva, preserving the shva+hiriq hataf notation.
+        res = res.replace(/^אְ(?!ִ)/, heb.alef);
     }
     return res;
 

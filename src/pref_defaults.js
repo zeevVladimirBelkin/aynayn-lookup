@@ -21,8 +21,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     suppressComments: false,
     // Keep the Hataf Patah transcription preference enabled by default.
     useHatafPatah4AlifHamzaAbove: true,
-    // Use Hataf Qamatz for Hamza sitting on Waw.
-    useHatafQamatz4WawHamzaAbove: true,
+    // Use Hataf Qamatz for Hamza followed by short /u/.
+    useHatafQamatz4WawHamzaAbove: false,
     // Use Shva under/before Alef only; preserve all Hataf vowels, including Shva+Hiriq.
     useShvaForHamzaOnly: true,
     // Read standalone maddah as elongation rather than composing Alif Madda.

@@ -220,11 +220,13 @@ import { AynAyn } from "./common-module.js";
             },
             {
               id: "useHatafPatah4AlifHamzaAbove",
-              label: "Use Hataf Patah for Hamza sitting on Alif"
+              label: "Use Hataf Patah for Hamza followed by short /a/",
+              tooltip: "Represent Hamza followed by short /a/ using Hebrew Hataf Patah (אֲ) instead of ordinary Patah (אַ)"
             },
             {
               id: "useHatafQamatz4WawHamzaAbove",
-              label: "Use Hataf Qamatz for Hamza sitting on Waw"
+              label: "Use Hataf Qamatz for Hamza followed by short /u/",
+              tooltip: "Represent Hamza followed by short /u/ using Hebrew Hataf Qamatz (אֳ) instead of Qubuts (אֻ). Note that Hataf Qamatz normally represents an /o/-like vowel in Hebrew."
             },
             {
               id: "useShvaForHamzaOnly",
@@ -256,7 +258,7 @@ import { AynAyn } from "./common-module.js";
             {
               id: "use4AlifHamzaBelow",
               kind: "select",
-              label: "For Alif Hamza Below use",
+              label: "Represent Hamza with short /i/ as",
               options: [
                 {
                   value: "alefWithShvaAndAlefWithHiriq",
@@ -456,6 +458,10 @@ import { AynAyn } from "./common-module.js";
     checkbox.id = item.id;
     checkbox.name = item.id;
     checkbox.disabled = Boolean(item.disabled);
+    if (item.tooltip) {
+      checkbox.title = item.tooltip;
+      label.title = item.tooltip;
+    }
     if (item.disabledReason) {
       checkbox.title = item.disabledReason;
       label.title = item.disabledReason;
