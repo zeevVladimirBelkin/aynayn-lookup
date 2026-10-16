@@ -7,6 +7,7 @@ param(
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root "src"
 $dist = Join-Path $root "dist"
+$websiteRoot = "C:\Users\zeev\SitesUnderConstruction\aynay.in"
 
 if (-not $ChromeKeyPath) {
   $ChromeKeyPath = Join-Path $dist "aynayn.pem"
@@ -262,4 +263,9 @@ Write-Host "Copied Chrome package to $chromeZipPackage"
 Write-Host "Created Edge package at $edgePackage"
 Write-Host "Created Opera package at $operaPackage"
 Write-Host "Created Firefox package at $firefoxPackage"
+
+$principlesSource = Join-Path $root "docs\principles.html"
+$principlesDestination = Join-Path $websiteRoot "principles.html"
+Copy-Item -LiteralPath $principlesSource -Destination $principlesDestination -Force
+Write-Host "Copied principles document to $principlesDestination"
 date
