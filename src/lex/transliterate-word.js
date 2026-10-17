@@ -296,6 +296,12 @@ function transliterateWord2(text, options, context = undefined) {
             baseAttributes.lengthenedKasrah = Boolean(isKasrahLengthener(next, attrs, neighbour(index, 1, 2)?.attributes));
             baseAttributes.hamza_above = attrs.hamza_above || alifHamzaAbove;
             baseAttributes.hamza_below = attrs.hamza_below;
+            // Missing pointing is not sukun. Resolve this before vowels can
+            // move to shuruk; hamza-below already implies kasra. A final alif
+            // can carry hamza's tanwin, and initial alef needs no extra mark.
+            baseAttributes.unknownHamzaVowel = arabicWord && index !== firstLetterIndex &&
+                !attrs.hasAnySoundingVowel && !attrs.sukoon && !attrs.hamza_below && !attrs.madda &&
+                !(next?.plainAlif && next.tanwin);
             // The extra alef carries a written vowel, not an unknown one.
             // An explicit sukun supplies shva through the modifier tokens.
             if (alifHamzaAbove && !attrs.hasAnySoundingVowel) {
@@ -577,6 +583,11 @@ function transliterateWord2(text, options, context = undefined) {
                 attrs.hamza_above_ya && !suppressComments ? annotation(heb.yud) : '';
             return [seat, heb.alef];
         }
+        if (attrs.unknownHamzaVowel) {
+            const seat = attrs.hamza_above_ya ? heb.yud : attrs.hamza_above_waw && next ? heb.waw : '';
+            const spelling = heb.alef + ar.hamza_above;
+            return seat && !suppressComments ? [annotation(seat), spelling] : spelling;
+        }
         if (simpleAlif(attrs) && expandedHamzaLongAOwners.has(item.vowelOwner)) return '';
         if (attrs.tanwinCarrier) return suppressComments ? '' : annotation(heb.alef);
         if (attrs.lengtheningMaksura) return attrs.h;
@@ -825,6 +836,7 @@ function transliterateWord2(text, options, context = undefined) {
             res = restrictShvaToAlef(res, preservedShvas, Boolean(hejaziReadings));
         }
         // Word-initial alef is consonantal, so an auxiliary Alef+Shva is redundant.
+        // An alef with Arabic hamza is a separate source consonant, not a carrier.
         res = res.replace(rx3, '');
         // Omit plain initial shva, preserving the shva+hiriq hataf notation.
         res = res.replace(/^אְ(?!ִ)/, heb.alef);
@@ -854,7 +866,7 @@ const alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
         // "("+heb.patah+heb.qamats+")|("+heb.qamats+heb.patah+")|("+heb.qamats+")+",
         "g"
     ),
-    rx3 = new RegExp("^"+heb.alef+heb.shva+"(?="+heb.alef+")"),
+    rx3 = new RegExp("^"+heb.alef+heb.shva+"(?="+heb.alef+"(?!"+ar.hamza_above+"))"),
     rx4 = new RegExp("("+heb.alef+heb.shva+")+","g"),
     rp4 =heb.alef+heb.shva,
 
