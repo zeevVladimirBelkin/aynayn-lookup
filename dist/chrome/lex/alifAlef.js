@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
+import { preprocessInputText } from "../input-preprocessor.js";
 import { legacyUtils as utils } from "../legacy/utils-module.js";
 import {
     heb, ar, syr, et, patchHebTransTab, heb2lat_tab, isHeb,
@@ -237,7 +238,7 @@ function sheepsAndGoatsNG(
 function transliterate2(text,options,wordContext=undefined) {
     options=options||{};
     const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
-    const sourceText = contextualWord ? wordContext.text : text;
+    const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
     var rv={textParts:[],nwords:0};
     var prevWord = false;
     sheepsAndGoatsNG(

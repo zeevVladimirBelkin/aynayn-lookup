@@ -79,7 +79,11 @@ const INPUT_TEXT_EXPANSIONS = Object.freeze({
 });
 
 export function preprocessInputText(text) {
-  let expanded = String(text || "");
+  // Normalize only Arabic Presentation Forms-A/B, leaving other scripts and
+  // ordinary Arabic combining sequences untouched. Spacing/medial vowel forms
+  // use a space or tatweel as a glyph carrier; retain just their actual marks.
+  let expanded = String(text || "").replace(/[\uFB50-\uFDFF\uFE70-\uFEFF]/gu,
+    character => character.normalize("NFKC").replace(/^[ \u0640](?=\p{M})/u, ""));
   for (const [source, replacement] of Object.entries(INPUT_TEXT_EXPANSIONS)) {
     expanded = expanded.replaceAll(source, replacement);
   }

@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AttributedChar, AttributedString } from "../utils/attributed_strings.js";
+import { preprocessInputText } from "../input-preprocessor.js";
 import { legacyUtils as utils } from "../legacy/utils-module.js";
 import { heb, ar, anySemitic, isWordLetter, transTable } from "../legacy/tables.js";
 import { hebConsonants, niqud } from "./word-helpers.js";
@@ -321,7 +322,7 @@ class CharacterAttributes {
 
 function expandLigatures(s) {
     var rv='';
-    for (const c of s) {
+    for (const c of preprocessInputText(s)) {
         var t=transTable[charcode(c)];
         rv+=(t&&t.ligature)?t.ligature:c;
     }
@@ -336,12 +337,12 @@ function parseWord(word, options = undefined) {
     const characters = [];
     let numberOfConsonants = 0;
     let previousConsonant = null;
-    const menuqqad = [...word].some(isSemiticVowelMark);
+    let parserInput = expandLigatures(word);
+    const menuqqad = [...parserInput].some(isSemiticVowelMark);
 
     // Keep Quranic elongation distinct from hamza-bearing alif madda. The
     // legacy option controls composition, not whether elongation is retained.
     // An alif after written fatha is already a vowel's mater in either mode.
-    let parserInput = expandLigatures(word);
     parserInput = parserInput.replace(/[\u0627\u0648\u064A]\p{M}*[\u0653-\u0655]\p{M}*/gu,
         (cluster, offset) => {
             const preserveMadda = options?.ignoreStandaloneMadda !== false ||
