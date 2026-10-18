@@ -34,8 +34,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     /^translate\s+"/i.test(query) ||
     /^translate\s+.+\s+with extended dictionary(?: and etymology)?,\s*reply in\s+.+$/i.test(query);
   const isRussianTranslationQuery =
-    /^Перевод\s+.+\s+со словарём и этимологией$/iu.test(query);
-  if (!isEnglishTranslationQuery && !isRussianTranslationQuery) {
+    /^Перевод\s+.+\s+(?:со словарём и этимологией|на русский с расширенным словарём,\s*ответь по-русски)$/iu.test(query);
+  const isHebrewTranslationQuery =
+    /^תרגם\s+.+\s+לעברית עם מילון מורחב(?: ואטימולוגיה)?,\s*והשב בעברית$/u.test(query);
+  const isArabicTranslationQuery =
+    /^(?:اكتب المقدمة والترجمة والشرح المعجمي بالكامل باللغة العربية\.\s*)?ترجم\s+.+\s+إلى العربية مع قاموس موسع(?: وشرح أصل الكلمة)?،\s*(?:وأجب بالعربية|واكتب الإجابة والشرح بالكامل باللغة العربية)$/u.test(query);
+  if (!isEnglishTranslationQuery && !isRussianTranslationQuery &&
+      !isHebrewTranslationQuery && !isArabicTranslationQuery) {
     return;
   }
 

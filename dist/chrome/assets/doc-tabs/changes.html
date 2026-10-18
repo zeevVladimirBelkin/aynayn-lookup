@@ -144,6 +144,16 @@
 			      <li>added support for all Arabic Presentation Forms-A and Forms-B in transliteration, including contextual letter forms, compound ligatures, and vowel marks.</li>
 		      </ul>
 	      </li>
+	      <li>
+		      2026-10-18  ver 3.2.3 :
+		      <ul>
+			      <li>added a Force translation from Japanese option for Google AI and Google Translate, including kanji-only words, while retaining automatic source-language routes.</li>
+			      <li>restricted forced Japanese translation to text containing Han, Hiragana, or Katakana characters and prioritized default Google translations before additional forced-source requests.</li>
+			      <li>quoted Japanese and Chinese text in Google AI translation requests, including Russian etymology requests, except when translating to Hebrew.</li>
+			      <li>localized Google AI translation prompts and source-language names for Hebrew and Arabic, and used Russian prompts for ordinary Russian translation as well as etymology.</li>
+			      <li>placed an Arabic-language instruction at the start of Arabic Google AI prompts, requiring the introduction, translation, and dictionary explanation to be written entirely in Arabic.</li>
+		      </ul>
+	      </li>
 	    </ul>
     </main>
   </body>

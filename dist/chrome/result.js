@@ -2527,7 +2527,11 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     }).sort(function (leftIndex, rightIndex) {
       const leftIsDirectFrame = candidates[leftIndex].probe && candidates[leftIndex].probe.type === "direct-frame";
       const rightIsDirectFrame = candidates[rightIndex].probe && candidates[rightIndex].probe.type === "direct-frame";
-      return Number(leftIsDirectFrame) - Number(rightIsDirectFrame);
+      // Check default translations before the additional forced-source requests.
+      const leftIsAutomaticTranslation = candidates[leftIndex].translationSourceCode === "auto";
+      const rightIsAutomaticTranslation = candidates[rightIndex].translationSourceCode === "auto";
+      return Number(leftIsDirectFrame) - Number(rightIsDirectFrame) ||
+        Number(rightIsAutomaticTranslation) - Number(leftIsAutomaticTranslation);
     });
     await Promise.all(candidateIndexes.map(function (candidateIndex) {
       const original = candidates[candidateIndex];

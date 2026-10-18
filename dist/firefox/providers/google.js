@@ -29,7 +29,6 @@ import * as providerNetwork from "./provider-network.js";
   const WESTERN_SOURCE_TARGETS = [
     { pref: "translateFromEnglish", code: "en", label: "English" },
     { pref: "translateFromLatin", code: "la", label: "Latin" },
-    { pref: "translateFromJapanese", code: "ja", label: "Japanese" },
     { pref: "turkish", code: "tr", label: "Turkish" },
     { pref: "translateFromPolish", code: "pl", label: "Polish" },
     { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
@@ -76,6 +75,20 @@ import * as providerNetwork from "./provider-network.js";
     tr: "турецкого",
     uk: "украинского",
     yi: "идиша"
+  };
+  const LOCALIZED_SOURCE_LANGUAGE_LABELS = {
+    he: {
+      Arabic: "ערבית", English: "אנגלית", Japanese: "יפנית",
+      Ladino: "לדינו", Latin: "לטינית", Maltese: "מלטית",
+      Persian: "פרסית", Polish: "פולנית", Portuguese: "פורטוגזית",
+      Spanish: "ספרדית", Turkish: "טורקית", Yiddish: "יידיש"
+    },
+    ar: {
+      Arabic: "العربية", English: "الإنجليزية", Japanese: "اليابانية",
+      Ladino: "اللادينو", Latin: "اللاتينية", Maltese: "المالطية",
+      Persian: "الفارسية", Polish: "البولندية", Portuguese: "البرتغالية",
+      Spanish: "الإسبانية", Turkish: "التركية", Yiddish: "اليديشية"
+    }
   };
   const GOOGLE_SEARCH_FRAME_HEADER_SUPPORT = {
     id: "google_search_frame_headers",
@@ -225,6 +238,10 @@ import * as providerNetwork from "./provider-network.js";
     return /\p{Script=Latin}/u.test(AynAyn.normalizeText(query));
   }
 
+  function containsJapaneseOrChineseCharacter(query) {
+    return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(AynAyn.normalizeText(query));
+  }
+
   function useGoogleAiTranslation(query, source, target) {
     if (
       (source && source.aiOnly) ||
@@ -267,25 +284,63 @@ import * as providerNetwork from "./provider-network.js";
     return "языка «" + russianLabel + "»";
   }
 
+  function localizedSourceLanguageLabel(source, locale) {
+    const knownLabel = LOCALIZED_SOURCE_LANGUAGE_LABELS[locale][source.label];
+    if (knownLabel) {
+      return knownLabel;
+    }
+    try {
+      if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+        return new Intl.DisplayNames([locale], { type: "language" }).of(source.code) || source.label;
+      }
+    } catch (error) {
+      // Retain the descriptor label if a language code is not supported.
+    }
+    return source.label;
+  }
+
   function buildGoogleAiTranslationPrompt(query, source, target, includeEtymology) {
     const normalizedQuery = AynAyn.normalizeText(query);
-    const formattedQuery = source.quoteQuery === false
+    const omitQuotes = source.quoteQuery === false ||
+      (target.code === "he" &&
+        containsJapaneseOrChineseCharacter(normalizedQuery));
+    const formattedQuery = omitQuotes
       ? normalizedQuery
       : JSON.stringify(normalizedQuery);
+    const usesEtymology = includeEtymology && isEtymologyLookupText(normalizedQuery);
+    if (target.code === "ru") {
+      const russianSourceClause = source.code === "auto"
+        ? ""
+        : " с " + russianSourceLanguageGenitive(source);
+      let russianQuery = formattedQuery;
+      if (usesEtymology) {
+        russianQuery = /\p{Script=Cyrillic}/u.test(normalizedQuery) ||
+          containsJapaneseOrChineseCharacter(normalizedQuery)
+          ? JSON.stringify(normalizedQuery)
+          : normalizedQuery;
+      }
+      return "Перевод" + russianSourceClause + " " + russianQuery +
+        (usesEtymology ? " со словарём и этимологией" :
+          " на русский с расширенным словарём, ответь по-русски");
+    }
+    if (target.code === "he") {
+      const hebrewSourceClause = source.code === "auto"
+        ? "" : " מ" + localizedSourceLanguageLabel(source, "he");
+      return "תרגם " + formattedQuery + hebrewSourceClause +
+        " לעברית עם מילון מורחב" + (usesEtymology ? " ואטימולוגיה" : "") +
+        ", והשב בעברית";
+    }
+    if (target.code === "ar") {
+      const arabicSourceClause = source.code === "auto"
+        ? "" : " من " + localizedSourceLanguageLabel(source, "ar");
+      return "اكتب المقدمة والترجمة والشرح المعجمي بالكامل باللغة العربية. ترجم " + formattedQuery + arabicSourceClause +
+        " إلى العربية مع قاموس موسع" + (usesEtymology ? " وشرح أصل الكلمة" : "") +
+        "، واكتب الإجابة والشرح بالكامل باللغة العربية";
+    }
     const sourceClause = source.code === "auto"
       ? ""
       : " from " + source.label;
-    if (includeEtymology && isEtymologyLookupText(normalizedQuery)) {
-      if (target.code === "ru") {
-        const russianSourceClause = source.code === "auto"
-          ? ""
-          : " с " + russianSourceLanguageGenitive(source);
-        const russianQuery = /\p{Script=Cyrillic}/u.test(normalizedQuery)
-          ? JSON.stringify(normalizedQuery)
-          : normalizedQuery;
-        return "Перевод" + russianSourceClause + " " + russianQuery +
-          " со словарём и этимологией";
-      }
+    if (usesEtymology) {
       return "translate " + formattedQuery + sourceClause +
         " to " + target.label +
         " with extended dictionary and etymology, reply in " + target.label;
@@ -469,24 +524,26 @@ import * as providerNetwork from "./provider-network.js";
         break;
       }
       default:
-        if (
-          preferences.translateFromJapanese &&
-          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(primaryQuery)
-        ) {
-          sources.push({
-            code: "ja",
-            label: "Japanese",
-            query: primaryQuery,
-            forcedSourceCode: "ja"
-          });
-        }
         sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         break;
     }
 
+    if (
+      preferences.translateFromJapanese &&
+      containsJapaneseOrChineseCharacter(primaryQuery)
+    ) {
+      sources.push({
+        code: "ja",
+        label: "Japanese",
+        query: primaryQuery,
+        forcedSourceCode: "ja"
+      });
+    }
+
     return dedupeTranslationSources(sources).map(function (source) {
       return Object.assign({}, source, {
-        quoteQuery: model.script === "west" || containsLatinLetter(source.query)
+        quoteQuery: model.script === "west" || containsLatinLetter(source.query) ||
+          containsJapaneseOrChineseCharacter(source.query)
       });
     });
   }
