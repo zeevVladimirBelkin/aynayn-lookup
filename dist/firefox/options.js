@@ -148,6 +148,7 @@ import { AynAyn } from "./common-module.js";
     { id: "translateFromEnglish", label: "English" },
     { id: "translateFromLatin", label: "Latin" },
     { id: "translateFromGeez", label: "Ge'ez" },
+    { id: "translateFromJapanese", label: "Japanese" },
     { id: "translateFromYiddish", label: "Yiddish" },
     { id: "translateFromSpanish", label: "Spanish" },
     { id: "translateFromLadino", label: "Ladino" },

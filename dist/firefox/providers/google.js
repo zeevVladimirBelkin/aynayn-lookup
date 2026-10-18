@@ -29,6 +29,7 @@ import * as providerNetwork from "./provider-network.js";
   const WESTERN_SOURCE_TARGETS = [
     { pref: "translateFromEnglish", code: "en", label: "English" },
     { pref: "translateFromLatin", code: "la", label: "Latin" },
+    { pref: "translateFromJapanese", code: "ja", label: "Japanese" },
     { pref: "turkish", code: "tr", label: "Turkish" },
     { pref: "translateFromPolish", code: "pl", label: "Polish" },
     { pref: "translateFromMaltese", code: "mt", label: "Maltese" },
@@ -468,6 +469,17 @@ import * as providerNetwork from "./provider-network.js";
         break;
       }
       default:
+        if (
+          preferences.translateFromJapanese &&
+          /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(primaryQuery)
+        ) {
+          sources.push({
+            code: "ja",
+            label: "Japanese",
+            query: primaryQuery,
+            forcedSourceCode: "ja"
+          });
+        }
         sources.push({ code: "auto", label: "Auto", query: primaryQuery });
         break;
     }

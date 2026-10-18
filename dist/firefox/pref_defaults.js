@@ -65,6 +65,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translateFromLatin: false,
     // Enable Ge'ez as a source language for provider routing.
     translateFromGeez: false,
+    // Force Japanese as a source language for Google translation.
+    translateFromJapanese: false,
     // Enable Yiddish as a source language for provider routing.
     translateFromYiddish: false,
     // Enable Yiddish as a translation target.
