@@ -98,7 +98,17 @@ import { AynAyn } from "./common-module.js";
           ]
         },
         { id: "google_translate", label: "Google (AI) translate" },
-        { id: "wiktionary", label: "Wiktionary" }
+        {
+          id: "wiktionary",
+          label: "Wiktionary",
+          suboptions: [
+            {
+              id: "wiktionaryExactMatchOnly",
+              label: "Exact matches only",
+              tooltip: "Require a matching entry title or redirect. Uncheck to include full-text search results."
+            }
+          ]
+        }
       ]
     },
     {
@@ -353,6 +363,11 @@ import { AynAyn } from "./common-module.js";
           ]
         }
       ],
+      exactMatchOption: {
+        id: "wikiExactMatchOnly",
+        label: "Exact matches only",
+        tooltip: "Require a matching page title or redirect for every provider on this tab. Uncheck to include full-text search results."
+      },
       masterOption: {
         id: "wiki_as_adictionary",
         label: "Use Wikipedia as a dictionary"
@@ -596,6 +611,10 @@ import { AynAyn } from "./common-module.js";
     checkbox.type = "checkbox";
     checkbox.id = item.id;
     checkbox.name = item.id;
+    if (item.tooltip) {
+      row.title = item.tooltip;
+      checkbox.title = item.tooltip;
+    }
     row.appendChild(checkbox);
 
     const copy = document.createElement("span");
@@ -634,6 +653,18 @@ import { AynAyn } from "./common-module.js";
         subgroups.appendChild(fieldset);
       }
       group.appendChild(subgroups);
+      return group;
+    }
+
+    if (item.suboptions) {
+      const group = document.createElement("div");
+      group.className = "legacy-search-option-group";
+      group.appendChild(row);
+      for (const subitem of item.suboptions) {
+        const suboption = buildLegacySearchOption(subitem);
+        suboption.classList.add("legacy-search-suboption-checkbox");
+        group.appendChild(suboption);
+      }
       return group;
     }
 
@@ -725,6 +756,10 @@ import { AynAyn } from "./common-module.js";
     checkbox.type = "checkbox";
     checkbox.id = item.id;
     checkbox.name = item.id;
+    if (item.tooltip) {
+      row.title = item.tooltip;
+      checkbox.title = item.tooltip;
+    }
     row.appendChild(checkbox);
 
     const copy = document.createElement("span");
@@ -770,9 +805,11 @@ import { AynAyn } from "./common-module.js";
     }
     shell.appendChild(columns);
 
-    const master = buildLegacyWikiOption(tab.masterOption);
-    master.classList.add("legacy-wiki-master");
-    shell.appendChild(master);
+    const options = document.createElement("div");
+    options.className = "legacy-wiki-options";
+    options.appendChild(buildLegacyWikiOption(tab.exactMatchOption));
+    options.appendChild(buildLegacyWikiOption(tab.masterOption));
+    shell.appendChild(options);
 
     wrapper.appendChild(shell);
     return wrapper;
@@ -952,6 +989,7 @@ import { AynAyn } from "./common-module.js";
     }
     syncGoogleAiControls();
     syncLivingArabicControls();
+    syncWiktionaryControls();
   }
 
   function syncGoogleAiControls() {
@@ -1008,6 +1046,19 @@ import { AynAyn } from "./common-module.js";
     }
   }
 
+  function syncWiktionaryControls() {
+    const master = form.elements.namedItem("wiktionary");
+    const exactMatch = form.elements.namedItem("wiktionaryExactMatchOnly");
+    if (!master || !exactMatch) {
+      return;
+    }
+
+    exactMatch.disabled = !master.checked;
+    if (exactMatch.parentNode) {
+      exactMatch.parentNode.classList.toggle("legacy-search-item--disabled", exactMatch.disabled);
+    }
+  }
+
   function queuePreferenceSave(preferences, messages) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
@@ -1056,6 +1107,7 @@ import { AynAyn } from "./common-module.js";
 
       syncGoogleAiControls();
       syncLivingArabicControls();
+      syncWiktionaryControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",
         saved: "Options saved."

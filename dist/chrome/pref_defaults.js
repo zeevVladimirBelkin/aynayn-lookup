@@ -45,6 +45,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translate: true,
     // Use Wikipedia language links as dictionary results.
     wiki_as_adictionary: true,
+    // Require title matches for all providers listed on the Wiki tab.
+    wikiExactMatchOnly: true,
     // Show the Unicode information tool in result windows.
     showUnicode: false,
 
@@ -141,6 +143,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     expandedGoogleAiSearch: true,
     // Enable Wiktionary results.
     wiktionary: true,
+    // Require a matching Wiktionary entry rather than full-text search results.
+    wiktionaryExactMatchOnly: true,
     // Enable etymolog.ruslang.ru results.
     etymolog: false,
     // Enable Etymonline results.

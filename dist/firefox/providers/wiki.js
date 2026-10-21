@@ -421,6 +421,7 @@ import * as providerNetwork from "./provider-network.js";
             type: "mediawiki",
             domain: "wikipedia.org",
             languageCode: wiki.code,
+            exactMatchOnly: preferences.wikiExactMatchOnly !== false,
             queries: wikipediaSearchTerms.queries
           }
         });
@@ -450,6 +451,7 @@ import * as providerNetwork from "./provider-network.js";
               type: "mediawiki",
               domain: "wiktionary.org",
               languageCode: wiki.code,
+              exactMatchOnly: preferences.wiktionaryExactMatchOnly !== false,
               queries: searchTerms.queries
             }
           });
@@ -468,6 +470,7 @@ import * as providerNetwork from "./provider-network.js";
             type: "mediawiki",
             domain: "wikisource.org",
             languageCode: wiki.code,
+            exactMatchOnly: preferences.wikiExactMatchOnly !== false,
             queries: queryCandidates
           }
         });
@@ -485,6 +488,7 @@ import * as providerNetwork from "./provider-network.js";
             type: "mediawiki",
             domain: "wikiquote.org",
             languageCode: wiki.code,
+            exactMatchOnly: preferences.wikiExactMatchOnly !== false,
             queries: queryCandidates
           }
         });
@@ -502,6 +506,7 @@ import * as providerNetwork from "./provider-network.js";
             type: "mediawiki",
             domain: "wikivoyage.org",
             languageCode: wiki.code,
+            exactMatchOnly: preferences.wikiExactMatchOnly !== false,
             queries: queryCandidates
           }
         });
@@ -546,6 +551,10 @@ import * as providerNetwork from "./provider-network.js";
       } catch (error) {
         // Probe failures mean we cannot verify this service for the tab list.
       }
+    }
+
+    if (probe.exactMatchOnly) {
+      return providerNetwork.buildProbeFailure(hadResponse ? "not_found" : "probe_failed");
     }
 
     for (const query of queries) {
