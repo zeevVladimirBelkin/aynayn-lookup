@@ -596,6 +596,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
           presenceRule: {
             notFoundString: [
               "No records found.",
+              "Не найдено ни одной записи.",
               "The database server is temporarily inaccessible.",
               "Sorry, the server may be busy"
             ]
