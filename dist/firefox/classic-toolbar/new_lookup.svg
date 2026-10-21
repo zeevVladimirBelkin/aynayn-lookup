@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <metadata><![CDATA[/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
+© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
+ **/]]></metadata>
+  <path d="M2.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#8292a8"/>
+  <path d="M8.5 1.5v3h3M4 7h4M4 9h2" fill="none" stroke="#b4becb"/>
+  <path d="m7 12 1-3 4.5-4.5 2 2L10 11z" fill="#5576e6" stroke="#344eaa" stroke-linejoin="round"/>
+  <path d="m7 12 1-3 2 2z" fill="#ead8b8"/>
+  <path d="m7 12 1.5-.5-1-1z" fill="#39465b"/>
+</svg>

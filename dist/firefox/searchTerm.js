@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "./common-module.js";
+import { bindSearchTermForm } from "./search-term-form.js";
 
 (function () {
   const rawApi = typeof browser !== "undefined" ? browser : chrome;
@@ -53,17 +54,20 @@ import { AynAyn } from "./common-module.js";
     }
   });
 
-  form.addEventListener("submit", function (event) {
-    event.preventDefault();
-
-    const text = AynAyn.normalizeText(textarea.value);
-    if (!text) {
+  bindSearchTermForm({
+    form: form,
+    textarea: textarea,
+    submitButton: document.getElementById("do-search"),
+    normalizeText: AynAyn.normalizeText,
+    onEmptySubmit: function () {
       window.close();
-      return;
+    },
+    onSubmit: async function (text) {
+      try {
+        await sendSearchTerms(text);
+      } finally {
+        window.close();
+      }
     }
-
-    sendSearchTerms(text).finally(function () {
-      window.close();
-    });
   });
 })();

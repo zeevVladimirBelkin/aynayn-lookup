@@ -1543,6 +1543,10 @@ textarea:focus,
   overflow: hidden;
 }
 
+#new-lookup {
+  background-image: url("classic-toolbar/new_lookup.svg");
+}
+
 #zoom-in,
 #translit-zoom-in {
   background-image: url("classic-toolbar/zoom_in.png");
@@ -1652,6 +1656,53 @@ textarea:focus,
 .search-dialog-actions .secondary-button {
   min-height: 28px;
   padding: 4px 10px;
+}
+
+.manual-lookup-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #eceff3;
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.manual-lookup-dialog::backdrop {
+  background: rgba(21, 32, 43, 0.3);
+}
+
+.manual-lookup-dialog .search-dialog-form {
+  height: auto;
+  grid-template-rows: auto auto auto auto auto;
+  gap: 8px;
+  padding: 12px;
+}
+
+.manual-lookup-dialog .search-dialog-textarea {
+  height: clamp(80px, 30vh, 220px);
+}
+
+.manual-lookup-dialog .search-dialog-actions {
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.manual-lookup-hint,
+.manual-lookup-error {
+  margin: 0;
+  font-size: 12px;
+}
+
+.manual-lookup-hint {
+  color: var(--muted);
+}
+
+.manual-lookup-error {
+  color: #9b2020;
 }
 
 .translit-frame-body {

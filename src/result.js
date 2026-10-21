@@ -12,6 +12,7 @@ import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
+import { bindManualLookup } from "./manual-lookup-dialog.js";
 
 (function () {
   const LANGUAGE_ABBREVIATIONS = {
@@ -2847,6 +2848,14 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     historyEntries = await AynAyn.loadLookupHistory();
 
     bindTabs();
+    bindManualLookup({
+      document: document,
+      normalizeText: AynAyn.normalizeText,
+      onLookup: async function (text) {
+        activateTab("main", "lookup-panel");
+        await saveAndApplyLookup(text, "Manually entered text");
+      }
+    });
     bindPaneSplitter();
     renderHistory("");
     resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
@@ -3003,6 +3012,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
 
     window.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
+        if (event.defaultPrevented) {
+          return;
+        }
         event.preventDefault();
         closeCurrentView();
       }

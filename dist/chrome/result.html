@@ -14,7 +14,8 @@
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="help-panel">Help</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
-          <div class="translit-font-controls" role="group" aria-label="Transliteration font size">
+          <div class="translit-font-controls" role="group" aria-label="Lookup and transliteration font size">
+            <button id="new-lookup" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Enter new text" aria-label="Enter new text" aria-haspopup="dialog" aria-controls="manual-lookup-dialog"></button>
             <button id="translit-zoom-in" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Increase transliteration font size" aria-label="Increase transliteration font size"></button>
             <button id="translit-zoom-out" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Decrease transliteration font size" aria-label="Decrease transliteration font size"></button>
           </div>
@@ -108,6 +109,19 @@
       </div>
 
     </main>
+
+    <dialog id="manual-lookup-dialog" class="manual-lookup-dialog" aria-labelledby="manual-lookup-label">
+      <form id="manual-lookup-form" class="search-dialog-form">
+        <label id="manual-lookup-label" class="search-dialog-label" for="manual-lookup-text">Enter a word or phrase</label>
+        <textarea id="manual-lookup-text" class="search-dialog-textarea" dir="auto" spellcheck="false" aria-describedby="manual-lookup-shortcut" required autofocus></textarea>
+        <p id="manual-lookup-shortcut" class="manual-lookup-hint">Ctrl+Enter to look up; Enter for a new line.</p>
+        <p id="manual-lookup-error" class="manual-lookup-error" role="alert" hidden>The lookup could not be completed. Please try again.</p>
+        <div class="search-dialog-actions">
+          <button id="manual-lookup-cancel" class="secondary-button" type="button">Cancel</button>
+          <button id="manual-lookup-submit" class="secondary-button" type="submit" disabled>Look up</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="result.js"></script>
   </body>
