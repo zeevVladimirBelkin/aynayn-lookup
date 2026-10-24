@@ -704,6 +704,39 @@ textarea:focus,
   --option-row-padding: 6px;
 }
 
+@media (min-width: 640px) {
+  [data-panel-id="translit"] .option-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+
+  [data-panel-id="translit"] .option-list > * {
+    grid-column: 1 / -1;
+  }
+
+  [data-panel-id="translit"] .option-item:is(
+    [for="translitDisplayMode"],
+    [for="translitTarget"],
+    [for="omitDageshFromUngeminatedDaletTav"],
+    [for="useHatafPatah4AlifHamzaAbove"],
+    [for="useHatafQamatz4WawHamzaAbove"],
+    [for="useShvaForHamzaOnly"],
+    [for="ignoreStandaloneMadda"]
+  ) {
+    grid-column: auto;
+  }
+
+  [data-panel-id="translit"] .option-item--select:is(
+    [for="translitDisplayMode"], [for="translitTarget"]
+  ) {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+
 .option-item {
   display: grid;
   grid-template-columns: auto 1fr;

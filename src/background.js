@@ -11,6 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
+import { transliteratePartsForTarget } from "./lex/latin.js";
 
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
@@ -276,6 +277,10 @@ function buildMenuPreview(selectionText) {
 
   const previewSource = shortenForMenu(normalizedSelection.replace(/\s+/g, " "));
   const core = legacyCore();
+  if (currentPreferences.translitTarget === "latin") {
+    const parts = core.transliterate2(previewSource, currentPreferences).textParts;
+    return transliteratePartsForTarget(parts, "latin").map(part => part.trans).join("");
+  }
   const isSemitic = core.anySemitic(previewSource);
   const isTransliterable = isSemitic && core.anyTransliterable(previewSource);
 

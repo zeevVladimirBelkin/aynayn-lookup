@@ -13,6 +13,7 @@ import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
+import { transliteratePartsForTarget } from "./lex/latin.js";
 
 (function () {
   const LANGUAGE_ABBREVIATIONS = {
@@ -677,7 +678,8 @@ import { bindManualLookup } from "./manual-lookup-dialog.js";
       previousPreferences && previousPreferences.translitDisplayMode
     ) !== normalizeTranslitDisplayMode(
       nextPreferences && nextPreferences.translitDisplayMode
-    );
+    ) || (previousPreferences?.translitTarget === "latin") !==
+      (nextPreferences?.translitTarget === "latin");
   }
 
   function updateTranslitFontSize(delta) {
@@ -717,6 +719,7 @@ import { bindManualLookup } from "./manual-lookup-dialog.js";
       if (
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
+        key !== "translitTarget" &&
         previousPreferences[key] !== nextPreferences[key]
       ) {
         return true;
@@ -795,13 +798,14 @@ import { bindManualLookup } from "./manual-lookup-dialog.js";
     attachPartHandlers();
   }
 
-function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) {
+function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, direction = "") {
   const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
   // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
   // Only apply to transliterated Hebrew text, not original Arabic
   const escapedText = AynAyn.escapeHtml(text);
   const processedText = liftShadda ? escapedText.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escapedText;
-  return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\">" +
+  return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\"" +
+    (direction ? " dir=\"" + direction + "\"" : "") + ">" +
     processedText +
     "</span>";
 }
@@ -810,16 +814,22 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     const displayMode = normalizeTranslitDisplayMode(
       preferences && preferences.translitDisplayMode
     );
+    const latin = preferences?.translitTarget === "latin" && displayMode !== "original";
 
     let markup = "<div id=\"directedResult\" class=\"translit-result\"";
-    if (model.direction === "rtl") {
+    if (latin && displayMode === "translit") {
+      markup += " dir=\"ltr\" align=\"left\" lang=\"und-Latn\"";
+    } else if (model.direction === "rtl" || model.script === "impar") {
       markup += " dir=\"rtl\" align=\"right\" lang=\"he\"";
     }
     markup += ">";
 
-    for (const part of model.parts) {
+    // Keep provider/word-click forms intact. Only the display copies use Latin.
+    const displayParts = transliteratePartsForTarget(model.parts, latin ? "latin" : "hebrew");
+    for (const part of displayParts) {
+      const trans = part.trans;
       if (!part.isword) {
-        markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : part.trans);
+        markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : trans);
         continue;
       }
 
@@ -829,20 +839,20 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
       }
 
       if (displayMode === "combined") {
-        if (part.trans === part.src) {
-          markup += buildTranslitWordMarkup(part, part.src, "translit-word--original");
+        if (trans === part.src) {
+          markup += buildTranslitWordMarkup(part, part.src, "translit-word--original", false, latin ? "auto" : "");
           continue;
         }
 
         markup += "<span class=\"translit-pair\">" +
-          buildTranslitWordMarkup(part, part.src, "translit-word--original") +
+          buildTranslitWordMarkup(part, part.src, "translit-word--original", false, latin ? "auto" : "") +
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
-          buildTranslitWordMarkup(part, part.trans, "translit-word--transliterated", true) +
+          buildTranslitWordMarkup(part, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "") +
           ")</span>";
         continue;
       }
 
-      markup += buildTranslitWordMarkup(part, part.trans, "", true);
+      markup += buildTranslitWordMarkup(part, trans, "", !latin, latin ? "ltr" : "");
     }
 
     markup += "</div>";
@@ -889,7 +899,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false) 
     historyEntries = await AynAyn.saveLookupHistory([
       {
         text: model.input,
-        label: model.transliteration,
+        label: preferences?.translitTarget === "latin"
+          ? transliteratePartsForTarget(model.parts, "latin").map(part => part.trans).join("")
+          : model.transliteration,
         scriptLabel: model.scriptLabel,
         sourceDescription: sourceDescription || "",
         wordContext: model.wordContext,

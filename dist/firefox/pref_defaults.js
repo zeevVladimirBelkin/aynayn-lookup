@@ -42,6 +42,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitFontSize: 26,
     // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
     translitDisplayMode: "combined",
+    // Keep the current Hebrew engine unless Latin is explicitly selected.
+    translitTarget: "hebrew",
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,

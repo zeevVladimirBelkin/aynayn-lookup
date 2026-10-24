@@ -225,6 +225,16 @@ import { AynAyn } from "./common-module.js";
               ]
             },
             {
+              id: "translitTarget",
+              kind: "select",
+              label: "Transit target",
+              description: "Latin uses ISO 259:1984 / ISO 233:1984.",
+              options: [
+                { value: "hebrew", label: "Hebrew" },
+                { value: "latin", label: "Latin" }
+              ]
+            },
+            {
               id: "replaceShadda",
               label: "Replace Shadda with the Consonant Duplication",
               description: "Keeps the classic transliteration behavior for doubled consonants."
