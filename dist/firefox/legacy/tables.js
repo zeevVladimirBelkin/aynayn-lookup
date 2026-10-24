@@ -557,7 +557,7 @@ const transTable = {
     0xFEbb: {h:heb.tsadi+heb.rafe},
     0xFEbc: {h:heb.tsadi+heb.rafe},
 
-    0x636: {h:heb.tsadi+heb.dagesh,sun:1,dsc:"צָּדּ",href:"http://he.wikipedia.org/wiki/%D8%B6"}, //
+    0x636: {h:heb.tsadi+heb.upperDot ,sun:1,dsc:"צָּדּ",href:"http://he.wikipedia.org/wiki/%D8%B6"}, //
     0xFEbd:{h:heb.tsadi+heb.dagesh},
     0xFEbe:{h:heb.tsadi+heb.dagesh},
     0xFEbf:{h:heb.tsadi+heb.dagesh},
