@@ -372,7 +372,7 @@ import * as providerNetwork from "./provider-network.js";
       presenceRule: {
         foundSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-ready="true"]',
         notFoundSelector: 'div[data-subtree="aimc"][data-aynayn-ai-overview-unavailable="true"]',
-        waitMs: 7000
+        waitMs: 10000
       }
     };
     if (source.aiModeFallback || target.aiModeFallback) {

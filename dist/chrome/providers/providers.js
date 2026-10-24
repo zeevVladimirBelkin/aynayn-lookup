@@ -177,6 +177,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       "&first=1" +
       "&encoding=utf-rus" +
       "&morpho=0" +
+      "&method_word=substring&ic_word=on" +
       "&text_word=" + encodeURIComponent(query);
   }
 
@@ -583,7 +584,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     if (model.script === "rus" && russianQueries.length) {
       links.push(
         providerNetwork.buildLegacyRequestLink({
-          title: "Fasmer",
+          title: "Vasmer",
           dictionaryOnly: true,
           primaryQuery: russianQueries[0],
           queries: russianQueries,
