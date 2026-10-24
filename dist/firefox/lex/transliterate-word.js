@@ -32,6 +32,8 @@ let AMR = String(parseWord("عَمْرٍو"));
 
 const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     replaceShadda: AynAyn.DEFAULT_PREFERENCES.replaceShadda,
+    omitDageshFromUngeminatedDaletTav:
+    AynAyn.DEFAULT_PREFERENCES.omitDageshFromUngeminatedDaletTav,
     suppressComments: false,
     dontUseSofiyot: AynAyn.DEFAULT_PREFERENCES.dontUseSofiyot,
     useHatafPatah4AlifHamzaAbove:
@@ -52,7 +54,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
 function transliterateWord2(text, options, context = undefined) {
     options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
     const {
-        replaceShadda, suppressComments, dontUseSofiyot,
+        replaceShadda, omitDageshFromUngeminatedDaletTav, suppressComments, dontUseSofiyot,
         useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
         useHatafQamatz4WawHamzaAbove,
         useShvaForHamzaOnly,
@@ -275,6 +277,12 @@ function transliterateWord2(text, options, context = undefined) {
         const baseAttributes = attrs.wasla
             ? { ...attrs.sourceAttributes, h: heb.alef } : attrs.sourceAttributes ||
                 (String(character) === heb.alef ? { h: heb.alef } : null);
+        // Shadda has already been recovered. Omit only the Arabic mapping's
+        // plosive mark; gemination and independent source marks keep dagesh.
+        if (baseAttributes && omitDageshFromUngeminatedDaletTav && !attrs.shadda &&
+            /^[دتة]$/u.test(String(character))) {
+            baseAttributes.h = baseAttributes.h.replace(heb.dagesh, '');
+        }
         if (baseAttributes) {
             if (reading?.baseSpelling) baseAttributes.h = reading.baseSpelling;
             if (reading?.reconstructedHamza) baseAttributes.reconstructedHamza = true;

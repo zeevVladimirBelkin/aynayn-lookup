@@ -230,6 +230,11 @@ import { AynAyn } from "./common-module.js";
               description: "Keeps the classic transliteration behavior for doubled consonants."
             },
             {
+              id: "omitDageshFromUngeminatedDaletTav",
+              label: "Omit dagesh from ungeminated ד and ת",
+              tooltip: "Applies to Arabic, including Ta Marbuta rendered as ת. Dagesh is retained for written or restored Shadda and for Syriac Qushshaya."
+            },
+            {
               id: "useHatafPatah4AlifHamzaAbove",
               label: "Use Hataf Patah for Hamza followed by short /a/",
               tooltip: "Represent Hamza followed by short /a/ using Hebrew Hataf Patah (אֲ) instead of ordinary Patah (אַ)"

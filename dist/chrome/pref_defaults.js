@@ -17,6 +17,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
     // Replace Arabic shadda according to the legacy transliteration behavior.
     replaceShadda: false,
+    // Omit automatic Arabic Dalet/Tav plosive dagesh while preserving gemination.
+    omitDageshFromUngeminatedDaletTav: false,
     // Hide explanatory comments in generated transliterations.
     suppressComments: false,
     // Keep the Hataf Patah transcription preference enabled by default.
