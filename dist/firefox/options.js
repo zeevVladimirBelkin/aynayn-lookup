@@ -227,7 +227,7 @@ import { AynAyn } from "./common-module.js";
             {
               id: "translitTarget",
               kind: "select",
-              label: "Transit target",
+              label: "Translit target",
               description: "Latin uses ISO transliteration standards.",
               options: [
                 { value: "hebrew", label: "Hebrew" },
