@@ -390,7 +390,7 @@ import { englishWordlist } from "./wordlists/english.js";
   function wordCount(text) {
     const segments = AynAyn.segmentText(text);
     if (segments === null) {
-      return (String(text || "").match(/[\p{L}\p{N}]+/gu) || []).length;
+      return (String(text || "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) || []).length;
     }
 
     return segments.filter(function (segment) {

@@ -99,7 +99,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
   let wordSegmenter;
 
-  function segmentText(text) {
+  function segmentText(text, fallbackSegmenter = undefined) {
     const input = String(text || "");
     if (!input) {
       return [];
@@ -118,16 +118,36 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       }
     }
 
-    if (!wordSegmenter) {
+    if (!wordSegmenter && typeof fallbackSegmenter !== "function") {
       return null;
     }
 
-    return Array.from(wordSegmenter.segment(input), function (segment) {
+    const segments = wordSegmenter ? Array.from(wordSegmenter.segment(input), function (segment) {
       return {
         text: segment.segment,
         isword: Boolean(segment.isWordLike)
       };
-    });
+    }) : fallbackSegmenter(input);
+    const joined = [];
+    const numeral = /^[\u1369-\u137c]+$/u;
+    // A fallback tokenizer can group spaces/punctuation with a numeral.
+    const isolated = segments.flatMap(segment => segment.isword ? [segment] :
+      (segment.text.match(/[\u1369-\u137c]+|[^\u1369-\u137c]+/gu) || [])
+        .map(text => ({ text, isword: false })));
+    for (const segment of isolated) {
+      const previous = joined[joined.length - 1];
+      const isNumeral = numeral.test(segment.text);
+      // ICU can split every numeral symbol. Keep the entire number together,
+      // and attach adjoining letter fragments to the same mixed word.
+      if (previous && ((isNumeral && (previous.isword || numeral.test(previous.text))) ||
+        (segment.isword && /[\u1369-\u137c]$/u.test(previous.text)))) {
+        previous.text += segment.text;
+        previous.isword = previous.isword || !isNumeral && segment.isword;
+      } else {
+        joined.push({ text: segment.text, isword: isNumeral ? false : segment.isword });
+      }
+    }
+    return joined;
   }
 
   function uniqueStrings(values) {

@@ -207,13 +207,13 @@ const europeanRuns = new RegExp(
   greekRunCharacter + "(?:" + greekRunCharacter + "|\\u02b9)*", "gu"
 );
 
-export function transliterateEuropean(text) {
+export function transliterateEuropean(text, preferences = {}) {
   return String(text ?? "").replace(
     europeanRuns,
     run => {
-      if (/^[\u0531-\u058f\ufb13-\ufb17]/u.test(run)) return transliterateArmenian(run);
-      if (/^[\u10a0-\u10ff\u1c90-\u1cbf\u2d00-\u2d2f]/u.test(run)) return transliterateGeorgian(run);
-      return transliterateGreek(run);
+      if (/^[\u0531-\u058f\ufb13-\ufb17]/u.test(run)) return preferences.translitArmenian === false ? run : transliterateArmenian(run);
+      if (/^[\u10a0-\u10ff\u1c90-\u1cbf\u2d00-\u2d2f]/u.test(run)) return preferences.translitGeorgian === false ? run : transliterateGeorgian(run);
+      return preferences.translitGreek === false ? run : transliterateGreek(run);
     }
   );
 }

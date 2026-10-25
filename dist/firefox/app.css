@@ -704,6 +704,20 @@ textarea:focus,
   --option-row-padding: 6px;
 }
 
+.option-group--subtabs {
+  padding: 0;
+}
+
+.options-subpanel {
+  min-width: 0;
+  min-height: 80px;
+  padding: 12px;
+}
+
+.options-subpanel .translit-header-link {
+  margin: 0 0 12px;
+}
+
 @media (min-width: 640px) {
   [data-panel-id="translit"] .option-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -715,8 +729,6 @@ textarea:focus,
   }
 
   [data-panel-id="translit"] .option-item:is(
-    [for="translitDisplayMode"],
-    [for="translitTarget"],
     [for="omitDageshFromUngeminatedDaletTav"],
     [for="useHatafPatah4AlifHamzaAbove"],
     [for="useHatafQamatz4WawHamzaAbove"],
@@ -726,12 +738,11 @@ textarea:focus,
     grid-column: auto;
   }
 
-  [data-panel-id="translit"] .option-item--select:is(
-    [for="translitDisplayMode"], [for="translitTarget"]
-  ) {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: 6px;
+  [data-option-subpanel-id="other"] .option-item {
+    grid-column: auto;
+  }
+
+  [data-option-subpanel-id="other"] .option-item:nth-child(-n+2) {
     border-top: 0;
     padding-top: 0;
   }
@@ -766,6 +777,12 @@ textarea:focus,
   opacity: 0.65;
 }
 
+.option-item--suboption {
+  margin-inline-start: 28px;
+  border-top: 0;
+  padding-top: 0;
+}
+
 .option-item input {
   width: 18px;
   height: 18px;
@@ -775,6 +792,20 @@ textarea:focus,
 .option-copy {
   display: grid;
   gap: 3px;
+}
+
+.option-copy--standard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+.option-standard {
+  color: var(--muted);
+  font-size: 0.9em;
+  white-space: nowrap;
 }
 
 .option-with-references {

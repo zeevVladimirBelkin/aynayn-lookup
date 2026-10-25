@@ -186,15 +186,21 @@
 	      <li>
 		      2026-10-24  ver 3.5 :
 		      <ul>
-			      <li>added a Translit target selector beside Translit mode, keeping Hebrew as the default and making Latin available by explicit selection.</li>
+			      <li>added a Translit target selector, keeping Hebrew as the default and making Latin available by explicit selection.</li>
 			      <li>added direct Latin transliteration using ISO 259:1984 for Hebrew and ISO 233:1984 for Arabic, plus mappings for Syriac, Phoenician, Imperial Aramaic, and Ethiopic; unmapped Semitic characters are skipped.</li>
 			      <li>supported additional Arabic-based letters used in Persian, Urdu, Pashto, Sindhi, Kurdish, and Uyghur, including their presentation forms and written vowel marks.</li>
-			      <li>made the Ayn Ayn context-menu preview follow the selected transliteration target and update when the target changes.</li>
+			      <li>made the Ayn Ayn context-menu preview follow the Semitic target and individual script checkboxes, updating immediately when these preferences change.</li>
 			      <li>preserved the original word order in combined mode while keeping each Latin transliterated word left-to-right; Latin transliteration-only mode uses left-to-right word order.</li>
 			      <li>arranged compact Translit controls in two columns, with a single-column layout in narrow windows.</li>
 			      <li>added ISO 15919 Latin transliteration for Devanagari, Bengali and Assamese, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, and Sinhala, including inherent vowels, vowel signs, virama, conjuncts, and nasal marks.</li>
-			      <li>added Armenian ISO 9985:2026, Georgian ISO 9984:2026, and Greek ISO 843 Type 1 Latin transliteration, with case handling and script-specific signs.</li>
-			      <li>added Thai transcription based on ISO 11940-2, using an offline pronunciation dictionary and approximate spelling rules for unresolved words.</li>
+			      <li>added Armenian ISO 9985:2026, Georgian ISO 9984:2026, and Greek ISO 843:1997 Type 1 Latin transliteration, with case handling and script-specific signs.</li>
+			      <li>added Thai transcription based on ISO 11940-2:2007, using an offline pronunciation dictionary and approximate spelling rules for unresolved words.</li>
+			      <li>added Semitic scripts and Other scripts subtabs below Translit mode; moved the target, Semitic options, and Principles link into Semitic scripts while keeping Suppress comments on the main Translit tab.</li>
+			      <li>limited Translit target to Semitic scripts and added default-on Latin transliteration checkboxes for each supported Indic script, Armenian, Georgian, Greek, and Thai; disabling a script preserves its original text.</li>
+			      <li>displayed each script's romanization standard and edition beside its checkbox, and ISO 259:1984 / ISO 233:1984 beneath Translit target.</li>
+			      <li>added a separate Ethiopic → Latin checkbox on Semitic scripts, disabled by default and independent of Translit target; Ge'ez numeral conversion remains always enabled independently of the letter and vowel checkboxes.</li>
+			      <li>updated Ethiopic transliteration to the ALA-LC Amharic and Tigrinya tables (2011), with a nested Approximate sixth-order vowels checkbox enabled by default; unchecking it retains e consistently.</li>
+			      <li>fixed Ge'ez numeral sequences being converted symbol by symbol: for example, ፪፻፱ now converts to 209 instead of 21009. Mixed letter-and-numeral words remain assembled and clickable as whole words, and large values use exact arithmetic. Combined mode displays each original Ge'ez numeral followed by its converted number, such as ፪፻፱ (209).</li>
 		      </ul>
 	      </li>
 	    </ul>

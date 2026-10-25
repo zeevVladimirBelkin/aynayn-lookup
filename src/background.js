@@ -277,21 +277,12 @@ function buildMenuPreview(selectionText) {
 
   const previewSource = shortenForMenu(normalizedSelection.replace(/\s+/g, " "));
   const core = legacyCore();
-  if (currentPreferences.translitTarget === "latin") {
-    const parts = core.transliterate2(previewSource, currentPreferences).textParts;
-    return transliteratePartsForTarget(parts, "latin").map(part => part.trans).join("");
-  }
-  const isSemitic = core.anySemitic(previewSource);
-  const isTransliterable = isSemitic && core.anyTransliterable(previewSource);
-
-  if (!isTransliterable) {
-    return previewSource;
-  }
-
-  return core.transliterate(
-    previewSource,
+  const parts = core.transliterate2(previewSource, currentPreferences).textParts;
+  return transliteratePartsForTarget(
+    parts,
+    currentPreferences.translitTarget,
     currentPreferences
-  );
+  ).map(part => part.trans).join("");
 }
 
 function buildMenuTitle(selectionText) {

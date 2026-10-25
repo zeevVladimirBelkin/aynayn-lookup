@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "./common-module.js";
+import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION } from "./lex/lat/script-options.js";
 
 (function () {
   const form = document.getElementById("options-form");
@@ -206,10 +207,6 @@ import { AynAyn } from "./common-module.js";
       id: "translit",
       label: "Translit",
       layout: "stacked",
-      header:
-          `<p class="translit-header-link">
-             See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
-           </p>`,
       groups: [
         {
           items: [
@@ -223,85 +220,113 @@ import { AynAyn } from "./common-module.js";
                 { value: "original", label: "Original text only" },
                 { value: "combined", label: "Original + transliteration" }
               ]
-            },
+            }
+          ]
+        },
+        {
+          id: "translit-scripts",
+          label: "Transliteration scripts",
+          subtabs: [
             {
-              id: "translitTarget",
-              kind: "select",
-              label: "Translit target",
-              description: "Latin uses ISO transliteration standards.",
-              options: [
-                { value: "hebrew", label: "Hebrew" },
-                { value: "latin", label: "Latin" }
-              ]
-            },
-            {
-              id: "replaceShadda",
-              label: "Replace Shadda with the Consonant Duplication",
-              description: "Keeps the classic transliteration behavior for doubled consonants."
-            },
-            {
-              id: "omitDageshFromUngeminatedDaletTav",
-              label: "Omit dagesh from ungeminated ד and ת",
-              tooltip: "Applies to Arabic, including Ta Marbuta rendered as ת. Dagesh is retained for written or restored Shadda and for Syriac Qushshaya."
-            },
-            {
-              id: "useHatafPatah4AlifHamzaAbove",
-              label: "Use Hataf Patah for Hamza followed by short /a/",
-              tooltip: "Represent Hamza followed by short /a/ using Hebrew Hataf Patah (אֲ) instead of ordinary Patah (אַ)"
-            },
-            {
-              id: "useHatafQamatz4WawHamzaAbove",
-              label: "Use Hataf Qamatz for Hamza followed by short /u/",
-              tooltip: "Represent Hamza followed by short /u/ using Hebrew Hataf Qamatz (אֳ) instead of Qubuts (אֻ). Note that Hataf Qamatz normally represents an /o/-like vowel in Hebrew."
-            },
-            {
-              id: "useShvaForHamzaOnly",
-              label: "Use Shva for Hamza, WaW and Yud only"
-            },
-            {
-              id: "ignoreStandaloneMadda",
-              label: "Read standalone Madda as vowel elongation"
-            },
-            {
-              id: "ancientHejaziReading",
-              label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
-              description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",
-              references: [
+              id: "semitic",
+              label: "Semitic scripts",
+              header:
+                  `<p class="translit-header-link">
+                     See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
+                   </p>`,
+              items: [
                 {
-                  title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
-                  url: "https://doi.org/10.1163/9789004506251"
+                  id: "translitTarget",
+                  kind: "select",
+                  label: "Translit target",
+                  description: "Latin uses ISO 259:1984 / ISO 233:1984.",
+                  options: [
+                    { value: "hebrew", label: "Hebrew" },
+                    { value: "latin", label: "Latin" }
+                  ]
+                },
+                ETHIOPIC_SCRIPT_OPTION,
+                ETHIOPIC_VOWEL_OPTION,
+                {
+                  id: "replaceShadda",
+                  label: "Replace Shadda with the Consonant Duplication",
+                  description: "Keeps the classic transliteration behavior for doubled consonants."
                 },
                 {
-                  title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
-                  url: "https://doi.org/10.2143/ORI.87.1.3293194"
+                  id: "omitDageshFromUngeminatedDaletTav",
+                  label: "Omit dagesh from ungeminated ד and ת",
+                  tooltip: "Applies to Arabic, including Ta Marbuta rendered as ת. Dagesh is retained for written or restored Shadda and for Syriac Qushshaya."
                 },
                 {
-                  title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
-                  url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
+                  id: "useHatafPatah4AlifHamzaAbove",
+                  label: "Use Hataf Patah for Hamza followed by short /a/",
+                  tooltip: "Represent Hamza followed by short /a/ using Hebrew Hataf Patah (אֲ) instead of ordinary Patah (אַ)"
+                },
+                {
+                  id: "useHatafQamatz4WawHamzaAbove",
+                  label: "Use Hataf Qamatz for Hamza followed by short /u/",
+                  tooltip: "Represent Hamza followed by short /u/ using Hebrew Hataf Qamatz (אֳ) instead of Qubuts (אֻ). Note that Hataf Qamatz normally represents an /o/-like vowel in Hebrew."
+                },
+                {
+                  id: "useShvaForHamzaOnly",
+                  label: "Use Shva for Hamza, WaW and Yud only"
+                },
+                {
+                  id: "ignoreStandaloneMadda",
+                  label: "Read standalone Madda as vowel elongation"
+                },
+                {
+                  id: "ancientHejaziReading",
+                  label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
+                  description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",
+                  references: [
+                    {
+                      title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
+                      url: "https://doi.org/10.1163/9789004506251"
+                    },
+                    {
+                      title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
+                      url: "https://doi.org/10.2143/ORI.87.1.3293194"
+                    },
+                    {
+                      title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
+                      url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
+                    }
+                  ]
+                },
+                {
+                  id: "use4AlifHamzaBelow",
+                  kind: "select",
+                  label: "Represent Hamza with short /i/ as",
+                  options: [
+                    {
+                      value: "alefWithShvaAndAlefWithHiriq",
+                      label: "Alef with Hiriq"
+                    },
+                    {
+                      value: "alefWithHatafHiriq",
+                      label: "Alef with Hataf Hiriq (as Shva+Hiriq)"
+                    },
+                    { value: "alefWithHatafSegol", label: "Alef with Hataf Segol" }
+                  ]
+                },
+                {
+                  id: "dontUseSofiyot",
+                  label: "Don't use sofit form if it disturbs to read the niqud",
+                  description: "Matches the old option for final Hebrew letter forms when niqqud is present."
                 }
               ]
             },
             {
-              id: "use4AlifHamzaBelow",
-              kind: "select",
-              label: "Represent Hamza with short /i/ as",
-              options: [
-                {
-                  value: "alefWithShvaAndAlefWithHiriq",
-                  label: "Alef with Hiriq"
-                },
-                {
-                  value: "alefWithHatafHiriq",
-                  label: "Alef with Hataf Hiriq (as Shva+Hiriq)"
-                },
-                { value: "alefWithHatafSegol", label: "Alef with Hataf Segol" }
-              ]
-            },
-            {
-              id: "dontUseSofiyot",
-              label: "Don't use sofit form if it disturbs to read the niqud",
-              description: "Matches the old option for final Hebrew letter forms when niqqud is present."
-            },
+              id: "other",
+              label: "Other scripts",
+              note: "Transliterate the checked scripts to Latin.",
+              items: OTHER_SCRIPT_OPTIONS
+            }
+          ]
+        },
+        {
+          items: [
             {
               id: "suppressComments",
               label: "Suppress comments",
@@ -481,7 +506,7 @@ import { AynAyn } from "./common-module.js";
     }
 
     const label = document.createElement("label");
-    label.className = "option-item";
+    label.className = "option-item" + (item.suboption ? " option-item--suboption" : "");
     label.htmlFor = item.id;
 
     const checkbox = document.createElement("input");
@@ -515,6 +540,13 @@ import { AynAyn } from "./common-module.js";
       copy.appendChild(optionDescription);
     }
 
+    if (item.standard) {
+      copy.classList.add("option-copy--standard");
+      const standard = document.createElement("span");
+      standard.className = "option-standard";
+      standard.textContent = item.standard;
+      copy.appendChild(standard);
+    }
     label.appendChild(copy);
     if (item.references?.length) {
       // Keep reference links outside the label so following a source does not
@@ -540,7 +572,86 @@ import { AynAyn } from "./common-module.js";
     return label;
   }
 
+  function buildSubtabGroup(group) {
+    const wrapper = document.createElement("section");
+    wrapper.className = "option-group option-group--subtabs";
+    const tabs = document.createElement("div");
+    tabs.className = "tab-strip options-subtablist";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", group.label);
+
+    const panels = document.createElement("div");
+    const buttons = [];
+
+    function activateSubtab(index) {
+      buttons.forEach(function (button, buttonIndex) {
+        const selected = buttonIndex === index;
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-selected", selected ? "true" : "false");
+        button.tabIndex = selected ? 0 : -1;
+        panels.children[buttonIndex].hidden = !selected;
+      });
+    }
+
+    group.subtabs.forEach(function (subtab, index) {
+      const button = document.createElement("button");
+      const panel = document.createElement("section");
+      button.type = "button";
+      button.id = group.id + "-" + subtab.id + "-tab";
+      button.className = "tab-button";
+      button.textContent = subtab.label;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", group.id + "-" + subtab.id + "-panel");
+      button.setAttribute("data-option-subtab-target", subtab.id);
+      button.addEventListener("click", function () {
+        activateSubtab(index);
+      });
+      button.addEventListener("keydown", function (event) {
+        let targetIndex;
+        if (event.key === "ArrowRight") targetIndex = (index + 1) % buttons.length;
+        else if (event.key === "ArrowLeft") targetIndex = (index + buttons.length - 1) % buttons.length;
+        else if (event.key === "Home") targetIndex = 0;
+        else if (event.key === "End") targetIndex = buttons.length - 1;
+        else return;
+        event.preventDefault();
+        activateSubtab(targetIndex);
+        buttons[targetIndex].focus();
+      });
+      buttons.push(button);
+      tabs.appendChild(button);
+
+      panel.id = button.getAttribute("aria-controls");
+      panel.className = "options-subpanel";
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", button.id);
+      panel.setAttribute("data-option-subpanel-id", subtab.id);
+      panel.tabIndex = 0;
+      if (subtab.header) {
+        const header = document.createElement("div");
+        header.innerHTML = subtab.header;
+        panel.appendChild(header);
+      }
+      if (subtab.note) {
+        const note = document.createElement("p");
+        note.className = "option-note";
+        note.textContent = subtab.note;
+        panel.appendChild(note);
+      }
+      const list = document.createElement("div");
+      list.className = "option-list";
+      for (const item of subtab.items) list.appendChild(buildStandardOption(item));
+      panel.appendChild(list);
+      panels.appendChild(panel);
+    });
+
+    activateSubtab(0);
+    wrapper.appendChild(tabs);
+    wrapper.appendChild(panels);
+    return wrapper;
+  }
+
   function buildGroup(group) {
+    if (group.subtabs) return buildSubtabGroup(group);
     const wrapper = document.createElement("section");
     wrapper.className = "option-group";
 
@@ -1005,6 +1116,7 @@ import { AynAyn } from "./common-module.js";
     syncGoogleAiControls();
     syncLivingArabicControls();
     syncWiktionaryControls();
+    syncEthiopicControls();
   }
 
   function syncGoogleAiControls() {
@@ -1074,6 +1186,14 @@ import { AynAyn } from "./common-module.js";
     }
   }
 
+  function syncEthiopicControls() {
+    const master = form.elements.namedItem("translitEthiopic");
+    const vowels = form.elements.namedItem("approximateEthiopicVowels");
+    if (!master || !vowels) return;
+    vowels.disabled = !master.checked;
+    if (vowels.parentNode) vowels.parentNode.classList.toggle("option-item--disabled", vowels.disabled);
+  }
+
   function queuePreferenceSave(preferences, messages) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
@@ -1123,6 +1243,7 @@ import { AynAyn } from "./common-module.js";
       syncGoogleAiControls();
       syncLivingArabicControls();
       syncWiktionaryControls();
+      syncEthiopicControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",
         saved: "Options saved."

@@ -1,0 +1,87 @@
+/*
+ &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
+and a convenience interface to on-line translation services/search engines.
+<p>
+Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
+© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+
+ This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
+ under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
+ **/
+// ALA-LC Amharic (2011), including Ge'ez, with the additional Tigrinya (2011)
+// q-macron and xw rows. Transcribed from the official Word source documents:
+// https://www.loc.gov/catdir/cpso/romanization/amharic.doc
+// https://www.loc.gov/catdir/cpso/romanization/tigrinya.doc
+const syllables = new Map();
+const rows = [
+  [0x1200, 'h'], [0x1208, 'l'], [0x1210, 'ḥ'], [0x1218, 'm'], [0x1220, 'ś'],
+  [0x1228, 'r'], [0x1230, 's'], [0x1238, 'š'], [0x1240, 'q'], [0x1250, 'q̄'],
+  [0x1260, 'b'], [0x1268, 'v'], [0x1270, 't'], [0x1278, 'č'], [0x1280, 'h\u0332'],
+  [0x1290, 'n'], [0x1298, 'ñ'], [0x12a0, 'ʼ'], [0x12a8, 'k'], [0x12b8, 'x'],
+  [0x12c8, 'w'], [0x12d0, 'ʻ'], [0x12d8, 'z'], [0x12e0, 'ž'], [0x12e8, 'y'],
+  [0x12f0, 'd'], [0x1300, 'ǧ'], [0x1308, 'g'], [0x1320, 'ṭ'], [0x1328, 'ċ'],
+  [0x1330, 'p̣'], [0x1338, 'ṣ'], [0x1340, 'ṡ'], [0x1348, 'f'], [0x1350, 'p']
+];
+for (const [start, consonant] of rows) {
+  ['a', 'u', 'i', 'ā', 'é', 'e', 'o'].forEach((vowel, order) => {
+    syllables.set(String.fromCodePoint(start + order), {
+      consonant, vowel,
+      // The two vowel-carrier rows have only 'e', without a vowelless variant.
+      optionalVowel: order === 5 && start !== 0x12a0 && start !== 0x12d0
+    });
+  });
+}
+for (const [start, consonant] of [[0x1248, 'q'], [0x1258, 'q̄'], [0x1288, 'h\u0332'],
+  [0x12b0, 'k'], [0x12c0, 'x'], [0x1310, 'g']]) {
+  for (const [offset, vowel] of [[0, 'a'], [2, 'i'], [3, 'ā'], [4, 'é'], [5, 'e']]) {
+    syllables.set(String.fromCodePoint(start + offset), { consonant: consonant + 'w', vowel });
+  }
+}
+// Explicit wa/ya forms and the special initial, rather than inferred eighth
+// orders: the ALA-LC tables distinguish wa and wā in these entries.
+for (const [character, literal] of Object.entries({
+  'ሏ': 'lwa', 'ሟ': 'mwa', 'ሯ': 'rwa', 'ሷ': 'swa', 'ሿ': 'šwa', 'ቧ': 'bwa',
+  'ቷ': 'twa', 'ቿ': 'čwa', 'ኗ': 'nwa', 'ኟ': 'ñwa', 'ዟ': 'zwa', 'ዧ': 'žwa',
+  'ዯ': 'ywa', 'ዷ': 'dwa', 'ጇ': 'ǧwa', 'ጧ': 'ṭwā', 'ጯ': 'ċwā', 'ጿ': 'ṣwā',
+  'ፏ': 'fwā', 'ፘ': 'rya', 'ፙ': 'mya', 'ፚ': 'fya', 'ኧ': 'ă'
+})) syllables.set(character, { literal });
+
+// Punctuation retains the extension's existing equivalents; ALA-LC's tables
+// specify syllables rather than these punctuation conventions.
+const punctuation = { '፡': ' ', '።': '.', '፣': ',', '፤': ';', '፥': ':', '፦': '::', '፧': '?', '፨': '¶' };
+
+function convertWord(word, approximate) {
+  let previousHasVowel = false;
+  return word.map((syllable, index) => {
+    if (syllable.literal) { previousHasVowel = true; return syllable.literal; }
+    let vowel = syllable.vowel;
+    if (approximate && syllable.optionalVowel) {
+      // ALA-LC lists e/C alternatives. This spelling heuristic retains an
+      // initial vowel, drops a final one, and breaks long consonant clusters.
+      // It cannot resolve language-specific pronunciations or unwritten doubling.
+      vowel = index === 0 ? 'e' : index === word.length - 1 ? '' : previousHasVowel ? '' : 'e';
+    }
+    previousHasVowel = vowel !== '';
+    return syllable.consonant + vowel;
+  }).join('').normalize('NFC');
+}
+
+export function transliterateEthiopic(text, preferences = {}) {
+  const approximate = preferences.approximateEthiopicVowels !== false;
+  return String(text ?? '').replace(/\p{Script_Extensions=Ethiopic}+/gu, run => {
+    let output = '', word = [];
+    function flush() { output += convertWord(word, approximate); word = []; }
+    for (const character of run) {
+      const syllable = syllables.get(character);
+      if (syllable) word.push(syllable);
+      else if (/\p{M}/u.test(character)) continue;
+      else {
+        flush();
+        // Numerals are always left to the established Ge'ez number converter.
+        output += /[\u1369-\u137c]/u.test(character) ? character : punctuation[character] ?? '';
+      }
+    }
+    flush();
+    return output;
+  });
+}

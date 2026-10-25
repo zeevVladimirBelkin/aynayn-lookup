@@ -120,8 +120,9 @@ export function indicNumeralValue(text) {
   }
   return String(total + coefficient);
 }
-export function isIndicNumeralText(text) {
-  return Boolean(text) && Array.from(text).every(character => numerals.has(character));
+export function isIndicNumeralText(text, preferences = {}) {
+  return Boolean(text) && Array.from(text).every(character =>
+    numerals.has(character) && preferences[indicPreference(character)] !== false);
 }
 
 const markKinds = new Set(['matra', 'nukta', 'virama', 'nasal', 'addak', 'accent']);
@@ -189,6 +190,32 @@ function convertRun(run) {
   return result.normalize('NFC');
 }
 
-export function transliterateIndic(text) {
-  return String(text ?? '').replace(/[\u0900-\u0dff\u1cd0-\u1cff\ua8e0-\ua8ff\u{111e0}-\u{111ff}](?:[\u0900-\u0dff\u1cd0-\u1cff\ua8e0-\ua8ff\u{111e0}-\u{111ff}\u200c\u200d]|\p{M})*/gu, convertRun);
+const indicPreferences = new Map([
+  [0x900, 'translitDevanagari'], [0x980, 'translitBengali'], [0xa00, 'translitGurmukhi'],
+  [0xa80, 'translitGujarati'], [0xb00, 'translitOdia'], [0xb80, 'translitTamil'],
+  [0xc00, 'translitTelugu'], [0xc80, 'translitKannada'], [0xd00, 'translitMalayalam'],
+  [0xd80, 'translitSinhala'], [0x11180, 'translitSinhala'],
+  [0x1c80, 'translitDevanagari'], [0xa880, 'translitDevanagari']
+]);
+function indicPreference(character) {
+  const cp = character.codePointAt(0);
+  return indicPreferences.get(cp - cp % 0x80);
+}
+
+export function transliterateIndic(text, preferences = {}) {
+  return String(text ?? '').replace(/[\u0900-\u0dff\u1cd0-\u1cff\ua8e0-\ua8ff\u{111e0}-\u{111ff}](?:[\u0900-\u0dff\u1cd0-\u1cff\ua8e0-\ua8ff\u{111e0}-\u{111ff}\u200c\u200d]|\p{M})*/gu, run => {
+    let output = '', buffer = '', preference;
+    function flush() {
+      output += preferences[preference] === false ? buffer : convertRun(buffer);
+    }
+    // Keep disabled scripts byte-for-byte, including their marks and joiners.
+    // Adjacent scripts must not share virama or vowel context.
+    for (const character of run) {
+      const next = indicPreference(character) ?? preference;
+      if (next !== preference) { flush(); buffer = ''; preference = next; }
+      buffer += character;
+    }
+    flush();
+    return output;
+  });
 }

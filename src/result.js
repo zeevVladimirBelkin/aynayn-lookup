@@ -14,6 +14,8 @@ import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./servic
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
 import { transliteratePartsForTarget } from "./lex/lat/latin.js";
+import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "./lex/lat/script-options.js";
+import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
 (function () {
   const LANGUAGE_ABBREVIATIONS = {
@@ -679,7 +681,10 @@ import { transliteratePartsForTarget } from "./lex/lat/latin.js";
     ) !== normalizeTranslitDisplayMode(
       nextPreferences && nextPreferences.translitDisplayMode
     ) || (previousPreferences?.translitTarget === "latin") !==
-      (nextPreferences?.translitTarget === "latin");
+      (nextPreferences?.translitTarget === "latin") ||
+      SCRIPT_TRANSLITERATION_PREFERENCE_IDS.some(key =>
+        (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
+        (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]));
   }
 
   function updateTranslitFontSize(delta) {
@@ -720,6 +725,7 @@ import { transliteratePartsForTarget } from "./lex/lat/latin.js";
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
         key !== "translitTarget" &&
+        !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key) &&
         previousPreferences[key] !== nextPreferences[key]
       ) {
         return true;
@@ -814,22 +820,32 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     const displayMode = normalizeTranslitDisplayMode(
       preferences && preferences.translitDisplayMode
     );
-    const latin = preferences?.translitTarget === "latin" && displayMode !== "original";
+    const latinTarget = preferences?.translitTarget === "latin" && displayMode !== "original";
 
     let markup = "<div id=\"directedResult\" class=\"translit-result\"";
-    if (latin && displayMode === "translit") {
+    if (latinTarget && displayMode === "translit") {
       markup += " dir=\"ltr\" align=\"left\" lang=\"und-Latn\"";
     } else if (model.direction === "rtl" || model.script === "impar") {
       markup += " dir=\"rtl\" align=\"right\" lang=\"he\"";
     }
     markup += ">";
 
-    // Keep provider/word-click forms intact. Only the display copies use Latin.
-    const displayParts = transliteratePartsForTarget(model.parts, latin ? "latin" : "hebrew");
+    // Keep provider/word-click forms intact; script switches affect display only.
+    const displayParts = displayMode === "original" ? model.parts :
+      transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences);
     for (const part of displayParts) {
       const trans = part.trans;
+      const latin = latinTarget || (trans !== part.src && /\p{Script=Latin}/u.test(trans) &&
+        !/\p{Script=Hebrew}/u.test(trans));
       if (!part.isword) {
-        markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : trans);
+        if (displayMode === "combined" && isGeezNumeralText(part.src) && trans !== part.src) {
+          markup += "<span class=\"translit-pair translit-numeral-pair\" dir=\"ltr\">" +
+            "<span class=\"translit-numeral--original\">" + AynAyn.escapeHtml(part.src) + "</span>" +
+            "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
+            "<span class=\"translit-numeral--transliterated\">" + AynAyn.escapeHtml(trans) + "</span>)</span>";
+        } else {
+          markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : trans);
+        }
         continue;
       }
 
@@ -899,9 +915,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     historyEntries = await AynAyn.saveLookupHistory([
       {
         text: model.input,
-        label: preferences?.translitTarget === "latin"
-          ? transliteratePartsForTarget(model.parts, "latin").map(part => part.trans).join("")
-          : model.transliteration,
+        label: transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences)
+          .map(part => part.trans).join(""),
         scriptLabel: model.scriptLabel,
         sourceDescription: sourceDescription || "",
         wordContext: model.wordContext,

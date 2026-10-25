@@ -42,8 +42,40 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitFontSize: 26,
     // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
     translitDisplayMode: "combined",
-    // Keep the current Hebrew engine unless Latin is explicitly selected.
+    // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
+    // Enable the independent Ethiopic-to-Latin mapping only by explicit choice.
+    translitEthiopic: false,
+    // Approximate ALA-LC sixth-order vowel omission; false retains written e.
+    approximateEthiopicVowels: true,
+    // Transliterate Devanagari to Latin independently of the Semitic target.
+    translitDevanagari: true,
+    // Transliterate Bengali/Assamese to Latin.
+    translitBengali: true,
+    // Transliterate Gurmukhi to Latin.
+    translitGurmukhi: true,
+    // Transliterate Gujarati to Latin.
+    translitGujarati: true,
+    // Transliterate Odia to Latin.
+    translitOdia: true,
+    // Transliterate Tamil to Latin.
+    translitTamil: true,
+    // Transliterate Telugu to Latin.
+    translitTelugu: true,
+    // Transliterate Kannada to Latin.
+    translitKannada: true,
+    // Transliterate Malayalam to Latin.
+    translitMalayalam: true,
+    // Transliterate Sinhala to Latin.
+    translitSinhala: true,
+    // Transliterate Armenian to Latin.
+    translitArmenian: true,
+    // Transliterate Georgian to Latin.
+    translitGeorgian: true,
+    // Transliterate Greek to Latin.
+    translitGreek: true,
+    // Transcribe Thai to Latin.
+    translitThai: true,
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,

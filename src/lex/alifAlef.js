@@ -21,6 +21,7 @@ import { expandLigatures, parseWord } from "./parsed-word.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 import { transliterateWord2 } from "./transliterate-word.js";
 import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js";
+import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -222,7 +223,14 @@ function isArabPreposition(word) {
 function sheepsAndGoatsNG(
     text,handleSheep,handleGoat,isASheep,shouldSkip
 ) {
-    var segments=AynAyn.segmentText(text);
+    var segments=AynAyn.segmentText(text, function(input) {
+        const fallback=[];
+        sheepsAndGoats(input,
+            s => fallback.push({ text:s, isword:true }),
+            s => fallback.push({ text:s, isword:false }),
+            isASheep,shouldSkip);
+        return fallback;
+    });
     if (segments===null) {
         return sheepsAndGoats(
             text,handleSheep,handleGoat,isASheep,shouldSkip
@@ -314,7 +322,7 @@ function transliterate2(text,options,wordContext=undefined) {
         }
         rv.nwords++;
         if (anyTransliterable(rv.textParts[i].src)) {
-            let s = rv.textParts[i].src;
+            let s = convertGeezNumerals(rv.textParts[i].src);
             if (selectedPartIndex !== null && i !== selectedPartIndex) {
                 prevWord = { ar: anyHejazi(s), src: s, isArabPreposition: isArabPreposition(s) };
                 continue;
@@ -337,7 +345,7 @@ function transliterate2(text,options,wordContext=undefined) {
             if (!isOnlySpaces(rv.textParts[i].src)) {
                 prevWord = false;
             }
-            rv.textParts[i].trans = rv.textParts[i].src;
+            rv.textParts[i].trans = convertGeezNumerals(rv.textParts[i].src);
         }
         if (i === selectedPartIndex) break;
     }
@@ -356,18 +364,7 @@ function transliterate(text,options,wordContext=undefined) {
 }
 
 function converGeezNumber(s) {
-    if (!s) return 0;
-    var j=s.lastIndexOf(et.n10000);
-    if (j==0) return 10000+converGeezNumber(s.substr(1));
-    if (j>0) return converGeezNumber(s.substring(0,j))*10000+converGeezNumber(s.substr(j+1));
-    //
-    j=s.lastIndexOf(et.n100);
-    if (j==0) return 100+converGeezNumber(s.substr(1));
-    if (j>0) return converGeezNumber(s.substring(0,j))*100+converGeezNumber(s.substr(j+1));
-    //
-    var ac=0;
-    for (j=0;j<s.length;j++) ac+=transTable[s.charCodeAt(j)].gnum;
-    return ac;
+    return convertGeezNumber(s) ?? s;
 }
 
 function isOnlySpaces(str) {
