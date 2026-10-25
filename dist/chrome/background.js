@@ -11,7 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
-import { transliteratePartsForTarget } from "./lex/latin.js";
+import { transliteratePartsForTarget } from "./lex/lat/latin.js";
 
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";

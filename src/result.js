@@ -13,7 +13,7 @@ import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
-import { transliteratePartsForTarget } from "./lex/latin.js";
+import { transliteratePartsForTarget } from "./lex/lat/latin.js";
 
 (function () {
   const LANGUAGE_ABBREVIATIONS = {

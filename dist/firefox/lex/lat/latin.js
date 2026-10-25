@@ -8,7 +8,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { preprocessInputText } from "../input-preprocessor.js";
+import { preprocessInputText } from "../../input-preprocessor.js";
+import { transliterateIndic, indicNumeralValue, isIndicNumeralText } from "./indic-latin.js";
+import { transliterateEuropean, greekNumeralValue, isGreekNumeralText } from "./european-latin.js";
+import { transliterateThai } from "./thai-latin.js";
 
 // ISO 259:1984, tables 1/2 and notes; ISO 233:1984, tables 1-4 and notes.
 // These are written-character equivalents, not pronunciation rules. See
@@ -145,7 +148,8 @@ function convertCluster(base, marks) {
 
 export function transliterateLatin(text) {
   // Normalize only source-script forms, never the user's existing Latin text.
-  const source = preprocessInputText(text).replace(/[\uFB1D-\uFB4F]/gu, character => character.normalize("NFKC"))
+  const extended = transliterateEuropean(transliterateIndic(transliterateThai(text)));
+  const source = preprocessInputText(extended).replace(/[\uFB1D-\uFB4F]/gu, character => character.normalize("NFKC"))
     .replace(/[\u0590-\u06FF]/gu, character => character.normalize("NFD"));
   const characters = Array.from(source);
   let result = "";
@@ -187,6 +191,26 @@ export function transliterateForTarget(source, hebrewResult, target) {
 
 export function transliteratePartsForTarget(parts, target) {
   if (target !== "latin") return parts;
-  // Preserve each existing numeral result and its original segmentation.
-  return parts.map(part => ({ ...part, trans: transliterateForTarget(part.src, part.trans, target) }));
+  const display = [];
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index];
+    let consumed = false;
+    for (const [matches, convert] of [[isIndicNumeralText, indicNumeralValue], [isGreekNumeralText, greekNumeralValue]]) {
+      if (!matches(part.src)) continue;
+      let end = index, source = part.src, match = null;
+      while (end + 1 < parts.length && matches(parts[end + 1].src)) {
+        source += parts[++end].src;
+        const value = convert(source);
+        if (value !== null) match = { end, source, value };
+      }
+      if (match) {
+        display.push({ ...part, isword: false, src: match.source, trans: match.value });
+        index = match.end; consumed = true; break;
+      }
+    }
+    if (consumed) continue;
+    // Existing Ethiopic numeral results and all source word IDs are preserved.
+    display.push({ ...part, trans: transliterateForTarget(part.src, part.trans, target) });
+  }
+  return display;
 }
