@@ -18,6 +18,11 @@ export function isGeezNumeralText(text) {
 
 export function convertGeezNumber(text) {
   if (!isGeezNumeralText(text)) return null;
+  // Accept digit-by-digit notation (e.g. ፩፰፰፪ = 1882) when a whole run
+  // contains only units. Traditional tens/hundred/myriad forms keep their rules.
+  if (/^[\u1369-\u1371]{2,}$/u.test(text)) {
+    return Array.from(text, character => String(character.codePointAt(0) - 0x1368)).join('');
+  }
   let total = 0n, group = 0n;
   for (const character of text) {
     const cp = character.codePointAt(0);

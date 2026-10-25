@@ -199,8 +199,10 @@
 			      <li>limited Translit target to Semitic scripts and added default-on Latin transliteration checkboxes for each supported Indic script, Armenian, Georgian, Greek, and Thai; disabling a script preserves its original text.</li>
 			      <li>displayed each script's romanization standard and edition beside its checkbox, and ISO 259:1984 / ISO 233:1984 beneath Translit target.</li>
 			      <li>added a separate Ethiopic → Latin checkbox on Semitic scripts, disabled by default and independent of Translit target; Ge'ez numeral conversion remains always enabled independently of the letter and vowel checkboxes.</li>
-			      <li>updated Ethiopic transliteration to the ALA-LC Amharic and Tigrinya tables (2011), with a nested Approximate sixth-order vowels checkbox enabled by default; unchecking it retains e consistently.</li>
+			      <li>updated Ethiopic transliteration to the ALA-LC Amharic and Tigrinya tables (2011), with a nested Approximate sixth-order vowels checkbox enabled by default; unchecking it retains every sixth-order vowel.</li>
 			      <li>fixed Ge'ez numeral sequences being converted symbol by symbol: for example, ፪፻፱ now converts to 209 instead of 21009. Mixed letter-and-numeral words remain assembled and clickable as whole words, and large values use exact arithmetic. Combined mode displays each original Ge'ez numeral followed by its converted number, such as ፪፻፱ (209).</li>
+			      <li>added a default-on Pronunciation-oriented vowels subcontrol for Ethiopic → Latin: first-order vowels use e or a according to the consonant row, and retained sixth-order vowels use ɨ. The existing sixth-order omission rules and always-on Ge'ez numeral conversion are unchanged; unchecking the new control restores ALA-LC vowel spelling.</li>
+			      <li>recognized digit-by-digit Ethiopic unit numeral sequences, so በ፩፰፰፪ converts to be1882 instead of be19, while preserving traditional numeral notation and conversion independently of the letter options.</li>
 		      </ul>
 	      </li>
 	    </ul>

@@ -9,7 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "./common-module.js";
-import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION } from "./lex/lat/script-options.js";
+import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
 
 (function () {
   const form = document.getElementById("options-form");
@@ -247,6 +247,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION } f
                 },
                 ETHIOPIC_SCRIPT_OPTION,
                 ETHIOPIC_VOWEL_OPTION,
+                ETHIOPIC_PRONUNCIATION_OPTION,
                 {
                   id: "replaceShadda",
                   label: "Replace Shadda with the Consonant Duplication",
@@ -1189,10 +1190,13 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION } f
 
   function syncEthiopicControls() {
     const master = form.elements.namedItem("translitEthiopic");
-    const vowels = form.elements.namedItem("approximateEthiopicVowels");
-    if (!master || !vowels) return;
-    vowels.disabled = !master.checked;
-    if (vowels.parentNode) vowels.parentNode.classList.toggle("option-item--disabled", vowels.disabled);
+    if (!master) return;
+    for (const option of [ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION]) {
+      const control = form.elements.namedItem(option.id);
+      if (!control) continue;
+      control.disabled = !master.checked;
+      if (control.parentNode) control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
   }
 
   function queuePreferenceSave(preferences, messages) {

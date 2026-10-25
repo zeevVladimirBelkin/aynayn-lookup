@@ -22,10 +22,13 @@ const rows = [
   [0x12f0, 'd'], [0x1300, 'ǧ'], [0x1308, 'g'], [0x1320, 'ṭ'], [0x1328, 'ċ'],
   [0x1330, 'p̣'], [0x1338, 'ṣ'], [0x1340, 'ṡ'], [0x1348, 'f'], [0x1350, 'p']
 ];
+// In Amharic these historical guttural rows merge first-order ə with a.
+// https://catalog.ldc.upenn.edu/docs/LDC2019S22/LSP_307_performer09292015.pdf
+const firstOrderA = new Set([0x1200, 0x1210, 0x1280, 0x12a0, 0x12d0]);
 for (const [start, consonant] of rows) {
   ['a', 'u', 'i', 'ā', 'é', 'e', 'o'].forEach((vowel, order) => {
     syllables.set(String.fromCodePoint(start + order), {
-      consonant, vowel,
+      consonant, vowel, order, firstOrderA: firstOrderA.has(start),
       // The two vowel-carrier rows have only 'e', without a vowelless variant.
       optionalVowel: order === 5 && start !== 0x12a0 && start !== 0x12d0
     });
@@ -34,7 +37,9 @@ for (const [start, consonant] of rows) {
 for (const [start, consonant] of [[0x1248, 'q'], [0x1258, 'q̄'], [0x1288, 'h\u0332'],
   [0x12b0, 'k'], [0x12c0, 'x'], [0x1310, 'g']]) {
   for (const [offset, vowel] of [[0, 'a'], [2, 'i'], [3, 'ā'], [4, 'é'], [5, 'e']]) {
-    syllables.set(String.fromCodePoint(start + offset), { consonant: consonant + 'w', vowel });
+    syllables.set(String.fromCodePoint(start + offset), {
+      consonant: consonant + 'w', vowel, order: offset, firstOrderA: start === 0x1288
+    });
   }
 }
 // Explicit wa/ya forms and the special initial, rather than inferred eighth
@@ -50,7 +55,7 @@ for (const [character, literal] of Object.entries({
 // specify syllables rather than these punctuation conventions.
 const punctuation = { '፡': ' ', '።': '.', '፣': ',', '፤': ';', '፥': ':', '፦': '::', '፧': '?', '፨': '¶' };
 
-function convertWord(word, approximate) {
+function convertWord(word, approximate, pronunciation) {
   let previousHasVowel = false;
   return word.map((syllable, index) => {
     if (syllable.literal) { previousHasVowel = true; return syllable.literal; }
@@ -61,6 +66,11 @@ function convertWord(word, approximate) {
       // It cannot resolve language-specific pronunciations or unwritten doubling.
       vowel = index === 0 ? 'e' : index === word.length - 1 ? '' : previousHasVowel ? '' : 'e';
     }
+    // Change spelling only after deciding whether the vowel is retained.
+    if (pronunciation) {
+      if (syllable.order === 0 && !syllable.firstOrderA) vowel = 'e';
+      else if (syllable.order === 5 && vowel) vowel = 'ɨ';
+    }
     previousHasVowel = vowel !== '';
     return syllable.consonant + vowel;
   }).join('').normalize('NFC');
@@ -68,9 +78,10 @@ function convertWord(word, approximate) {
 
 export function transliterateEthiopic(text, preferences = {}) {
   const approximate = preferences.approximateEthiopicVowels !== false;
+  const pronunciation = preferences.pronunciationEthiopicVowels !== false;
   return String(text ?? '').replace(/\p{Script_Extensions=Ethiopic}+/gu, run => {
     let output = '', word = [];
-    function flush() { output += convertWord(word, approximate); word = []; }
+    function flush() { output += convertWord(word, approximate, pronunciation); word = []; }
     for (const character of run) {
       const syllable = syllables.get(character);
       if (syllable) word.push(syllable);

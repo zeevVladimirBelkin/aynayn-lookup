@@ -46,8 +46,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitTarget: "hebrew",
     // Enable the independent Ethiopic-to-Latin mapping only by explicit choice.
     translitEthiopic: false,
-    // Approximate ALA-LC sixth-order vowel omission; false retains written e.
+    // Approximate ALA-LC sixth-order vowel omission; false retains every vowel.
     approximateEthiopicVowels: true,
+    // Use first-order e/a and sixth-order ɨ instead of ALA-LC vowel spelling.
+    pronunciationEthiopicVowels: true,
     // Transliterate Devanagari to Latin independently of the Semitic target.
     translitDevanagari: true,
     // Transliterate Bengali/Assamese to Latin.

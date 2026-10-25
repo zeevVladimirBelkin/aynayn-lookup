@@ -33,9 +33,16 @@ export const ETHIOPIC_SCRIPT_OPTION = {
 export const ETHIOPIC_VOWEL_OPTION = {
   id: "approximateEthiopicVowels",
   label: "Approximate sixth-order vowels",
-  description: "Uncheck to retain e consistently.",
+  description: "Uncheck to retain every sixth-order vowel.",
+  suboption: true
+};
+export const ETHIOPIC_PRONUNCIATION_OPTION = {
+  id: "pronunciationEthiopicVowels",
+  label: "Pronunciation-oriented vowels",
+  description: "Use first-order e/a and pronounced sixth-order ɨ; uncheck for ALA-LC vowels.",
   suboption: true
 };
 export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
-  ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ...OTHER_SCRIPT_PREFERENCE_IDS
+  ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
+  ...OTHER_SCRIPT_PREFERENCE_IDS
 ];
