@@ -64,8 +64,25 @@ body {
   max-width: 1080px;
 }
 
+.options-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 0;
+}
+
 .options-shell .compact-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   max-width: 860px;
+}
+
+.options-shell .window-header,
+.options-shell .window-footer {
+  flex: 0 0 auto;
 }
 
 .options-shell .window-header {
@@ -85,7 +102,21 @@ body {
 }
 
 .options-shell .tab-frame {
-  min-height: 480px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+
+.options-shell #options-panels {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.options-shell #options-panels > .tab-panel {
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .window-header {
@@ -704,13 +735,35 @@ textarea:focus,
   --option-row-padding: 6px;
 }
 
+.options-shell #options-panels > [data-panel-id="translit"].is-active {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+[data-panel-id="translit"] > .options-grid {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
 .option-group--subtabs {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
   padding: 0;
+}
+
+.options-subpanels {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
 }
 
 .options-subpanel {
   min-width: 0;
-  min-height: 80px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 12px;
 }
 
@@ -1859,6 +1912,10 @@ textarea:focus,
     flex-direction: column;
   }
 
+  .options-shell .status-block {
+    flex-basis: auto;
+  }
+
   .history-select {
     min-width: 0;
     width: 100%;
@@ -1882,5 +1939,16 @@ textarea:focus,
 
   .legacy-wiki-columns {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 480px) {
+  .options-shell {
+    padding: 0;
+  }
+
+  .options-shell .window-footer {
+    gap: 0;
+    padding-block: 6px;
   }
 }

@@ -581,6 +581,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION } f
     tabs.setAttribute("aria-label", group.label);
 
     const panels = document.createElement("div");
+    panels.className = "options-subpanels";
     const buttons = [];
 
     function activateSubtab(index) {
