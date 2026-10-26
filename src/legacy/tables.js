@@ -814,6 +814,7 @@ const transTable = {
     0xFE7c: {h:'\uFE7c',opt:true},
     0xFE7d: {h:'\uFE7d',opt:true},
 
+    0x6AD: {h:heb.nun+heb.geresh, dsc: 'ARABIC LETTER NG'},
 
     /////////////////////////////
     // Syriac characters
