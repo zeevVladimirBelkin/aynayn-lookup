@@ -111,7 +111,7 @@ function heb2lat(text) {
     var r='';
     if (text) for (var i=0;i<text.length;i++) {
         var c=text.charAt(i);
-        if (niqud.has(c)) continue;
+        if (!hebConsonants.has(c)) continue;
         var lat=heb2lat_tab[c];
         if (lat) c=lat;
         r+=c;
