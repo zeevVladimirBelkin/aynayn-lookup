@@ -102,6 +102,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   let providerRequestQueue = null;
   let serviceStripLayoutFrame = 0;
   let serviceStripLayoutTimers = [];
+  let lastServiceStripLayout = null;
 
   function setStatus(message) {
     if (!lookupStatus) {
@@ -1346,15 +1347,6 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
       return;
     }
 
-    const measuredElements = [translitPane, resultFrame, dictVBox, dictHBox, tabCaptionsBox, serviceStrip];
-    for (const element of measuredElements) {
-      if (!element) {
-        continue;
-      }
-      element.style.width = "";
-      element.style.maxWidth = "";
-    }
-
     const measuredWidth = Math.max(
       0,
       Math.floor(
@@ -1369,6 +1361,22 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     if (!measuredWidth) {
       return;
     }
+
+    const buttons = services.filter(service => service.button).map(service => ({
+      node: service.button,
+      text: service.button.textContent,
+      className: service.button.className
+    }));
+    if (lastServiceStripLayout && lastServiceStripLayout.width === measuredWidth &&
+        lastServiceStripLayout.buttons.length === buttons.length &&
+        buttons.every((button, index) => {
+          const previous = lastServiceStripLayout.buttons[index];
+          return previous.node === button.node && previous.text === button.text &&
+            previous.className === button.className;
+        })) {
+      return;
+    }
+    lastServiceStripLayout = { width: measuredWidth, buttons: buttons };
 
     const widthValue = String(measuredWidth) + "px";
 
