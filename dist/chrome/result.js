@@ -87,6 +87,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   let browserTabActionButtons = [];
   let activeLookup = null;
   let translitPaneLookup = null;
+  let activeTranslitPartId = null;
   let activeSourceDescription = "";
   let activeLookupPreservesTranslitPane = false;
   let contextLanguageInfo = null;
@@ -683,6 +684,10 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     ) || (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
+      (nextPreferences?.translitTarget === "latin" && nextPreferences?.smartLatin !== false &&
+        ["suppressComments", "omitSilentArticleLetters", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"]
+          .some(key => (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
+            (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]))) ||
       SCRIPT_TRANSLITERATION_PREFERENCE_IDS.some(key =>
         (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
         (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]));
@@ -738,6 +743,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   }
 
   function clearActivePartState() {
+    activeTranslitPartId = null;
     const container = getResultContainer();
     if (!container) {
       return;
@@ -750,6 +756,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
   function markActivePart(partId) {
     clearActivePartState();
+    activeTranslitPartId = partId;
 
     const container = getResultContainer();
     if (!container) {
@@ -804,6 +811,9 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     container.innerHTML = pendingResultMarkup;
     applyTranslitFontSize();
     attachPartHandlers();
+    if (activeTranslitPartId !== null) {
+      markActivePart(activeTranslitPartId);
+    }
   }
 
   function verseNumberBoundaries(parts, displayMode) {
@@ -2692,6 +2702,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
   function clearLookupView(message) {
     activeLookup = null;
     translitPaneLookup = null;
+    clearActivePartState();
     activeSourceDescription = "";
     activeLookupPreservesTranslitPane = false;
     contextLanguageInfo = null;
@@ -2723,6 +2734,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     renderNotes(model, activeSourceDescription);
     renderVariants(model);
     if (!preserveTranslitPane) {
+      clearActivePartState();
       translitPaneLookup = model;
       setResultContent(prepareTransliteratedContent(model));
     }
