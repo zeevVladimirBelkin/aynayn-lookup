@@ -249,6 +249,17 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
                 ETHIOPIC_VOWEL_OPTION,
                 ETHIOPIC_PRONUNCIATION_OPTION,
                 {
+                  id: "suppressComments",
+                  label: "Suppress comments",
+                  description: "Hide explanatory annotations in the transliterated text."
+                },
+                {
+                  id: "omitSilentArticleLetters",
+                  label: "Omit silent wasla and article letters",
+                  suboption: true,
+                  tooltip: "With comments suppressed, omit silent wasla alif and assimilated article lam in Hebrew and Smart Latin. Uncheck to retain both. Pure ISO is unchanged."
+                },
+                {
                   id: "replaceShadda",
                   label: "Replace Shadda with the Consonant Duplication",
                   description: "Keeps the classic transliteration behavior for doubled consonants."
@@ -323,21 +334,6 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
               label: "Other scripts",
               note: "Transliterate the checked scripts to Latin.",
               items: OTHER_SCRIPT_OPTIONS
-            }
-          ]
-        },
-        {
-          items: [
-            {
-              id: "suppressComments",
-              label: "Suppress comments",
-              description: "Hide explanatory annotations in the transliterated text."
-            },
-            {
-              id: "omitSilentArticleLetters",
-              label: "Omit silent wasla and article letters",
-              suboption: true,
-              tooltip: "With comments suppressed, omit silent wasla alif and assimilated article lam in Hebrew and Smart Latin. Uncheck to retain both. Pure ISO is unchanged."
             }
           ]
         }
