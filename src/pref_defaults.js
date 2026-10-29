@@ -21,8 +21,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     omitDageshFromUngeminatedDaletTav: false,
     // Hide explanatory comments in generated transliterations.
     suppressComments: false,
-    // Omit silent wasla/article letters in uncommented Hebrew and Smart Latin.
-    omitSilentArticleLetters: false,
+    // Omit silent wasla/article letters by default in uncommented Hebrew and Smart Latin.
+    omitSilentArticleLetters: true,
     // Keep the Hataf Patah transcription preference enabled by default.
     useHatafPatah4AlifHamzaAbove: true,
     // Use Hataf Qamatz for Hamza followed by short /u/.
