@@ -682,6 +682,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
       nextPreferences && nextPreferences.translitDisplayMode
     ) || (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
+      (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
       SCRIPT_TRANSLITERATION_PREFERENCE_IDS.some(key =>
         (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
         (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]));
@@ -725,6 +726,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
         key !== "translitTarget" &&
+        key !== "smartLatin" &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key) &&
         previousPreferences[key] !== nextPreferences[key]
       ) {
@@ -804,6 +806,41 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     attachPartHandlers();
   }
 
+  function verseNumberBoundaries(parts, displayMode) {
+    let text = "";
+    const punctuation = new Set(), boundaries = new Map();
+    for (const part of parts) {
+      const fragment = String((displayMode === "original" ? part.src : part.trans) ?? "");
+      if (!part.isword) {
+        for (const match of fragment.matchAll(/[﴿﴾]/gu)) punctuation.add(text.length + match.index);
+      }
+      text += fragment;
+    }
+    for (const match of text.matchAll(/﴿\p{Decimal_Number}+﴾/gu)) {
+      const closing = match.index + match[0].length - 1;
+      // Wrap only complete verse markers whose brackets are punctuation.
+      // The number can be a separate clickable word; its ID stays intact.
+      if (punctuation.has(match.index) && punctuation.has(closing)) {
+        boundaries.set(match.index, "open");
+        boundaries.set(closing, "close");
+      }
+    }
+    return boundaries;
+  }
+
+  function buildTranslitPunctuationMarkup(text, offset, boundaries) {
+    let markup = "", start = 0;
+    for (const match of text.matchAll(/[﴿﴾]/gu)) {
+      markup += AynAyn.escapeHtml(text.slice(start, match.index));
+      const boundary = boundaries.get(offset + match.index);
+      if (boundary === "open") markup += '<bdi class="translit-verse-number" dir="rtl">';
+      markup += match[0];
+      if (boundary === "close") markup += "</bdi>";
+      start = match.index + 1;
+    }
+    return markup + AynAyn.escapeHtml(text.slice(start));
+  }
+
 function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, direction = "") {
   const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
   // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
@@ -832,8 +869,13 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
     // Keep provider/word-click forms intact; script switches affect display only.
     const displayParts = displayMode === "original" ? model.parts :
-      transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences);
+      transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences, model.wordContext);
+    const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
+    let displayOffset = 0;
     for (const part of displayParts) {
+      const displayedText = String((displayMode === "original" ? part.src : part.trans) ?? "");
+      const partOffset = displayOffset;
+      displayOffset += displayedText.length;
       const trans = part.trans;
       const latin = latinTarget || (trans !== part.src && /\p{Script=Latin}/u.test(trans) &&
         !/\p{Script=Hebrew}/u.test(trans));
@@ -844,7 +886,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
             "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
             "<span class=\"translit-numeral--transliterated\">" + AynAyn.escapeHtml(trans) + "</span>)</span>";
         } else {
-          markup += AynAyn.escapeHtml(displayMode === "original" ? part.src : trans);
+          markup += buildTranslitPunctuationMarkup(displayedText, partOffset, verseBoundaries);
         }
         continue;
       }
@@ -915,7 +957,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     historyEntries = await AynAyn.saveLookupHistory([
       {
         text: model.input,
-        label: transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences)
+        label: transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences, model.wordContext)
           .map(part => part.trans).join(""),
         scriptLabel: model.scriptLabel,
         sourceDescription: sourceDescription || "",

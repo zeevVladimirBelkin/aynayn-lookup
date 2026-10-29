@@ -21,6 +21,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     omitDageshFromUngeminatedDaletTav: false,
     // Hide explanatory comments in generated transliterations.
     suppressComments: false,
+    // Omit silent wasla/article letters in uncommented Hebrew and Smart Latin.
+    omitSilentArticleLetters: false,
     // Keep the Hataf Patah transcription preference enabled by default.
     useHatafPatah4AlifHamzaAbove: true,
     // Use Hataf Qamatz for Hamza followed by short /u/.
@@ -44,6 +46,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitDisplayMode: "combined",
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
+    // Apply shared reading rules to Latin; false retains strict ISO spelling.
+    smartLatin: true,
     // Enable the independent Ethiopic-to-Latin mapping only by explicit choice.
     translitEthiopic: false,
     // Approximate ALA-LC sixth-order vowel omission; false retains every vowel.

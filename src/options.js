@@ -239,7 +239,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
                   id: "translitTarget",
                   kind: "select",
                   label: "Translit target",
-                  description: "Latin uses ISO 259:1984 / ISO 233:1984.",
+                  description: "Latin uses ISO 259:1984 / ISO 233:1984; Smart mode applies reading rules.",
                   options: [
                     { value: "hebrew", label: "Hebrew" },
                     { value: "latin", label: "Latin" }
@@ -332,6 +332,12 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
               id: "suppressComments",
               label: "Suppress comments",
               description: "Hide explanatory annotations in the transliterated text."
+            },
+            {
+              id: "omitSilentArticleLetters",
+              label: "Omit silent wasla and article letters",
+              suboption: true,
+              tooltip: "With comments suppressed, omit silent wasla alif and assimilated article lam in Hebrew and Smart Latin. Uncheck to retain both. Pure ISO is unchanged."
             }
           ]
         }
@@ -498,6 +504,17 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
 
     label.appendChild(copy);
     label.appendChild(select);
+    if (item.id === "translitTarget") {
+      const row = document.createElement("div");
+      row.className = "translit-target-row";
+      row.appendChild(label);
+      row.appendChild(buildStandardOption({
+        id: "smartLatin",
+        label: "Smart mode",
+        tooltip: "Apply Arabic/Syriac reading rules and long vowels. Suppress comments hides silent annotations; the silent-letter option controls wasla and assimilated article letters. Uncheck for pure ISO transliteration."
+      }));
+      return row;
+    }
     return label;
   }
 
@@ -1119,6 +1136,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     syncLivingArabicControls();
     syncWiktionaryControls();
     syncEthiopicControls();
+    syncLatinControls();
   }
 
   function syncGoogleAiControls() {
@@ -1188,6 +1206,21 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     }
   }
 
+  function syncLatinControls() {
+    const target = form.elements.namedItem("translitTarget");
+    const smart = form.elements.namedItem("smartLatin");
+    const hejazi = form.elements.namedItem("ancientHejaziReading");
+    const suppress = form.elements.namedItem("suppressComments");
+    const omitArticle = form.elements.namedItem("omitSilentArticleLetters");
+    if (!target || !smart || !hejazi) return;
+    smart.disabled = target.value !== "latin";
+    hejazi.disabled = target.value === "latin" && !smart.checked;
+    omitArticle.disabled = !suppress.checked || target.value === "latin" && !smart.checked;
+    for (const control of [smart, hejazi, omitArticle]) {
+      control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
+  }
+
   function syncEthiopicControls() {
     const master = form.elements.namedItem("translitEthiopic");
     if (!master) return;
@@ -1249,6 +1282,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
       syncLivingArabicControls();
       syncWiktionaryControls();
       syncEthiopicControls();
+      syncLatinControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",
         saved: "Options saved."

@@ -15,107 +15,9 @@ import { transliterateThai } from "./thai-latin.js";
 import { transliterateEthiopic } from "./ethiopic-latin.js";
 import { convertGeezNumber, convertGeezNumerals, isGeezNumeralText } from "../geez-numerals.js";
 
-// ISO 259:1984, tables 1/2 and notes; ISO 233:1984, tables 1-4 and notes.
-// These are written-character equivalents, not pronunciation rules. See
-// docs/latin-transliteration.md for sources and the non-ISO script extensions.
-const alphabet = "ʾ b g d h w z ḥ ṭ y k l m n s ʿ p ṣ q r š t".split(" ");
-const letters = {};
-function addAlphabet(source, equivalents) {
-  Array.from(source).forEach((character, index) => { letters[character] = equivalents[index]; });
-}
-addAlphabet("אבגדהוזחטיכלמנסעפצקרשת", alphabet);
-Object.assign(letters, { "ש": "s\u0300", "ך": "k", "ם": "m", "ן": "n", "ף": "p", "ץ": "ṣ", "װ": "ww", "ױ": "wy", "ײ": "yy" });
-addAlphabet("ابتثجحخدذرزسشصضطظعغفقكلمنهوي", "ʾ b t ṯ ǧ ḥ ẖ d ḏ r z s š ṣ ḍ ṭ ẓ ʿ ġ f q k l m n h w y".split(" "));
-Object.assign(letters, {
-  "ء": "ˌ", "ة": "ẗ", "ى": "ỳ", "ٱ": "ʾ", "ٮ": "b", "ٯ": "q",
-  "ٲ": "ˈ", "ٳ": "ˈ", "ٴ": "ˈ", "ٵ": "ˈ", "ٶ": "ˈ", "ٷ": "ˈ", "ٸ": "ˈ",
-  // Additional Arabic-based alphabets: retain written consonants/vowels,
-  // without guessing Persian/Urdu/Pashto/Sindhi/Kurdish/Uyghur pronunciation.
-  "ػ": "ng", "پ": "p", "چ": "č", "ژ": "ž", "ڤ": "v",
-  "ٹ": "ṭ", "ٺ": "ṭh", "ٻ": "ɓ", "ټ": "ṭ", "ٽ": "t", "ٿ": "th", "ڀ": "bh",
-  "ځ": "dz", "ڂ": "dz", "ڃ": "ñ", "ڄ": "ʄ", "څ": "ts", "ڇ": "čh",
-  "ڈ": "ḍ", "ډ": "ḍ", "ڊ": "ḍ", "ڋ": "ḍ", "ڌ": "dh", "ڍ": "ḍh", "ڎ": "ḏ", "ڏ": "ɗ", "ڐ": "ḍ",
-  "ڑ": "ṛ", "ڒ": "ř", "ړ": "ṛ", "ڔ": "ṛ", "ڕ": "ṛ", "ږ": "ẓ̌", "ڗ": "r̈", "ڙ": "ṛ", "ښ": "ṣ̌",
-  "ڛ": "š", "ڜ": "š", "ڟ": "ṭ", "ڠ": "ŋ", "ڡ": "f", "ڢ": "f", "ڣ": "f", "ڥ": "v", "ڦ": "ph", "ڧ": "q", "ڨ": "g",
-  "ک": "k", "ڪ": "k", "ګ": "g", "ڬ": "g", "ڭ": "ŋ", "ڮ": "g", "گ": "g", "ڰ": "g", "ڱ": "ŋ", "ڲ": "g", "ڳ": "ɠ", "ڴ": "g",
-  "ڵ": "ł", "ڶ": "l̇", "ڷ": "l̇", "ڸ": "ḷ", "ڹ": "ṇ", "ں": "ñ", "ڻ": "ṇ", "ڼ": "ṇ", "ڽ": "ñ", "ھ": "h", "ڿ": "č",
-  "ہ": "h", "ۃ": "ẗ", "ۄ": "ẘ", "ۅ": "ö", "ۆ": "ö", "ۇ": "u", "ۈ": "ü", "ۉ": "ü", "ۊ": "ü", "ۋ": "v",
-  "ی": "y", "ۍ": "ay", "ێ": "ē", "ۏ": "v", "ې": "e", "ۑ": "y", "ے": "ē", "ۓ": "ˈ", "ە": "e",
-  "ۥ": "w", "ۦ": "y", "ۮ": "ḏ", "ۯ": "ṛ", "ۺ": "ṣ̌", "ۻ": "ḍ̣", "ۼ": "ġ̣", "ۿ": "ȟ",
-  "ݢ": "g", "ݣ": "g"
-});
-addAlphabet("ܐܒܓܕܗܘܙܚܛܝܟܠܡܢܣܥܦܨܩܪܫܬ", alphabet);
-Object.assign(letters, {
-  "ܔ": "g\u0330", "ܖ": "d", "ܜ": "ṭ\u0330", "ܞ": "yh", "ܤ": "s", "ܧ": "p\u0323",
-  "ܭ": "ḇ", "ܮ": "ḡ", "ܯ": "ḏ", "ݍ": "ž", "ݎ": "ḵ", "ݏ": "f"
-});
-for (const start of [0x10840, 0x10900]) {
-  alphabet.forEach((value, index) => { letters[String.fromCodePoint(start + index)] = value; });
-}
-
-const hebrewVowels = {
-  "ְ": "°", "ֱ": "ḝ", "ֲ": "ă", "ֳ": "ŏ", "ִ": "i", "ֵ": "e", "ֶ": "ȩ",
-  "ַ": "a", "ָ": "å", "ֹ": "o", "ֺ": "o", "ֻ": "u", "ׇ": "o"
-};
-const arabicVowels = { "ً": "á", "ٌ": "ú", "ٍ": "í", "َ": "a", "ُ": "u", "ِ": "i", "ْ": "°", "ٰ": "ā", "ؘ": "a", "ؙ": "u", "ؚ": "i", "۠": "°", "ۡ": "°" };
-const syriacVowels = {};
-for (const [source, value] of [["ܱܰܲ", "a"], ["ܴܳܵ", "ā"], ["ܷܸܶ", "e"], ["ܹ", "ē"], ["ܻܼܺ", "i"], ["ܾܽ", "u"], ["ܿ", "o"]]) {
-  for (const character of source) syriacVowels[character] = value;
-}
-const signs = {
-  "ّ": "\u0304", "ٓ": "\u0302", "ٔ": "ˈ", "ٕ": "ˈ", "ּ": "\u0307", "ֿ": "\u0331", "݁": "\u0307", "݂": "\u0331",
-  "־": "-", "׀": "|", "׃": ":", "׳": "’", "״": "”",
-  "،": ",", "؛": ";", "؟": "?", "٪": "%", "٫": ".", "٬": ",",
-  "؀": "#", "؉": "(1/1000)", "؊": "(1/10000)", "؋": "AFN", "ـ": "",
-  "܀": ".", "܁": ".", "܂": ".", "܃": ":", "܄": ":", "܅": ":", "܆": ":", "܇": ",", "܈": ":", "܉": ":", "܊": ":", "܋": "::",
-  "𐡗": "|", "𐤟": " "
-};
-for (let digit = 0; digit < 10; digit++) {
-  signs[String.fromCodePoint(0x660 + digit)] = String(digit);
-  signs[String.fromCodePoint(0x6f0 + digit)] = String(digit);
-}
-for (const [start, values] of [[0x10858, [1, 2, 3, 10, 20, 100, 1000, 10000]], [0x10916, [1, 10, 20, 100, 2, 3]]]) {
-  values.forEach((value, index) => { signs[String.fromCodePoint(start + index)] = String(value); });
-}
-
-function convertCluster(base, marks) {
-  let consonant = letters[base], vowels, consumed = new Set(), modifiers = "";
-  if (base >= "א" && base <= "ת") {
-    vowels = hebrewVowels;
-    if (base === "ש") {
-      if (marks.includes("ׁ")) { consonant = "š"; consumed.add("ׁ"); }
-      else if (marks.includes("ׂ")) { consonant = "ś"; consumed.add("ׂ"); }
-    }
-    if (base === "ו" && (marks.includes("ֹ") || marks.includes("ֺ"))) {
-      consonant = "ŵ"; consumed.add("ֹ"); consumed.add("ֺ");
-    }
-    if (marks.includes("ּ")) { modifiers += "\u0307"; consumed.add("ּ"); }
-    if (marks.includes("ֿ")) { modifiers += "\u0331"; consumed.add("ֿ"); }
-  } else if (/\p{Script=Arabic}/u.test(base)) {
-    vowels = arabicVowels;
-    if (marks.includes("ٔ") || marks.includes("ٕ")) {
-      consonant = "ˈ"; consumed.add("ٔ"); consumed.add("ٕ");
-    } else if (base === "ا" && marks.includes("ٓ")) { consonant = "ʾâ"; consumed.add("ٓ"); }
-    if (marks.includes("ّ")) { modifiers += "\u0304"; consumed.add("ّ"); }
-    // ISO 233 table 2 treats dagger alif and the tanwin support letters as
-    // compound written units, independently of where Unicode puts the marks.
-    if (marks.includes("ٰ")) consumed.add("َ");
-    if ((consonant === "ʾ" || consonant === "ỳ") && marks.includes("ً")) {
-      consonant = "á" + consonant; consumed.add("ً");
-    } else if (base === "ى" && marks.includes("ٰ")) {
-      consonant = "āỳ"; consumed.add("ٰ");
-    }
-  } else if (/\p{Script=Syriac}/u.test(base)) {
-    vowels = syriacVowels;
-    if (marks.includes("݁")) { modifiers += "\u0307"; consumed.add("݁"); }
-    if (marks.includes("݂")) { modifiers += "\u0331"; consumed.add("݂"); }
-  }
-  let result = consonant + modifiers;
-  for (const mark of marks) {
-    if (!consumed.has(mark)) result += vowels?.[mark] ?? "";
-  }
-  return result.normalize("NFC");
-}
+import { letters, hebrewVowels, arabicVowels, syriacVowels, signs, convertCluster } from "./latin-tables.js";
+import { transliterateSmartLatinWord, withoutArabicSukun } from "./smart-latin.js";
+import { transliterate2 } from "../alifAlef.js";
 
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
@@ -170,10 +72,33 @@ export function transliterateLatin(text, preferences = {}) {
 export function transliterateForTarget(source, hebrewResult, target, preferences = {}) {
   if (isGeezNumeralText(source)) return convertGeezNumber(source);
   if (target !== "latin") return transliterateIndependentScripts(hebrewResult, preferences);
-  return transliterateLatin(source, preferences);
+  return preferences.smartLatin === false ? transliterateLatin(source, preferences) :
+    smartLatinParts(source, preferences).map(part => part.trans).join("");
 }
 
-export function transliteratePartsForTarget(parts, target, preferences = {}) {
+function smartLatinParts(source, preferences, wordContext = undefined) {
+  const result = transliterate2(source, preferences, wordContext, (word, options, context) => {
+    // A model word can contain adjacent scripts. Keep its original boundaries
+    // and IDs while interpreting only the Arabic/Syriac runs.
+    const runs = word.match(/[\p{Script=Arabic}\p{M}\u0640\u200C\u200D]+|[\p{Script=Syriac}\p{M}\u200C\u200D]+|[^\p{Script=Arabic}\p{Script=Syriac}\p{M}\u0640\u200C\u200D]+/gu) || [];
+    return runs.map(run => /[\p{Script=Arabic}\p{Script=Syriac}]/u.test(run)
+      ? transliterateSmartLatinWord(run, options, runs.length === 1 ? context : undefined)
+      : transliterateLatin(withoutArabicSukun(run), options)).join("");
+  });
+  return result.textParts.map(part => part.isword && /[\p{Script=Arabic}\p{Script=Syriac}]/u.test(part.src) ? part :
+    { ...part, trans: transliterateLatin(withoutArabicSukun(part.src), preferences) });
+}
+
+export function transliteratePartsForTarget(parts, target, preferences = {}, wordContext = undefined) {
+  const smart = target === "latin" && preferences.smartLatin !== false;
+  const smartParts = smart ? smartLatinParts(parts.map(part => part.src).join(""), preferences, wordContext) : [];
+  const smartByOffset = new Map();
+  let offset = 0;
+  for (const part of smartParts) {
+    smartByOffset.set(offset, part);
+    offset += part.src.length;
+  }
+  let sourceOffset = 0;
   const display = [];
   let changed = false;
   const numeralSystems = [
@@ -183,6 +108,8 @@ export function transliteratePartsForTarget(parts, target, preferences = {}) {
   ];
   for (let index = 0; index < parts.length; index++) {
     const part = parts[index];
+    const smartPart = smartByOffset.get(sourceOffset);
+    sourceOffset += part.src.length;
     let consumed = false;
     for (const [matches, convert] of numeralSystems) {
       if (!matches(part.src)) continue;
@@ -194,12 +121,14 @@ export function transliteratePartsForTarget(parts, target, preferences = {}) {
       }
       if (match) {
         display.push({ ...part, isword: false, src: match.source, trans: match.value });
+        for (let extra = index + 1; extra <= match.end; extra++) sourceOffset += parts[extra].src.length;
         index = match.end; consumed = true; changed = true; break;
       }
     }
     if (consumed) continue;
     // Existing Ethiopic numeral results and all source word IDs are preserved.
-    const trans = transliterateForTarget(part.src, part.trans, target, preferences);
+    const trans = smart && smartPart?.src === part.src ? smartPart.trans :
+      transliterateForTarget(part.src, part.trans, target, preferences);
     display.push(trans === part.trans ? part : { ...part, trans });
     if (trans !== part.trans) changed = true;
   }

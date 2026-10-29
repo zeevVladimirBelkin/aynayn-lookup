@@ -243,7 +243,7 @@ function sheepsAndGoatsNG(
 }
 
 
-function transliterate2(text,options,wordContext=undefined) {
+function transliterate2(text,options,wordContext=undefined,wordRenderer=transliterateWord2) {
     options=options||{};
     const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
     const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
@@ -303,7 +303,7 @@ function transliterate2(text,options,wordContext=undefined) {
     if (contextualWord) {
         const selected = rv.textParts[wordContext.partIndex];
         if (!selected?.isword || AynAyn.normalizeText(selected.src) !== AynAyn.normalizeText(text)) {
-            return transliterate2(text, options);
+            return transliterate2(text, options, undefined, wordRenderer);
         }
         selectedPartIndex = wordContext.partIndex;
         rv.wordContext = { text: sourceText, partIndex: selectedPartIndex };
@@ -331,7 +331,7 @@ function transliterate2(text,options,wordContext=undefined) {
                 prevWord, finalYudEvidence, missingVowelEvidence,
                 standaloneWord: selectedPartIndex !== null };
 
-            rv.textParts[i].trans = transliterateWord2(
+            rv.textParts[i].trans = wordRenderer(
                 s, options, context
             );
 

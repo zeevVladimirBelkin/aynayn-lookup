@@ -816,6 +816,26 @@ textarea:focus,
   align-items: center;
 }
 
+.translit-target-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+}
+
+.translit-target-row > .option-item--select {
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 150px);
+}
+
+.translit-target-row > .option-item[for="smartLatin"] {
+  align-items: center;
+  border-top: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
 .option-item--select select {
   width: 100%;
   min-height: 28px;
@@ -1853,6 +1873,13 @@ textarea:focus,
 
 .translit-word {
   cursor: pointer;
+}
+
+/* Ornate Arabic parentheses do not mirror automatically in an LTR paragraph. */
+.translit-verse-number {
+  direction: rtl;
+  unicode-bidi: isolate;
+  white-space: nowrap;
 }
 
 .translit-word:hover,

@@ -35,6 +35,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     omitDageshFromUngeminatedDaletTav:
     AynAyn.DEFAULT_PREFERENCES.omitDageshFromUngeminatedDaletTav,
     suppressComments: false,
+    omitSilentArticleLetters: AynAyn.DEFAULT_PREFERENCES.omitSilentArticleLetters,
     dontUseSofiyot: AynAyn.DEFAULT_PREFERENCES.dontUseSofiyot,
     useHatafPatah4AlifHamzaAbove:
     AynAyn.DEFAULT_PREFERENCES.useHatafPatah4AlifHamzaAbove,
@@ -51,7 +52,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
 });
 
 // Resolve context from parsed letters and modifiers; serialize only after rendering.
-function transliterateWord2(text, options, context = undefined) {
+function buildTransliterationSequence(text, options, context = undefined) {
     options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
     const {
         replaceShadda, omitDageshFromUngeminatedDaletTav, suppressComments, dontUseSofiyot,
@@ -66,9 +67,13 @@ function transliterateWord2(text, options, context = undefined) {
     if (initials) {
         // Initials name letters, so ordinary article/wasla rules do not apply
         // to the abbreviated source. Render each fully written name normally.
-        return (initials.prefix ? transliterateWord2(initials.prefix, options) : '') +
-            initials.words.map(name => transliterateWord2(name, options)).join(' ') +
-            (initials.suffix ? transliterateWord2(initials.suffix, options) : '');
+        return { options, segments: [
+            ...(initials.prefix ? [buildTransliterationSequence(initials.prefix, options)] : []),
+            ...initials.words.flatMap((name, index) => [
+                ...(index ? [' '] : []), buildTransliterationSequence(name, options)
+            ]),
+            ...(initials.suffix ? [buildTransliterationSequence(initials.suffix, options)] : [])
+        ] };
     }
     const sourceEvidence = context?.missingVowelEvidence?.get(context.partIndex);
     const cachedWord = sourceEvidence?.word === word &&
@@ -116,6 +121,7 @@ function transliterateWord2(text, options, context = undefined) {
         .map(candidate => consonantsOnly.indexOf(candidate)).find(offset => offset >= 0) ?? -1;
     const silentWawIndex = silentWawOffset < 0 ? -1 : characters.findIndex((c, index) =>
         index > silentWawOffset && c.attributes.waw && !c.attributes.hamza_above);
+    const sourceCharacters = characters.map(character => character.clone());
     const hejaziReadings = ancientHejaziReading && arabicWord
         ? resolveAncientHejaziReading(characters, analysis, { silentWawIndex, omittedAlifIndices }) : null;
     function neighbour(index, step, distance = 1) {
@@ -130,11 +136,9 @@ function transliterateWord2(text, options, context = undefined) {
         .map(([index]) => characters[index].attributes));
     const groups = [];
     const leading = [];
-    const lengthenedAOwners = new WeakSet();
     const wawDaggerAlifOwners = new WeakSet();
     const alifLengtheningOwners = new WeakSet();
-    const expandedHamzaLongAOwners = new WeakSet();
-    const maddaOwners = new WeakSet(), renderedMaddaOwners = new WeakSet();
+    const maddaOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
     const tanwinOwner = characters.find(character => character.attributes.tanwin);
     // Trailing controls and unattached marks are not additional word endings.
@@ -160,13 +164,6 @@ function transliterateWord2(text, options, context = undefined) {
             const modifier = modifiers.find(item => item.character === character);
             return modifier ? { ...modifier, vowelOwner } : literal(character, vowelOwner);
         });
-    }
-
-    function lengthenA(item) {
-        const owner = item.vowelOwner;
-        if (owner && lengthenedAOwners.has(owner)) return '';
-        if (owner) lengthenedAOwners.add(owner);
-        return heb.qamats;
     }
 
     function appendPreviousVowel(vowel) {
@@ -205,7 +202,8 @@ function transliterateWord2(text, options, context = undefined) {
         const previous = neighbour(index, -1)?.attributes || {};
         if (reading?.kind === 'silent') {
             if (attrs.madda || attrs.madda_above) maddaOwners.add(previous);
-            groups.push({ tokens: [mark('', { hejaziSilent: reading.spelling }), ...marks(attrs.tail, attrs)],
+            groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
+                tokens: [mark('', { hejaziSilent: reading.spelling }), ...marks(attrs.tail, attrs)],
                 silent: true, consonantSukun: false, bracketed: false,
                 tanwin: index === tanwinEndIndex ? tanwin : [], tail: marks(attrs.nol, attrs) });
             continue;
@@ -500,6 +498,10 @@ function transliterateWord2(text, options, context = undefined) {
             wawCarrierAfterHamza || wasla || attrs.a_dead_mother || lengtheningMaksura ||
             tanwin.length && attrs.maksura || silentDaggerWaw || silentTanwinCarrier);
         groups.push({
+            sourceIndex: index, source: sourceCharacters[index], attributes: attrs, baseAttributes: base.attributes,
+            reading, wasla, silentArticleLetter: arabicWord && silent && Boolean(wasla || articleAssimilation),
+            shuruk, nextShuruk, lengtheningYud: isKasrahLengthener(attrs, previous, next),
+            lengtheningAndConsonantalYud, vowels, vowelOwner,
             tokens,
             silent,
             // Lengthening matres have already lost their sukun. An unresolved
@@ -517,11 +519,38 @@ function transliterateWord2(text, options, context = undefined) {
     // are explicit literals, never characters recovered from an output string.
     const sequence = [...leading];
     for (const group of groups) {
+        if (suppressComments && options.omitSilentArticleLetters && group.silentArticleLetter) {
+            sequence.push(...group.tanwin, ...group.tail);
+            continue;
+        }
         if (group.bracketed) sequence.push({ boundary: 'open' });
         sequence.push(...group.tokens.map(item => ({ ...item, sourceBracketed: group.bracketed })));
         if (group.bracketed) sequence.push({ boundary: 'close' });
         sequence.push(...group.tanwin);
         sequence.push(...group.tail);
+    }
+
+    return { sequence, groups, characters, sourceCharacters, options, arabicWord,
+        canInferMissingVowels, hejaziReadings, wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners };
+}
+
+// Hebrew serialization consumes the same source-aware reading sequence as Latin.
+// Keep its spelling preferences and legacy mark ordering local to this renderer.
+function renderHebrewSequence(readingSequence) {
+    const { options } = readingSequence;
+    if (readingSequence.segments) return readingSequence.segments
+        .map(segment => typeof segment === 'string' ? segment : renderHebrewSequence(segment)).join('');
+    const { sequence, arabicWord, canInferMissingVowels, hejaziReadings,
+        wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners } = readingSequence;
+    const { suppressComments, dontUseSofiyot, use4AlifHamzaBelow,
+        useHatafPatah4AlifHamzaAbove, useHatafQamatz4WawHamzaAbove, useShvaForHamzaOnly } = options;
+    const lengthenedAOwners = new WeakSet(), expandedHamzaLongAOwners = new WeakSet(),
+        renderedMaddaOwners = new WeakSet();
+    function lengthenA(item) {
+        const owner = item.vowelOwner;
+        if (owner && lengthenedAOwners.has(owner)) return '';
+        if (owner) lengthenedAOwners.add(owner);
+        return heb.qamats;
     }
 
     function annotation(...children) {
@@ -851,7 +880,11 @@ function transliterateWord2(text, options, context = undefined) {
     }
     return res;
 
-} // transliterateWord2
+}
+
+function transliterateWord2(text, options, context = undefined) {
+    return renderHebrewSequence(buildTransliterationSequence(text, options, context));
+}
 
 // A vowel carrier after hamza is selected by the vowel preferences.
 // Do not collapse it after a preceding consonant with shva.
@@ -883,4 +916,4 @@ const alef3=new RegExp(heb.shva+heb.alef+heb.shva+heb.alef+
 ;
 
 
-export { transliterateWord2 };
+export { transliterateWord2, buildTransliterationSequence, renderHebrewSequence };
