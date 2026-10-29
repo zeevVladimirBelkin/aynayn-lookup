@@ -1205,16 +1205,31 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
   function syncLatinControls() {
     const target = form.elements.namedItem("translitTarget");
     const smart = form.elements.namedItem("smartLatin");
-    const hejazi = form.elements.namedItem("ancientHejaziReading");
     const suppress = form.elements.namedItem("suppressComments");
-    const omitArticle = form.elements.namedItem("omitSilentArticleLetters");
-    if (!target || !smart || !hejazi) return;
-    smart.disabled = target.value !== "latin";
-    hejazi.disabled = target.value === "latin" && !smart.checked;
-    omitArticle.disabled = !suppress.checked || target.value === "latin" && !smart.checked;
-    for (const control of [smart, hejazi, omitArticle]) {
+    if (!target || !smart || !suppress) return;
+    const latin = target.value === "latin";
+    const pureIso = latin && !smart.checked;
+
+    function disable(id, disabled) {
+      const control = form.elements.namedItem(id);
+      if (!control) return;
+      control.disabled = disabled;
       control.parentNode.classList.toggle("option-item--disabled", control.disabled);
     }
+
+    disable("smartLatin", !latin);
+    for (const id of [
+      "omitDageshFromUngeminatedDaletTav",
+      "useHatafPatah4AlifHamzaAbove",
+      "useHatafQamatz4WawHamzaAbove",
+      "useShvaForHamzaOnly",
+      "use4AlifHamzaBelow",
+      "dontUseSofiyot"
+    ]) disable(id, latin);
+    for (const id of [
+      "suppressComments", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"
+    ]) disable(id, pureIso);
+    disable("omitSilentArticleLetters", pureIso || !suppress.checked);
   }
 
   function syncEthiopicControls() {
