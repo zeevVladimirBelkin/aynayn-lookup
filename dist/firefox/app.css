@@ -1431,6 +1431,30 @@ textarea:focus,
   animation: lookup-progress-spin 0.8s linear infinite;
 }
 
+.browser-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.75);
+  pointer-events: none;
+}
+
+.browser-loading[hidden] {
+  display: none;
+}
+
+.browser-loading-spinner {
+  box-sizing: border-box;
+  width: 64px;
+  height: 64px;
+  border: 6px solid #c3ced9;
+  border-top-color: #3f6f9d;
+  border-radius: 50%;
+  animation: lookup-progress-spin 0.8s linear infinite;
+}
+
 @keyframes lookup-progress-spin {
   to {
     transform: rotate(360deg);
@@ -1438,7 +1462,8 @@ textarea:focus,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lookup-progress-spinner {
+  .lookup-progress-spinner,
+  .browser-loading-spinner {
     animation: none;
   }
 }

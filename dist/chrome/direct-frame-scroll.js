@@ -447,7 +447,83 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     }
   }, false);
 
+  let documentContentReady = document.readyState === "interactive" || document.readyState === "complete";
+  let contentReadinessRunId = 0;
+  let reportedContentKey = null;
+
+  function loadingResultIsVisible(selector) {
+    try {
+      return Array.from(document.querySelectorAll(selector)).some(function (target) {
+        if (!String(target.textContent || "").trim() || !target.getClientRects().length) return false;
+        const rect = target.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        for (let node = target; node && node.nodeType === 1; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.display === "none" || style.visibility === "hidden" ||
+              style.visibility === "collapse" || Number(style.opacity) === 0) return false;
+        }
+        return true;
+      });
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function reportFrameContentReady(renderedReady, readinessTimedOut) {
+    if (window.parent === window || !window.parent ||
+        typeof window.parent.postMessage !== "function" || !hasExtensionParent()) {
+      return;
+    }
+    window.parent.postMessage({
+      type: "aynayn-service-frame-content-ready",
+      url: window.location.href,
+      renderedReady: Boolean(renderedReady),
+      readinessTimedOut: Boolean(readinessTimedOut)
+    }, extensionOrigin);
+  }
+
+  function checkFrameContentReady() {
+    if (!documentContentReady) return;
+    const selectors = latestFrameOptions && Array.isArray(latestFrameOptions.loadingReadySelectors)
+      ? latestFrameOptions.loadingReadySelectors : [];
+    const key = JSON.stringify(selectors);
+    if (reportedContentKey === key) return;
+    const runId = ++contentReadinessRunId;
+    if (!selectors.length) {
+      reportedContentKey = key;
+      reportFrameContentReady(false, false);
+      return;
+    }
+    const startedAt = Date.now();
+    const waitMs = Math.max(0, finiteNumber(latestFrameOptions.loadingReadyWaitMs, 45000));
+    let visibleSince = null;
+    function poll() {
+      if (runId !== contentReadinessRunId) return;
+      const visible = selectors.every(loadingResultIsVisible);
+      if (!visible) visibleSince = null;
+      else if (visibleSince === null) visibleSince = Date.now();
+      const ready = visible && Date.now() - visibleSince >= 200;
+      const timedOut = Date.now() - startedAt >= waitMs;
+      if (ready || timedOut) {
+        reportedContentKey = key;
+        reportFrameContentReady(ready, !ready && timedOut);
+        return;
+      }
+      setTimeout(poll, 100);
+    }
+    poll();
+  }
+
+  frameOptionSubscribers.add(checkFrameContentReady);
   reportBridgeReady();
+  if (documentContentReady) {
+    checkFrameContentReady();
+  } else {
+    window.addEventListener("DOMContentLoaded", function () {
+      documentContentReady = true;
+      checkFrameContentReady();
+    }, { once: true });
+  }
   window.addEventListener("hashchange", reportFrameLocation);
   window.addEventListener("popstate", reportFrameLocation);
 })();

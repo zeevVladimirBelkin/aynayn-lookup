@@ -54,6 +54,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   const resultFrame = document.getElementById("result-frame");
   const lookupPanel = document.getElementById("lookup-panel");
   const lookupProgress = document.getElementById("lookup-progress");
+  const browserLoading = document.getElementById("browser-loading");
   const resultWindowShell = document.querySelector(".result-window-shell");
   const resultFooter = document.querySelector(".result-footer");
   const closeWindowButton = document.getElementById("close-window");
@@ -109,12 +110,31 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     lookupStatus.textContent = message || "";
   }
 
+  function syncBrowserLoadingOverlay() {
+    if (!browserLoading) {
+      return;
+    }
+    const loading = selectedService
+      ? Boolean(selectedService.loading || !selectedService.loaded || (
+          selectedService.frameOptions &&
+          Array.isArray(selectedService.frameOptions.loadingReadySelectors) &&
+          selectedService.frameOptions.loadingReadySelectors.length &&
+          !selectedService.renderedReady
+        ))
+      : Boolean(lookupProgress && !lookupProgress.hidden);
+    browserLoading.hidden = !loading;
+    if (dictPaneStack) {
+      dictPaneStack.setAttribute("aria-busy", loading ? "true" : "false");
+    }
+  }
+
   function beginLookupProgress() {
     const runId = lookupProgressRunId + 1;
     lookupProgressRunId = runId;
     if (lookupProgress) {
       lookupProgress.hidden = false;
     }
+    syncBrowserLoadingOverlay();
     return runId;
   }
 
@@ -123,6 +143,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
       return;
     }
     lookupProgress.hidden = true;
+    syncBrowserLoadingOverlay();
   }
 
   function toggleHidden(element, hidden) {
@@ -546,6 +567,54 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     frame.aynaynCurrentUrl = cleanUrl;
     frame.src = cleanUrl;
     return true;
+  }
+
+  function handleServiceFrameLoadingMessage(event) {
+    const message = event.data;
+    if (!message || ![
+      "aynayn-direct-frame-ready", "aynayn-service-frame-content-ready"
+    ].includes(message.type)) {
+      return;
+    }
+    const service = serviceForFrameSource(event.source);
+    if (!service || !service.frame) {
+      return;
+    }
+    let navigationUrl;
+    try {
+      const url = new URL(String(message.url || ""));
+      if (!["http:", "https:"].includes(url.protocol) ||
+          (event.origin !== "null" && event.origin !== url.origin)) {
+        return;
+      }
+      navigationUrl = normalizeServiceNavigationUrl(service, url.href).split("#")[0];
+    } catch (error) {
+      return;
+    }
+    if (message.type === "aynayn-direct-frame-ready") {
+      service.frameBridgeReady = true;
+      service.renderedReady = false;
+      service.frameLoadingUrl = navigationUrl;
+      service.loading = true;
+      requestDirectFrameScroll(service, service.frame);
+    } else {
+      if (service.frameLoadingUrl && service.frameLoadingUrl !== navigationUrl) {
+        return;
+      }
+      service.frameBridgeReady = true;
+      if (message.renderedReady === true || message.readinessTimedOut === true) {
+        service.renderedReady = true;
+      }
+      service.loading = false;
+      service.loaded = true;
+      requestDirectFrameScroll(service, service.frame);
+      if (selectedService && selectedService.key === service.key) {
+        clearBrowserStatusTimer();
+        setStatus(message.readinessTimedOut ? "Source did not finish loading." : embeddedReadyStatus());
+        syncBrowserButtons();
+      }
+    }
+    syncBrowserLoadingOverlay();
   }
 
   function handleServiceFrameLocationMessage(event) {
@@ -1464,6 +1533,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     toggleHidden(previewEmpty, false);
     toggleHidden(dictPaneStack, true);
     previewEmpty.textContent = message || "Run a lookup to populate the source strip and browser pane.";
+    syncBrowserLoadingOverlay();
     syncBrowserButtons();
     scheduleServiceStripLayout();
   }
@@ -2197,8 +2267,16 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
         if (service.frame !== frame) {
           return;
         }
-        service.loaded = true;
         const loadedUrl = currentFrameUrl(frame);
+        if (!isUsableFrameUrl(loadedUrl)) {
+          return;
+        }
+        service.loaded = true;
+        service.loading = false;
+        if (!service.frameBridgeReady) {
+          service.renderedReady = true;
+        }
+        syncBrowserLoadingOverlay();
         if (isPersistableFrameUrl(loadedUrl)) {
           service.currentUrl = loadedUrl;
         }
@@ -2210,6 +2288,18 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
           clearBrowserStatusTimer();
           setStatus(embeddedReadyStatus());
           syncBrowserButtons();
+        }
+      });
+      frame.addEventListener("error", function () {
+        if (service.frame !== frame) {
+          return;
+        }
+        service.loaded = true;
+        service.loading = false;
+        service.renderedReady = true;
+        syncBrowserLoadingOverlay();
+        if (selectedService && selectedService.key === service.key) {
+          setStatus("Unable to load " + service.title + ".");
         }
       });
       frame.aynaynServiceLoadBound = true;
@@ -2286,6 +2376,11 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
       return;
     }
 
+    service.loading = true;
+    service.renderedReady = false;
+    service.frameBridgeReady = false;
+    service.frameLoadingUrl = String(nextUrl).split("#")[0];
+    syncBrowserLoadingOverlay();
     frame.removeAttribute("srcdoc");
     const request = serviceDisplayRequest(service, nextUrl);
     const method = String(request && request.method || "GET").toUpperCase();
@@ -2329,6 +2424,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
     toggleHidden(previewEmpty, Boolean(selectedService));
     toggleHidden(dictPaneStack, !selectedService);
+    syncBrowserLoadingOverlay();
   }
 
   function openService(service, options) {
@@ -2685,6 +2781,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     toggleHidden(previewEmpty, false);
     toggleHidden(dictPaneStack, true);
     scheduleServiceStripLayout();
+    syncBrowserLoadingOverlay();
 
     if (!candidates.length) {
       previewEmpty.textContent = "No online services are enabled for this lookup.";
@@ -2952,6 +3049,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
     window.addEventListener("message", handleEmbeddedServiceMessage);
     window.addEventListener("message", handleServiceFrameLocationMessage);
+    window.addEventListener("message", handleServiceFrameLoadingMessage);
     window.addEventListener("message", handleEmbeddedSelectionMessage);
 
     closeWindowButton.addEventListener("click", function () {

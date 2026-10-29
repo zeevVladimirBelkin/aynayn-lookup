@@ -21,6 +21,7 @@ import * as livingArabicProviders from "./livingarabic.js";
 import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
 import * as syrProviders from "./syr.js";
+import * as romajiDesuProviders from "./romajidesu.js";
 import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
@@ -1036,6 +1037,11 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const query = primaryQueryFor(model);
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
+
+    links.push.apply(
+      links,
+      romajiDesuProviders.buildLinks(model, DIRECT_WEB_FRAME_SANDBOX)
+    );
 
     links.push.apply(
       links,
