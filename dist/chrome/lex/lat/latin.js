@@ -12,6 +12,7 @@ import { preprocessInputText } from "../../input-preprocessor.js";
 import { transliterateIndic, indicNumeralValue, isIndicNumeralText } from "./indic-latin.js";
 import { transliterateEuropean, greekNumeralValue, isGreekNumeralText } from "./european-latin.js";
 import { transliterateThai } from "./thai-latin.js";
+import { transliterateJapanese, transliterateJapaneseParts } from "../ja/japanese.js";
 import { transliterateEthiopic } from "./ethiopic-latin.js";
 import { convertGeezNumber, convertGeezNumerals, isGeezNumeralText } from "../geez-numerals.js";
 
@@ -21,7 +22,8 @@ import { transliterate2 } from "../alifAlef.js";
 
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
-  return transliterateEuropean(transliterateIndic(thai, preferences), preferences);
+  const japanese = transliterateJapanese(thai, preferences);
+  return transliterateEuropean(transliterateIndic(japanese, preferences), preferences);
 }
 
 function transliterateIndependentScripts(text, preferences) {
@@ -72,8 +74,12 @@ export function transliterateLatin(text, preferences = {}) {
 export function transliterateForTarget(source, hebrewResult, target, preferences = {}) {
   if (isGeezNumeralText(source)) return convertGeezNumber(source);
   if (target !== "latin") return transliterateIndependentScripts(hebrewResult, preferences);
-  return preferences.smartLatin === false ? transliterateLatin(source, preferences) :
-    smartLatinParts(source, preferences).map(part => part.trans).join("");
+  if (preferences.smartLatin === false) return transliterateLatin(source, preferences);
+  // Assemble the reading before Japanese conversion so kana at an ICU word
+  // boundary can still form a doubled consonant or a syllabic-n apostrophe.
+  const smartPreferences = { ...preferences, translitJapanese: false };
+  const result = smartLatinParts(source, smartPreferences).map(part => part.trans).join("");
+  return transliterateJapanese(result, preferences);
 }
 
 function smartLatinParts(source, preferences, wordContext = undefined) {
@@ -90,8 +96,9 @@ function smartLatinParts(source, preferences, wordContext = undefined) {
 }
 
 export function transliteratePartsForTarget(parts, target, preferences = {}, wordContext = undefined) {
+  const scriptPreferences = { ...preferences, translitJapanese: false };
   const smart = target === "latin" && preferences.smartLatin !== false;
-  const smartParts = smart ? smartLatinParts(parts.map(part => part.src).join(""), preferences, wordContext) : [];
+  const smartParts = smart ? smartLatinParts(parts.map(part => part.src).join(""), scriptPreferences, wordContext) : [];
   const smartByOffset = new Map();
   let offset = 0;
   for (const part of smartParts) {
@@ -128,9 +135,18 @@ export function transliteratePartsForTarget(parts, target, preferences = {}, wor
     if (consumed) continue;
     // Existing Ethiopic numeral results and all source word IDs are preserved.
     const trans = smart && smartPart?.src === part.src ? smartPart.trans :
-      transliterateForTarget(part.src, part.trans, target, preferences);
+      transliterateForTarget(part.src, part.trans, target, scriptPreferences);
     display.push(trans === part.trans ? part : { ...part, trans });
     if (trans !== part.trans) changed = true;
   }
-  return changed ? display : parts;
+  let japaneseContext;
+  if (preferences.translitJapanese !== false && typeof wordContext?.text === "string" &&
+      Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0 && parts.length === 1 &&
+      /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(parts[0].src)) {
+    const contextParts = transliterate2(wordContext.text, preferences).textParts;
+    if (contextParts[wordContext.partIndex]?.src === parts[0].src) {
+      japaneseContext = { parts: contextParts, partIndex: wordContext.partIndex };
+    }
+  }
+  return transliterateJapaneseParts(changed ? display : parts, preferences, japaneseContext);
 }

@@ -22,7 +22,16 @@ export const OTHER_SCRIPT_OPTIONS = [
   { id: "translitArmenian", label: "Armenian", standard: "ISO 9985:2026" },
   { id: "translitGeorgian", label: "Georgian", standard: "ISO 9984:2026" },
   { id: "translitGreek", label: "Greek", standard: "ISO 843:1997 (Type 1)" },
-  { id: "translitThai", label: "Thai", standard: "ISO 11940-2:2007" }
+  { id: "translitThai", label: "Thai", standard: "ISO 11940-2:2007" },
+  {
+    id: "translitJapanese",
+    label: "Japanese → Latin",
+    description: "Read kanji and kana using bundled offline dictionaries.",
+    references: [
+      { title: "kuromoji-es", url: "https://github.com/code4fukui/kuromoji-es" },
+      { title: "WanaKana", url: "https://github.com/WaniKani/WanaKana" }
+    ]
+  }
 ];
 export const OTHER_SCRIPT_PREFERENCE_IDS = OTHER_SCRIPT_OPTIONS.map(option => option.id);
 export const ETHIOPIC_SCRIPT_OPTION = {

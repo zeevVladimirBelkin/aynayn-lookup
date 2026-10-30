@@ -14,6 +14,7 @@ import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./servic
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
 import { transliteratePartsForTarget } from "./lex/lat/latin.js";
+import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "./lex/lat/script-options.js";
 import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
@@ -997,9 +998,15 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     return markup;
   }
 
-  function refreshTranslitPaneForDisplayMode() {
-    if (translitPaneLookup) {
-      setResultContent(prepareTransliteratedContent(translitPaneLookup));
+  async function refreshTranslitPaneForDisplayMode() {
+    const model = translitPaneLookup;
+    const selectedPreferences = preferences;
+    if (!model) return;
+    if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
+      await prepareJapaneseTransliteration(model.input, selectedPreferences);
+    }
+    if (model === translitPaneLookup && selectedPreferences === preferences) {
+      setResultContent(prepareTransliteratedContent(model));
     }
   }
 
@@ -2883,6 +2890,9 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
           inheritedContextLanguageInfo,
           wordContext
         );
+      if (normalizeTranslitDisplayMode(preferences?.translitDisplayMode) !== "original") {
+        await prepareJapaneseTransliteration(model.input, preferences);
+      }
       if (progressRunId !== lookupProgressRunId) {
         return;
       }

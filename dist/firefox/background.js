@@ -12,6 +12,7 @@ import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget } from "./lex/lat/latin.js";
+import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
@@ -31,6 +32,7 @@ const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let currentMenuTitle = BASE_MENU_TITLE;
+let menuTitleSequence = 0;
 let selectionSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
@@ -156,21 +158,25 @@ function registerShownMenuTitleUpdates() {
     const selectedText = hasSelection && info.selectionText
       ? rememberSelectionForFrame(tab && tab.id, info.frameId, info.selectionText)
       : "";
+    // Firefox needs the currently shown selection synchronously, even while
+    // the Japanese dictionaries are still loading for the first time.
+    menuTitleSequence += 1;
     const title = buildMenuTitle(selectedText);
     currentMenuTitle = title;
-
     try {
-      const updateResult = api.update(MENU_ID, {
-        title: title
-      });
+      const updateResult = api.update(MENU_ID, { title });
       if (updateResult && typeof updateResult.catch === "function") {
-        updateResult.catch(function () {
-          return null;
-        });
+        updateResult.catch(function () { return null; });
       }
       refreshContextMenu();
-    } catch (error) {
+    } catch {
       return;
+    }
+    if (currentPreferences.translitJapanese !== false &&
+        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(selectedText)) {
+      updateMenuTitle(selectedText).then(refreshContextMenu).catch(function () {
+        return null;
+      });
     }
   });
 }
@@ -290,7 +296,11 @@ function buildMenuTitle(selectionText) {
   return preview ? "Ayn Ayn: " + preview : BASE_MENU_TITLE;
 }
 
-function updateMenuTitle(selectionText) {
+async function updateMenuTitle(selectionText) {
+  const sequence = ++menuTitleSequence;
+  const selectedPreferences = currentPreferences;
+  await prepareJapaneseTransliteration(selectionText, selectedPreferences);
+  if (sequence !== menuTitleSequence || selectedPreferences !== currentPreferences) return;
   const title = buildMenuTitle(selectionText);
   currentMenuTitle = title;
   return queueMenuOperation(function () {

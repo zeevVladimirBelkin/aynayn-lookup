@@ -82,6 +82,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitGreek: true,
     // Transcribe Thai to Latin.
     translitThai: true,
+    // Read Japanese kanji and kana as Latin using the bundled dictionaries.
+    translitJapanese: true,
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,
