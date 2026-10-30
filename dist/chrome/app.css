@@ -1927,7 +1927,8 @@ textarea:focus,
   color: var(--muted);
 }
 
-.translit-word--transliterated {
+.translit-word--transliterated,
+.translit-word--kana {
   white-space: nowrap;
 }
 

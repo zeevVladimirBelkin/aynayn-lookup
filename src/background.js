@@ -11,7 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
-import { transliteratePartsForTarget } from "./lex/lat/latin.js";
+import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 
 const MENU_ID = "aynayn-lookup-selection";
@@ -284,11 +284,11 @@ function buildMenuPreview(selectionText) {
   const previewSource = shortenForMenu(normalizedSelection.replace(/\s+/g, " "));
   const core = legacyCore();
   const parts = core.transliterate2(previewSource, currentPreferences).textParts;
-  return transliteratePartsForTarget(
+  return joinTransliteratedParts(transliteratePartsForTarget(
     parts,
     currentPreferences.translitTarget,
     currentPreferences
-  ).map(part => part.trans).join("");
+  ));
 }
 
 function buildMenuTitle(selectionText) {

@@ -15,6 +15,7 @@ const JAPANESE_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const JAPANESE_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+/gu;
 const JAPANESE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]/u;
 const HAN_CHARACTER = /[\p{Script=Han}\u3005\u3006]/u;
+const JAPANESE_WORD = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+$/u;
 let tokenizer = null;
 let tokenizerPromise = null;
 
@@ -188,39 +189,92 @@ function romanizeChunk(atoms, output) {
   }
 }
 
+function joinsJapaneseWord(previous, current) {
+  if (previous.pos === "接頭詞" || current.pos_detail_1 === "接尾") return true;
+  if (/^[ぁぃぅぇぉゃゅょっァィゥェォャュョッー]/u.test(current.surface_form) || /[っッ]$/u.test(previous.surface_form)) return true;
+  if (previous.pos === "感動詞" && current.pos === "感動詞") return true;
+  const predicate = ["動詞", "形容詞", "助動詞"].includes(previous.pos);
+  if (current.pos === "助動詞") {
+    if (current.surface_form === "な" && previous.pos_detail_1 === "形容動詞語幹") return true;
+    if (["特殊・ダ", "特殊・デス"].includes(current.conjugated_type)) return previous.pos === "助動詞";
+    return predicate;
+  }
+  const connective = previous.pos === "助詞" && previous.pos_detail_1 === "接続助詞" && /^(て|で)$/u.test(previous.surface_form);
+  if (current.pos === "動詞" && current.pos_detail_1 === "非自立" && (predicate || connective)) return true;
+  return current.pos === "助詞" && current.pos_detail_1 === "接続助詞" &&
+    /^(て|で|ば|たり|だり)$/u.test(current.surface_form) && predicate;
+}
+
 function sourceOutput(parts) {
   const source = parts.map(part => part.src).join("");
   const normalized = normalizeSource(source);
   const owners = parts.flatMap((part, index) => Array(part.src.length).fill(index));
   const tokens = tokenizer ? tokenizer.tokenize(normalized.text) : [{ surface_form: normalized.text }];
-  const atoms = [], candidates = new Map();
+  const atoms = [], words = [], candidates = new Map(), spaces = new Set();
   let offset = 0;
+  let previousWord = null;
   for (const token of tokens) {
     const start = normalized.text.indexOf(token.surface_form, offset);
     if (start < 0) continue;
     offset = start + token.surface_form.length;
+    if (/[\p{L}\p{N}]/u.test(token.surface_form)) {
+      const word = { token, start: normalized.starts[start], end: normalized.ends[offset - 1],
+        normalStart: start, normalEnd: offset, japanese: JAPANESE_TEXT.test(token.surface_form) };
+      words.push(word);
+      if (previousWord && previousWord.end === word.start && (previousWord.japanese || word.japanese) &&
+          !/\s/u.test(source.charAt(word.start - 1) + source.charAt(word.start)) &&
+          !joinsJapaneseWord(previousWord.token, token)) spaces.add(word.start);
+      previousWord = word;
+    } else {
+      previousWord = null;
+    }
     atoms.push(...readingAtoms(token, start, normalized, owners, candidates));
   }
-  const output = source.split("");
-  for (const atom of atoms) {
-    if (atom.japanese) for (let i = atom.start; i < atom.end; i++) output[i] = "";
+  // Kana-only words can be misread as a series of one-character stems and
+  // particles (ひらがな becomes ひ / ら / が / な). Keep such uncertain runs
+  // intact instead of presenting those fragments as separate words.
+  let cursor = 0;
+  for (const match of normalized.text.matchAll(/\p{Script=Hiragana}+/gu)) {
+    if (match[0].length < 2) continue;
+    const end = match.index + match[0].length;
+    while (cursor < words.length && words[cursor].normalEnd <= match.index) cursor++;
+    let lexical = false, completeStem = false;
+    for (let i = cursor; i < words.length && words[i].normalStart < end; i++) {
+      const word = words[i], token = word.token;
+      if (word.normalStart < match.index || word.normalEnd > end || token.pos_detail_1 === "接尾" ||
+          !["名詞", "動詞", "形容詞", "副詞"].includes(token.pos)) continue;
+      lexical = true;
+      if (Array.from(token.surface_form).length > 1) completeStem = true;
+    }
+    const before = normalized.text.charAt(match.index - 1), after = normalized.text.charAt(end);
+    const separatedKanaWord = (!before || /\s/u.test(before)) && (!after || /\s/u.test(after)) &&
+      (/\s/u.test(before) || /\s/u.test(after));
+    if (separatedKanaWord || lexical && !completeStem) {
+      for (let i = normalized.starts[match.index] + 1; i < normalized.ends[end - 1]; i++) spaces.delete(i);
+    }
   }
+  const output = source.split(""), kanaOutput = source.split("");
+  for (const atom of atoms) {
+    if (atom.japanese) for (let i = atom.start; i < atom.end; i++) { output[i] = ""; kanaOutput[i] = ""; }
+  }
+  for (const atom of atoms) if (atom.japanese) kanaOutput[atom.start] += hiragana(atom.reading);
   let run = [];
   for (const atom of atoms) {
-    if (!atom.japanese || run.length && run[run.length - 1].end < atom.start) {
+    if (!atom.japanese || run.length && (run[run.length - 1].end < atom.start ||
+        spaces.has(atom.start) && run[run.length - 1].end <= atom.start)) {
       if (run.length) romanizeAtoms(run, output);
       run = [];
     }
     if (atom.japanese) run.push(atom);
   }
   if (run.length) romanizeAtoms(run, output);
-  return output;
+  return { output, spaces, kanaOutput };
 }
 
 export function transliterateJapaneseParts(parts, preferences = {}, context = undefined) {
   const sourceParts = context?.parts || parts;
   if (preferences.translitJapanese === false || !sourceParts.some(part => JAPANESE_TEXT.test(part.src))) return parts;
-  const output = sourceOutput(sourceParts);
+  const { output, spaces, kanaOutput } = sourceOutput(sourceParts);
   const starts = [];
   let offset = 0;
   for (const part of sourceParts) { starts.push(offset); offset += part.src.length; }
@@ -228,8 +282,17 @@ export function transliterateJapaneseParts(parts, preferences = {}, context = un
   const display = parts.map((part, index) => {
     const sourceIndex = context ? context.partIndex : index;
     if (part.src !== sourceParts[sourceIndex]?.src) return part;
-    const replacements = Array.from(part.src.matchAll(JAPANESE_RUNS), match => ({ source: match[0],
-      text: output.slice(starts[sourceIndex] + match.index, starts[sourceIndex] + match.index + match[0].length).join("") }));
+    const start = starts[sourceIndex], end = start + part.src.length;
+    const replacements = Array.from(part.src.matchAll(JAPANESE_RUNS), match => {
+      const runStart = start + match.index, runEnd = runStart + match[0].length;
+      let text = runStart > start && spaces.has(runStart) ? " " : "";
+      for (let i = runStart; i < runEnd; i++) {
+        if (i > runStart && spaces.has(i)) text += " ";
+        text += output[i];
+      }
+      if (runEnd < end && spaces.has(runEnd)) text += " ";
+      return { source: match[0], text };
+    });
     let next = 0;
     const trans = part.trans.replace(JAPANESE_RUNS, source => {
       const replacement = replacements[next];
@@ -237,9 +300,13 @@ export function transliterateJapaneseParts(parts, preferences = {}, context = un
       next++;
       return replacement.text;
     });
-    if (trans === part.trans) return part;
+    const spaceBefore = !context && index > 0 && spaces.has(start);
+    const kanaText = kanaOutput.slice(start, end).join("");
+    const kana = HAN_CHARACTER.test(part.src) && JAPANESE_WORD.test(part.src) &&
+      !HAN_CHARACTER.test(kanaText) && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(kanaText) ? kanaText : undefined;
+    if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore && part.kana === kana) return part;
     changed = true;
-    return { ...part, trans };
+    return { ...part, trans, spaceBefore, kana };
   });
   return changed ? display : parts;
 }

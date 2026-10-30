@@ -13,7 +13,7 @@ import * as AynAynProviders from "./providers/providers.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
-import { transliteratePartsForTarget } from "./lex/lat/latin.js";
+import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "./lex/lat/script-options.js";
 import { isGeezNumeralText } from "./lex/geez-numerals.js";
@@ -891,6 +891,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     let text = "";
     const punctuation = new Set(), boundaries = new Map();
     for (const part of parts) {
+      if (displayMode !== "original" && part.spaceBefore) text += " ";
       const fragment = String((displayMode === "original" ? part.src : part.trans) ?? "");
       if (!part.isword) {
         for (const match of fragment.matchAll(/[﴿﴾]/gu)) punctuation.add(text.length + match.index);
@@ -922,14 +923,14 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     return markup + AynAyn.escapeHtml(text.slice(start));
   }
 
-function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, direction = "") {
+function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, direction = "", language = "") {
   const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
   // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
   // Only apply to transliterated Hebrew text, not original Arabic
   const escapedText = AynAyn.escapeHtml(text);
   const processedText = liftShadda ? escapedText.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escapedText;
   return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\"" +
-    (direction ? " dir=\"" + direction + "\"" : "") + ">" +
+    (direction ? " dir=\"" + direction + "\"" : "") + (language ? " lang=\"" + language + "\"" : "") + ">" +
     processedText +
     "</span>";
 }
@@ -954,6 +955,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
     let displayOffset = 0;
     for (const part of displayParts) {
+      if (displayMode !== "original" && part.spaceBefore) {
+        markup += " ";
+        displayOffset += 1;
+      }
       const displayedText = String((displayMode === "original" ? part.src : part.trans) ?? "");
       const partOffset = displayOffset;
       displayOffset += displayedText.length;
@@ -986,6 +991,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
         markup += "<span class=\"translit-pair\">" +
           buildTranslitWordMarkup(part, part.src, "translit-word--original", false, latin ? "auto" : "") +
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
+          (part.kana ? buildTranslitWordMarkup(part, part.kana, "translit-word--kana", false, "ltr", "ja") +
+            "<span class=\"translit-pair-separator\">, </span>" : "") +
           buildTranslitWordMarkup(part, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "") +
           ")</span>";
         continue;
@@ -1044,8 +1051,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     historyEntries = await AynAyn.saveLookupHistory([
       {
         text: model.input,
-        label: transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences, model.wordContext)
-          .map(part => part.trans).join(""),
+        label: joinTransliteratedParts(transliteratePartsForTarget(
+          model.parts, preferences?.translitTarget, preferences, model.wordContext)),
         scriptLabel: model.scriptLabel,
         sourceDescription: sourceDescription || "",
         wordContext: model.wordContext,

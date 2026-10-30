@@ -20,6 +20,10 @@ import { letters, hebrewVowels, arabicVowels, syriacVowels, signs, convertCluste
 import { transliterateSmartLatinWord, withoutArabicSukun } from "./smart-latin.js";
 import { transliterate2 } from "../alifAlef.js";
 
+export function joinTransliteratedParts(parts) {
+  return parts.map((part, index) => (index > 0 && part.spaceBefore ? " " : "") + (part.trans ?? "")).join("");
+}
+
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
   const japanese = transliterateJapanese(thai, preferences);
