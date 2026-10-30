@@ -84,6 +84,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
         { id: "qamoos", label: "Qamoos" },
+        { id: "romajidesu", label: "RomajiDesu" },
         {
           id: "livingarabic",
           label: "Living Arabic",

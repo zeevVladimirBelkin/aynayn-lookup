@@ -1038,10 +1038,12 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const queryCandidates = buildQueryCandidates(model, query);
     const links = [];
 
-    links.push.apply(
-      links,
-      romajiDesuProviders.buildLinks(model, DIRECT_WEB_FRAME_SANDBOX)
-    );
+    if (preferences.romajidesu) {
+      links.push.apply(
+        links,
+        romajiDesuProviders.buildLinks(model, DIRECT_WEB_FRAME_SANDBOX)
+      );
+    }
 
     links.push.apply(
       links,

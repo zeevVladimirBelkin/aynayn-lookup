@@ -149,6 +149,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     forvo: false,
     // Enable Qamoos results.
     qamoos: true,
+    // Enable RomajiDesu Japanese translation results.
+    romajidesu: true,
     // Enable Living Arabic results.
     livingarabic: true,
     // Include the Classical dictionary in Living Arabic searches.
