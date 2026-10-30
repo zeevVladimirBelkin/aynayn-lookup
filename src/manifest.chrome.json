@@ -104,6 +104,11 @@
         "id": "etymolog_frame_charset",
         "enabled": true,
         "path": "dnr/etymolog-frame-rules.json"
+      },
+      {
+        "id": "romajidesu_frame_scripts",
+        "enabled": true,
+        "path": "dnr/romajidesu-frame-rules.json"
       }
     ]
   },
