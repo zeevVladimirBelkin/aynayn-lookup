@@ -6,12 +6,13 @@ build copies this directory into every browser archive.
 
 - **kuromoji-es**: https://github.com/code4fukui/kuromoji-es
   - Commit: `4e13b9dfec4155c505fae10cb172f83a773e6c7a` (branch `es`).
-  - Includes the eleven compressed IPADIC files used by the tokenizer; the
-    unused `unk_compat.dat.gz` compatibility table is omitted.
+  - Includes the eleven IPADIC files used by the tokenizer as uncompressed
+    `.dat` files; the unused `unk_compat.dat` compatibility table is omitted.
   - License: `kuromoji/LICENSE-2.0.txt` (Apache 2.0).
   - Dictionary copyright and redistribution notices: `kuromoji/NOTICE.md`.
-  - Local changes: resolve doublearray imports locally; use native
-    `DecompressionStream` instead of a remote gzip library; avoid constructing
+  - Local changes: resolve doublearray imports locally; expand the upstream
+    gzip dictionaries and load them directly with `fetch().arrayBuffer()` so
+    browser-store packages contain no nested compressed dictionaries; avoid constructing
     a tokenizer after a dictionary load error; omit the unused compatibility
     table and supply an empty compatibility map to the upstream API.
 - **WanaKana 5.3.1**: https://github.com/WaniKani/WanaKana

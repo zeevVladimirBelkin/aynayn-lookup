@@ -52,14 +52,14 @@ DictionaryLoader.prototype.load = function (load_callback) {
     Promise.all([
         // Trie
         (async () => {
-            const buffers = await async_map(["base.dat.gz", "check.dat.gz"]);
+            const buffers = await async_map(["base.dat", "check.dat"]);
             const base_buffer = new Int32Array(buffers[0]);
             const check_buffer = new Int32Array(buffers[1]);
             dic.loadTrie(base_buffer, check_buffer);
         })(),
         // Token info dictionaries
         (async () => {
-            const buffers = await async_map(["tid.dat.gz", "tid_pos.dat.gz", "tid_map.dat.gz"]);
+            const buffers = await async_map(["tid.dat", "tid_pos.dat", "tid_map.dat"]);
             var token_info_buffer = new Uint8Array(buffers[0]);
             var pos_buffer = new Uint8Array(buffers[1]);
             var target_map_buffer = new Uint8Array(buffers[2]);
@@ -67,13 +67,13 @@ DictionaryLoader.prototype.load = function (load_callback) {
         })(),
         // Connection cost matrix
         (async () => {
-            const buffers = await async_map(["cc.dat.gz"]);
+            const buffers = await async_map(["cc.dat"]);
             var cc_buffer = new Int16Array(buffers[0]);
             dic.loadConnectionCosts(cc_buffer);
         })(),
         // Unknown dictionaries
         (async () => {
-            const buffers = await async_map(["unk.dat.gz", "unk_pos.dat.gz", "unk_map.dat.gz", "unk_char.dat.gz", "unk_invoke.dat.gz"]);
+            const buffers = await async_map(["unk.dat", "unk_pos.dat", "unk_map.dat", "unk_char.dat", "unk_invoke.dat"]);
             var unk_buffer = new Uint8Array(buffers[0]);
             var unk_pos_buffer = new Uint8Array(buffers[1]);
             var unk_map_buffer = new Uint8Array(buffers[2]);

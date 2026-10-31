@@ -18,7 +18,7 @@
 import { DictionaryLoader } from "./DictionaryLoader.js";
 
 /**
- * BrowserDictionaryLoader inherits DictionaryLoader, using jQuery XHR for download
+ * BrowserDictionaryLoader inherits DictionaryLoader, using fetch for download
  * @param {string} dic_path Dictionary path
  * @constructor
  */
@@ -29,14 +29,13 @@ export function BrowserDictionaryLoader(dic_path) {
 BrowserDictionaryLoader.prototype = Object.create(DictionaryLoader.prototype);
 
 /**
- * Utility function to load gzipped dictionary
+ * Utility function to load an uncompressed dictionary
  * @param {string} url Dictionary URL
  */
 BrowserDictionaryLoader.prototype.loadArrayBuffer = async function (url) {
-    // AynAyn: read packaged data with native gzip decompression; no remote
+    // AynAyn: read packaged uncompressed data directly; no remote
     // executable dependency or Deno fallback is used in the extension.
     const response = await fetch(url);
     if (!response.ok) throw new Error("Could not load Japanese dictionary: " + response.status);
-    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream).arrayBuffer();
+    return response.arrayBuffer();
 };
