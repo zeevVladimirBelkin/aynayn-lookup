@@ -12,7 +12,6 @@ import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
-import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
@@ -32,7 +31,6 @@ const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let currentMenuTitle = BASE_MENU_TITLE;
-let menuTitleSequence = 0;
 let selectionSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
@@ -158,9 +156,7 @@ function registerShownMenuTitleUpdates() {
     const selectedText = hasSelection && info.selectionText
       ? rememberSelectionForFrame(tab && tab.id, info.frameId, info.selectionText)
       : "";
-    // Firefox needs the currently shown selection synchronously, even while
-    // the Japanese dictionaries are still loading for the first time.
-    menuTitleSequence += 1;
+    // Firefox needs the currently shown selection synchronously.
     const title = buildMenuTitle(selectedText);
     currentMenuTitle = title;
     try {
@@ -171,12 +167,6 @@ function registerShownMenuTitleUpdates() {
       refreshContextMenu();
     } catch {
       return;
-    }
-    if (currentPreferences.translitJapanese !== false &&
-        /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(selectedText)) {
-      updateMenuTitle(selectedText).then(refreshContextMenu).catch(function () {
-        return null;
-      });
     }
   });
 }
@@ -284,6 +274,7 @@ function buildMenuPreview(selectionText) {
   const previewSource = shortenForMenu(normalizedSelection.replace(/\s+/g, " "));
   const core = legacyCore();
   const parts = core.transliterate2(previewSource, currentPreferences).textParts;
+  // Reserve Japanese dictionaries for result pages; menu previews convert kana only.
   return joinTransliteratedParts(transliteratePartsForTarget(
     parts,
     currentPreferences.translitTarget,
@@ -297,10 +288,6 @@ function buildMenuTitle(selectionText) {
 }
 
 async function updateMenuTitle(selectionText) {
-  const sequence = ++menuTitleSequence;
-  const selectedPreferences = currentPreferences;
-  await prepareJapaneseTransliteration(selectionText, selectedPreferences);
-  if (sequence !== menuTitleSequence || selectedPreferences !== currentPreferences) return;
   const title = buildMenuTitle(selectionText);
   currentMenuTitle = title;
   return queueMenuOperation(function () {
