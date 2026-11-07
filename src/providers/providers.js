@@ -22,6 +22,8 @@ import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
 import * as syrProviders from "./syr.js";
 import * as romajiDesuProviders from "./romajidesu.js";
+import * as bdbProviders from "./bdb.js";
+import * as ancientLexiconsProviders from "./ancient-lexicons.js";
 import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
@@ -160,11 +162,6 @@ import { legacyUtils } from "../legacy/utils-module.js";
 
   function buildEheUrl(query) {
     return "https://eleven.co.il/search/?q=" + encodeURIComponent(query);
-  }
-
-  function buildAncientLexiconsUrl(query, legacy) {
-    return "https://www.2letterlookup.com/HebrewLexicon.php?word=" +
-      encodeURIComponent(legacy.heb2lat(query)) + "&language=Heb";
   }
 
   function buildArRuUrl(query) {
@@ -411,25 +408,10 @@ import { legacyUtils } from "../legacy/utils-module.js";
       }
 
       links.push(
-        providerNetwork.buildLegacyRequestLink({
-          title: "Ancient Lexicons",
-          dictionaryOnly: true,
-          primaryQuery: hebrewQueries[0],
-          queries: hebrewQueries,
-          requestFactory: function (candidate) {
-            return {
-              method: "GET",
-              url: buildAncientLexiconsUrl(candidate, legacy)
-            };
-          },
-          presenceRule: {
-            notFoundString: [
-              "var LastWord = 0;",
-              "var LastWord = -1;",
-              "This site is temporally inaccessible."
-            ]
-          }
-        })
+        ancientLexiconsProviders.buildLink(
+          providerUtils.wordLookupQueries({ variants: hebrewQueries }, hebrewQueries[0], "heb"),
+          DIRECT_WEB_FRAME_SANDBOX
+        )
       );
 
       links.push(
@@ -459,6 +441,14 @@ import { legacyUtils } from "../legacy/utils-module.js";
           },
           embedDirect: true
         })
+      );
+
+      links.push(
+        bdbProviders.buildLink(
+          hebrewQueries[0],
+          providerUtils.wordLookupQueries({ variants: hebrewQueries }, hebrewQueries[0], "heb"),
+          DIRECT_WEB_FRAME_SANDBOX
+        )
       );
 
       links.push(
@@ -1252,6 +1242,14 @@ import { legacyUtils } from "../legacy/utils-module.js";
 
     if (yidictProviders.handlesProbeType(probe.type)) {
       return yidictProviders.resolveService(service);
+    }
+
+    if (bdbProviders.handlesProbeType(probe.type)) {
+      return bdbProviders.resolveService(service);
+    }
+
+    if (ancientLexiconsProviders.handlesProbeType(probe.type)) {
+      return ancientLexiconsProviders.resolveService(service);
     }
 
     if (probe.type === "legacy-request") {
