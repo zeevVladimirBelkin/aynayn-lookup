@@ -31,6 +31,7 @@ const frameSelectionCache = new Map();
 let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let currentMenuTitle = BASE_MENU_TITLE;
+let menuTitleRevision = 0;
 let selectionSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
@@ -158,6 +159,7 @@ function registerShownMenuTitleUpdates() {
       : "";
     // Firefox needs the currently shown selection synchronously.
     const title = buildMenuTitle(selectedText);
+    menuTitleRevision += 1;
     currentMenuTitle = title;
     try {
       const updateResult = api.update(MENU_ID, { title });
@@ -289,6 +291,7 @@ function buildMenuTitle(selectionText) {
 
 async function updateMenuTitle(selectionText) {
   const title = buildMenuTitle(selectionText);
+  menuTitleRevision += 1;
   currentMenuTitle = title;
   return queueMenuOperation(function () {
     return ensureMenu(title);
@@ -628,11 +631,19 @@ async function initializePreferences() {
 }
 
 async function syncTitleForActiveTab() {
+  const revision = ++menuTitleRevision;
   const tab = await getActiveTab();
+  if (revision !== menuTitleRevision) {
+    return;
+  }
   let cachedSelection = tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : "";
 
   if (tab && !cachedSelection) {
     cachedSelection = await extractSelectionFromTab(tab.id);
+    // Selection messages and newer tab activations supersede this pending read.
+    if (revision !== menuTitleRevision) {
+      return;
+    }
     if (cachedSelection) {
       selectionCache.set(tab.id, cachedSelection);
     }
