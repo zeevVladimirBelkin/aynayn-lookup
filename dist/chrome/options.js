@@ -221,6 +221,11 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
                 { value: "original", label: "Original text only" },
                 { value: "combined", label: "Original + transliteration" }
               ]
+            },
+            {
+              id: "suppressComments",
+              label: "Suppress comments",
+              description: "Hide explanatory annotations in the transliterated text."
             }
           ]
         },
@@ -250,14 +255,8 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
                 ETHIOPIC_VOWEL_OPTION,
                 ETHIOPIC_PRONUNCIATION_OPTION,
                 {
-                  id: "suppressComments",
-                  label: "Suppress comments",
-                  description: "Hide explanatory annotations in the transliterated text."
-                },
-                {
                   id: "omitSilentArticleLetters",
                   label: "Omit silent wasla and article letters",
-                  suboption: true,
                   tooltip: "With comments suppressed, omit silent wasla alif and assimilated article lam in Hebrew and Smart Latin. Uncheck to retain both. Pure ISO is unchanged."
                 },
                 {
@@ -1228,7 +1227,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
       "dontUseSofiyot"
     ]) disable(id, latin);
     for (const id of [
-      "suppressComments", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"
+      "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"
     ]) disable(id, pureIso);
     disable("omitSilentArticleLetters", pureIso || !suppress.checked);
   }

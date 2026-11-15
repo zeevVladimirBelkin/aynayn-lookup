@@ -743,6 +743,7 @@ textarea:focus,
 
 [data-panel-id="translit"] > .options-grid {
   grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 0;
   min-height: 0;
 }
 

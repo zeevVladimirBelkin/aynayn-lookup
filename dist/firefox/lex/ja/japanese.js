@@ -16,6 +16,7 @@ const JAPANESE_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30
 const JAPANESE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]/u;
 const HAN_CHARACTER = /[\p{Script=Han}\u3005\u3006]/u;
 const JAPANESE_WORD = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+$/u;
+const PARTICLE_READINGS = { "は": "わ", "へ": "え", "を": "お" };
 let tokenizer = null;
 let tokenizerPromise = null;
 
@@ -47,12 +48,17 @@ export function transliterateJapanese(text, preferences = {}) {
   return transliterateJapaneseParts([{ src: text, trans: text }], preferences)[0].trans;
 }
 
-function tokenReading(token) {
-  if (token.pos === "助詞") {
-    const particle = { "は": "わ", "へ": "え", "を": "お" }[token.surface_form];
-    if (particle) return particle;
-  }
-  return token.reading && token.reading !== "*" ? token.reading : token.surface_form;
+function tokenReadings(token) {
+  const spelling = token.reading && token.reading !== "*" ? token.reading : token.surface_form;
+  const kana = hiragana(spelling), pronunciation = hiragana(token.pronunciation || "");
+  // IPADIC keeps orthographic ハ in マタハ but records マタワ as its
+  // pronunciation. Use only the particle sound changes; long-vowel spelling
+  // and all other reading conventions retain their existing romanization.
+  const reading = kana.length === pronunciation.length ? Array.from(spelling, (character, index) =>
+    PARTICLE_READINGS[kana[index]] === pronunciation[index] ? pronunciation[index] : character).join("") : spelling;
+  // IPADIC's ヲ pronunciation still needs the grammatical-particle rule.
+  const particle = token.pos === "助詞" ? PARTICLE_READINGS[token.surface_form] : undefined;
+  return { spelling, reading: particle || reading };
 }
 
 function hiragana(text) {
@@ -92,8 +98,10 @@ function readingAtoms(token, start, normalized, owners, candidates) {
     }
     index += character.length;
   }
-  const reading = tokenReading(token);
-  const kana = hiragana(reading);
+  const { spelling, reading } = tokenReadings(token);
+  // Align source kana against the written reading before applying sound
+  // changes, so the は anchor in 又は still recovers the kanji's マタ.
+  const kana = hiragana(spelling);
   const failed = new Set();
   function align(index, offset) {
     if (index === pieces.length) return offset === kana.length ? [] : null;
@@ -141,8 +149,10 @@ function readingAtoms(token, start, normalized, owners, candidates) {
     for (let offset = 0; offset < piece.text.length;) {
       const character = String.fromCodePoint(piece.text.codePointAt(offset));
       const position = piece.start + offset;
+      const sound = value.slice(offset, offset + character.length);
       atoms.push({ start: normalized.starts[position], end: normalized.ends[position + character.length - 1],
-        reading: value.slice(offset, offset + character.length), japanese: JAPANESE_CHARACTER.test(character) });
+        reading: sound, japanese: JAPANESE_CHARACTER.test(character),
+        spelling: PARTICLE_READINGS[hiragana(character)] === hiragana(sound) ? toRomaji(character) : undefined });
       offset += character.length;
     }
   }
@@ -205,7 +215,7 @@ function joinsJapaneseWord(previous, current) {
     /^(て|で|ば|たり|だり)$/u.test(current.surface_form) && predicate;
 }
 
-function sourceOutput(parts) {
+function sourceOutput(parts, preferences) {
   const source = parts.map(part => part.src).join("");
   const normalized = normalizeSource(source);
   const owners = parts.flatMap((part, index) => Array(part.src.length).fill(index));
@@ -268,13 +278,16 @@ function sourceOutput(parts) {
     if (atom.japanese) run.push(atom);
   }
   if (run.length) romanizeAtoms(run, output);
+  if (preferences.suppressComments !== true) {
+    for (const atom of atoms) if (atom.spelling) output[atom.start] = "[" + atom.spelling + "]" + output[atom.start];
+  }
   return { output, spaces, kanaOutput };
 }
 
 export function transliterateJapaneseParts(parts, preferences = {}, context = undefined) {
   const sourceParts = context?.parts || parts;
   if (preferences.translitJapanese === false || !sourceParts.some(part => JAPANESE_TEXT.test(part.src))) return parts;
-  const { output, spaces, kanaOutput } = sourceOutput(sourceParts);
+  const { output, spaces, kanaOutput } = sourceOutput(sourceParts, preferences);
   const starts = [];
   let offset = 0;
   for (const part of sourceParts) { starts.push(offset); offset += part.src.length; }

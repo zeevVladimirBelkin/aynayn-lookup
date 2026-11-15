@@ -755,8 +755,10 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     ) || (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
+      (previousPreferences?.suppressComments ?? AynAyn.DEFAULT_PREFERENCES.suppressComments) !==
+        (nextPreferences?.suppressComments ?? AynAyn.DEFAULT_PREFERENCES.suppressComments) ||
       (nextPreferences?.translitTarget === "latin" && nextPreferences?.smartLatin !== false &&
-        ["suppressComments", "omitSilentArticleLetters", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"]
+        ["omitSilentArticleLetters", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"]
           .some(key => (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
             (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]))) ||
       SCRIPT_TRANSLITERATION_PREFERENCE_IDS.some(key =>
