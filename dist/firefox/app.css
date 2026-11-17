@@ -768,6 +768,7 @@ textarea:focus,
   padding: 12px;
 }
 
+.option-group-header .translit-header-link,
 .options-subpanel .translit-header-link {
   margin: 0 0 12px;
 }

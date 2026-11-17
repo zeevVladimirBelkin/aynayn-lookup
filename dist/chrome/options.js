@@ -210,6 +210,10 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
       layout: "stacked",
       groups: [
         {
+          header:
+              `<p class="translit-header-link">
+                 See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
+               </p>`,
           items: [
             {
               id: "translitDisplayMode",
@@ -236,10 +240,6 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
             {
               id: "semitic",
               label: "Semitic scripts",
-              header:
-                  `<p class="translit-header-link">
-                     See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
-                   </p>`,
               items: [
                 {
                   id: "translitTarget",
@@ -669,6 +669,13 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     if (group.subtabs) return buildSubtabGroup(group);
     const wrapper = document.createElement("section");
     wrapper.className = "option-group";
+
+    if (group.header) {
+      const header = document.createElement("div");
+      header.className = "option-group-header";
+      header.innerHTML = group.header;
+      wrapper.appendChild(header);
+    }
 
     if (group.title) {
       const title = document.createElement("h2");
