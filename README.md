@@ -135,9 +135,26 @@ For a documentation-only change, check whitespace before committing:
 git diff --check
 ```
 
+## Third-party libraries and data
+
+The following bundled libraries and data retain their upstream licenses.
+
+| Component | Use and imported sources | License and notices |
+| --- | --- | --- |
+| kuromoji-es | Japanese tokenizer in `src/lex/ja/vendor/kuromoji/`. | [Apache License 2.0](src/lex/ja/vendor/kuromoji/LICENSE-2.0.txt). |
+| WanaKana 5.3.1 | Kana-to-romaji conversion in `src/lex/ja/vendor/wanakana/`. | [MIT](src/lex/ja/vendor/wanakana/LICENSE-MIT.txt). |
+| doublearray-es | Double-array trie used by Kuromoji in `src/lex/ja/vendor/doublearray/`. | [MIT](src/lex/ja/vendor/doublearray/LICENSE-MIT.txt). |
+| IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |
+| Thai G2P Wiktionary Corpus | Adapted pronunciation data in `src/lex/lat/thai-pronunciations.js`, from Wiktionary contributors, PyThaiNLP, and WikiPron. | CC BY-SA 3.0 Unported; [license, attribution, and source details](src/lex/lat/THAI-DATA-LICENSE.txt). |
+
+The [Japanese vendor README](src/lex/ja/vendor/README.md) records the pinned
+upstream revisions, sources, and local adaptations. The Thai dictionary
+payload is separately licensed from its AynAyn-authored JavaScript wrapper
+and converter.
+
 ## License and contributions
 
-This project is source-available under the
+AynAyn-authored code and other project-owned material are source-available under the
 [AynAyn Source-Available License v3.0](LICENSE), not an open-source license.
 It permits free use, source inspection, and private modifications, but public
 modified releases, competing products or services, and unauthorized browser
