@@ -8,8 +8,68 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-export const OTHER_SCRIPT_OPTIONS = [
-  { id: "translitDevanagari", label: "Devanagari", standard: "ISO 15919:2001" },
+import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS } from './sanskrit-reading.js';
+
+function sanskritOption(name, label, labels, description) {
+  const parameter = SANSKRIT_READING_PARAMETERS[name];
+  return { id: parameter.preference, kind: 'select', label, description,
+    options: parameter.choices.map(value => ({ value, label: labels[value] || value })) };
+}
+
+export const SANSKRIT_READING_OPTIONS = [
+  sanskritOption('jna', 'ज्ञ reading', { 'jñ': 'jñ (written form)', 'dñ': 'dñ (dnya type)', 'gg': 'gg (custom)', 'ñ': 'ñ (custom)' },
+    'Retains Sanskrit vowels; no Hindi schwa deletion.'),
+  sanskritOption('vocalicR', 'ऋ / ॠ reading', { iso: 'r̥ / r̥̄ (ISO)', ri: 'ri / rī', ru: 'ru / rū' }),
+  sanskritOption('vocalicL', 'ऌ / ॡ reading', { iso: 'l̥ / l̥̄ (ISO)', li: 'li / lī' }),
+  sanskritOption('sibilants', 'श / ष reading', { iso: 'ś / ṣ (distinct)', sh: 'sh / sh', s: 's / s' }, 'स stays s.'),
+  sanskritOption('va', 'व reading', { v: 'v (written form)', contextual: 'v / w in written clusters (approx.)' }),
+  sanskritOption('anusvara', 'Anusvara (ं)', { iso: 'ṁ (written form)', homorganic: 'Class nasal / final m', m: 'm' },
+    'Class nasal applies before stops inside a word; no cross-word sandhi.'),
+  sanskritOption('visarga', 'Visarga (ः)', { iso: 'ḥ (written form)', h: 'h', echo: 'Final h + short vowel echo' },
+    'Echo is approximate; internal visarga becomes h in this mode.'),
+  sanskritOption('palatals', 'च / छ spelling', { iso: 'c / ch', ch: 'ch / chh' }, 'Aspiration is retained.'),
+  sanskritOption('retroflex', 'Retroflex stops and ण', { iso: 'ṭ ṭh ḍ ḍh ṇ', plain: 't th d dh n' }),
+  sanskritOption('vowelLength', 'Long-vowel notation', { iso: 'Macrons (ISO)', double: 'aa / ii / uu / ee / oo', plain: 'Unmarked length' },
+    'Double notation applies to ordinary a/i/u/e/o vowels.'),
+  sanskritOption('chandrabindu', 'Chandrabindu (ँ)', { iso: 'm̐ (written form)', tilde: 'Vowel + tilde' },
+    'Consonantal nasal signs are retained.')
+];
+
+export const DEVANAGARI_READING_OPTIONS = [
+  {
+    id: "devanagariLanguage", kind: "select", label: "Text language",
+    options: [{ value: "hindi", label: "Hindi" }, { value: "sanskrit", label: "Sanskrit" }]
+  },
+  { id: "devanagariIso", label: "ISO 15919:2001" },
+  {
+    id: "devanagariReading", label: "Reading",
+    description: "Approximate Hindi reading; Sanskrit uses the parameters below. Check both outputs for ISO:reading.",
+    references: [
+      { title: "Gomanize 1.2.1 (MIT)", url: "https://github.com/budhash/gomanize/tree/3e519d5cfb689c2444545396e4cfab24d3a2d84a" },
+      { title: "Hindi data: Google Dakshina", url: "https://github.com/google-research-datasets/dakshina" },
+      { title: "Hindi data license: CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" }
+    ]
+  },
+  {
+    id: "hindiJnaAsGg", label: "Read ज्ञ as gg", suboption: true,
+    description: "Colloquial Hindi, e.g. यज्ञ → yagga."
+  },
+  {
+    id: "devanagariHideEquivalentReadings", label: "Hide equivalent readings",
+    description: "In ISO:reading, show ISO once when only vowel length or diacritics differ."
+  },
+  {
+    id: 'sanskrit-reading-options', kind: 'details', label: 'Sanskrit reading parameters',
+    description: 'Independent settings for building profiles. No regional or Buddhist tradition is selected automatically.',
+    items: SANSKRIT_READING_OPTIONS,
+    references: [
+      { title: 'Sanskrit pronunciation guide (FPMT)', url: 'https://fpmt.org/wp-content/uploads/education/translation/guide_to_sanskrit_transliteration_and_pronunciation.pdf' },
+      { title: 'Sanskrit phonetics (Whitney, Chapter II)', url: 'https://en.wikisource.org/wiki/Sanskrit_Grammar_(Whitney)/Chapter_II' }
+    ]
+  }
+];
+export const INDIAN_SCRIPT_OPTIONS = [
+  { id: "translitDevanagari", label: "Devanagari / Brahmi / Gupta", standard: "ISO 15919:2001", suboptions: DEVANAGARI_READING_OPTIONS },
   { id: "translitBengali", label: "Bengali / Assamese", standard: "ISO 15919:2001" },
   { id: "translitGurmukhi", label: "Gurmukhi", standard: "ISO 15919:2001" },
   { id: "translitGujarati", label: "Gujarati", standard: "ISO 15919:2001" },
@@ -18,7 +78,10 @@ export const OTHER_SCRIPT_OPTIONS = [
   { id: "translitTelugu", label: "Telugu", standard: "ISO 15919:2001" },
   { id: "translitKannada", label: "Kannada", standard: "ISO 15919:2001" },
   { id: "translitMalayalam", label: "Malayalam", standard: "ISO 15919:2001" },
-  { id: "translitSinhala", label: "Sinhala", standard: "ISO 15919:2001" },
+  { id: "translitSinhala", label: "Sinhala", standard: "ISO 15919:2001" }
+];
+export const INDIAN_SCRIPT_PREFERENCE_IDS = INDIAN_SCRIPT_OPTIONS.map(option => option.id);
+export const OTHER_SCRIPT_OPTIONS = [
   { id: "translitArmenian", label: "Armenian", standard: "ISO 9985:2026" },
   { id: "translitGeorgian", label: "Georgian", standard: "ISO 9984:2026" },
   { id: "translitGreek", label: "Greek", standard: "ISO 843:1997 (Type 1)" },
@@ -53,5 +116,8 @@ export const ETHIOPIC_PRONUNCIATION_OPTION = {
 };
 export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
   ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
-  ...OTHER_SCRIPT_PREFERENCE_IDS
+  ...INDIAN_SCRIPT_PREFERENCE_IDS,
+  ...OTHER_SCRIPT_PREFERENCE_IDS,
+  ...DEVANAGARI_READING_OPTIONS.filter(option => option.kind !== 'details').map(option => option.id),
+  ...SANSKRIT_READING_PREFERENCE_IDS
 ];

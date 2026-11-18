@@ -9,3 +9,6 @@
 
 *.png binary
 *.svg text eol=lf
+
+# Hindi model data is verified against upstream byte checksums.
+**/gomanize/data/*.tsv text eol=lf

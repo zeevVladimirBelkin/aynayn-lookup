@@ -9,7 +9,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "./common-module.js";
-import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
+import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
+import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
 
 (function () {
   const form = document.getElementById("options-form");
@@ -330,6 +331,12 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
               ]
             },
             {
+              id: "indian",
+              label: "Indian Scripts",
+              note: "Transliterate the checked scripts to Latin. Devanagari, Brahmi and Gupta share language and reading settings.",
+              items: INDIAN_SCRIPT_OPTIONS
+            },
+            {
               id: "other",
               label: "Other scripts",
               note: "Transliterate the checked scripts to Latin.",
@@ -515,6 +522,47 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
   }
 
   function buildStandardOption(item) {
+    if (item.kind === "details") {
+      const details = document.createElement("details");
+      details.id = item.id;
+      details.className = "option-reading-details";
+      const summary = document.createElement("summary");
+      summary.textContent = item.label;
+      details.appendChild(summary);
+      if (item.description) {
+        const note = document.createElement("p");
+        note.className = "option-note";
+        note.textContent = item.description;
+        details.appendChild(note);
+      }
+      for (const option of item.items || []) details.appendChild(buildStandardOption(option));
+      const references = document.createElement("ul");
+      references.className = "option-references";
+      for (const reference of item.references || []) {
+        const entry = document.createElement("li"), link = document.createElement("a");
+        link.href = reference.url;
+        link.textContent = reference.title;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        entry.appendChild(link);
+        references.appendChild(entry);
+      }
+      if (references.children.length) details.appendChild(references);
+      return details;
+    }
+    if (item.suboptions) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "option-with-suboptions";
+      wrapper.appendChild(buildStandardOption({ ...item, suboptions: null }));
+      const group = document.createElement("fieldset");
+      group.className = "option-suboptions";
+      const legend = document.createElement("legend");
+      legend.textContent = "Language and output";
+      group.appendChild(legend);
+      for (const option of item.suboptions) group.appendChild(buildStandardOption(option));
+      wrapper.appendChild(group);
+      return wrapper;
+    }
     if (item.kind === "select") {
       return buildSelectOption(item);
     }
@@ -570,6 +618,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
       wrapper.appendChild(label);
       const references = document.createElement("ul");
       references.className = "option-references";
+      references.id = item.id + "-references";
       for (const reference of item.references) {
         const entry = document.createElement("li");
         const link = document.createElement("a");
@@ -1008,6 +1057,10 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     );
     shell.appendChild(bottom);
 
+    shell.appendChild(buildLegacyTranslationGroup("", [
+      { id: "translateBrahmiAsDevanagari", label: "Look up Brahmi / Gupta text in Devanagari" }
+    ]));
+
     wrapper.appendChild(shell);
     return wrapper;
   }
@@ -1139,6 +1192,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     syncLivingArabicControls();
     syncWiktionaryControls();
     syncEthiopicControls();
+    syncDevanagariControls();
     syncLatinControls();
   }
 
@@ -1250,6 +1304,37 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
     }
   }
 
+  function syncDevanagariControls() {
+    const master = form.elements.namedItem("translitDevanagari");
+    const language = form.elements.namedItem("devanagariLanguage");
+    const iso = form.elements.namedItem("devanagariIso");
+    const reading = form.elements.namedItem("devanagariReading");
+    const equivalent = form.elements.namedItem("devanagariHideEquivalentReadings");
+    if (!master || !language || !iso || !reading || !equivalent) return;
+    if (!iso.checked && !reading.checked) iso.checked = true;
+    for (const control of [language, iso, reading, equivalent]) {
+      control.disabled = !master.checked ||
+        control === equivalent && (!iso.checked || !reading.checked);
+      control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
+    const isHindi = language.value === "hindi";
+    const hindiJna = form.elements.namedItem("hindiJnaAsGg");
+    if (hindiJna) {
+      hindiJna.disabled = !master.checked || !reading.checked || !isHindi;
+      hindiJna.parentNode.hidden = !isHindi;
+      hindiJna.parentNode.classList.toggle("option-item--disabled", hindiJna.disabled);
+    }
+    for (const id of SANSKRIT_READING_PREFERENCE_IDS) {
+      const control = form.elements.namedItem(id);
+      if (!control) continue;
+      control.disabled = !master.checked || !reading.checked || language.value !== "sanskrit";
+      control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
+    const group = document.getElementById("sanskrit-reading-options");
+    if (group) group.hidden = language.value !== "sanskrit";
+    document.getElementById("devanagariReading-references").hidden = !isHindi;
+  }
+
   function queuePreferenceSave(preferences, messages) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
@@ -1300,6 +1385,7 @@ import { OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ET
       syncLivingArabicControls();
       syncWiktionaryControls();
       syncEthiopicControls();
+      syncDevanagariControls();
       syncLatinControls();
       queuePreferenceSave(readForm(), {
         saving: "Saving options...",

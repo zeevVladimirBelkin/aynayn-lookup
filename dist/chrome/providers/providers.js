@@ -27,6 +27,7 @@ import * as ancientLexiconsProviders from "./ancient-lexicons.js";
 import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
+import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 
   const translateToRussian = "russianDicts";
   const PURE_DICTIONARY_MAX_WORDS = 3;
@@ -1100,9 +1101,14 @@ import { legacyUtils } from "../legacy/utils-module.js";
       });
   }
 
+  function lookupInputFor(input, preferences) {
+    return preferences.translateBrahmiAsDevanagari === false ? input : brahmiToDevanagari(input);
+  }
+
   function buildModel(input, preferences, languageDetection, contextLanguageInfo, wordContext) {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
+    const lookupInput = lookupInputFor(normalizedInput, preferences);
     const wordCount = providerUtils.wordCount(normalizedInput);
     const metrics = legacy.calcTextMetrics(normalizedInput);
     const script = providerUtils.detectScript(metrics);
@@ -1127,7 +1133,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
       ? transliterated.textParts.map(part => part.trans).join('') : normalizedInput;
 
     const combinedLanguageDetection =
-      providerUtils.combineLanguageDetection(normalizedInput, languageDetection);
+      providerUtils.combineLanguageDetection(lookupInput, languageDetection);
     const sourceLanguageCodes =
       providerUtils.sourceLanguageCodesFor(combinedLanguageDetection);
     if (sourceLanguageCodes.length) {
@@ -1154,19 +1160,27 @@ import { legacyUtils } from "../legacy/utils-module.js";
 
     const variants = buildVariants(legacy, normalizedInput, transliteration, script, preferences);
     model.variants = variants;
+    // Provider builders receive a separate spelling model. The source model,
+    // clickable words, history and Unicode inspection retain the original text.
+    const lookupModel = lookupInput === normalizedInput ? model : {
+      ...model,
+      input: lookupInput,
+      transliteration: brahmiToDevanagari(transliteration),
+      variants: AynAyn.uniqueStrings(variants.map(brahmiToDevanagari))
+    };
     let groups = preferences.translate
       ? [
-          buildQuickLinks(model, preferences),
-          buildLanguageLinks(model, preferences, legacy),
-          buildBioLinks(model, preferences),
-          buildHebrewLinks(model, preferences),
-          buildClassicSourceLinks(model, preferences, legacy),
-          buildLyricsLinks(model, preferences),
-          buildFunnyLinks(model, preferences),
-          buildEncyclopediaLinks(model, preferences),
-          buildTranslationLinks(model, preferences),
-          buildWikipediaDictionaryGroup(model, preferences, legacy),
-          buildWikiGroup(model, preferences)
+          buildQuickLinks(lookupModel, preferences),
+          buildLanguageLinks(lookupModel, preferences, legacy),
+          buildBioLinks(lookupModel, preferences),
+          buildHebrewLinks(lookupModel, preferences),
+          buildClassicSourceLinks(lookupModel, preferences, legacy),
+          buildLyricsLinks(lookupModel, preferences),
+          buildFunnyLinks(lookupModel, preferences),
+          buildEncyclopediaLinks(lookupModel, preferences),
+          buildTranslationLinks(lookupModel, preferences),
+          buildWikipediaDictionaryGroup(lookupModel, preferences, legacy),
+          buildWikiGroup(lookupModel, preferences)
         ].filter(function (group) {
           return group.links.length > 0;
         })
@@ -1182,6 +1196,9 @@ import { legacyUtils } from "../legacy/utils-module.js";
     }
 
     const notes = [];
+    if (lookupInput !== normalizedInput) {
+      notes.push("Brahmi / Gupta lookups use Devanagari: " + lookupInput);
+    }
     if (script === "syr" && transliteration !== normalizedInput) {
       notes.push("Syriac web lookups use the Hebrew transliteration because most public search providers do not support Syriac search well.");
     }
@@ -1208,7 +1225,7 @@ import { legacyUtils } from "../legacy/utils-module.js";
     const normalizedInput = AynAyn.normalizeText(input);
     let languageDetection = null;
     try {
-      languageDetection = await AynAyn.detectLanguage(normalizedInput);
+      languageDetection = await AynAyn.detectLanguage(lookupInputFor(normalizedInput, preferences));
     } catch (error) {
       languageDetection = null;
     }

@@ -40,6 +40,68 @@ itself runs locally in the browser.
 Use the Options page to enable or disable translation, dictionary, search,
 and Wikimedia sources. Preferences are saved automatically.
 
+Under **Translit → Indian Scripts → Devanagari / Brahmi / Gupta**, choose **Hindi** or **Sanskrit**.
+All three input scripts share this checkbox and every ISO/Reading setting.
+Brahmi and Gupta input uses Brahmi Unicode characters (U+11000–U+1107F),
+adapted to equivalent Devanagari letters for the existing reading pipeline.
+The original text and clickable word identities are preserved. Bengali/Assamese,
+Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam and Sinhala controls
+are also on **Indian Scripts**.
+
+On **Translation**, **Look up Brahmi / Gupta text in Devanagari** is enabled
+by default. It sends the equivalent Devanagari spelling to all online lookup
+providers, including dictionaries, translation and search, independently of the
+transliteration checkbox. Uncheck it to query the original script. Original
+text, lookup history and the Unicode information tool retain the actual input.
+
+**ISO 15919:2001** is checked by default. Check **Reading** for approximate Hindi
+romanization, or check both outputs for pairs such as `bhārata:bharat` (भारत).
+**Read ज्ञ as gg** is off by default. This colloquial option retains the
+inherent `a` before a following consonant, as in यज्ञस्य → `yaggasya`.
+For Sanskrit, expand **Sanskrit reading parameters**. Defaults preserve the
+reference ISO reading; Hindi schwa deletion is never applied. Independent
+settings can be combined into reading profiles:
+
+| Parameter | Available choices |
+| --- | --- |
+| ज्ञ | `jñ`, `gy`, `gñ`, `dñ`, custom `gg` or `ñ`. |
+| Vocalic ऋ/ॠ and ऌ/ॡ | Reference vowels; `ri/rī`, `ru/rū`; `li/lī`. |
+| श/ष and व | Distinct sibilants, `sh`, or `s`; `v`, `w`, `ʋ`, `b`, or approximate `w` in written clusters. |
+| Anusvara | Written `ṁ`, class nasal before a following stop with word-final `m`, or fixed `m`. |
+| Visarga | Written `ḥ`, `h`, or an approximate word-final short-vowel echo. Internal visarga uses `h` in echo mode. |
+| Palatals and retroflexes | `c/ch` or `ch/chh`; preserve retroflex stops/ṇ or use `t/th/d/dh/n`. |
+| Vowel length and chandrabindu | Macrons, doubled ordinary vowels or unmarked length; written chandrabindu or vowel tilde. |
+
+These settings affect Reading only. They do not select a regional, Vedic or
+Buddhist tradition automatically and do not infer cross-word sandhi or chanting
+intonation. Some settings are explicit approximations. For example, combining
+`ri`, merged `sh`, plain retroflexes and visarga echo reads कृष्णः as `krishnaha`.
+Encoded vowel accents are retained. See the [pronunciation sources and Buddhist
+tradition notes](docs/sanskrit-reading-traditions.md).
+
+The pure [Sanskrit reading module](src/lex/lat/sanskrit-reading.js) also accepts
+exact whole-word exceptions in a profile's `wordReadings` data object, for future
+documented mantra conventions. Keys are complete generated ISO forms in NFC;
+an explicit word reading bypasses generic parameter rules for that word. These
+exceptions are an API facility; no named Tibetan or Newar preset is supplied.
+The Devanagari path passes source provenance for ambiguous nasal signs. For
+ISO-only API calls, ambiguous `m̐` before a semivowel is retained conservatively.
+
+**Hide equivalent readings** is checked by default and applies when both
+outputs are enabled. If the spellings differ only in diacritics or vowel length
+(including repeated vowel letters such as `aa`), ISO is shown once: for example,
+`hindī:hindi` becomes `hindī`. Consonant spellings such as `ś/sh` and `c/ch`
+remain distinct, as does vowel deletion. Uncheck the option to show every pair.
+
+Hindi reading runs locally using a JavaScript adaptation of
+[Gomanize 1.2.1](https://github.com/budhash/gomanize/tree/3e519d5cfb689c2444545396e4cfab24d3a2d84a)
+and bundled data derived from [Google Dakshina](https://github.com/google-research-datasets/dakshina)
+under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The reading dictionary and models total 472,254 uncompressed bytes and load only
+when Hindi Reading is requested in a result window. Context-menu previews use
+the available ISO fallback. Readings are approximate; names, dialects and unknown
+words can differ. See the [full attribution and adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md).
+
 ## Privacy
 
 AynAyn stores its preferences in browser sync storage and the current lookup
@@ -146,6 +208,8 @@ The following bundled libraries and data retain their upstream licenses.
 | doublearray-es | Double-array trie used by Kuromoji in `src/lex/ja/vendor/doublearray/`. | [MIT](src/lex/ja/vendor/doublearray/LICENSE-MIT.txt). |
 | IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |
 | Thai G2P Wiktionary Corpus | Adapted pronunciation data in `src/lex/lat/thai-pronunciations.js`, from Wiktionary contributors, PyThaiNLP, and WikiPron. | CC BY-SA 3.0 Unported; [license, attribution, and source details](src/lex/lat/THAI-DATA-LICENSE.txt). |
+| Gomanize 1.2.1 | Static JavaScript adaptation of the original Hindi Go implementation in `src/lex/hi/vendor/gomanize/`. | [MIT](src/lex/hi/vendor/gomanize/LICENSE-MIT.txt); [pinned source and local adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md). |
+| Google Dakshina-derived Hindi data | Unmodified Gomanize Hindi lexicon, schwa tree and character n-gram counts in `src/lex/hi/vendor/gomanize/data/`. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [full license](src/lex/hi/vendor/gomanize/LICENSE-CC-BY-SA-4.0.txt) and [authorship, source and transformation notices](src/lex/hi/vendor/gomanize/NOTICE.md). |
 
 The [Japanese vendor README](src/lex/ja/vendor/README.md) records the pinned
 upstream revisions, sources, and local adaptations. The Thai dictionary

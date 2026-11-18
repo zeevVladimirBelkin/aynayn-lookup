@@ -904,6 +904,70 @@ textarea:focus,
   line-height: 1.4;
 }
 
+.option-with-suboptions {
+  min-width: 0;
+  padding: var(--option-row-padding, 10px) 0;
+  border-top: 1px solid #edf1f4;
+}
+
+.option-with-suboptions:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.option-with-suboptions > .option-item {
+  border-top: 0;
+  padding: 0;
+}
+
+.option-suboptions {
+  min-width: 0;
+  margin: 8px 0 0 28px;
+  padding: 0;
+  border: 0;
+}
+
+.option-suboptions legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.option-suboptions .option-item {
+  padding: 5px 0;
+  border-top: 0;
+}
+
+.option-suboptions .option-item--select {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.option-suboptions .option-with-references {
+  border-top: 0;
+}
+
+.option-suboptions .option-references {
+  font-size: 0.9em;
+}
+
+.option-suboptions [hidden] {
+  display: none;
+}
+
+.option-reading-details {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #edf1f4;
+}
+
+.option-reading-details > summary {
+  cursor: pointer;
+  font-weight: bold;
+  padding: 4px 0;
+}
+
 .legacy-search-tab-panel {
   padding: 8px;
 }

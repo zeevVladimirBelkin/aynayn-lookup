@@ -56,6 +56,38 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     pronunciationEthiopicVowels: true,
     // Transliterate Devanagari to Latin independently of the Semitic target.
     translitDevanagari: true,
+    // Choose the language for optional Devanagari reading; ISO remains default.
+    devanagariLanguage: "hindi",
+    // Include written ISO output; combine it with Reading as ISO:reading.
+    devanagariIso: true,
+    // Enable approximate Hindi reading or the selected Sanskrit reading.
+    devanagariReading: false,
+    // Opt in to the colloquial gg reading of ज्ञ in Hindi.
+    hindiJnaAsGg: false,
+    // Show only ISO when paired spellings differ only in length or diacritics.
+    devanagariHideEquivalentReadings: true,
+    // Changes only the Sanskrit ज्ञ cluster, without Hindi vowel deletion.
+    sanskritJnaReading: "jñ",
+    // Retain vocalic r by default; optionally use ri/rī or ru/rū in Reading.
+    sanskritVocalicRReading: "iso",
+    // Retain vocalic l by default; optionally use li/lī in Reading.
+    sanskritVocalicLReading: "iso",
+    // Keep ś and ṣ distinct unless a merged Sanskrit reading is selected.
+    sanskritSibilantReading: "iso",
+    // Keep written v unless another Sanskrit glide/stop reading is selected.
+    sanskritVaReading: "v",
+    // Keep written anusvara; class-nasal and m readings are explicit choices.
+    sanskritAnusvaraReading: "iso",
+    // Keep visarga ḥ; h and a word-final short echo are optional readings.
+    sanskritVisargaReading: "iso",
+    // Keep c/ch notation; optionally write ch/chh for palatal affricates.
+    sanskritPalatalReading: "iso",
+    // Keep the Sanskrit retroflex-stop and nasal distinctions.
+    sanskritRetroflexReading: "iso",
+    // Keep vowel-length marks; doubling and unmarked spelling are optional.
+    sanskritVowelLengthReading: "iso",
+    // Retain written chandrabindu unless vowel-tilde notation is selected.
+    sanskritChandrabinduReading: "iso",
     // Transliterate Bengali/Assamese to Latin.
     translitBengali: true,
     // Transliterate Gurmukhi to Latin.
@@ -102,6 +134,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translatePhoenicianAsHebrew: true,
     // Search Phoenician-compatible providers for Hebrew input.
     translateHebrewAsPhoenician: false,
+    // Use Devanagari spelling for Brahmi/Gupta in all online lookup providers.
+    translateBrahmiAsDevanagari: true,
 
     // Enable Arabic as a source language for provider routing.
     translateFromArabic: false,

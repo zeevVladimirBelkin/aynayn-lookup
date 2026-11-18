@@ -15,6 +15,7 @@ import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from 
 import { bindManualLookup } from "./manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
+import { prepareHindiTransliteration } from "./lex/hi/hindi.js";
 import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "./lex/lat/script-options.js";
 import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
@@ -1012,7 +1013,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     const selectedPreferences = preferences;
     if (!model) return;
     if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
-      await prepareJapaneseTransliteration(model.input, selectedPreferences);
+      await Promise.all([
+        prepareJapaneseTransliteration(model.input, selectedPreferences),
+        prepareHindiTransliteration(model.input, selectedPreferences)
+      ]);
     }
     if (model === translitPaneLookup && selectedPreferences === preferences) {
       setResultContent(prepareTransliteratedContent(model));
@@ -2900,7 +2904,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
           wordContext
         );
       if (normalizeTranslitDisplayMode(preferences?.translitDisplayMode) !== "original") {
-        await prepareJapaneseTransliteration(model.input, preferences);
+        await Promise.all([
+          prepareJapaneseTransliteration(model.input, preferences),
+          prepareHindiTransliteration(model.input, preferences)
+        ]);
       }
       if (progressRunId !== lookupProgressRunId) {
         return;
