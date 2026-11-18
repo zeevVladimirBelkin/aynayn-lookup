@@ -1024,7 +1024,7 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
     list.className = "legacy-translation-list";
 
     for (const item of items) {
-      list.appendChild(buildLegacyTranslationOption(item));
+      list.appendChild(item.options ? buildSelectOption(item) : buildLegacyTranslationOption(item));
     }
 
     fieldset.appendChild(list);
@@ -1057,8 +1057,17 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
     );
     shell.appendChild(bottom);
 
-    shell.appendChild(buildLegacyTranslationGroup("", [
-      { id: "translateBrahmiAsDevanagari", label: "Look up Brahmi / Gupta text in Devanagari" }
+    shell.appendChild(buildLegacyTranslationGroup("Devanagari lookup", [
+      { id: "translateBrahmiAsDevanagari", label: "Look up Brahmi / Gupta text in Devanagari" },
+      {
+        id: "devanagariDictionaryOrder",
+        label: "Fallback order in general dictionaries",
+        options: [
+          { value: "sanskrit-first", label: "Sanskrit first" },
+          { value: "hindi-first", label: "Hindi first" },
+          { value: "longest-first", label: "Longest forms first" }
+        ]
+      }
     ]));
 
     wrapper.appendChild(shell);

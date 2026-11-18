@@ -392,6 +392,9 @@ import * as providerNetwork from "./provider-network.js";
       return null;
     }
 
+    if (sourceModel?.devanagariDictionaryQueries) {
+      return { query, queries: sourceModel.devanagariDictionaryQueries.general };
+    }
     return originalArabicSearchTerms(query, queryCandidates, sourceModel);
   }
 

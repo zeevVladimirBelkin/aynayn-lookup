@@ -58,6 +58,9 @@ import * as providerUtils from "./provider-utils.js";
   }
 
   function sourceLanguageCodesFor(model, preferences) {
+    if (model.devanagariDictionaryQueries) {
+      return ["hi", "sa"];
+    }
     const result = [];
 
     function add(code) {
@@ -147,6 +150,9 @@ import * as providerUtils from "./provider-utils.js";
   }
 
   function lookupQueriesForSource(model, query, sourceCode) {
+    if (model.devanagariDictionaryQueries) {
+      return model.devanagariDictionaryQueries[sourceCode];
+    }
     const lookupScripts = {
       am: "geez",
       ar: "arab",
@@ -178,6 +184,7 @@ import * as providerUtils from "./provider-utils.js";
       probe: {
         type: "direct-frame",
         queries: queries,
+        sequentialQueries: sourceCode === "hi" || sourceCode === "sa",
         requestFactory: function (candidate) {
           return {
             method: "GET",

@@ -28,6 +28,7 @@ import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
+import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/devanagari/devanagari-lookup.js";
 
   const translateToRussian = "russianDicts";
   const PURE_DICTIONARY_MAX_WORDS = 3;
@@ -702,7 +703,7 @@ import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 
   function buildLanguageLinks(model, preferences, legacy) {
     const query = primaryQueryFor(model);
-    const queryCandidates = buildQueryCandidates(model, query);
+    const queryCandidates = model.devanagariDictionaryQueries?.general || buildQueryCandidates(model, query);
     const links = [];
 
     if (preferences.thesaurus) {
@@ -1168,6 +1169,10 @@ import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
       transliteration: brahmiToDevanagari(transliteration),
       variants: AynAyn.uniqueStrings(variants.map(brahmiToDevanagari))
     };
+    lookupModel.devanagariDictionaryQueries = devanagariDictionaryQueries(
+      lookupInput,
+      preferences.devanagariDictionaryOrder
+    );
     let groups = preferences.translate
       ? [
           buildQuickLinks(lookupModel, preferences),
@@ -1216,6 +1221,9 @@ import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
     }
     return Object.assign(model, {
       parts: parts,
+      variants: lookupModel.devanagariDictionaryQueries
+        ? AynAyn.uniqueStrings([normalizedInput, ...lookupModel.devanagariDictionaryQueries.general])
+        : variants,
       groups: groups,
       notes: notes
     });
@@ -1223,12 +1231,15 @@ import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 
   async function buildModelWithLanguageDetection(input, preferences, contextLanguageInfo, wordContext) {
     const normalizedInput = AynAyn.normalizeText(input);
+    const lookupInput = lookupInputFor(normalizedInput, preferences);
+    const dictionaryPreparation = prepareDevanagariLookup(lookupInput);
     let languageDetection = null;
     try {
-      languageDetection = await AynAyn.detectLanguage(lookupInputFor(normalizedInput, preferences));
+      languageDetection = await AynAyn.detectLanguage(lookupInput);
     } catch (error) {
       languageDetection = null;
     }
+    await dictionaryPreparation;
     return buildModel(
       normalizedInput,
       preferences,

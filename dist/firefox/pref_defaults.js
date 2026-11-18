@@ -136,6 +136,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translateHebrewAsPhoenician: false,
     // Use Devanagari spelling for Brahmi/Gupta in all online lookup providers.
     translateBrahmiAsDevanagari: true,
+    // Order Hindi and Sanskrit fallback forms in general dictionaries.
+    devanagariDictionaryOrder: "sanskrit-first",
 
     // Enable Arabic as a source language for provider routing.
     translateFromArabic: false,

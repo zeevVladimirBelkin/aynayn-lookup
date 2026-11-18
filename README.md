@@ -207,9 +207,11 @@ The following bundled libraries and data retain their upstream licenses.
 | WanaKana 5.3.1 | Kana-to-romaji conversion in `src/lex/ja/vendor/wanakana/`. | [MIT](src/lex/ja/vendor/wanakana/LICENSE-MIT.txt). |
 | doublearray-es | Double-array trie used by Kuromoji in `src/lex/ja/vendor/doublearray/`. | [MIT](src/lex/ja/vendor/doublearray/LICENSE-MIT.txt). |
 | IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |
-| Thai G2P Wiktionary Corpus | Adapted pronunciation data in `src/lex/lat/thai-pronunciations.js`, from Wiktionary contributors, PyThaiNLP, and WikiPron. | CC BY-SA 3.0 Unported; [license, attribution, and source details](src/lex/lat/THAI-DATA-LICENSE.txt). |
+| Thai G2P Wiktionary Corpus | Adapted pronunciation data in `src/lex/lat/thai-pronunciations.js`, from Wiktionary contributors, PyThaiNLP, and WikiPron. | [CC BY-SA 3.0 Unported](src/lex/lat/THAI-DATA-CC-BY-SA-3.0.txt) and [attribution and source details](src/lex/lat/THAI-DATA-LICENSE.txt). |
 | Gomanize 1.2.1 | Static JavaScript adaptation of the original Hindi Go implementation in `src/lex/hi/vendor/gomanize/`. | [MIT](src/lex/hi/vendor/gomanize/LICENSE-MIT.txt); [pinned source and local adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md). |
 | Google Dakshina-derived Hindi data | Unmodified Gomanize Hindi lexicon, schwa tree and character n-gram counts in `src/lex/hi/vendor/gomanize/data/`. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [full license](src/lex/hi/vendor/gomanize/LICENSE-CC-BY-SA-4.0.txt) and [authorship, source and transformation notices](src/lex/hi/vendor/gomanize/NOTICE.md). |
+| English Wiktionary Hindi inflections | Single-word forms and lemmas extracted from the Kaikki Hindi export. | [CC BY-SA 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |
+| Digital Corpus of Sanskrit | Single-word forms and lemmas from the DCS annotations exported by Nabu. | [CC BY 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |
 
 The [Japanese vendor README](src/lex/ja/vendor/README.md) records the pinned
 upstream revisions, sources, and local adaptations. The Thai dictionary

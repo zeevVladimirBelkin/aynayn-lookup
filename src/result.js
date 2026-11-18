@@ -2111,7 +2111,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
       async function probeQueries(requestFactory) {
         return runPrioritizedDirectFrameQueries(
           queries,
-          service.verification ? 1 : DIRECT_FRAME_QUERY_CONCURRENCY,
+          service.verification || probe.sequentialQueries ? 1 : DIRECT_FRAME_QUERY_CONCURRENCY,
           controller,
           async function (query) {
             try {

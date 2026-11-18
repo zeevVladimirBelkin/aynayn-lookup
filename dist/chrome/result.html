@@ -90,6 +90,7 @@
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="support-page">Support</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="privacy-page">Privacy</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="license-page">License</button>
+            <button id="third-party-notices-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="third-party-notices-page">Third-party notices</button>
           </div>
 
           <section id="about-page" class="tab-panel tab-panel--nested tab-panel--iframe is-active" data-panel-group="about" role="tabpanel">
@@ -106,6 +107,10 @@
 
           <section id="license-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
             <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/license_frame.html" title="License"></iframe>
+          </section>
+
+          <section id="third-party-notices-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel" aria-labelledby="third-party-notices-tab">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/third-party-notices.html" title="Third-party notices"></iframe>
           </section>
 
         </section>
