@@ -66,6 +66,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     hindiJnaAsGg: false,
     // Show only ISO when paired spellings differ only in length or diacritics.
     devanagariHideEquivalentReadings: true,
+    // An empty preset infers Default or Custom from previously saved parameters.
+    sanskritReadingPreset: "",
     // Changes only the Sanskrit ज्ञ cluster, without Hindi vowel deletion.
     sanskritJnaReading: "jñ",
     // Retain vocalic r by default; optionally use ri/rī or ru/rū in Reading.

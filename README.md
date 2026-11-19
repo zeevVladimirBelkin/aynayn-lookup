@@ -58,9 +58,13 @@ text, lookup history and the Unicode information tool retain the actual input.
 romanization, or check both outputs for pairs such as `bhārata:bharat` (भारत).
 **Read ज्ञ as gg** is off by default. This colloquial option retains the
 inherent `a` before a following consonant, as in यज्ञस्य → `yaggasya`.
-For Sanskrit, expand **Sanskrit reading parameters**. Defaults preserve the
-reference ISO reading; Hindi schwa deletion is never applied. Independent
-settings can be combined into reading profiles:
+For Sanskrit, **Default reading** follows reference ISO. **North Indian
+(approximate)** shows its settings as read-only, with `gy` for ज्ञ and `ri` for ऋ.
+**FPMT Sanskrit (approximate)** uses class nasals before stops, final `m` for
+anusvara, and a vowel echo for final visarga. It follows the Sanskrit-oriented
+[FPMT guide](https://fpmt.org/wp-content/uploads/education/translation/guide_to_sanskrit_transliteration_and_pronunciation.pdf).
+Editing a setting in **Default reading** starts a **Custom** reading from those
+values. **Reset reading parameters** restores the defaults within Custom.
 
 | Parameter | Available choices |
 | --- | --- |

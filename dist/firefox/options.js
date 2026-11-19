@@ -10,7 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "./common-module.js";
 import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
-import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
+import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "./lex/lat/sanskrit-reading.js";
 import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
 
 (function () {
@@ -542,6 +542,25 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
         details.appendChild(note);
       }
       for (const option of item.items || []) details.appendChild(buildStandardOption(option));
+      if (item.id === "sanskrit-reading-options") {
+        details.open = true;
+        const reset = document.createElement("button");
+        reset.type = "button";
+        reset.id = "resetSanskritReading";
+        reset.textContent = "Reset reading parameters";
+        reset.addEventListener("click", function () {
+          const preferences = readForm();
+          for (const id of SANSKRIT_READING_PREFERENCE_IDS) {
+            preferences[id] = AynAyn.DEFAULT_PREFERENCES[id];
+          }
+          applyPreferences(preferences);
+          queuePreferenceSave(preferences, {
+            saving: "Saving options...",
+            saved: "Custom Sanskrit reading parameters reset."
+          });
+        });
+        details.appendChild(reset);
+      }
       const references = document.createElement("ul");
       references.className = "option-references";
       for (const reference of item.references || []) {
@@ -1181,6 +1200,9 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
     }
   }
 
+  // Store the Custom values separately from the preset values shown in the form.
+  let customSanskrit = {};
+
   function readForm() {
     const values = {};
     for (const key of Object.keys(AynAyn.DEFAULT_PREFERENCES)) {
@@ -1191,16 +1213,19 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
         values[key] = field.value;
       }
     }
-    return values;
+    return Object.assign(values, customSanskrit);
   }
 
   function applyPreferences(preferences) {
+    customSanskrit = Object.fromEntries(SANSKRIT_READING_PREFERENCE_IDS.map(id =>
+      [id, preferences[id] ?? AynAyn.DEFAULT_PREFERENCES[id]]));
     for (const key of Object.keys(AynAyn.DEFAULT_PREFERENCES)) {
       const field = form.elements.namedItem(key);
       if (field && field.type === "checkbox") {
         field.checked = Boolean(preferences[key]);
       } else if (field && field.type === "select-one") {
-        field.value = typeof preferences[key] === "string" ? preferences[key] : "";
+        field.value = key === "sanskritReadingPreset" ? sanskritReadingMode(preferences) :
+          typeof preferences[key] === "string" ? preferences[key] : "";
       }
     }
     syncGoogleAiControls();
@@ -1340,14 +1365,30 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
       hindiJna.parentNode.hidden = !isHindi;
       hindiJna.parentNode.classList.toggle("option-item--disabled", hindiJna.disabled);
     }
-    for (const id of SANSKRIT_READING_PREFERENCE_IDS) {
-      const control = form.elements.namedItem(id);
+    const preset = form.elements.namedItem("sanskritReadingPreset");
+    const isSanskrit = language.value === "sanskrit";
+    if (preset) {
+      preset.disabled = !master.checked || !reading.checked || !isSanskrit;
+      preset.parentNode.hidden = !isSanskrit;
+      preset.parentNode.classList.toggle("option-item--disabled", preset.disabled);
+    }
+    const isCustom = isSanskrit && preset?.value === "custom";
+    const resetSanskrit = document.getElementById("resetSanskritReading");
+    if (resetSanskrit) {
+      resetSanskrit.hidden = !isCustom;
+      resetSanskrit.disabled = !isCustom || preset.disabled;
+    }
+    const profile = sanskritReadingProfileFromPreferences({ ...customSanskrit, sanskritReadingPreset: preset?.value });
+    for (const [name, parameter] of Object.entries(SANSKRIT_READING_PARAMETERS)) {
+      const control = form.elements.namedItem(parameter.preference);
       if (!control) continue;
-      control.disabled = !master.checked || !reading.checked || language.value !== "sanskrit";
+      control.value = profile[name] ?? parameter.choices[0];
+      control.disabled = !master.checked || !reading.checked || !isSanskrit ||
+        Object.hasOwn(SANSKRIT_READING_PRESETS, preset?.value);
       control.parentNode.classList.toggle("option-item--disabled", control.disabled);
     }
     const group = document.getElementById("sanskrit-reading-options");
-    if (group) group.hidden = language.value !== "sanskrit";
+    if (group) group.hidden = !isSanskrit;
     document.getElementById("devanagariReading-references").hidden = !isHindi;
   }
 
@@ -1397,6 +1438,17 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
         return;
       }
 
+      const id = event.target.name;
+      if (SANSKRIT_READING_PREFERENCE_IDS.includes(id)) {
+        const preset = form.elements.namedItem("sanskritReadingPreset");
+        if (preset.value === "default" && event.target.value !== AynAyn.DEFAULT_PREFERENCES[id]) {
+          customSanskrit = Object.fromEntries(SANSKRIT_READING_PREFERENCE_IDS.map(key =>
+            [key, form.elements.namedItem(key).value]));
+          preset.value = "custom";
+        } else if (preset.value === "custom") {
+          customSanskrit[id] = event.target.value;
+        }
+      }
       syncGoogleAiControls();
       syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
       syncSearchSuboptions("cdsl", CDSL_DICTIONARY_OPTIONS.map(option => option.id));

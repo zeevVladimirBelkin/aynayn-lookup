@@ -30,7 +30,23 @@ function selected(value, parameter) {
   return parameter.choices.includes(value) ? value : parameter.choices[0];
 }
 
+export const SANSKRIT_READING_PRESETS = Object.freeze({
+  'north-indian': Object.freeze({ label: 'North Indian (approximate)', settings: Object.freeze({ jna: 'gy', vocalicR: 'ri' }) }),
+  fpmt: Object.freeze({ label: 'FPMT Sanskrit (approximate)', settings: Object.freeze({ anusvara: 'homorganic', visarga: 'echo' }) })
+});
+
+export function sanskritReadingMode(preferences = {}) {
+  const mode = preferences.sanskritReadingPreset;
+  if (mode === 'default' || mode === 'custom' || Object.hasOwn(SANSKRIT_READING_PRESETS, mode)) return mode;
+  // Older preferences stored individual settings without a preset choice.
+  return Object.values(SANSKRIT_READING_PARAMETERS).some(parameter =>
+    selected(preferences[parameter.preference], parameter) !== parameter.choices[0]) ? 'custom' : 'default';
+}
+
 export function sanskritReadingProfileFromPreferences(preferences = {}) {
+  const mode = sanskritReadingMode(preferences);
+  if (Object.hasOwn(SANSKRIT_READING_PRESETS, mode)) return SANSKRIT_READING_PRESETS[mode].settings;
+  if (mode === 'default') return {};
   return Object.fromEntries(Object.entries(SANSKRIT_READING_PARAMETERS).map(([name, parameter]) =>
     [name, selected(preferences[parameter.preference], parameter)]));
 }

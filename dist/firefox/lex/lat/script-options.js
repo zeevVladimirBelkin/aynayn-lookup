@@ -8,7 +8,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS } from './sanskrit-reading.js';
+import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS } from './sanskrit-reading.js';
 
 function sanskritOption(name, label, labels, description) {
   const parameter = SANSKRIT_READING_PARAMETERS[name];
@@ -59,8 +59,15 @@ export const DEVANAGARI_READING_OPTIONS = [
     description: "In ISO:reading, show ISO once when only vowel length or diacritics differ."
   },
   {
+    id: 'sanskritReadingPreset', kind: 'select', label: 'Sanskrit reading',
+    options: [
+      { value: 'default', label: 'Default reading' },
+      ...Object.entries(SANSKRIT_READING_PRESETS).map(([value, { label }]) => ({ value, label })),
+      { value: 'custom', label: 'Custom' }
+    ]
+  },
+  {
     id: 'sanskrit-reading-options', kind: 'details', label: 'Sanskrit reading parameters',
-    description: 'Independent settings for building profiles. No regional or Buddhist tradition is selected automatically.',
     items: SANSKRIT_READING_OPTIONS,
     references: [
       { title: 'Sanskrit pronunciation guide (FPMT)', url: 'https://fpmt.org/wp-content/uploads/education/translation/guide_to_sanskrit_transliteration_and_pronunciation.pdf' },
