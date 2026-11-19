@@ -227,6 +227,11 @@ The following bundled libraries and data retain their upstream licenses.
 | Google Dakshina-derived Hindi data | Unmodified Gomanize Hindi lexicon, schwa tree and character n-gram counts in `src/lex/hi/vendor/gomanize/data/`. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [full license](src/lex/hi/vendor/gomanize/LICENSE-CC-BY-SA-4.0.txt) and [authorship, source and transformation notices](src/lex/hi/vendor/gomanize/NOTICE.md). |
 | English Wiktionary Hindi inflections | Single-word forms and lemmas extracted from the Kaikki Hindi export. | [CC BY-SA 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |
 | Digital Corpus of Sanskrit | Single-word forms and lemmas from the DCS annotations exported by Nabu. | [CC BY 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |
+| Simplemma 2.0.0 Hebrew dictionary | Uncompressed form-to-lemma table for Hebrew lookups. | [MIT for the upstream code](src/lex/semitic/lemma-data/LICENSE-SIMPLEMMA-MIT.txt) and [dictionary sources and terms](src/lex/semitic/lemma-data/NOTICE.md). |
+| diverse-lemmas-data 1.0.0 Hebrew | Additional form-to-lemma pairs and alternate analyses for Hebrew. | [MIT in the upstream package metadata](src/lex/semitic/lemma-data/diverse-lemmas-data-package.json) and [attribution](src/lex/semitic/lemma-data/NOTICE.md). |
+| MACULA Hebrew Linguistic Datasets | Attested biblical Aramaic single-word analyses. | [CC BY 4.0](src/lex/semitic/lemma-data/LICENSE-CC-BY-4.0.txt) and [upstream sources](src/lex/semitic/lemma-data/LICENSE-MACULA.md). |
+| English Wiktionary Aramaic inflections | Form-to-lemma pairs extracted from the Kaikki Aramaic export. | [CC BY-SA 4.0](src/lex/semitic/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/semitic/lemma-data/NOTICE.md). |
+| Aramaic Root Atlas | Offline root extraction for corpus forms in square and Syriac scripts. | [Apache License 2.0 for the extractor](src/lex/semitic/lemma-data/LICENSE-ATLAS-APACHE-2.0.txt) and [corpus licenses and attribution](src/lex/semitic/lemma-data/NOTICE.md). |
 
 The [Japanese vendor README](src/lex/ja/vendor/README.md) records the pinned
 upstream revisions, sources, and local adaptations. The Thai dictionary

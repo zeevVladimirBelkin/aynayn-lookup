@@ -230,8 +230,7 @@ import * as providerNetwork from "./provider-network.js";
     return [WIKI_ZNANIE_PROVIDER.buildLink(query, queryCandidates)];
   }
 
-  function wikipediaDictionarySources(model, preferences, legacy) {
-    const hasSpaces = /\s/.test(model.input);
+  function wikipediaDictionarySources(model, preferences) {
     const sources = [];
 
     if (model.script === "west") {
@@ -290,16 +289,7 @@ import * as providerNetwork from "./provider-network.js";
         });
       }
     } else if (model.script === "heb") {
-      const queries = providerUtils.ensureQueries(
-        Array.from(legacy.hebStemming({
-          word: model.input,
-          filteredOnly: true,
-          hasSpaces: hasSpaces,
-          tillShinDalethOnly: true,
-          aramaicAlef: true
-        })).concat(providerUtils.wordLookupQueries(model, model.input, "heb")),
-        model.input
-      );
+      const queries = providerUtils.wordLookupQueries(model, model.input, "heb");
       if (queries.length) {
         sources.push({
           code: "he",
@@ -321,14 +311,14 @@ import * as providerNetwork from "./provider-network.js";
     return sources;
   }
 
-  function buildWikipediaDictionaryLinks(model, preferences, legacy) {
+  function buildWikipediaDictionaryLinks(model, preferences) {
     const links = [];
 
     if (!preferences.wiki_as_adictionary) {
       return links;
     }
 
-    const sources = wikipediaDictionarySources(model, preferences, legacy);
+    const sources = wikipediaDictionarySources(model, preferences);
     for (const source of sources) {
       for (const target of WIKIPEDIA_DICTIONARY_TARGETS) {
         if (!preferences[target.pref] || target.code === source.code) {
@@ -389,6 +379,10 @@ import * as providerNetwork from "./provider-network.js";
 
     if (sourceModel?.devanagariDictionaryQueries) {
       return { query, queries: sourceModel.devanagariDictionaryQueries.general };
+    }
+    if (sourceModel?.hebrewLookupVariants?.length && (sourceModel.script === "heb" || wiki.code === "he")) {
+      const hebrewQuery = sourceModel.script === "heb" ? sourceModel.input : sourceModel.transliteration;
+      return { query: hebrewQuery, queries: providerUtils.wordLookupQueries(sourceModel, hebrewQuery, "heb") };
     }
     return originalArabicSearchTerms(query, queryCandidates, sourceModel);
   }

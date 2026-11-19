@@ -1,0 +1,22 @@
+{
+  "name": "@hg0428/diverse-lemmas-data",
+  "version": "1.0.0",
+  "description": "Language data files for @hg0428/diverse-lemmas. 50+ languages.",
+  "files": [
+    "*/lemmas.json",
+    "*/ambiguity_map.json"
+  ],
+  "keywords": [
+    "diverse-lemmas",
+    "lemmatizer-data",
+    "nlp-data",
+    "dictionary"
+  ],
+  "author": "hg0428",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hg0428/diverse-lemmas"
+  }
+}
+

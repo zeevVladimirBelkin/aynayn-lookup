@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { splitSanskritWord } from "./sanskrit-sandhi.js";
+import { findLemmas, prepareLemmaTable } from "../lemma-table.js";
 
 const dictionaries = {
   hi: { file: "hindi.tsv", rows: null, loading: null },
@@ -25,49 +26,14 @@ function lookupWord(input) {
     !/\p{N}/u.test(word) ? word : "";
 }
 
-async function loadDictionary(dictionary) {
-  try {
-    const response = await fetch(new URL("lemma-data/" + dictionary.file, import.meta.url));
-    if (response.ok) {
-      dictionary.rows = (await response.text()).trimEnd().split(/\r?\n/);
-    }
-  } catch {
-    // Exact lookups still work if a local lexicon is unavailable.
-  }
-}
-
 function prepareDictionary(dictionary) {
-  if (dictionary.rows) return;
-  dictionary.loading ??= loadDictionary(dictionary).finally(() => {
-    dictionary.loading = null;
-  });
-  return dictionary.loading;
+  return prepareLemmaTable(dictionary, import.meta.url);
 }
 
 export async function prepareDevanagariLookup(input) {
   if (lookupWord(input)) {
     await Promise.all(Object.values(dictionaries).map(prepareDictionary));
   }
-}
-
-function findLemmas(rows, word) {
-  let low = 0;
-  let high = (rows?.length ?? 0) - 1;
-  while (low <= high) {
-    const mid = Math.floor((low + high) / 2);
-    const row = rows[mid];
-    const separator = row.indexOf("\t");
-    const form = row.slice(0, separator);
-    if (form === word) {
-      return row.slice(separator + 1).split("\t");
-    }
-    if (form < word) {
-      low = mid + 1;
-    } else {
-      high = mid - 1;
-    }
-  }
-  return [];
 }
 
 export async function sanskritSandhiSuggestions(input) {

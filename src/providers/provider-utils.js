@@ -416,17 +416,17 @@ import { englishWordlist } from "./wordlists/english.js";
       return [];
     }
 
-    if (wordCount(query) !== 1 || !scriptPattern) {
-      return [query];
+    if (!scriptPattern) return [query];
+
+    const count = wordCount(query);
+    const hebrewVariants = script === "heb" ? model?.hebrewLookupVariants || [] : [];
+    const matchesQuery = (candidate) =>
+      wordCount(candidate) === count && hasOnlyScriptLetters(candidate, scriptPattern);
+    if (count !== 1) {
+      return ensureQueries([query, ...filterQueries(hebrewVariants, matchesQuery)], query);
     }
 
-    return filterQueries(
-      [query].concat((model && model.variants) || []),
-      function (candidate) {
-        return wordCount(candidate) === 1 &&
-          hasOnlyScriptLetters(candidate, scriptPattern);
-      }
-    ).slice(0, 8);
+    return filterQueries([query, ...(model?.variants || []), ...hebrewVariants], matchesQuery).slice(0, 8);
   }
 
   function valueAtPath(value, path) {

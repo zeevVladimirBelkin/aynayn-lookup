@@ -30,6 +30,9 @@ import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/devanagari/devanagari-lookup.js";
+import {
+  hebrewLookupVariants, prepareSemiticLookup, squareScriptDictionaryVariants, syriacDictionaryVariants
+} from "../lex/semitic/lookup-variants.js";
 
   const translateToRussian = "russianDicts";
   const PURE_DICTIONARY_MAX_WORDS = 3;
@@ -291,6 +294,24 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
     return AynAyn.uniqueStrings(variants).slice(0, 8);
   }
 
+  function legacyHebrewStems(legacy, word, hasSpaces, tillShinDalethOnly = false) {
+    return legacy.hebStemming({
+      word, hasSpaces, filteredOnly: true, tillShinDalethOnly, aramaicAlef: true
+    });
+  }
+
+  function squareScriptStems(legacy, word, hasSpaces, includeHebrew) {
+    const guesses = legacyHebrewStems(legacy, word, hasSpaces);
+    const lemmas = squareScriptDictionaryVariants(word, includeHebrew);
+    if (!lemmas.length) return guesses;
+    // Retain a pointed spelling when the lexicon confirms the same consonants.
+    const pointed = guesses.filter(form => {
+      const unpointed = legacy.filterOutOpts(form);
+      return form !== unpointed && lemmas.includes(unpointed);
+    });
+    return AynAyn.uniqueStrings([...lemmas, ...pointed]);
+  }
+
   function buildVariants(legacy, input, transliteration, script, preferences) {
     const hasSpaces = /\s/.test(input);
     const arabicForms = script === "arab" ? legacy.arStemming(input, true, hasSpaces) : null;
@@ -304,28 +325,17 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
     if (arabicForms) {
       variants.push(...arabicForms.slice(1));
     } else if (script === "heb") {
-      const hebrewStems = legacy.hebStemming({
-        word: input,
-        filteredOnly: true,
-        hasSpaces: hasSpaces,
-        tillShinDalethOnly: false,
-        aramaicAlef: true
-      });
+      const hebrewStems = squareScriptStems(legacy, input, hasSpaces, true);
       variants.push.apply(variants, hebrewStems);
 
       if (preferences.translateHebrewAsSyriac) {
         variants.push.apply(variants, legacy.heb2syr_dup(hebrewStems));
       }
     } else if (script === "syr") {
+      variants.push(...syriacDictionaryVariants(input).slice(0, 4));
       if (preferences.translateSyriacAsHebrew) {
         const hebrewBase = legacy.filterOutOpts(transliteration);
-        const hebrewStems = legacy.hebStemming({
-          word: hebrewBase,
-          filteredOnly: true,
-          hasSpaces: hasSpaces,
-          tillShinDalethOnly: false,
-          aramaicAlef: true
-        });
+        const hebrewStems = squareScriptStems(legacy, hebrewBase, hasSpaces, false);
         variants.push(hebrewBase);
         variants.push.apply(variants, hebrewStems);
         variants.push.apply(variants, legacy.heb2syr_dup(hebrewStems));
@@ -333,25 +343,13 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
     } else if (script === "phoen") {
       if (preferences.translatePhoenicianAsHebrew) {
         const hebrewBase = legacy.filterOutOpts(transliteration);
-        const hebrewStems = legacy.hebStemming({
-          word: hebrewBase,
-          filteredOnly: true,
-          hasSpaces: hasSpaces,
-          tillShinDalethOnly: false,
-          aramaicAlef: true
-        });
+        const hebrewStems = legacyHebrewStems(legacy, hebrewBase, hasSpaces);
         variants.push(hebrewBase);
         variants.push.apply(variants, hebrewStems);
       }
     } else if (script === "impar") {
       const hebrewBase = legacy.filterOutOpts(transliteration);
-      const hebrewStems = legacy.hebStemming({
-        word: hebrewBase,
-        filteredOnly: true,
-        hasSpaces: hasSpaces,
-        tillShinDalethOnly: false,
-        aramaicAlef: true
-      });
+      const hebrewStems = squareScriptStems(legacy, hebrewBase, hasSpaces, false);
       variants.push(hebrewBase);
       variants.push.apply(variants, hebrewStems);
     } else if (script === "geez" && preferences.translateToAmharic) {
@@ -379,12 +377,11 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
 
   function buildClassicSourceLinks(model, preferences, legacy) {
     const allQueries = AynAyn.uniqueStrings([model.input].concat(model.variants || []));
-    const hebrewQueries = providerUtils.ensureQueries(
-      providerUtils.filterQueries(allQueries, function (candidate) {
-        return legacy.anyHeb(candidate);
-      }),
-      model.transliteration
-    );
+    const hebrewCandidates = providerUtils.filterQueries(allQueries, candidate => legacy.anyHeb(candidate));
+    const hebrewPrimary = hebrewCandidates[0] || model.transliteration;
+    const hebrewQueries = model.hebrewLookupVariants?.length
+      ? providerUtils.wordLookupQueries(model, hebrewPrimary, "heb")
+      : providerUtils.ensureQueries(hebrewCandidates, hebrewPrimary);
     const arabicQueries = providerUtils.ensureQueries(
       providerUtils.filterQueries(allQueries, function (candidate) {
         return legacy.anyHejazi(candidate);
@@ -405,6 +402,10 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
       (model.script === "phoen" && preferences.translatePhoenicianAsHebrew);
 
     if (wantsHebrewDictionaries && hebrewQueries.length) {
+      const hebrewWordQueries = providerUtils.wordLookupQueries({
+        variants: hebrewQueries,
+        hebrewLookupVariants: model.hebrewLookupVariants
+      }, hebrewQueries[0], "heb");
       if (preferences[translateToRussian]) {
         links.push(
           buildIrisLink(hebrewQueries[0], hebrewQueries, 1)
@@ -413,7 +414,7 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
 
       links.push(
         ancientLexiconsProviders.buildLink(
-          providerUtils.wordLookupQueries({ variants: hebrewQueries }, hebrewQueries[0], "heb"),
+          hebrewWordQueries,
           DIRECT_WEB_FRAME_SANDBOX
         )
       );
@@ -450,7 +451,7 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
       links.push(
         bdbProviders.buildLink(
           hebrewQueries[0],
-          providerUtils.wordLookupQueries({ variants: hebrewQueries }, hebrewQueries[0], "heb"),
+          hebrewWordQueries,
           DIRECT_WEB_FRAME_SANDBOX
         )
       );
@@ -884,7 +885,9 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
 
   function buildHebrewLinks(model, preferences) {
     const query = model.input;
-    const queryCandidates = buildQueryCandidates(model, query);
+    const queryCandidates = model.script === "heb" && model.hebrewLookupVariants?.length
+      ? providerUtils.wordLookupQueries(model, query, "heb")
+      : buildQueryCandidates(model, query);
     const links = [];
 
     if (preferences.mima) {
@@ -1070,9 +1073,16 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
   }
 
   function buildWikipediaDictionaryGroup(model, preferences, legacy) {
+    let dictionaryModel = model;
+    if (preferences.wiki_as_adictionary && model.script === "heb" && model.wordCount === 1 &&
+        !squareScriptDictionaryVariants(model.input).length) {
+      // Give the legacy short forms priority within Wikipedia's eight-query limit.
+      const shortForms = legacyHebrewStems(legacy, model.input, /\s/.test(model.input), true);
+      dictionaryModel = { ...model, variants: [...shortForms, ...model.variants] };
+    }
     return {
       title: "Translation",
-      links: wikiProviders.buildWikipediaDictionaryLinks(model, preferences, legacy)
+      links: wikiProviders.buildWikipediaDictionaryLinks(dictionaryModel, preferences)
     };
   }
 
@@ -1177,6 +1187,19 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
       lookupInput,
       preferences.devanagariDictionaryOrder
     );
+    const nativeSquareScript = script === "heb";
+    const useHebrewLemmaForAramaic = nativeSquareScript ||
+      ((script === "syr" || script === "impar") && preferences.translateSyriacAsHebrew);
+    if (useHebrewLemmaForAramaic && wordCount <= PURE_DICTIONARY_MAX_WORDS) {
+      lookupModel.hebrewLookupVariants = hebrewLookupVariants(
+        nativeSquareScript ? lookupInput : transliteration,
+        {
+          useHebrewLemmaForAramaic,
+          phraseWordLimit: PURE_DICTIONARY_MAX_WORDS,
+          includeHebrew: nativeSquareScript
+        }
+      );
+    }
     let groups = preferences.translate
       ? [
           buildQuickLinks(lookupModel, preferences),
@@ -1237,7 +1260,10 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
   async function buildModelWithLanguageDetection(input, preferences, contextLanguageInfo, wordContext) {
     const normalizedInput = AynAyn.normalizeText(input);
     const lookupInput = lookupInputFor(normalizedInput, preferences);
-    const dictionaryPreparation = prepareDevanagariLookup(lookupInput);
+    const dictionaryPreparation = Promise.all([
+      prepareDevanagariLookup(lookupInput),
+      prepareSemiticLookup(lookupInput, preferences.translateSyriacAsHebrew, PURE_DICTIONARY_MAX_WORDS)
+    ]);
     let languageDetection = null;
     try {
       languageDetection = await AynAyn.detectLanguage(lookupInput);

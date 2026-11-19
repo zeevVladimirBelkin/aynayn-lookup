@@ -29,6 +29,12 @@
                     For a single Arabic word, dictionary searches try the selected spelling first.
                     Further queries use the spelling without vowel marks and forms from the local
                     morphological analysis, such as كِتَابَهُمْ → كتاب and كُتُب → كتاب.
+                    <p>Single-word searches for Hebrew and Aramaic in Hebrew script also try the
+                    selected spelling first. Local lexicons can suggest forms such as
+                    <bdi lang="he">שומרת</bdi> → <bdi lang="he">שמר</bdi> and
+                    <bdi lang="arc">מַלְכִין</bdi> → <bdi lang="arc">מלך</bdi>.</p>
+                    <p>Hebrew lookup providers can also try a related Hebrew form for an Aramaic word.
+                    For short expressions, AynAyn can try the entire phrase with dictionary forms inside it.</p>
                 </li>
                 <li>
                     Syriac and Aramaic:<br/>
@@ -38,6 +44,8 @@
                         <li><span class="link" url="https://nashdidan.co.il/">Nashdidan</span></li>
                         <li><span class="link" url="http://wikimedia.cet.ac.il/mediawiki/">Pshita</span></li>
                     </ul>
+                    For a single word in Syriac script, local analysis can supply additional
+                    candidates in that script, such as <bdi lang="syr">ܕܡܠܟܐ</bdi> → <bdi lang="syr">ܡܠܟ</bdi>.
                 </li>
                 <li>
                     Additional supported languages:<br/>

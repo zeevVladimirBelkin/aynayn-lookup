@@ -42,13 +42,15 @@ import * as providerUtils from "./provider-utils.js";
   function buildLegacySurethQueries(model, preferences, legacy) {
     const filteredInput = legacy.filterOutOpts(model.input);
     const directSyriacInput = legacy.anySyr(model.input);
-    const surethInput = preferences.translateHebrewAsSyriac
-      ? legacy.heb2syr(filteredInput)
-      : filteredInput;
+    const surethInput = directSyriacInput ? model.input
+      : preferences.translateHebrewAsSyriac ? legacy.heb2syr(filteredInput) : filteredInput;
 
     if (!legacy.anySyr(surethInput)) {
       return [];
     }
+
+    const queries = providerUtils.wordLookupQueries(model, surethInput, "syr");
+    if (providerUtils.wordCount(surethInput) !== 1) return queries;
 
     const hebrewBase = directSyriacInput
       ? legacy.filterOutOpts(
@@ -64,15 +66,13 @@ import * as providerUtils from "./provider-utils.js";
     const hebrewStems = legacy.hebStemming({
       word: hebrewBase,
       filteredOnly: true,
-      hasSpaces: /\s/.test(model.input),
+      hasSpaces: false,
       tillShinDalethOnly: false,
       aramaicAlef: true
     });
 
     return providerUtils.ensureQueries(
-      providerUtils.wordLookupQueries(model, surethInput, "syr").concat(
-        legacy.heb2syr_dup(hebrewStems)
-      ),
+      queries.concat(legacy.heb2syr_dup(hebrewStems)),
       surethInput
     );
   }
@@ -230,7 +230,10 @@ import * as providerUtils from "./provider-utils.js";
           queries: hebrewQueries,
           requestFactory: buildNashdidanRequest,
           presenceRule: {
-            notFoundString: "לא נמצא כלום"
+            notFoundString: [
+              "לא נמצא כלום",
+              "לא נמצאו תוצאות"
+            ]
           },
           scrollRule: { toTagName: "article" }
         })
