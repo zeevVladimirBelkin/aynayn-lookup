@@ -260,6 +260,25 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return chromeCall(rawApi.tabs, "create", [details]);
   }
 
+  async function createTabInNormalWindow(details) {
+    const query = { windowTypes: ["normal"] };
+    try {
+      const windows = usesPromiseApis
+        ? await rawApi.windows.getAll(query)
+        : await chromeCall(rawApi.windows, "getAll", [query]);
+      const normal = windows.filter(window => window.type === "normal");
+      const target = normal.find(window => window.focused) || normal[0];
+      if (target) {
+        const tab = await createTab({ ...details, windowId: target.id });
+        await updateWindow(target.id, { focused: true }).catch(() => null);
+        return tab;
+      }
+    } catch {
+      // The target window may close before the tab can be opened.
+    }
+    return createWindow({ url: details.url, type: "normal" });
+  }
+
   function queryTabs(details) {
     if (usesPromiseApis) {
       return rawApi.tabs.query(details);
@@ -372,6 +391,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     allowResultWindowForSession: allowResultWindowForSession,
     isResultWindowAllowedForSession: isResultWindowAllowedForSession,
     createTab: createTab,
+    createTabInNormalWindow: createTabInNormalWindow,
     queryTabs: queryTabs,
     getTab: getTab,
     removeTab: removeTab,

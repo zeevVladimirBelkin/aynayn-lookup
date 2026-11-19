@@ -61,7 +61,9 @@ function applyServiceTabAction(request, action) {
 
 function buildServiceTabRequest(service, frameUrl, action) {
   let request;
-  if (isPersistableFrameUrl(frameUrl)) {
+  if (service?.cdslArticleHtml && service.sourceUrl) {
+    request = { method: "GET", url: service.cdslScanUrl || service.sourceUrl };
+  } else if (isPersistableFrameUrl(frameUrl)) {
     request = {
       method: "GET",
       url: frameUrl

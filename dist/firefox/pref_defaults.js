@@ -183,6 +183,20 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     academic: true,
     // Enable Glosbe results.
     glosbe: true,
+    // Enable the selected Cologne Sanskrit dictionaries.
+    cdsl: true,
+    // Enable the Monier-Williams Sanskrit–English dictionary.
+    cdslMw: false,
+    // Enable Apte's Sanskrit–English dictionary.
+    cdslAp90: true,
+    // Enable the Śabdakalpadruma Sanskrit lexicon.
+    cdslSkd: false,
+    // Enable the Vācaspatyam Sanskrit lexicon.
+    cdslVcp: false,
+    // Enable Edgerton's Buddhist Hybrid Sanskrit dictionary.
+    cdslBhs: true,
+    // Enable the index of names in Gupta inscriptions.
+    cdslPgn: true,
     // Enable Forvo pronunciation results.
     forvo: false,
     // Enable Qamoos results.

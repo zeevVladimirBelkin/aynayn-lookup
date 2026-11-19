@@ -11,6 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "./common-module.js";
 import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
 import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
+import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
 
 (function () {
   const form = document.getElementById("options-form");
@@ -84,6 +85,11 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
         { id: "forvo", label: "Forvo" },
         { id: "academic", label: "Academic" },
         { id: "glosbe", label: "Glosbe" },
+        {
+          id: "cdsl",
+          label: "Cologne Sanskrit (CDSL)",
+          subgroups: [{ label: "Dictionaries", items: CDSL_DICTIONARY_OPTIONS }]
+        },
         { id: "qamoos", label: "Qamoos" },
         { id: "romajidesu", label: "RomajiDesu" },
         {
@@ -1198,7 +1204,8 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
       }
     }
     syncGoogleAiControls();
-    syncLivingArabicControls();
+    syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
+    syncSearchSuboptions("cdsl", CDSL_DICTIONARY_OPTIONS.map(option => option.id));
     syncWiktionaryControls();
     syncEthiopicControls();
     syncDevanagariControls();
@@ -1238,13 +1245,13 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
     }
   }
 
-  function syncLivingArabicControls() {
-    const master = form.elements.namedItem("livingarabic");
+  function syncSearchSuboptions(masterId, optionIds) {
+    const master = form.elements.namedItem(masterId);
     if (!master) {
       return;
     }
 
-    for (const id of LIVING_ARABIC_SUBOPTION_IDS) {
+    for (const id of optionIds) {
       const suboption = form.elements.namedItem(id);
       if (!suboption) {
         continue;
@@ -1391,7 +1398,8 @@ import { SANSKRIT_READING_PREFERENCE_IDS } from "./lex/lat/sanskrit-reading.js";
       }
 
       syncGoogleAiControls();
-      syncLivingArabicControls();
+      syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
+      syncSearchSuboptions("cdsl", CDSL_DICTIONARY_OPTIONS.map(option => option.id));
       syncWiktionaryControls();
       syncEthiopicControls();
       syncDevanagariControls();

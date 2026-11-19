@@ -24,6 +24,7 @@ import * as syrProviders from "./syr.js";
 import * as romajiDesuProviders from "./romajidesu.js";
 import * as bdbProviders from "./bdb.js";
 import * as ancientLexiconsProviders from "./ancient-lexicons.js";
+import * as cdslProviders from "./cdsl.js";
 import { legacyCore } from "../legacy/index.js";
 import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
@@ -831,6 +832,8 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
       )
     );
 
+    links.push(...cdslProviders.buildLinks(model, preferences));
+
     links.push.apply(
       links,
       qamoosProviders.buildLinks(
@@ -1279,6 +1282,10 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
 
     if (ancientLexiconsProviders.handlesProbeType(probe.type)) {
       return ancientLexiconsProviders.resolveService(service);
+    }
+
+    if (probe.type === "cdsl") {
+      return cdslProviders.resolveService(service);
     }
 
     if (probe.type === "legacy-request") {

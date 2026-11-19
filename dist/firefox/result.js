@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "./common-module.js";
 import * as AynAynProviders from "./providers/providers.js";
+import { mountCdslArticle } from "./providers/cdsl-article.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "./service-tab-open.js";
 import { verificationOrigins, isAccessStatus, createProviderRequestQueue } from "./provider-verification.js";
 import { bindManualLookup } from "./manual-lookup-dialog.js";
@@ -1442,7 +1443,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     reloadSelectedPreviewButton.disabled = !hasService;
     zoomInButton.disabled = !hasService;
     zoomOutButton.disabled = !hasService;
-    browserBackButton.disabled = !hasService;
+    browserBackButton.disabled = !hasService || Boolean(selectedService?.cdslArticleHtml);
     syncBrowserTabActionButtons();
   }
 
@@ -2337,6 +2338,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
   }
 
   function serviceFrameSandbox(service) {
+    if (service?.cdslArticleHtml) return "";
     if (service && typeof service.frameSandbox === "string" && service.frameSandbox.trim()) {
       return service.frameSandbox;
     }
@@ -2379,7 +2381,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
         if (service.frame !== frame) {
           return;
         }
-        const loadedUrl = currentFrameUrl(frame);
+        const loadedUrl = service.cdslArticleHtml && frame.hasAttribute("srcdoc")
+          ? "about:srcdoc" : currentFrameUrl(frame);
         if (!isUsableFrameUrl(loadedUrl)) {
           return;
         }
@@ -2392,9 +2395,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
         if (isPersistableFrameUrl(loadedUrl)) {
           service.currentUrl = loadedUrl;
         }
-        requestServiceFrameLocation(frame);
-
-        requestDirectFrameScroll(service, frame);
+        if (!service.cdslArticleHtml) {
+          requestServiceFrameLocation(frame);
+          requestDirectFrameScroll(service, frame);
+        }
 
         if (selectedService && selectedService.key === service.key) {
           clearBrowserStatusTimer();
@@ -2423,7 +2427,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
     service.frame = frame;
     applyZoomToFrame(service, frame);
-    if (service.loaded) {
+    if (service.loaded && !service.cdslArticleHtml) {
       requestServiceFrameLocation(frame);
       requestDirectFrameScroll(service, frame);
     }
@@ -2477,6 +2481,15 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
   async function loadServiceFrame(service, frame, options) {
     const forceReload = Boolean(options && options.forceReload);
+    if (service.cdslArticleHtml) {
+      if (!forceReload && service.loaded) return;
+      service.loading = true;
+      service.renderedReady = false;
+      syncBrowserLoadingOverlay();
+      mountCdslArticle(frame, service.cdslArticleHtml);
+      return;
+    }
+
     const nextUrl = service.frameOptions && service.frameOptions.removeUrlParameters
       ? normalizeServiceNavigationUrl(service, service.currentUrl || service.url)
       : service.currentUrl || service.url;
@@ -2562,6 +2575,13 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     syncBrowserButtons();
     setStatus(service.loaded ? embeddedReadyStatus() : "Loading " + service.title + ".");
     loadServiceFrame(service, frame, options).catch(function () {
+      if (service.cdslArticleHtml) {
+        service.loading = false;
+        service.renderedReady = true;
+        syncBrowserLoadingOverlay();
+        setStatus("Unable to display " + service.title + ".");
+        return;
+      }
       frame.src = service.currentUrl || service.url;
     });
   }
@@ -2866,6 +2886,8 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
           probeEntries[candidateIndex] = Object.assign({}, candidate, {
             button: null,
             currentUrl: resolution.url || candidate.url,
+            cdslArticleHtml: resolution.cdslArticleHtml,
+            cdslScanUrl: resolution.cdslScanUrl,
             frame: resolution.probeFrame || null,
             key: createServiceKey(candidate, candidateIndex),
             loaded: Boolean(resolution.probeFrame),
@@ -3206,7 +3228,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
           selectedService,
           currentFrameUrl(selectedService.frame),
           {
-            createTab: AynAyn.createTab,
+            createTab: selectedService.cdslArticleHtml ? AynAyn.createTabInNormalWindow : AynAyn.createTab,
             document: document
           }
         );
