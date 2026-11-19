@@ -16,6 +16,7 @@ import { bindManualLookup } from "./manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "./lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "./lex/hi/hindi.js";
+import { sanskritSandhiSuggestions } from "./lex/devanagari/devanagari-lookup.js";
 import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "./lex/lat/script-options.js";
 import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
@@ -82,6 +83,8 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   const translitZoomOutButton = document.getElementById("translit-zoom-out");
   const variantsPanel = document.getElementById("variants-panel");
   const variantList = document.getElementById("variant-list");
+  const sandhiPanel = document.getElementById("sanskrit-sandhi");
+  const sandhiSplits = document.getElementById("sanskrit-sandhi-splits");
 
   let preferences = null;
   let historyEntries = [];
@@ -91,6 +94,8 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
   let activeLookup = null;
   let translitPaneLookup = null;
   let activeTranslitPartId = null;
+  let sandhiModels = [];
+  let activeSandhiPart = null;
   let activeSourceDescription = "";
   let activeLookupPreservesTranslitPane = false;
   let contextLanguageInfo = null;
@@ -844,6 +849,16 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
     }
   }
 
+  function lookupTranslitPart(part, model, sourceDescription, options = {}) {
+    const wordContext = model.wordContext || { text: model.input, partIndex: part.id };
+    return saveAndApplyLookup(part.src, sourceDescription, {
+      preserveTranslitPane: true,
+      contextLanguageInfo,
+      ...options,
+      wordContext: { ...wordContext, word: part.src, transliteration: part.trans }
+    }).catch(() => null);
+  }
+
   function attachPartHandlers() {
     const container = getResultContainer();
     if (!container || !translitPaneLookup) {
@@ -862,14 +877,7 @@ import { isGeezNumeralText } from "./lex/geez-numerals.js";
 
       node.addEventListener("click", function () {
         markActivePart(partId);
-        saveAndApplyLookup(part.src, "Derived from word breakdown", {
-          preserveTranslitPane: true,
-          contextLanguageInfo: contextLanguageInfo,
-          wordContext: { ...(translitPaneLookup.wordContext || { text: translitPaneLookup.input, partIndex: partId }),
-            word: part.src, transliteration: part.trans }
-        }).catch(function () {
-          return null;
-        });
+        lookupTranslitPart(part, translitPaneLookup, "Derived from word breakdown");
       });
     }
   }
@@ -938,13 +946,13 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     "</span>";
 }
 
-  function prepareTransliteratedContent(model) {
+  function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = preferences) {
     const displayMode = normalizeTranslitDisplayMode(
-      preferences && preferences.translitDisplayMode
+      displayPreferences?.translitDisplayMode
     );
-    const latinTarget = preferences?.translitTarget === "latin" && displayMode !== "original";
+    const latinTarget = displayPreferences?.translitTarget === "latin" && displayMode !== "original";
 
-    let markup = "<div id=\"directedResult\" class=\"translit-result\"";
+    let markup = "<div" + (includePaneId ? ' id="directedResult"' : "") + ' class="translit-result"';
     if (latinTarget && displayMode === "translit") {
       markup += " dir=\"ltr\" align=\"left\" lang=\"und-Latn\"";
     } else if (model.direction === "rtl" || model.script === "impar") {
@@ -954,7 +962,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
     // Keep provider/word-click forms intact; script switches affect display only.
     const displayParts = displayMode === "original" ? model.parts :
-      transliteratePartsForTarget(model.parts, preferences?.translitTarget, preferences, model.wordContext);
+      transliteratePartsForTarget(model.parts, displayPreferences?.translitTarget, displayPreferences, model.wordContext);
     const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
     let displayOffset = 0;
     for (const part of displayParts) {
@@ -1020,6 +1028,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     }
     if (model === translitPaneLookup && selectedPreferences === preferences) {
       setResultContent(prepareTransliteratedContent(model));
+      renderSandhiSuggestions();
     }
   }
 
@@ -1130,6 +1139,81 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
       });
       variantList.appendChild(button);
     }
+  }
+
+  function clearSandhiSuggestions() {
+    sandhiModels = [];
+    activeSandhiPart = null;
+    if (sandhiPanel) sandhiPanel.hidden = true;
+    sandhiSplits?.replaceChildren();
+  }
+
+  function updateActiveSandhiPart() {
+    const selectedSplit = activeSandhiPart && sandhiSplits.children[activeSandhiPart.splitIndex];
+    for (const node of sandhiSplits.querySelectorAll(".translit-word")) {
+      const active = Boolean(selectedSplit?.contains(node) &&
+        Number(node.getAttribute("data-part-id")) === activeSandhiPart.partId);
+      node.classList.toggle("is-active", active);
+      node.setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  function renderSandhiSuggestions() {
+    if (!sandhiModels.length) return;
+    const showIso = preferences?.translitDevanagari !== false &&
+      normalizeTranslitDisplayMode(preferences?.translitDisplayMode) !== "original";
+    const displayPreferences = {
+      ...preferences,
+      translitDisplayMode: showIso ? "combined" : "original",
+      translitTarget: "latin",
+      smartLatin: false,
+      devanagariReading: false,
+      devanagariIso: true
+    };
+    const items = sandhiModels.map((split, splitIndex) => {
+      const item = document.createElement("li");
+      item.innerHTML = prepareTransliteratedContent(split, false, displayPreferences);
+      for (const node of item.querySelectorAll(".translit-word")) {
+        const partId = Number(node.getAttribute("data-part-id"));
+        const part = split.parts.find(candidate => candidate.id === partId);
+        if (!part) continue;
+
+        const activate = () => {
+          activeSandhiPart = { splitIndex, partId };
+          updateActiveSandhiPart();
+          lookupTranslitPart(part, split, "Sanskrit sandhi", {
+            contextLanguageInfo: split.contextLanguageInfo,
+            preserveSandhiSuggestions: true
+          });
+        };
+        node.tabIndex = 0;
+        node.setAttribute("role", "button");
+        node.addEventListener("click", activate);
+        node.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            activate();
+          }
+        });
+      }
+      return item;
+    });
+    sandhiSplits.replaceChildren(...items);
+    updateActiveSandhiPart();
+    sandhiPanel.hidden = false;
+  }
+
+  async function showSandhiSuggestions(model, progressRunId) {
+    if (!sandhiPanel || !sandhiSplits || progressRunId !== lookupProgressRunId) return;
+    const suggestions = await sanskritSandhiSuggestions(model.sanskritSandhiInput);
+    if (activeLookup !== model || progressRunId !== lookupProgressRunId || !suggestions.length) return;
+
+    const displayPreferences = { ...preferences, translate: false, showUnicode: false };
+    const context = model.contextLanguageInfo || model.languageInfo;
+    sandhiModels = suggestions.map(words => AynAynProviders.buildModel(
+      words.join(" "), displayPreferences, null, context
+    ));
+    renderSandhiSuggestions();
   }
 
   function codeFromTitle(title) {
@@ -2716,7 +2800,12 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     updateProbeProgress(probeState.total, probeState.completed);
   }
 
-  async function probeServices(candidates, runId) {
+  function isDictionarySource(service) {
+    return service.dictionaryOnly || service.title.startsWith("Glosbe(") ||
+      service.probe?.type === "wikipedia-langlink";
+  }
+
+  async function probeServices(candidates, runId, onDictionaryMiss) {
     const probeEntries = new Array(candidates.length);
     const probeState = {
       completed: 0,
@@ -2726,6 +2815,11 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     const queue = createProviderRequestQueue(SERVICE_PROBE_CONCURRENCY);
     const aiModeInputs = new Set();
     providerRequestQueue = queue;
+    let remainingDictionaries = onDictionaryMiss ? candidates.filter(isDictionarySource).length : 0;
+    if (onDictionaryMiss && remainingDictionaries === 0) {
+      onDictionaryMiss();
+      onDictionaryMiss = null;
+    }
     const candidateIndexes = candidates.map(function (_, index) {
       return index;
     }).sort(function (leftIndex, rightIndex) {
@@ -2751,6 +2845,16 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
         if (runId !== serviceProbeRunId) {
           discardRetainedDirectFrameProbe(resolution);
           return;
+        }
+
+        if (onDictionaryMiss && isDictionarySource(original)) {
+          remainingDictionaries -= 1;
+          if (isDictionarySource(candidate) && (!resolution.status || resolution.status === "found")) {
+            onDictionaryMiss = null;
+          } else if (remainingDictionaries === 0) {
+            onDictionaryMiss();
+            onDictionaryMiss = null;
+          }
         }
 
         if (isProbeFailureStatus(resolution.status)) {
@@ -2794,7 +2898,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     syncBrowserButtons();
   }
 
-  function renderServiceStrip(candidates) {
+  function renderServiceStrip(candidates, onDictionaryMiss) {
     const runId = serviceProbeRunId + 1;
     serviceProbeRunId = runId;
     abortActiveDirectFrameProbes();
@@ -2815,16 +2919,18 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
       previewEmpty.textContent = "No online services are enabled for this lookup.";
       syncBrowserButtons();
       setStatus(lookupReadyStatus());
+      onDictionaryMiss?.();
       return Promise.resolve();
     }
 
     previewEmpty.textContent = "Checking classic sources using the old result logic...";
     syncBrowserButtons();
     setStatus("Checking enabled online sources using the legacy result checks...");
-    return probeServices(candidates, runId);
+    return probeServices(candidates, runId, onDictionaryMiss);
   }
 
   function clearLookupView(message) {
+    clearSandhiSuggestions();
     activeLookup = null;
     translitPaneLookup = null;
     clearActivePartState();
@@ -2865,7 +2971,10 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
     }
     renderHistory(model.input);
 
-    const sourceChecks = renderServiceStrip(flattenServices(model)).catch(function () {
+    const onDictionaryMiss = model.sanskritSandhiInput && !options?.preserveSandhiSuggestions
+      ? () => showSandhiSuggestions(model, options?.lookupProgressRunId).catch(() => null)
+      : null;
+    const sourceChecks = renderServiceStrip(flattenServices(model), onDictionaryMiss).catch(function () {
       previewEmpty.textContent = "Unable to check the enabled online sources right now.";
       toggleHidden(previewEmpty, false);
       toggleHidden(dictPaneStack, true);
@@ -2885,6 +2994,7 @@ function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, 
 
   async function applyLookupRecord(lookup, fallbackDescription, options) {
     const progressRunId = beginLookupProgress();
+    if (!options?.preserveSandhiSuggestions) clearSandhiSuggestions();
     let progressIsManagedBySourceChecks = false;
     try {
       const normalized = AynAyn.normalizeText(lookup && lookup.text);

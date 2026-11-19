@@ -1630,15 +1630,49 @@ textarea:focus,
 }
 
 .tab-captions-box {
+  --source-strip-inset: 3px;
   position: relative;
   z-index: 3;
-  padding: 3px;
+  padding: var(--source-strip-inset);
   border-bottom: 1px solid #c5ccd6;
   background: #ece6e6;
   min-width: 0;
   width: 100%;
   max-width: 100%;
   overflow: hidden;
+}
+
+.sanskrit-sandhi:not([hidden]) {
+  display: flex;
+  align-items: stretch;
+  margin: calc(-1 * var(--source-strip-inset)) calc(-1 * var(--source-strip-inset)) var(--source-strip-inset);
+  background: #ffffff;
+  border-bottom: 1px solid #c5ccd6;
+}
+
+#sanskrit-sandhi-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 4px 7px;
+  background: #eae6e6;
+}
+
+.sanskrit-sandhi ul {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.sanskrit-sandhi li {
+  padding: 4px 10px;
+}
+
+.sanskrit-sandhi li + li {
+  border-top: 1px solid #c5ccd6;
 }
 
 .note-list--compact {

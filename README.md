@@ -154,6 +154,14 @@ following unversioned and versioned release artifacts (for example,
 | `dist/aynayn-edge.zip` | Microsoft Edge package. |
 | `dist/aynayn-opera.zip` | Opera package with its browser-specific name. |
 
+The build imports ready browser files from `../libs/vidyut-sandhi-js/dist/`
+and `../libs/sanskrit-parser-js/dist/` when available. Each port's `dist/`
+contains its runtime files, uncompressed data, upstream license, and any
+required notices. The import skips `.git` and `node_modules` at every level
+and updates the corresponding copy under `src/lex/devanagari/vendor/` before
+packaging. If a port's `dist/` is missing or empty, the build uses the
+copy already in `src/`, if present.
+
 On its first CRX build, the script also creates `dist/aynayn.pem`. Keep that
 signing key private and reuse it for later Chrome releases so the extension
 keeps its identity. To use a separately stored key, pass its path:
@@ -209,6 +217,9 @@ The following bundled libraries and data retain their upstream licenses.
 | IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |
 | Thai G2P Wiktionary Corpus | Adapted pronunciation data in `src/lex/lat/thai-pronunciations.js`, from Wiktionary contributors, PyThaiNLP, and WikiPron. | [CC BY-SA 3.0 Unported](src/lex/lat/THAI-DATA-CC-BY-SA-3.0.txt) and [attribution and source details](src/lex/lat/THAI-DATA-LICENSE.txt). |
 | Gomanize 1.2.1 | Static JavaScript adaptation of the original Hindi Go implementation in `src/lex/hi/vendor/gomanize/`. | [MIT](src/lex/hi/vendor/gomanize/LICENSE-MIT.txt); [pinned source and local adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md). |
+| vidyut-sandhi-js | JavaScript port of Vidyut's inverse sandhi splitter for Sanskrit. | [MIT](src/lex/devanagari/vendor/vidyut-sandhi/LICENSE) and [source and adaptation notes](src/lex/devanagari/vendor/vidyut-sandhi/NOTICE.md). |
+| sanskrit-parser-js | JavaScript port of lexical segmentation and path selection from Sanskrit Parser. | [MIT](src/lex/devanagari/vendor/sanskrit-parser/LICENSE) and [source and adaptation notes](src/lex/devanagari/vendor/sanskrit-parser/NOTICE.md). |
+| Vidyut Sandhi rules | Ambuda's uncompressed rule table generated for Vidyut 0.4.0. | [MIT](src/lex/devanagari/vendor/vidyut-sandhi/LICENSE) and [rule table provenance](src/lex/devanagari/vendor/vidyut-sandhi/NOTICE.md). |
 | Google Dakshina-derived Hindi data | Unmodified Gomanize Hindi lexicon, schwa tree and character n-gram counts in `src/lex/hi/vendor/gomanize/data/`. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [full license](src/lex/hi/vendor/gomanize/LICENSE-CC-BY-SA-4.0.txt) and [authorship, source and transformation notices](src/lex/hi/vendor/gomanize/NOTICE.md). |
 | English Wiktionary Hindi inflections | Single-word forms and lemmas extracted from the Kaikki Hindi export. | [CC BY-SA 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |
 | Digital Corpus of Sanskrit | Single-word forms and lemmas from the DCS annotations exported by Nabu. | [CC BY 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |

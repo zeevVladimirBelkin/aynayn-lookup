@@ -1224,6 +1224,7 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
       variants: lookupModel.devanagariDictionaryQueries
         ? AynAyn.uniqueStrings([normalizedInput, ...lookupModel.devanagariDictionaryQueries.general])
         : variants,
+      sanskritSandhiInput: preferences.translate && lookupModel.devanagariDictionaryQueries ? lookupInput : "",
       groups: groups,
       notes: notes
     });

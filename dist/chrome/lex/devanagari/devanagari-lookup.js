@@ -8,9 +8,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
+import { splitSanskritWord } from "./sanskrit-sandhi.js";
+
 const dictionaries = {
   hi: { file: "hindi.tsv", rows: null, loading: null },
-  sa: { file: "sanskrit.tsv", rows: null, loading: null }
+  sa: { file: "sanskrit.tsv", rows: null, loading: null, headwords: null }
 };
 
 function lookupWord(input) {
@@ -34,16 +36,17 @@ async function loadDictionary(dictionary) {
   }
 }
 
+function prepareDictionary(dictionary) {
+  if (dictionary.rows) return;
+  dictionary.loading ??= loadDictionary(dictionary).finally(() => {
+    dictionary.loading = null;
+  });
+  return dictionary.loading;
+}
+
 export async function prepareDevanagariLookup(input) {
   if (lookupWord(input)) {
-    await Promise.all(Object.values(dictionaries).map(function (dictionary) {
-      if (!dictionary.rows) {
-        dictionary.loading ??= loadDictionary(dictionary).finally(() => {
-          dictionary.loading = null;
-        });
-      }
-      return dictionary.loading;
-    }));
+    await Promise.all(Object.values(dictionaries).map(prepareDictionary));
   }
 }
 
@@ -65,6 +68,25 @@ function findLemmas(rows, word) {
     }
   }
   return [];
+}
+
+export async function sanskritSandhiSuggestions(input) {
+  const word = lookupWord(input);
+  if (!word) return [];
+  const dictionary = dictionaries.sa;
+  await prepareDictionary(dictionary);
+  if (!dictionary.rows) return [];
+  return splitSanskritWord(word, component => {
+    if (findLemmas(dictionary.rows, component).length) return true;
+    if (!dictionary.headwords) {
+      dictionary.headwords = new Set();
+      for (const row of dictionary.rows) {
+        const [, ...headwords] = row.split("\t");
+        for (const headword of headwords) dictionary.headwords.add(headword);
+      }
+    }
+    return dictionary.headwords.has(component);
+  });
 }
 
 export function devanagariDictionaryQueries(input, order) {
