@@ -293,15 +293,16 @@ import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/dev
 
   function buildVariants(legacy, input, transliteration, script, preferences) {
     const hasSpaces = /\s/.test(input);
-    const filteredInput = legacy.filterOutOpts(input);
+    const arabicForms = script === "arab" ? legacy.arStemming(input, true, hasSpaces) : null;
+    const filteredInput = arabicForms ? arabicForms[0] : legacy.filterOutOpts(input);
     const variants = [input, filteredInput];
 
     if (transliteration && transliteration !== input) {
       variants.push(transliteration, legacy.filterOutOpts(transliteration));
     }
 
-    if (script === "arab") {
-      variants.push.apply(variants, legacy.arStemming(input, true, hasSpaces));
+    if (arabicForms) {
+      variants.push(...arabicForms.slice(1));
     } else if (script === "heb") {
       const hebrewStems = legacy.hebStemming({
         word: input,

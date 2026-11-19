@@ -11,110 +11,28 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { legacyUtils as utils } from "./utils-module.js";
 import { debug } from "../legacy-shim.js";
 import { heb } from "./tables.js";
-import { getAttribute, firstArabicWord, filterOutOpts, expandLigatures } from "../lex/alifAlef.js";
+import { firstArabicWord, filterOutOpts, expandLigatures } from "../lex/alifAlef.js";
+import { analyzeArabicWord } from "../lex/arabic-morphology.js";
 
-const { isArray, lastChar, woLastChar, insertStringByLength, ArrayPlus } = utils;
+const { isArray, ArrayPlus } = utils;
 
-        /*
-        syrStemming:function(word,filteredOnly,hasSpaces) {
-            var rv=[word];
-            if (hasSpaces) return rv;
-            if (getAttribute(word.charAt(0),['daleth','beth','waw'])) {
-                var w=word.substr(1);
-                rv.push(w);
-            };
-            return rv;
-        },*/
-function arStemming(word,filteredOnly,hasSpaces,woArticleOnly) {
-        	if (hasSpaces) return [word];
-        	word=firstArabicWord(expandLigatures(word));
-                      
-            var w=filterOutOpts(word);
-            var rv=[filteredOnly?w:word];
-            for (;;) {
-               if (!filteredOnly&&(w!=word)) rv.push(w);
-            
-               if (hasSpaces||(w.length<3)) break;
+function arStemming(word, filteredOnly, hasSpaces, woArticleOnly) {
+    if (!word) return [];
+    if (hasSpaces || /\s/u.test(word)) return [word];
+    const expanded = expandLigatures(word);
+    const analysis = analyzeArabicWord(expanded, { forLookup: true });
+    if (!analysis.normalized && /[^\p{L}\p{M}\u200c\u200d]/u.test(expanded)) return [word];
 
-               if (getAttribute(w.charAt(0),['waw','fa'])) {
-                   w=w.substring(1);
-                   rv.push(w);
-                   if (w.length<3) break;
-               };
-
-               if (getAttribute(w.charAt(0),['beth','lam'])) {
-                   w=w.substring(1);
-                   rv.push(w);    
-                   if (w.length<3) break;
-               }
-
-               var sofit=true;
-
-               if (getAttribute(w.charAt(0),"alif")&&getAttribute(w.charAt(1),"lam")) {
-                   if (woArticleOnly) {
-                     rv.unshift(w.substring(1));
-                     rv.unshift(w.substring(2));
-                   } else {
-                     rv.push(w.substring(2));
-                     rv.push(w.substring(1));
-                   }
-                   w=w.substring(2); // need improvement for root those start with L
-               } else {
-                  //  verb
-                  if (getAttribute(w.charAt(0),'sin')) {
-                     w=w.substring(1);
-                     rv.push(w);    
-                     if (w.length<3) break;
-                  }
-                  if (getAttribute(w.charAt(0),['yud','tab','alif','hamza_below','alif_hamza_above','nun'])) {
-                     w=w.substring(1);
-                     rv.push(w);  
-                     if (w.length<3) break;
-                  }
-                  if (getAttribute(lastChar(w),'tab')) {
-                     w=woLastChar(w);
-                     rv.push(w);                   
-                     sofit=false;
-                  } else if (getAttribute(lastChar(w),'alif')) {
-                     w=woLastChar(w);
-                     rv.push(w); 
-                     sofit=false;
-                     if (w.length<3) break;
-                     if (getAttribute(lastChar(w),['nun','tab','waw'])) {
-                       w=woLastChar(w);
-                       rv.push(w);                       
-                     }   
-                  } else if (getAttribute(lastChar(w),'nun')) {
-                     w=woLastChar(w);
-                     rv.push(w); 
-                     sofit=false;
-                     if (w.length<3) break;  
-                     if (getAttribute(lastChar(w),['alif','yud','tab','waw'])) {
-                       w=woLastChar(w);
-                       rv.push(w);                       
-                     }  
-                  }  else if (getAttribute(lastChar(w),'mem')&&getAttribute(lastChar(w,1),'tab')) {
-                       sofit=false;
-                       w=woLastChar(w,1);
-                       rv.push(w);       
-                  }
-                  if (w.length<3) break;
-               }
-               
-               if (sofit) {
-                  if (
-                    (getAttribute(lastChar(w),'nun')&&getAttribute(lastChar(w,1),'yud'))||
-                    (getAttribute(lastChar(w),'alif')&&getAttribute(lastChar(w,1),'hey'))
-                  ) {
-                       w=woLastChar(w,1);
-                       rv.push(w);   
-                  }  
-               }
-               
-               break;
-            }
-            debug.write("stemming_forms:",rv);
-            return rv;
+    const unpointed = analysis.normalized || filterOutOpts(expanded.normalize('NFC'));
+    const spellings = filteredOnly ? [unpointed] : [word, unpointed];
+    if (!filteredOnly && analysis.normalized) {
+        const pointed = firstArabicWord(expanded);
+        if (pointed && pointed !== word) spellings.splice(1, 0, pointed);
+    }
+    const withoutArticle = analysis.hasArticle === true
+        ? analysis.articleCandidates.map(article => article.stem) : [];
+    const forms = woArticleOnly ? [...withoutArticle, ...spellings] : [...spellings, ...withoutArticle];
+    return [...new Set([...forms, ...analysis.lookupForms])];
 }
 
 const _yudmem = heb.yud+heb.mem_sofit;

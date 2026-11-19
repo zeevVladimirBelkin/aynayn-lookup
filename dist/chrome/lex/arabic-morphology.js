@@ -68,12 +68,17 @@ function spelling(letters) {
     return letters.map(record => record.letter).join('');
 }
 
-function stemVariants(letters) {
+function stemVariants(letters, includeFuture = false) {
     const text = spelling(letters);
     const starts = new Set([0]);
     if (text.startsWith('أ')) starts.add(1);
     for (const start of [...starts]) {
         if (/^[وف]/u.test(text.slice(start))) starts.add(start + 1);
+    }
+    if (includeFuture) {
+        for (const start of [...starts]) {
+            if (/^س[أنيت]/u.test(text.slice(start))) starts.add(start + 1);
+        }
     }
     for (const start of [...starts]) {
         if (/^[بكل]/u.test(text.slice(start))) starts.add(start + 1);
@@ -247,6 +252,13 @@ function prefixForms(letters, prefix) {
         segments.push({ kind, letter: source[offset].letter, index: source[offset].index, vowel: 'fatha' });
         offset++;
     }
+    if (prefix.slice(offset) === 'س') {
+        const sin = source[offset];
+        const vowel = vowelName(sin.attributes);
+        if ((vowel && vowel !== 'a') || sin.attributes.shadda || sin.attributes.tanwin) return [];
+        return [{ role: 'future', segments: [...segments,
+            { kind: 'future', letter: 'س', index: sin.index, vowel: 'fatha' }] }];
+    }
     const bound = /^[بكل]/u.test(prefix.slice(offset)) ? source[offset++] : null;
     const rest = prefix.slice(offset);
     if (rest && !/^(?:ال|آل|ل)$/u.test(rest)) return [];
@@ -323,24 +335,24 @@ const attestedNominalReadings = [
         model: template('أَفْعَل', { pos: 'adjective', derivation: 'defect', gender: 'masculine' }) },
     { words: wordSet('أكبر أصغر أكثر أفضل أحسن أقرب أبعد أجمل أقدم أحدث أطول أقصر'),
         model: template('أَفْعَل', { pos: 'adjective', derivation: 'elative', gender: 'masculine' }) },
-    { words: wordSet('أسود'), root: 'أسد',
+    { words: wordSet('أسود'), root: 'أسد', lemma: 'أسد',
         model: template('فُعُول', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) },
     // Number is lexical: فِعَال also occurs in singular كِتَاب / جِدَار.
     // Cairo Arabic Academy, entries رجل / كتب; KSU, المثنى والجموع:
     // https://chss.ksu.edu.sa/ar/node/5255
-    { words: wordSet('رجال'),
+    { words: wordSet('رجال'), lemma: 'رجل',
         model: template('فِعَال', { pos: 'noun', derivation: 'broken-plural', number: 'plural', gender: 'masculine' }) },
-    { words: wordSet('رجال'),
+    { words: wordSet('رجال'), lemma: 'رجل',
         model: template('فُعَّال', { pos: 'noun', derivation: 'broken-plural', number: 'plural', gender: 'masculine' }) },
     // رَجَّال is also a singular foot soldier (Dozy, supplement, entry رجل).
     // https://arabiclexicon.hawramani.com/رجل/
     { words: wordSet('رجال'),
         model: template('فَعَّال', { pos: 'noun', number: 'singular', gender: 'masculine' }) },
-    { words: wordSet('كتب'),
+    { words: wordSet('كتب'), lemma: 'كتاب',
         model: template('فُعُل', { pos: 'noun', derivation: 'broken-plural', number: 'plural' }) },
     { words: wordSet('كتب'),
         model: template('فَعْل', { pos: 'noun', derivation: 'verbal-noun', number: 'singular' }) },
-    { words: wordSet('مساجد'),
+    { words: wordSet('مساجد'), lemma: 'مسجد',
         model: template('مَفَاعِل', { pos: 'noun', derivation: 'broken-plural', number: 'plural', declension: 'diptote' }) }
 ];
 
@@ -356,6 +368,9 @@ const perfectPatterns = [
     ['اِفْعَلّ', 9, 'active'],
     ['اِسْتَفْعَل', 10, 'active'], ['اُسْتُفْعِل', 10, 'passive']
 ].map(([pattern, form, voice]) => template(pattern, { pos: 'verb', aspect: 'perfect', form, voice }));
+const hollowPerfect = { ...template('فَال', { pos: 'verb', aspect: 'perfect', form: 1, voice: 'active' }), weakMiddle: true };
+const activePerfectSpelling = new Map(perfectPatterns.filter(model => model.grammar.voice === 'active')
+    .map(model => [model.grammar.form, spelling(model.letters)]));
 const imperfectPatterns = [
     ['يَفْعَل', 1, 'active'], ['يَفْعِل', 1, 'active'], ['يَفْعُل', 1, 'active'], ['يُفْعَل', 1, 'passive'],
     ['يُفَعِّل', 2, 'active'], ['يُفَعَّل', 2, 'passive'],
@@ -440,6 +455,7 @@ function lexicalAnalyses(letters, articleAssimilation = false) {
         const candidate = matchTemplate(letters, reading.model, articleAssimilation);
         if (!candidate) return [];
         return [{ ...candidate, root: reading.root || candidate.root,
+            ...(reading.lemma ? { lemma: reading.lemma } : {}),
             evidence: [...candidate.evidence, 'lexicon'],
             inherentVowels: reading.model.letters.map((record, index) => ({
                 index: letters[index].index, vowels: record.attributes.vowels_without_tanwin || ''
@@ -475,9 +491,15 @@ function lexicalAnalyses(letters, articleAssimilation = false) {
         rootCandidates: [], pattern: null, evidence: ['lexicon'] }];
 }
 
-function nominalSegments(letters) {
+function nominalSegments(letters, pronoun) {
     const segments = [{ letters, suffix: '', number: 'singular', gender: null, cases: [] }];
     const text = spelling(letters);
+    // A feminine ة is written ت before a possessive pronoun, as in مدرستهم.
+    // Keep the original segment too: the ت in بيتهم belongs to the noun.
+    if (pronoun && text.endsWith('ت')) {
+        const feminine = [...letters.slice(0, -1), { ...letters.at(-1), letter: 'ة' }];
+        segments.push(...nominalSegments(feminine));
+    }
     const endings = [
         ['تان', 'dual', 'feminine', ['nominative']], ['تين', 'dual', 'feminine', ['accusative', 'genitive']],
         ['ان', 'dual', null, ['nominative']], ['ين', 'dual', null, ['accusative', 'genitive']],
@@ -512,7 +534,7 @@ function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
     const definite = articlePrefix.test(prefix);
     const preposition = prefixRole === 'preposition';
     const emphasis = prefixRole === 'emphasis';
-    for (const segment of nominalSegments(letters)) {
+    for (const segment of nominalSegments(letters, pronoun)) {
         const base = segment.letters;
         const articleAssimilation = Boolean(definite && isSunLetter(base[0]) && base[0].attributes.shadda);
         const lookupBase = pronoun && base.at(-1)?.letter === 'ا'
@@ -605,7 +627,10 @@ function verbalAnalyses(letters, prefix, pronoun, prefixRole = null) {
         if (base.length < 3) continue;
         const actualVowel = suffix ? vowelName(letters[base.length].attributes) : null;
         if (suffixVowel && actualVowel && suffixVowel !== actualVowel) continue;
-        for (const model of perfectPatterns) {
+        // The long alif survives in قالوا / قالت, but disappears in قُلْتُ.
+        const keepsHollowAlif = base.length === 3 && base[1].letter === 'ا' && person === 3 && suffix !== 'ن';
+        const models = keepsHollowAlif ? [...perfectPatterns, hollowPerfect] : perfectPatterns;
+        for (const model of models) {
             const candidate = matchTemplate(base, model);
             if (!candidate || base.some(record => record.attributes.tanwin)) continue;
             const lastVowel = vowelName(base.at(-1).attributes);
@@ -663,6 +688,38 @@ function verbalAnalyses(letters, prefix, pronoun, prefixRole = null) {
             mood: reading.grammar.aspect === 'imperfect' ? mood : reading.grammar.mood } }));
 }
 
+function dictionaryForms(analyses, article, letters) {
+    const forms = new Set();
+    // A dictionary may stop at the first hit. Prefer an attested reading
+    // such as الذي in وبالذي over a shorter split supported only by a pattern.
+    const readings = [...analyses].sort((a, b) =>
+        Number(b.evidence.includes('lexicon')) - Number(a.evidence.includes('lexicon')));
+    for (const { stem, lemma, grammar, root, suffix } of readings) {
+        if (lemma) forms.add(lemma);
+        if (grammar.pos === 'verb' && root?.length === 3 && !/[ويىءأإؤئآ]/u.test(root)) {
+            // Rebuild the citation form of a regular verb in the same derived form.
+            // For example يستغفر has the inflectional stem ستغفر and headword استغفر.
+            const pattern = activePerfectSpelling.get(grammar.form);
+            forms.add(pattern.replace(/[فعل]/gu, slot => root['فعل'.indexOf(slot)]));
+        } else {
+            if (['ات', 'تان', 'تين', 'ة'].includes(suffix)) forms.add(stem + 'ة');
+            forms.add(stem);
+        }
+    }
+    if (!analyses.length && article.hasArticle === true) {
+        // The article licenses a nominal reading even outside our template inventory.
+        for (const candidate of article.articleCandidates) {
+            for (const segment of nominalSegments(letters.slice(candidate.stemOffset))) {
+                if (segment.number === 'singular' || segment.letters.length < 3) continue;
+                const stem = spelling(segment.letters);
+                if (segment.gender === 'feminine') forms.add(stem + 'ة');
+                forms.add(stem);
+            }
+        }
+    }
+    return [...forms];
+}
+
 /** Read a string or parseWord result. Analysis never mutates its input.
  * Stems and roots are distinct. Pattern matches describe candidates, not
  * attested dictionary entries; missing features remain null or alternatives.
@@ -672,7 +729,7 @@ function analyzeArabicWord(word, context = {}) {
     const letters = wordCharacters(parsedWord);
     const normalized = spelling(letters), analyses = [];
     const articleCandidates = articleCandidatesFor(letters);
-    const variants = stemVariants(letters).map(variant => {
+    const variants = stemVariants(letters, true).map(variant => {
         const stemOffset = letters.length - variant.length;
         const prefix = normalized.slice(0, stemOffset);
         return { variant, prefix, article: articleCandidates.find(item => item.prefix === prefix && item.stemOffset === stemOffset) };
@@ -734,6 +791,7 @@ function analyzeArabicWord(word, context = {}) {
         stems.push(...new Set(article.articleCandidates.map(item => item.stem)));
     }
     return { normalized, analyses: unique, stems, ...article,
+        ...(context.forLookup ? { lookupForms: dictionaryForms(unique, article, letters) } : {}),
         status: unique.length > 1 ? 'ambiguous' : unique.length ? 'recognized' : 'unknown',
         finalLetter: reading === YUD ? 'yud' : reading === MAKSURA ? 'maksura' : reading === 3 ? 'ambiguous' : null,
         finalCharacterIndex: letters.length ? Array.from(parsedWord).indexOf(letters.at(-1).character) : -1 };

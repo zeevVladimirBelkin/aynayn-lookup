@@ -308,12 +308,7 @@ import * as providerNetwork from "./provider-network.js";
         });
       }
     } else if (model.script === "arab" && preferences.translateFromArabic) {
-      const queries = providerUtils.ensureQueries(
-        Array.from(legacy.arStemming(model.input, false, hasSpaces)).concat(
-          providerUtils.wordLookupQueries(model, model.input, "arab")
-        ),
-        model.input
-      );
+      const queries = providerUtils.wordLookupQueries(model, model.input, "arab");
       if (queries.length) {
         sources.push({
           code: "ar",

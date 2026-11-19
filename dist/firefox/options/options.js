@@ -8,10 +8,13 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { AynAyn } from "./common-module.js";
-import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "./lex/lat/script-options.js";
-import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "./lex/lat/sanskrit-reading.js";
-import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
+import { AynAyn } from "../common-module.js";
+import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
+import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "../lex/lat/sanskrit-reading.js";
+import {
+  TABS, LEGACY_SEARCH_SUBTABS, LEGACY_TRANSLATION_SOURCE_ITEMS, LEGACY_TRANSLATION_TARGET_ITEMS, LEGACY_TRANSLATION_COMPATIBILITY_ITEMS,
+  LIVING_ARABIC_SUBOPTION_IDS, CDSL_SUBOPTION_IDS, SMART_LATIN_OPTION, GOOGLE_TRANSLATE_OPTION, DEVANAGARI_LOOKUP_GROUP, SANSKRIT_RESET_ACTION
+} from "./schema.js";
 
 (function () {
   const form = document.getElementById("options-form");
@@ -20,438 +23,10 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
   const optionsFooter = document.querySelector(".window-footer");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
-  const translateToRussian = "russianDicts";
-  const GOOGLE_AI_ETYMOLOGY_TARGETS = [
-    { code: "en", label: "English" },
-    { code: "ru", label: "Russian" },
-    { code: "he", label: "Hebrew" },
-    { code: "ar", label: "Arabic" },
-    { code: "am", label: "Amharic" },
-    { code: "ja", label: "Japanese" },
-    { code: "es", label: "Spanish" },
-    { code: "pt", label: "Portuguese" },
-    { code: "pl", label: "Polish" },
-    { code: "mt", label: "Maltese" }
-  ];
-  const LIVING_ARABIC_DICTIONARY_OPTIONS = [
-    { id: "livingArabicClassical", label: "Classical" },
-    { id: "livingArabicLevantineArEn", label: "Levantine AR-EN" },
-    { id: "livingArabicLevantineArAr", label: "Levantine AR-AR" },
-    { id: "livingArabicEgyptian", label: "Egyptian" },
-    { id: "livingArabicMaghrebi", label: "Maghrebi" },
-    { id: "livingArabicGulf", label: "Gulf" },
-    { id: "livingArabicIraqi", label: "Iraqi" },
-    { id: "livingArabicSudanese", label: "Sudanese" },
-    { id: "livingArabicYemeni", label: "Yemeni" }
-  ];
-  const LIVING_ARABIC_SEARCH_MODE_OPTIONS = [
-    { id: "livingArabicRoot", label: "Root" },
-    { id: "livingArabicWord", label: "Word" },
-    { id: "livingArabicMeaning", label: "English-Arabic meaning" },
-    { id: "livingArabicExamples", label: "Examples" }
-  ];
-  const LIVING_ARABIC_SUBOPTION_IDS = LIVING_ARABIC_DICTIONARY_OPTIONS
-    .concat(LIVING_ARABIC_SEARCH_MODE_OPTIONS)
-    .map(function (option) {
-      return option.id;
-    });
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
   let latestSaveRequest = 0;
-
-  const LEGACY_SEARCH_SUBTABS = [
-    {
-      id: "gp",
-      label: "GP",
-      items: [
-        { id: "answers_com", label: "Answers.com" },
-        { id: "wolframalpha", label: "WolframAlpha" },
-        { id: "google_books", label: "Google Books" },
-        { id: "google_search", label: "Google Search" },
-        { id: "google_search_transliteration", label: "Google Search (transliteration)" },
-        { id: "yandex_search_cyr", label: "Yandex Search (Cyrillic)" },
-        { id: "yandex_search", label: "Yandex Search (any language)" }
-      ]
-    },
-    {
-      id: "lang",
-      label: "Lang",
-      items: [
-        { id: "thesaurus", label: "Free Online Thesaurus" },
-        { id: "etymonline", label: "Etymonline" },
-        { id: "etymolog", label: "etymolog.ruslang.ru" },
-        { id: "urbandictionary", label: "Urban Dictionary" },
-        { id: "forvo", label: "Forvo" },
-        { id: "academic", label: "Academic" },
-        { id: "glosbe", label: "Glosbe" },
-        {
-          id: "cdsl",
-          label: "Cologne Sanskrit (CDSL)",
-          subgroups: [{ label: "Dictionaries", items: CDSL_DICTIONARY_OPTIONS }]
-        },
-        { id: "qamoos", label: "Qamoos" },
-        { id: "romajidesu", label: "RomajiDesu" },
-        {
-          id: "livingarabic",
-          label: "Living Arabic",
-          subgroups: [
-            {
-              label: "Dictionaries",
-              items: LIVING_ARABIC_DICTIONARY_OPTIONS
-            },
-            {
-              label: "Search by",
-              items: LIVING_ARABIC_SEARCH_MODE_OPTIONS
-            }
-          ]
-        },
-        { id: "google_translate", label: "Google (AI) translate" },
-        {
-          id: "wiktionary",
-          label: "Wiktionary",
-          suboptions: [
-            {
-              id: "wiktionaryExactMatchOnly",
-              label: "Exact matches only",
-              tooltip: "Require a matching entry title or redirect. Uncheck to include full-text search results."
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "bio",
-      label: "Bio",
-      items: [
-        { id: "wikiSpecies", label: "Wiki Species" }
-      ]
-    },
-    {
-      id: "heb-isr",
-      label: "Heb/Isr",
-      items: [
-        { id: "mima", label: "פירושים לשירים ישראלים" },
-        { id: "daat", label: "דעת -- אנציקלופדיה יהודית" },
-        { id: "ehe", label: "ЭЕЭ" },
-        { id: "kitzur", label: "קיצור" }
-      ]
-    },
-    {
-      id: "lyrics",
-      label: "Lyrics",
-      items: [
-        { id: "lyricsWikia", label: "lyrics.wikia.com" }
-      ]
-    },
-    {
-      id: "funny",
-      label: "Funny",
-      items: [
-        { id: "lurkmore", label: "Lurkmore (rus)" },
-        { id: "urbanculture", label: "Urbanculture (rus)" }
-      ]
-    },
-    {
-      id: "enc-as",
-      label: "Enc-as",
-      items: [
-        { id: "britannica", label: "Britannica" },
-        { id: "wikiznanie", label: "ВикиЗнание" }
-      ]
-    }
-  ];
-
-  const LEGACY_TRANSLATION_SOURCE_ITEMS = [
-    { id: "translateFromArabic", label: "Arabic" },
-    { id: "translateFromEnglish", label: "English" },
-    { id: "translateFromLatin", label: "Latin" },
-    { id: "translateFromGeez", label: "Ge'ez" },
-    { id: "translateFromJapanese", label: "Japanese" },
-    { id: "translateFromYiddish", label: "Yiddish" },
-    { id: "translateFromSpanish", label: "Spanish" },
-    { id: "translateFromLadino", label: "Ladino" },
-    { id: "translateFromMaltese", label: "Maltese" },
-    { id: "translatePersian", label: "Persian" },
-    { id: "translateFromPolish", label: "Polish" },
-    { id: "translateFromPortuguese", label: "Portuguese" },
-    { id: "turkish", label: "Turkish" }
-  ];
-
-  const LEGACY_TRANSLATION_TARGET_ITEMS = [
-    { id: "translateToAmharic", label: "Amharic" },
-    { id: "translateToAramaic", label: "Aramaic" },
-    { id: "translateToArabic", label: "Arabic" },
-    { id: "translateToEnglish", label: "English" },
-    { id: "translateToHebrew", label: "Hebrew" },
-    { id: "translateToJapanese", label: "Japanese" },
-    { id: "translateToMaltese", label: "Maltese" },
-    { id: "translateToSpanish", label: "Spanish" },
-    { id: "translateToPortuguese", label: "Portuguese" },
-    { id: "translateToPolish", label: "Polish" },
-    { id: translateToRussian, label: "Russian" },
-    {
-      id: "forceTranslateCyrillicToRussian",
-      label: "Force translate Cyrillic to Russian",
-      suboption: true
-    },
-    { id: "translateToYiddish", label: "Yiddish" }
-  ];
-
-  const LEGACY_TRANSLATION_COMPATIBILITY_ITEMS = [
-    { id: "translateSyriacAsHebrew", label: "Translate Syriac with Hebrew dictionaries" },
-    { id: "translateHebrewAsSyriac", label: "Translate Hebrew text with Syriac dictionaries" },
-    { id: "translatePhoenicianAsHebrew", label: "Translate Phoenician with Hebrew dictionaries" },
-    { id: "translateHebrewAsPhoenician", label: "Translate  Hebrew  with Phoenician dictionaries" }
-  ];
-
-  const TABS = [
-    {
-      id: "translation",
-      label: "Translation",
-      kind: "legacy-translation"
-    },
-    {
-      id: "translit",
-      label: "Translit",
-      layout: "stacked",
-      groups: [
-        {
-          header:
-              `<p class="translit-header-link">
-                 See:&nbsp;<a href="https://aynay.in/#principles" target="_blank" rel="noopener noreferrer">Principles of the Transliteration</a>.
-               </p>`,
-          items: [
-            {
-              id: "translitDisplayMode",
-              kind: "select",
-              label: "Translit mode",
-              description: "Choose what appears in the upper text pane.",
-              options: [
-                { value: "translit", label: "Transliterated text only" },
-                { value: "original", label: "Original text only" },
-                { value: "combined", label: "Original + transliteration" }
-              ]
-            },
-            {
-              id: "suppressComments",
-              label: "Suppress comments",
-              description: "Hide explanatory annotations in the transliterated text."
-            }
-          ]
-        },
-        {
-          id: "translit-scripts",
-          label: "Transliteration scripts",
-          subtabs: [
-            {
-              id: "semitic",
-              label: "Semitic scripts",
-              items: [
-                {
-                  id: "translitTarget",
-                  kind: "select",
-                  label: "Translit target",
-                  description: "Latin uses ISO 259:1984 / ISO 233:1984; Smart mode applies reading rules.",
-                  options: [
-                    { value: "hebrew", label: "Hebrew" },
-                    { value: "latin", label: "Latin" }
-                  ]
-                },
-                ETHIOPIC_SCRIPT_OPTION,
-                ETHIOPIC_VOWEL_OPTION,
-                ETHIOPIC_PRONUNCIATION_OPTION,
-                {
-                  id: "omitSilentArticleLetters",
-                  label: "Omit silent wasla and article letters",
-                  tooltip: "With comments suppressed, omit silent wasla alif and assimilated article lam in Hebrew and Smart Latin. Uncheck to retain both. Pure ISO is unchanged."
-                },
-                {
-                  id: "replaceShadda",
-                  label: "Replace Shadda with the Consonant Duplication",
-                  description: "Keeps the classic transliteration behavior for doubled consonants."
-                },
-                {
-                  id: "omitDageshFromUngeminatedDaletTav",
-                  label: "Omit dagesh from ungeminated ד and ת",
-                  tooltip: "Applies to Arabic, including Ta Marbuta rendered as ת. Dagesh is retained for written or restored Shadda and for Syriac Qushshaya."
-                },
-                {
-                  id: "useHatafPatah4AlifHamzaAbove",
-                  label: "Use Hataf Patah for Hamza followed by short /a/",
-                  tooltip: "Represent Hamza followed by short /a/ using Hebrew Hataf Patah (אֲ) instead of ordinary Patah (אַ)"
-                },
-                {
-                  id: "useHatafQamatz4WawHamzaAbove",
-                  label: "Use Hataf Qamatz for Hamza followed by short /u/",
-                  tooltip: "Represent Hamza followed by short /u/ using Hebrew Hataf Qamatz (אֳ) instead of Qubuts (אֻ). Note that Hataf Qamatz normally represents an /o/-like vowel in Hebrew."
-                },
-                {
-                  id: "useShvaForHamzaOnly",
-                  label: "Use Shva for Hamza, WaW and Yud only"
-                },
-                {
-                  id: "ignoreStandaloneMadda",
-                  label: "Read standalone Madda as vowel elongation"
-                },
-                {
-                  id: "ancientHejaziReading",
-                  label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
-                  description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",
-                  references: [
-                    {
-                      title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
-                      url: "https://doi.org/10.1163/9789004506251"
-                    },
-                    {
-                      title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
-                      url: "https://doi.org/10.2143/ORI.87.1.3293194"
-                    },
-                    {
-                      title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
-                      url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
-                    }
-                  ]
-                },
-                {
-                  id: "use4AlifHamzaBelow",
-                  kind: "select",
-                  label: "Represent Hamza with short /i/ as",
-                  options: [
-                    {
-                      value: "alefWithShvaAndAlefWithHiriq",
-                      label: "Alef with Hiriq"
-                    },
-                    {
-                      value: "alefWithHatafHiriq",
-                      label: "Alef with Hataf Hiriq (as Shva+Hiriq)"
-                    },
-                    { value: "alefWithHatafSegol", label: "Alef with Hataf Segol" }
-                  ]
-                },
-                {
-                  id: "dontUseSofiyot",
-                  label: "Don't use sofit form if it disturbs to read the niqud",
-                  description: "Matches the old option for final Hebrew letter forms when niqqud is present."
-                }
-              ]
-            },
-            {
-              id: "indian",
-              label: "Indian Scripts",
-              note: "Transliterate the checked scripts to Latin. Devanagari, Brahmi and Gupta share language and reading settings.",
-              items: INDIAN_SCRIPT_OPTIONS
-            },
-            {
-              id: "other",
-              label: "Other scripts",
-              note: "Transliterate the checked scripts to Latin.",
-              items: OTHER_SCRIPT_OPTIONS
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "search",
-      label: "Lookup Sources",
-      kind: "legacy-search"
-    },
-    {
-      id: "wiki",
-      label: "Wiki",
-      kind: "legacy-wiki",
-      groups: [
-        {
-          title: "Wikipedia",
-          items: [
-            { id: "wiki_am", label: "Amharic" },
-            { id: "wiki_ar", label: "Arabic" },
-            { id: "wiki_syr", label: "Aramaic" },
-            { id: "wiki_en", label: "English" },
-            { id: "wiki_ja", label: "Japanese" },
-            { id: "wiki_he", label: "Hebrew" },
-            { id: "wiki_lad", label: "Ladino" },
-            { id: "wiki_mt", label: "Maltese" },
-            { id: "wiki_es", label: "Spanish" },
-            { id: "wiki_pt", label: "Portuguese" },
-            { id: "wiki_pl", label: "Polish" },
-            { id: "wiki_ru", label: "Russian" }
-          ]
-        },
-        {
-          title: "WikiSource",
-          items: [
-            { id: "wiki_src_ar", label: "Arabic" },
-            { id: "wiki_src_en", label: "English" },
-            { id: "wiki_src_ja", label: "Japanese" },
-            { id: "wiki_src_he", label: "Hebrew" },
-            { id: "wiki_src_es", label: "Spanish" },
-            { id: "wiki_src_pt", label: "Portuguese" },
-            { id: "wiki_src_pl", label: "Polish" },
-            { id: "wiki_src_ru", label: "Russian" }
-          ]
-        },
-        {
-          title: "WikiQuote",
-          items: [
-            { id: "wiki_qt_ar", label: "Arabic" },
-            { id: "wiki_qt_en", label: "English" },
-            { id: "wiki_qt_ja", label: "Japanese" },
-            { id: "wiki_qt_he", label: "Hebrew" },
-            { id: "wiki_qt_es", label: "Spanish" },
-            { id: "wiki_qt_pt", label: "Portuguese" },
-            { id: "wiki_qt_pl", label: "Polish" },
-            { id: "wiki_qt_ru", label: "Russian" }
-          ]
-        },
-        {
-          title: "WikiTravel",
-          items: [
-            { id: "wiki_t_ar", label: "Arabic" },
-            { id: "wiki_t_en", label: "English" },
-            { id: "wiki_t_ja", label: "Japanese" },
-            { id: "wiki_t_he", label: "Hebrew" },
-            { id: "wiki_t_es", label: "Spanish" },
-            { id: "wiki_t_pt", label: "Portuguese" },
-            { id: "wiki_t_pl", label: "Polish" },
-            { id: "wiki_t_ru", label: "Russian" }
-          ]
-        }
-      ],
-      exactMatchOption: {
-        id: "wikiExactMatchOnly",
-        label: "Exact matches only",
-        tooltip: "Require a matching page title or redirect for every provider on this tab. Uncheck to include full-text search results."
-      },
-      masterOption: {
-        id: "wiki_as_adictionary",
-        label: "Use Wikipedia as a dictionary"
-      }
-    },
-    {
-      id: "other",
-      label: "Other",
-      layout: "stacked",
-      groups: [
-        {
-          action: "reset",
-          items: [
-            {
-              id: "translate",
-              label: "Translate w/online translation services",
-              description: "Turns the lower online-service pane on or off for new lookups."
-            },
-            {
-              id: "showUnicode",
-              label: "Show unicode info (debug)",
-              description: "Adds the legacy Unicode result tab."
-            }
-          ]
-        }
-      ]
-    }
-  ];
 
   function setStatus(message) {
     saveStatus.textContent = message;
@@ -517,11 +92,7 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
       const row = document.createElement("div");
       row.className = "translit-target-row";
       row.appendChild(label);
-      row.appendChild(buildStandardOption({
-        id: "smartLatin",
-        label: "Smart mode",
-        tooltip: "Apply Arabic/Syriac reading rules and long vowels. Suppress comments hides silent annotations; the silent-letter option controls wasla and assimilated article letters. Uncheck for pure ISO transliteration."
-      }));
+      row.appendChild(buildStandardOption(SMART_LATIN_OPTION));
       return row;
     }
     return label;
@@ -546,8 +117,8 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
         details.open = true;
         const reset = document.createElement("button");
         reset.type = "button";
-        reset.id = "resetSanskritReading";
-        reset.textContent = "Reset reading parameters";
+        reset.id = SANSKRIT_RESET_ACTION.id;
+        reset.textContent = SANSKRIT_RESET_ACTION.label;
         reset.addEventListener("click", function () {
           const preferences = readForm();
           for (const id of SANSKRIT_READING_PREFERENCE_IDS) {
@@ -890,7 +461,7 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
       return group;
     }
 
-    if (item.id !== "google_translate") {
+    if (item.id !== GOOGLE_TRANSLATE_OPTION.id) {
       return row;
     }
 
@@ -903,26 +474,21 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
 
     const etymologyLabel = document.createElement("label");
     etymologyLabel.classList.add("legacy-search-suboption-label");
-    etymologyLabel.htmlFor = "googleAiEtymologyTarget";
-    etymologyLabel.textContent = "Include etymology in:";
-    etymologyLabel.title = "Etymology requests may appear in your Google Search history.";
+    etymologyLabel.htmlFor = GOOGLE_TRANSLATE_OPTION.etymology.id;
+    etymologyLabel.textContent = GOOGLE_TRANSLATE_OPTION.etymology.label;
+    etymologyLabel.title = GOOGLE_TRANSLATE_OPTION.etymology.tooltip;
     suboption.appendChild(etymologyLabel);
 
     const target = document.createElement("select");
-    target.id = "googleAiEtymologyTarget";
-    target.name = "googleAiEtymologyTarget";
-    target.title = "Etymology requests may appear in your Google Search history.";
-    target.setAttribute("aria-label", "Etymology target language");
+    target.id = GOOGLE_TRANSLATE_OPTION.etymology.id;
+    target.name = GOOGLE_TRANSLATE_OPTION.etymology.id;
+    target.title = GOOGLE_TRANSLATE_OPTION.etymology.tooltip;
+    target.setAttribute("aria-label", GOOGLE_TRANSLATE_OPTION.etymology.accessibleLabel);
 
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Choose language to enable";
-    target.appendChild(placeholder);
-
-    for (const language of GOOGLE_AI_ETYMOLOGY_TARGETS) {
+    for (const definition of GOOGLE_TRANSLATE_OPTION.etymology.options) {
       const option = document.createElement("option");
-      option.value = language.code;
-      option.textContent = language.label;
+      option.value = definition.value;
+      option.textContent = definition.label;
       target.appendChild(option);
     }
     suboption.appendChild(target);
@@ -930,17 +496,17 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
 
     const expansionRow = document.createElement("label");
     expansionRow.className = "legacy-search-item legacy-search-suboption-checkbox";
-    expansionRow.htmlFor = "expandedGoogleAiSearch";
+    expansionRow.htmlFor = GOOGLE_TRANSLATE_OPTION.expansion.id;
 
     const expansion = document.createElement("input");
     expansion.type = "checkbox";
-    expansion.id = "expandedGoogleAiSearch";
-    expansion.name = "expandedGoogleAiSearch";
+    expansion.id = GOOGLE_TRANSLATE_OPTION.expansion.id;
+    expansion.name = GOOGLE_TRANSLATE_OPTION.expansion.id;
     expansionRow.appendChild(expansion);
 
     const expansionCopy = document.createElement("span");
     expansionCopy.className = "legacy-search-label";
-    expansionCopy.textContent = 'Auto-click "Show More"';
+    expansionCopy.textContent = GOOGLE_TRANSLATE_OPTION.expansion.label;
     expansionRow.appendChild(expansionCopy);
     group.appendChild(expansionRow);
 
@@ -1082,18 +648,7 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
     );
     shell.appendChild(bottom);
 
-    shell.appendChild(buildLegacyTranslationGroup("Devanagari lookup", [
-      { id: "translateBrahmiAsDevanagari", label: "Look up Brahmi / Gupta text in Devanagari" },
-      {
-        id: "devanagariDictionaryOrder",
-        label: "Fallback order in general dictionaries",
-        options: [
-          { value: "sanskrit-first", label: "Sanskrit first" },
-          { value: "hindi-first", label: "Hindi first" },
-          { value: "longest-first", label: "Longest forms first" }
-        ]
-      }
-    ]));
+    shell.appendChild(buildLegacyTranslationGroup(DEVANAGARI_LOOKUP_GROUP.title, DEVANAGARI_LOOKUP_GROUP.items));
 
     wrapper.appendChild(shell);
     return wrapper;
@@ -1230,7 +785,7 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
     }
     syncGoogleAiControls();
     syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
-    syncSearchSuboptions("cdsl", CDSL_DICTIONARY_OPTIONS.map(option => option.id));
+    syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
     syncWiktionaryControls();
     syncEthiopicControls();
     syncDevanagariControls();
@@ -1451,7 +1006,7 @@ import { CDSL_DICTIONARY_OPTIONS } from "./providers/cdsl.js";
       }
       syncGoogleAiControls();
       syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
-      syncSearchSuboptions("cdsl", CDSL_DICTIONARY_OPTIONS.map(option => option.id));
+      syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
       syncWiktionaryControls();
       syncEthiopicControls();
       syncDevanagariControls();
