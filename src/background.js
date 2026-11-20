@@ -484,7 +484,7 @@ async function popupPositionForSourceWindow(sourceWindowId, size) {
   }
 }
 
-async function focusPopupTab(tab, size, position, preparePopupTab) {
+async function focusPopupTab(tab, windowBounds, preparePopupTab) {
   if (!tab) {
     return null;
   }
@@ -497,11 +497,7 @@ async function focusPopupTab(tab, size, position, preparePopupTab) {
       await AynAyn.updateTab(tab.id, { active: true });
     }
     if (typeof tab.windowId !== "undefined") {
-      await AynAyn.updateWindow(tab.windowId, Object.assign({
-        focused: true,
-        width: size.width,
-        height: size.height
-      }, position));
+      await AynAyn.updateWindow(tab.windowId, { focused: true, ...windowBounds });
     }
   } catch (error) {
     return null;
@@ -562,7 +558,7 @@ async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
   const position = await popupPositionForSourceWindow(sourceWindowId, size);
   const existingTab = await findPopupTab(pageName);
   if (existingTab) {
-    const focusedTab = await focusPopupTab(existingTab, size, position, preparePopupTab);
+    const focusedTab = await focusPopupTab(existingTab, { ...size, ...position }, preparePopupTab);
     if (focusedTab) {
       return focusedTab;
     }
@@ -603,6 +599,11 @@ async function resetSearchTermTabZoom(tab) {
 }
 
 async function requestSearchTerms(sourceTab) {
+  const resultTab = await findPopupTab(RESULT_PAGE);
+  if (resultTab && await AynAyn.isResultWindowAllowedForSession() && await focusPopupTab(resultTab)) {
+    return;
+  }
+
   const sourceWindowId = sourceTab && Number.isInteger(sourceTab.windowId)
     ? sourceTab.windowId
     : null;
