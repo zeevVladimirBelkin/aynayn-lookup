@@ -24,6 +24,7 @@ import { normalizeTranslitFontSize, translitDisplayModeChanged, preferencesRequi
 import { ResultComponent } from "./component.js";
 import { TranslitPane } from "./translit-pane.js";
 import { SandhiPanel } from "./sandhi-panel.js";
+import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
 
@@ -71,15 +72,26 @@ export class LookupController extends ResultComponent {
     const document = self.document;
     self.translit = new TranslitPane({ document, getPreferences: () => self.preferences,
       onWordLookup: self.lookupTranslitPart,
-      onDisplayRefreshed: () => self.sandhi.renderSandhiSuggestions() });
+      onDisplayRefreshed: self.renderSanskritAnalyses });
     self.sandhi = new SandhiPanel({ document, getPreferences: () => self.preferences,
       onWordLookup: self.lookupTranslitPart,
+      onSuggestionsReady: self.renderSanskritAnalyses,
+      isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
+    self.morphology = new SandhiPanel({ document, getPreferences: () => self.preferences,
+      panelId: "sanskrit-morphology", label: "Morphology", suggest: sanskritMorphology,
+      onWordLookup: self.lookupTranslitPart,
+      onSuggestionsReady: self.renderSanskritAnalyses,
       isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
     self.browser = new ServiceBrowser({ document, onStatus: self.setStatus,
       onLayout: () => self.layout?.scheduleServiceStripLayout(),
       onLookupSettled: () => self.finishLookupProgress(self.lookupProgressRunId),
       getTranslitModel: () => self.translit.model });
     self.layout = new ResultLayout({ document, getServices: () => self.browser.services });
+  }
+
+  renderSanskritAnalyses() {
+    this.sandhi.renderSandhiSuggestions({ addLemmasFrom: this.morphology.models });
+    this.morphology.renderSandhiSuggestions({ exclude: this.sandhi.models });
   }
 
   setStatus(message) {
@@ -199,14 +211,14 @@ export class LookupController extends ResultComponent {
     });
   }
 
-  lookupTranslitPart(part, model, sourceDescription, options = {}) {
+  lookupTranslitPart(part, model, sourceDescription, { lookupForm = part.src, ...options } = {}) {
     const self = this;
     const wordContext = model.wordContext || { text: model.input, partIndex: part.id };
-    return self.saveAndApplyLookup(part.src, sourceDescription, {
+    return self.saveAndApplyLookup(lookupForm, sourceDescription, {
       preserveTranslitPane: true,
       contextLanguageInfo: self.contextLanguageInfo,
       ...options,
-      wordContext: { ...wordContext, word: part.src, transliteration: part.trans }
+      wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans } : null
     }).catch(() => null);
   }
 
@@ -328,6 +340,7 @@ export class LookupController extends ResultComponent {
   clearLookupView(message) {
     const self = this;
     self.sandhi.clearSandhiSuggestions();
+    self.morphology.clearSandhiSuggestions();
     self.activeLookup = null;
     self.translit.model = null;
     self.translit.clearActivePartState();
@@ -369,9 +382,15 @@ export class LookupController extends ResultComponent {
     }
     self.renderHistory(model.input);
 
-    const onDictionaryMiss = model.sanskritSandhiInput && !options?.preserveSandhiSuggestions
-      ? () => self.sandhi.showSandhiSuggestions(model, options?.lookupProgressRunId).catch(() => null)
-      : null;
+    let onDictionaryMiss = null;
+    if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
+      const runId = options?.lookupProgressRunId;
+      self.morphology.showSandhiSuggestions(model, runId).catch(() => null);
+      const confirmed = self.sandhi.showSandhiSuggestions(model, runId, true).catch(() => false);
+      onDictionaryMiss = () => confirmed.then(shown => {
+        if (!shown) return self.sandhi.showSandhiSuggestions(model, runId);
+      }).catch(() => null);
+    }
     const sourceChecks = self.browser.renderServiceStrip(flattenServices(model), onDictionaryMiss).catch(function () {
       if (self.disposed || options?.lookupProgressRunId !== self.lookupProgressRunId) return;
       self.previewEmpty.textContent = "Unable to check the enabled online sources right now.";
@@ -396,7 +415,10 @@ export class LookupController extends ResultComponent {
     const self = this;
     if (self.disposed) return;
     const progressRunId = self.beginLookupProgress();
-    if (!options?.preserveSandhiSuggestions) self.sandhi.clearSandhiSuggestions();
+    if (!options?.preserveSandhiSuggestions) {
+      self.sandhi.clearSandhiSuggestions();
+      self.morphology.clearSandhiSuggestions();
+    }
     let progressIsManagedBySourceChecks = false;
     try {
       const normalized = AynAyn.normalizeText(lookup && lookup.text);
@@ -844,6 +866,7 @@ export class LookupController extends ResultComponent {
   dispose() {
     this.lookupProgressRunId += 1;
     this.sandhi?.dispose();
+    this.morphology?.dispose();
     this.translit?.dispose();
     this.browser?.dispose();
     this.layout?.dispose();

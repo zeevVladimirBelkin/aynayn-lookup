@@ -1650,7 +1650,8 @@ textarea:focus,
   border-bottom: 1px solid #c5ccd6;
 }
 
-#sanskrit-sandhi-label {
+#sanskrit-sandhi-label,
+#sanskrit-morphology-label {
   display: flex;
   flex: none;
   align-items: center;

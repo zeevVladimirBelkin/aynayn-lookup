@@ -22,9 +22,9 @@ const marks = "ंःऽ";
 const slpMarks = "MH'";
 const virama = "्";
 const MAX_INPUT_LENGTH = 96;
-const MAX_SUGGESTIONS = 3;
+const MAX_PATHS = 128;
 
-function toSlp1(word) {
+export function toSlp1(word) {
   let result = "";
   let pendingConsonant = false;
   for (const letter of word) {
@@ -55,7 +55,7 @@ function toSlp1(word) {
   return pendingConsonant ? result + "a" : result;
 }
 
-function toDevanagari(word) {
+export function toDevanagari(word) {
   let result = "";
   let pendingConsonant = false;
   for (const sound of word) {
@@ -81,6 +81,13 @@ function toDevanagari(word) {
   return pendingConsonant ? result + virama : result;
 }
 
+export function vedicDictionarySpelling(word) {
+  const slp = toSlp1(word);
+  const normalized = slp.replace(/([aAiIuUfFxXeEoO])L(h?)(?=[aAiIuUfFxXeEoO])/gu,
+    (_match, vowel, aspiration) => vowel + (aspiration ? "Q" : "q"));
+  return normalized === slp ? word : toDevanagari(normalized);
+}
+
 let splitter = null;
 let loadingRules = null;
 
@@ -101,11 +108,14 @@ function prepareSplitter() {
 }
 
 export async function splitSanskritWord(word, isKnownWord) {
+  const sandhi = await prepareSplitter();
+  return sandhi ? collectSanskritSplits(word, isKnownWord, sandhi) : [];
+}
+
+export function collectSanskritSplits(word, isKnownWord, sandhi) {
   if (word.length > MAX_INPUT_LENGTH) return [];
   const slp1 = toSlp1(word);
   if (!slp1 || slp1.length > MAX_INPUT_LENGTH) return [];
-  const sandhi = await prepareSplitter();
-  if (!sandhi) return [];
 
   const spellings = new Map();
   function lookupSpelling(component) {
@@ -122,26 +132,53 @@ export async function splitSanskritWord(word, isKnownWord) {
     return spelling;
   }
 
+  const proposals = new Map();
+  function split(text) {
+    if (!proposals.has(text)) proposals.set(text, sandhi.splitAll(text));
+    return proposals.get(text);
+  }
   const paths = findSandhiSplits(slp1, {
-    split: text => sandhi.splitAll(text).sort((left, right) =>
-      Number(right.kind === "standard") - Number(left.kind === "standard")),
+    split,
     isWord: component => Boolean(lookupSpelling(component)),
     maxParts: 3,
-    limit: 12
+    limit: MAX_PATHS
   });
-  const suggestions = [];
-  const seen = new Set();
+  // A truncated search cannot establish a margin over the omitted paths.
+  if (paths.length === MAX_PATHS) return [];
+  const suggestions = new Map();
   const knownWholeWord = isKnownWord(word);
   for (const path of paths) {
     if (path.length < 2) continue;
-    if (suggestions.length && path.length > suggestions[0].length) break;
     const words = path.map(lookupSpelling);
-    if (knownWholeWord && words.map(toSlp1).join("") === slp1) continue;
+    const changes = changedBoundaries(slp1, path, split);
+    if (!changes && knownWholeWord) continue;
     const key = words.join(" ");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    suggestions.push(words);
-    if (suggestions.length === MAX_SUGGESTIONS) break;
+    if ((suggestions.get(key)?.changes ?? -1) < changes) suggestions.set(key, { words, changes });
   }
-  return suggestions;
+  return Array.from(suggestions.values());
+}
+
+function changedBoundaries(word, path, split) {
+  let remainders = new Map([[word, 0]]);
+  for (const part of path.slice(0, -1)) {
+    const next = new Map();
+    for (const [remainder, changes] of remainders) {
+      for (const proposal of split(remainder)) {
+        if (!proposal.isValid || proposal.isRecursive || proposal.first !== part || !proposal.second) continue;
+        const count = changes + Number(proposal.first + proposal.second !== remainder);
+        if ((next.get(proposal.second) ?? -1) < count) next.set(proposal.second, count);
+      }
+    }
+    remainders = next;
+  }
+  let best = 0;
+  const last = path.at(-1);
+  for (const [remainder, changes] of remainders) {
+    // A restoration at the final visarga is not a change at an internal boundary.
+    if (remainder === last || split(remainder).some(candidate =>
+      candidate.isValid && !candidate.isRecursive && candidate.first === last && candidate.second === "")) {
+      best = Math.max(best, changes);
+    }
+  }
+  return best;
 }

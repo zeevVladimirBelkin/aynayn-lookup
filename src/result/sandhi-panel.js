@@ -13,16 +13,28 @@ import { sanskritSandhiSuggestions } from "../lex/devanagari/devanagari-lookup.j
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { ResultComponent } from "./component.js";
 
+const VISARGA_BEFORE_STOP = { च: "श्", छ: "श्", ट: "ष्", ठ: "ष्", त: "स्", थ: "स्" };
+
+function splitComparisonKey(forms) {
+  return forms.map((form, index) => {
+    const ending = VISARGA_BEFORE_STOP[forms[index + 1]?.[0]];
+    return ending && form.endsWith("ः") ? form.slice(0, -1) + ending : form;
+  }).join(" ");
+}
+
 export class SandhiPanel extends ResultComponent {
-  constructor({ document = globalThis.document, getPreferences, onWordLookup, isLookupCurrent, suggest = sanskritSandhiSuggestions, buildModel = AynAynProviders.buildModel } = {}) {
+  constructor({ document = globalThis.document, getPreferences, onWordLookup, isLookupCurrent,
+    suggest = sanskritSandhiSuggestions, buildModel = AynAynProviders.buildModel,
+    panelId = "sanskrit-sandhi", label = "Sanskrit sandhi", onSuggestionsReady } = {}) {
     super(document);
     const self = this;
-    self.sandhiPanel = self.document.getElementById("sanskrit-sandhi");
-    self.sandhiSplits = self.document.getElementById("sanskrit-sandhi-splits");
+    self.sandhiPanel = self.document.getElementById(panelId);
+    self.sandhiSplits = self.document.getElementById(panelId + "-splits");
     self.models = [];
     self.activePart = null;
     self.revision = 0;
-    Object.assign(self, { getPreferences, onWordLookup, isLookupCurrent, suggest, buildModel });
+    Object.assign(self, { getPreferences, onWordLookup, isLookupCurrent, suggest, buildModel, label });
+    self.onSuggestionsReady = onSuggestionsReady ?? self.renderSandhiSuggestions;
   }
 
   clearSandhiSuggestions() {
@@ -45,9 +57,12 @@ export class SandhiPanel extends ResultComponent {
     }
   }
 
-  renderSandhiSuggestions() {
+  renderSandhiSuggestions({ exclude = [], addLemmasFrom = [] } = {}) {
     const self = this;
     if (!self.models.length) return;
+    const excluded = new Set(exclude.map(({ comparisonKey }) => comparisonKey));
+    const supplementalLemmas = new Map(addLemmasFrom.map(({ comparisonKey, forms, lookupForms }) =>
+      [comparisonKey, forms.map(form => lookupForms.get(form))]));
     const showIso = self.getPreferences()?.translitDevanagari !== false &&
       normalizeTranslitDisplayMode(self.getPreferences()?.translitDisplayMode) !== "original";
     const displayPreferences = {
@@ -58,52 +73,81 @@ export class SandhiPanel extends ResultComponent {
       devanagariReading: false,
       devanagariIso: true
     };
-    const items = self.models.map((split, splitIndex) => {
+    const visibleModels = self.models.filter(({ comparisonKey }) => !excluded.has(comparisonKey));
+    const items = visibleModels.map(({ model: split, lookupForms, comparisonKey }, splitIndex) => {
       const item = self.document.createElement("li");
       item.innerHTML = prepareTransliteratedContent(split, false, displayPreferences);
+      const lemmas = supplementalLemmas.get(comparisonKey);
+      const positions = new Map(split.parts.filter(part => part.isword).map((part, index) => [part.id, index]));
+      const linkedParts = new Set();
       for (const node of item.querySelectorAll(".translit-word")) {
         const partId = Number(node.getAttribute("data-part-id"));
         const part = split.parts.find(candidate => candidate.id === partId);
         if (!part) continue;
 
-        const activate = () => {
+        const activate = lookupForm => {
           self.activePart = { splitIndex, partId };
           self.updateActiveSandhiPart();
-          self.onWordLookup(part, split, "Sanskrit sandhi", {
+          self.onWordLookup(part, split, self.label, {
             contextLanguageInfo: split.contextLanguageInfo,
+            lookupForm,
             preserveSandhiSuggestions: true
           });
         };
+        const activatePart = () => activate(lookupForms.get(part.src));
         node.tabIndex = 0;
         node.setAttribute("role", "button");
-        node.addEventListener("click", activate);
+        node.addEventListener("click", activatePart);
         node.addEventListener("keydown", event => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            activate();
+            activatePart();
           }
         });
+        const lemma = lemmas?.[positions.get(partId)];
+        if (lemma && lemma !== part.src && !linkedParts.has(partId)) {
+          linkedParts.add(partId);
+          const link = self.document.createElement("a");
+          link.href = "#";
+          link.textContent = lemma;
+          link.title = "Lemma";
+          link.addEventListener("click", event => {
+            event.preventDefault();
+            activate(lemma);
+          });
+          const anchor = node.closest(".translit-pair") ?? node;
+          anchor.after(" → ", link);
+        }
       }
       return item;
     });
     self.sandhiSplits.replaceChildren(...items);
     self.updateActiveSandhiPart();
-    self.sandhiPanel.hidden = false;
+    self.sandhiPanel.hidden = !items.length;
   }
 
-  async showSandhiSuggestions(model, progressRunId) {
+  async showSandhiSuggestions(model, progressRunId, attestedOnly = false) {
     const self = this;
     if (!self.sandhiPanel || !self.sandhiSplits || !self.isLookupCurrent(model, progressRunId)) return;
     const revision = ++self.revision;
-    const suggestions = await self.suggest(model.sanskritSandhiInput);
+    const suggestions = await self.suggest(model.sanskritSandhiInput, {
+      attestedOnly,
+      contextText: model.wordContext?.text ?? model.input ?? ""
+    });
     if (revision !== self.revision || !self.isLookupCurrent(model, progressRunId) || !suggestions.length) return;
 
     const displayPreferences = { ...self.getPreferences(), translate: false, showUnicode: false };
     const context = model.contextLanguageInfo || model.languageInfo;
-    self.models = suggestions.map(words => self.buildModel(
-      words.join(" "), displayPreferences, null, context
-    ));
-    self.renderSandhiSuggestions();
+    self.models = suggestions.map(words => {
+      const forms = words.map(word => word.form ?? word);
+      return {
+        model: self.buildModel(forms.join(" "), displayPreferences, null, context),
+        forms, comparisonKey: splitComparisonKey(forms),
+        lookupForms: new Map(words.filter(word => word.lookupForm).map(word => [word.form, word.lookupForm]))
+      };
+    });
+    self.onSuggestionsReady();
+    return true;
   }
   dispose() { this.clearSandhiSuggestions(); super.dispose(); }
 

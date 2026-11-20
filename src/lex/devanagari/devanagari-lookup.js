@@ -8,7 +8,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { splitSanskritWord } from "./sanskrit-sandhi.js";
+import { splitSanskritWord, vedicDictionarySpelling } from "./sanskrit-sandhi.js";
+import { attestedSanskritSplit, chooseSanskritSplit, prepareSandhiData, scoreSanskritSplits } from
+  "./sanskrit-sandhi-ranking.js";
 import { findLemmas, prepareLemmaTable } from "../lemma-table.js";
 
 const dictionaries = {
@@ -36,23 +38,123 @@ export async function prepareDevanagariLookup(input) {
   }
 }
 
-export async function sanskritSandhiSuggestions(input) {
+// ṛtv-ij, from ṛtu and √yaj (Sanskrit as an Indo-European Language,
+// Selective Etymological Dictionary, s.v. yaj).
+const morphology = new Map([["ऋत्विज्", [{ form: "ऋतु" }, { form: "इज्", lookupForm: "यज्" }]]]);
+
+function sanskritLemmas(word) {
+  const lemmas = findLemmas(dictionaries.sa.rows, word);
+  if (lemmas.length) return lemmas;
+  // Alternate spelling in the supplied text of Ṛgveda 1.1.1.
+  return word === "रत्वीजम" ? ["ऋत्विज्"] : [];
+}
+
+function isSanskritHeadword(word) {
+  const dictionary = dictionaries.sa;
+  if (!dictionary.rows) return false;
+  if (!dictionary.headwords) {
+    dictionary.headwords = new Set();
+    for (const row of dictionary.rows) {
+      const headwords = row.slice(row.indexOf("\t") + 1).split("\t");
+      for (const headword of headwords) dictionary.headwords.add(headword);
+    }
+  }
+  return dictionary.headwords.has(word);
+}
+
+function splitSanskritMorphology(word, lemmasFor) {
+  // Bound the search on long input and leave combining marks attached to their letters.
+  if (word.length > 96) return null;
+  const boundaries = Array.from(word.matchAll(/\p{L}/gu), match => match.index);
+  boundaries.push(word.length);
+  const end = boundaries.length - 1;
+  const paths = [];
+  paths[end] = [{ score: 0, parts: [] }];
+  for (let start = end - 2; start >= 0; start--) {
+    const candidates = [];
+    // Two letters per part rule out most accidental single-letter matches.
+    for (let next = start === 0 ? end - 2 : end; next >= start + 2; next--) {
+      if (!paths[next]?.length) continue;
+      const form = word.slice(boundaries[start], boundaries[next]);
+      // Require stronger evidence for a component between two other parts.
+      if (start > 0 && next < end && !isSanskritHeadword(form)) continue;
+      const lemmas = lemmasFor(form);
+      if (!lemmas.length) continue;
+      const part = { form, lookupForm: lemmas.length === 1 ? lemmas[0] : form };
+      for (const tail of paths[next]) {
+        // Squared lengths favor long matches across the entire word.
+        candidates.push({ score: (next - start) ** 2 + tail.score, parts: [part, ...tail.parts] });
+      }
+    }
+    paths[start] = candidates.sort((a, b) => b.score - a.score).slice(0, 2);
+  }
+  const [best, second] = paths[0] ?? [];
+  return best && (!second || best.score - second.score >= 4) ? best.parts : null;
+}
+
+export async function sanskritMorphology(input) {
   const word = lookupWord(input);
   if (!word) return [];
   const dictionary = dictionaries.sa;
   await prepareDictionary(dictionary);
-  if (!dictionary.rows) return [];
-  return splitSanskritWord(word, component => {
-    if (findLemmas(dictionary.rows, component).length) return true;
-    if (!dictionary.headwords) {
-      dictionary.headwords = new Set();
-      for (const row of dictionary.rows) {
-        const [, ...headwords] = row.split("\t");
-        for (const headword of headwords) dictionary.headwords.add(headword);
+  const forms = new Set([word, ...sanskritLemmas(word)]);
+  for (const form of forms) {
+    if (morphology.has(form)) return [morphology.get(form)];
+  }
+  const lemmaCache = new Map();
+  for (const form of forms) {
+    const parts = splitSanskritMorphology(form, component => {
+      if (!lemmaCache.has(component)) {
+        lemmaCache.set(component, isSanskritHeadword(component) ? [component] : findLemmas(dictionary.rows, component));
       }
+      return lemmaCache.get(component);
+    });
+    if (parts) return [parts];
+  }
+  return [];
+}
+
+export async function sanskritSandhiSuggestions(input, { attestedOnly = false, contextText = "" } = {}) {
+  const word = lookupWord(input);
+  if (!word) return [];
+  const data = await prepareSandhiData();
+  if (!data) return [];
+  const register = /[ळ\u0951-\u0954\u1CD0-\u1CF9]/u.test(input + contextText) ? "vedic" : "classical";
+  const exact = attestedSanskritSplit(data.splits, word, register);
+  if (exact !== null) return exact;
+
+  const dictionary = dictionaries.sa;
+  await prepareDictionary(dictionary);
+  for (const lemma of sanskritLemmas(word)) {
+    const confirmed = attestedSanskritSplit(data.splits, lemma, register);
+    if (confirmed !== null) return confirmed;
+  }
+  // A doubled consonantal r can stand for r + vocalic ṛ in a transcription.
+  // Only use this spelling when it leads to an attested split.
+  const normalizedR = word.replaceAll("र्र्", "र्ऋ");
+  if (normalizedR !== word) {
+    for (const spelling of [normalizedR, ...sanskritLemmas(normalizedR)]) {
+      const confirmed = attestedSanskritSplit(data.splits, spelling, register);
+      if (confirmed !== null) return confirmed;
     }
-    return dictionary.headwords.has(component);
+  }
+  if (attestedOnly) return [];
+  const profile = data.models[register];
+  if (!profile.calibration || !dictionary.rows) return [];
+  function lemmasFor(component) {
+    const lemmas = findLemmas(dictionary.rows, component);
+    if (lemmas.length) return lemmas;
+    return isSanskritHeadword(component) ? [component] : [];
+  }
+  const normalize = register === "vedic" ? vedicDictionarySpelling : value => value;
+  const candidates = await splitSanskritWord(word, component => {
+    const spelling = normalize(component);
+    return Object.hasOwn(profile.forms, component) || Object.hasOwn(profile.forms, spelling) ||
+      lemmasFor(spelling).length > 0;
   });
+  if (!candidates.length) return [];
+  const scores = scoreSanskritSplits(profile, word, candidates, lemmasFor, normalize);
+  return chooseSanskritSplit(scores, profile.calibration);
 }
 
 export function devanagariDictionaryQueries(input, order) {
@@ -69,7 +171,7 @@ export function devanagariDictionaryQueries(input, order) {
       hindi = findLemmas(dictionaries.hi.rows, alternate);
     }
   }
-  const sanskrit = findLemmas(dictionaries.sa.rows, word);
+  const sanskrit = sanskritLemmas(word);
   const hindiFirst = [...new Set([input, word, ...hindi, ...sanskrit])];
   const sanskritFirst = [...new Set([input, word, ...sanskrit, ...hindi])];
   let general = order === "hindi-first" ? hindiFirst : sanskritFirst;
