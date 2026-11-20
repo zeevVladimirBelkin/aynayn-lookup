@@ -12,33 +12,18 @@ import { AynAyn } from "./common-module.js";
 import { bindSearchTermForm } from "./search-term-form.js";
 
 (function () {
-  const rawApi = typeof browser !== "undefined" ? browser : chrome;
   const form = document.getElementById("search-term-form");
   const textarea = document.getElementById("search-terms");
+  const submitButton = document.getElementById("do-search");
+  const reopenButton = document.getElementById("reopen-last-lookup");
   const sourceWindowIdText = new URLSearchParams(window.location.search).get("sourceWindowId");
   const sourceWindowId = sourceWindowIdText === null ? null : Number(sourceWindowIdText);
 
-  function sendSearchTerms(text) {
-    try {
-      const message = {
-        type: "aynayn-search-terms",
-        text: text
-      };
-      if (Number.isInteger(sourceWindowId)) {
-        message.sourceWindowId = sourceWindowId;
-      }
-      const result = rawApi.runtime.sendMessage(message);
-
-      if (result && typeof result.then === "function") {
-        return result.catch(function () {
-          return null;
-        });
-      }
-    } catch (error) {
-      return Promise.resolve(null);
+  function sendLookupRequest(message) {
+    if (Number.isInteger(sourceWindowId)) {
+      message.sourceWindowId = sourceWindowId;
     }
-
-    return Promise.resolve(null);
+    return AynAyn.sendMessage(message);
   }
 
   textarea.focus();
@@ -57,17 +42,45 @@ import { bindSearchTermForm } from "./search-term-form.js";
   bindSearchTermForm({
     form: form,
     textarea: textarea,
-    submitButton: document.getElementById("do-search"),
+    submitButton: submitButton,
     normalizeText: AynAyn.normalizeText,
     onEmptySubmit: function () {
       window.close();
     },
     onSubmit: async function (text) {
+      reopenButton.disabled = true;
       try {
-        await sendSearchTerms(text);
+        await sendLookupRequest({ type: "aynayn-search-terms", text });
       } finally {
         window.close();
       }
     }
+  });
+
+  reopenButton.addEventListener("click", async function () {
+    reopenButton.disabled = true;
+    submitButton.disabled = true;
+    textarea.readOnly = true;
+    try {
+      const opened = await sendLookupRequest({ type: "aynayn-reopen-last-lookup" });
+      if (opened === true) {
+        window.close();
+      } else if (opened === false) {
+        reopenButton.hidden = true;
+        textarea.focus();
+      }
+    } catch {
+      // Keep the dialog open if the request fails.
+    } finally {
+      reopenButton.disabled = false;
+      submitButton.disabled = false;
+      textarea.readOnly = false;
+    }
+  });
+
+  AynAyn.loadLookupHistory().then(function (history) {
+    reopenButton.hidden = history.length === 0;
+  }).catch(function () {
+    return null;
   });
 })();

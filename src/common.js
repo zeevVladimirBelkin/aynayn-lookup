@@ -195,6 +195,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
       source: payload && payload.source ? payload.source : null,
       updatedAt: payload && payload.updatedAt ? payload.updatedAt : new Date().toISOString()
     };
+    if (payload?.sourceDescription) {
+      lookup.sourceDescription = payload.sourceDescription;
+    }
     const wordContext = sanitizeWordContext(payload && payload.wordContext);
     if (wordContext) lookup.wordContext = wordContext;
     await storageSet("local", { currentLookup: lookup });

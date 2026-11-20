@@ -410,7 +410,10 @@ async function openLookup(text, sourceTab, sourceWindowId) {
     return;
   }
 
-  await AynAyn.saveLookup({
+  const parentWindowId = Number.isInteger(sourceWindowId)
+    ? sourceWindowId
+    : sourceTab && sourceTab.windowId;
+  await openResultWindow({
     text: normalizedText,
     source: sourceTab
       ? {
@@ -418,13 +421,29 @@ async function openLookup(text, sourceTab, sourceWindowId) {
           url: sourceTab.url || ""
         }
       : null
-  });
+  }, parentWindowId);
+}
 
+async function openResultWindow(lookup, sourceWindowId) {
+  await AynAyn.saveLookup(lookup);
   await AynAyn.allowResultWindowForSession();
-  const parentWindowId = Number.isInteger(sourceWindowId)
-    ? sourceWindowId
-    : sourceTab && sourceTab.windowId;
-  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES, parentWindowId);
+  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES, sourceWindowId);
+}
+
+async function reopenLastLookup(sourceWindowId) {
+  const [latest] = await AynAyn.loadLookupHistory();
+  if (!latest) {
+    return false;
+  }
+
+  const current = await AynAyn.loadLookup();
+  await openResultWindow({
+    text: latest.text,
+    source: current?.text === latest.text ? current.source : null,
+    sourceDescription: latest.sourceDescription,
+    wordContext: latest.wordContext
+  }, sourceWindowId);
+  return true;
 }
 
 function pageUrl(pageName) {
@@ -718,6 +737,17 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
       return null;
     });
     return false;
+  }
+
+  if (message.type === "aynayn-reopen-last-lookup") {
+    (async function () {
+      try {
+        sendResponse(await reopenLastLookup(message.sourceWindowId));
+      } catch {
+        sendResponse(null);
+      }
+    })();
+    return true;
   }
 
   if (message.type !== "aynayn-selection" || !sender.tab) {

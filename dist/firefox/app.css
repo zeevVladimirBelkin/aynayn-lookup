@@ -1914,6 +1914,8 @@ textarea:focus,
 .search-dialog-actions {
   display: flex;
   justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .search-dialog-actions .secondary-button {
@@ -1951,7 +1953,6 @@ textarea:focus,
 
 .manual-lookup-dialog .search-dialog-actions {
   justify-content: flex-end;
-  gap: 6px;
 }
 
 .manual-lookup-hint,

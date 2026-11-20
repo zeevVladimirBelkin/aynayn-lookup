@@ -404,7 +404,9 @@ export class LookupController extends ResultComponent {
   }
 
   sourceDescriptionFor(lookup, fallback) {
-    const self = this;
+    if (lookup?.sourceDescription) {
+      return lookup.sourceDescription;
+    }
     if (lookup && lookup.source && lookup.source.title) {
       return "From " + lookup.source.title;
     }
