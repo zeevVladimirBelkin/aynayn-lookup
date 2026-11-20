@@ -14,10 +14,15 @@ import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./tr
 import { ResultComponent } from "./component.js";
 
 const VISARGA_BEFORE_STOP = { च: "श्", छ: "श्", ट: "ष्", ठ: "ष्", त: "स्", थ: "स्" };
+const DEVANAGARI_CONSONANT = /^[क-हक़-य़]$/u;
 
 function splitComparisonKey(forms) {
   return forms.map((form, index) => {
-    const ending = VISARGA_BEFORE_STOP[forms[index + 1]?.[0]];
+    const onset = forms[index + 1]?.[0] ?? "";
+    if (form.endsWith("म्") && DEVANAGARI_CONSONANT.test(onset)) {
+      return form.slice(0, -2) + "ं";
+    }
+    const ending = VISARGA_BEFORE_STOP[onset];
     return ending && form.endsWith("ः") ? form.slice(0, -1) + ending : form;
   }).join(" ");
 }
@@ -62,7 +67,10 @@ export class SandhiPanel extends ResultComponent {
     if (!self.models.length) return;
     const excluded = new Set(exclude.map(({ comparisonKey }) => comparisonKey));
     const supplementalLemmas = new Map(addLemmasFrom.map(({ comparisonKey, forms, lookupForms }) =>
-      [comparisonKey, forms.map(form => lookupForms.get(form))]));
+      [comparisonKey, forms.map(form => {
+        const lemma = lookupForms.get(form);
+        return lemma === form ? undefined : lemma;
+      })]));
     const showIso = self.getPreferences()?.translitDevanagari !== false &&
       normalizeTranslitDisplayMode(self.getPreferences()?.translitDisplayMode) !== "original";
     const displayPreferences = {
