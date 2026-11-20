@@ -40,19 +40,28 @@ itself runs locally in the browser.
 Use the Options page to enable or disable translation, dictionary, search,
 and Wikimedia sources. Preferences are saved automatically.
 
-Under **Translit → Indian Scripts → Devanagari / Brahmi / Gupta**, choose **Hindi** or **Sanskrit**.
+Under **Translit → Indic scripts → Devanagari / Brahmi / Gupta**, choose **Hindi** or **Sanskrit**.
 All three input scripts share this checkbox and every ISO/Reading setting.
 Brahmi and Gupta input uses Brahmi Unicode characters (U+11000–U+1107F),
 adapted to equivalent Devanagari letters for the existing reading pipeline.
 The original text and clickable word identities are preserved. Bengali/Assamese,
 Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam and Sinhala controls
-are also on **Indian Scripts**.
+are also on **Indic scripts**.
 
 On **Translation**, **Look up Brahmi / Gupta text in Devanagari** is enabled
 by default. It sends the equivalent Devanagari spelling to all online lookup
 providers, including dictionaries, translation and search, independently of the
 transliteration checkbox. Uncheck it to query the original script. Original
 text, lookup history and the Unicode information tool retain the actual input.
+
+In the lookup window, **Sanskrit sandhi** can show a split recorded in the
+corpus even when a dictionary finds the whole form. For example, अग्निमीळे
+splits into अग्निम् and ईळे. When the corpus has no matching split and the
+dictionaries find no entry, AynAyn can suggest up to three closely ranked
+splits using local Vedic or classical data. Click a component to look it up.
+**Morphology** can break down compounds and look up the parts by dictionary
+form or root when available. For example, the analysis of देवपुत्रेण links
+पुत्रेण to पुत्र.
 
 **ISO 15919:2001** is checked by default. Check **Reading** for approximate Hindi
 romanization, or check both outputs for pairs such as `bhārata:bharat` (भारत).

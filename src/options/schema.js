@@ -346,7 +346,7 @@ export const TABS = [
           },
           {
             id: "indian",
-            label: "Indian Scripts",
+            label: "Indic scripts",
             note: "Transliterate the checked scripts to Latin. Devanagari, Brahmi and Gupta share language and reading settings.",
             items: INDIAN_SCRIPT_OPTIONS
           },
