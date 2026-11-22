@@ -11,12 +11,18 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { findLemmas, prepareLemmaTable } from "../lemma-table.js";
 
 const HEBREW_WORD = /^[\u05D0-\u05EA]+$/u;
+const HEBREW_NIQQUD = /[\u05B0-\u05BC\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/u;
+const HEBREW_ACCENTS = /[\u0591-\u05AF\u05BD\u200C\u200D]/gu;
 const SYRIAC_WORD = /^[\u0710-\u072F\u074D-\u074F]+$/u;
 const IMPERIAL_ARAMAIC_WORD = /^[\u{10840}-\u{10855}]+$/u;
 const HEBREW_FINAL_LETTERS = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
 
 const simplemma = { file: "simplemma-he.tsv" };
 const diverseLemmas = { file: "diverse-lemmas-he.tsv" };
+const pointedHebrewTables = [
+  { file: "oshb-he-pointed.tsv" },
+  { file: "unimorph-he-pointed.tsv" }
+];
 const biblicalAramaic = { file: "macula-arc.tsv" };
 const kaikkiAramaic = { file: "kaikki-arc.tsv" };
 const atlasSquare = { file: "atlas-square.tsv" };
@@ -36,9 +42,13 @@ const REVIEWED_TALMUDIC_FORMS = {
   "למימר": ["מימר"]
 };
 
-function dictionaryWord(input) {
+function dictionaryToken(input) {
   const words = input.normalize("NFKD").match(/[\p{L}\p{M}\p{N}\u200C\u200D]+/gu);
-  return words?.length === 1 ? words[0].replace(/[\p{M}\u200C\u200D]/gu, "") : "";
+  return words?.length === 1 ? words[0] : "";
+}
+
+function dictionaryWord(input) {
+  return dictionaryToken(input).replace(/[\p{M}\u200C\u200D]/gu, "");
 }
 
 function shortPhrase(input, limit) {
@@ -52,7 +62,7 @@ export async function prepareSemiticLookup(input, includeSyriacHebrewLookups, ph
   const word = dictionaryWord(input);
   let tables;
   if (HEBREW_WORD.test(word)) {
-    tables = squareTables;
+    tables = [...squareTables, ...pointedHebrewTables];
   } else if (IMPERIAL_ARAMAIC_WORD.test(word)) {
     tables = includeSyriacHebrewLookups ? squareTables : squareAramaicTables;
   } else if (SYRIAC_WORD.test(word)) {
@@ -80,6 +90,33 @@ function lexicalAramaic(word) {
 
 function lexicalHebrew(word) {
   return hebrewTables.flatMap(table => findLemmas(table.rows, word));
+}
+
+function attestedHebrew(word) {
+  return pointedHebrewTables.flatMap(table => findLemmas(table.rows, word));
+}
+
+function formatSquareScriptLemmas(token, lemmas, hebrewLemmas = []) {
+  const bare = [...new Set(lemmas.map(dictionaryWord))];
+  if (!HEBREW_NIQQUD.test(token)) return bare;
+
+  const pointed = lemmas.filter(lemma => HEBREW_NIQQUD.test(lemma));
+  const pointedHeadwords = new Set(pointed.map(dictionaryWord));
+  for (const lemma of new Set(hebrewLemmas)) {
+    if (pointedHeadwords.has(lemma)) continue;
+    const reading = attestedHebrew(lemma).find(candidate => dictionaryWord(candidate) === lemma);
+    if (reading) pointed.push(reading);
+  }
+
+  const lettersWithMarks = token.match(/[\u05D0-\u05EA]\p{M}*/gu) || [];
+  const consonants = lettersWithMarks.map(letter => letter[0]).join("");
+  for (const lemma of bare) {
+    const start = consonants.indexOf(lemma);
+    if (start < 0 || start !== consonants.lastIndexOf(lemma) || lemma === consonants) continue;
+    const stem = lettersWithMarks.slice(start, start + lemma.length).join("");
+    if (HEBREW_NIQQUD.test(stem)) pointed.push(stem);
+  }
+  return [...new Set([...pointed, ...bare])];
 }
 
 function stripPrefixes(word, prefixes) {
@@ -150,23 +187,34 @@ export function squareScriptDictionaryVariants(input, includeHebrew = true) {
   const word = dictionaryWord(input);
   if (!HEBREW_WORD.test(word)) return [];
 
-  const direct = [...lexicalAramaic(word), ...(includeHebrew ? lexicalHebrew(word) : [])];
-  if (direct.length) return [...new Set(direct)];
+  const token = dictionaryToken(input);
+  const directHebrew = includeHebrew ? lexicalHebrew(word) : [];
+  const direct = [...lexicalAramaic(word), ...directHebrew];
+  if (includeHebrew && HEBREW_NIQQUD.test(token)) {
+    const pointed = attestedHebrew(token.replace(HEBREW_ACCENTS, ""));
+    if (pointed.length) return formatSquareScriptLemmas(token, [...pointed, ...direct], directHebrew);
+  }
+  if (direct.length) return formatSquareScriptLemmas(token, direct, directHebrew);
+
+  if (includeHebrew) {
+    // An attested full spelling takes precedence over stripping a possible prefix.
+    const annotated = attestedHebrew(word);
+    if (annotated.length) return formatSquareScriptLemmas(token, annotated);
+  }
 
   const aramaicStems = withoutClitics(word, ARAMAIC_PREFIXES);
-  const lexical = [
-    ...aramaicStems.flatMap(lexicalAramaic),
-    ...(includeHebrew ? withoutClitics(word, HEBREW_PREFIXES).flatMap(lexicalHebrew) : [])
-  ];
+  const prefixedHebrew = includeHebrew ? withoutClitics(word, HEBREW_PREFIXES).flatMap(lexicalHebrew) : [];
+  const lexical = [...aramaicStems.flatMap(lexicalAramaic), ...prefixedHebrew];
   // Talmudic first-person plural. A stripped form must occur in a lexicon.
   for (const form of [word, ...aramaicStems]) {
     if (form.length >= 6 && form.endsWith("ינן")) {
       lexical.push(...lexicalAramaic(form.slice(0, -3)));
     }
   }
-  if (lexical.length) return [...new Set(lexical)];
+  if (lexical.length) return formatSquareScriptLemmas(token, lexical, prefixedHebrew);
 
-  return [...new Set([word, ...aramaicStems].flatMap(form => findLemmas(atlasSquare.rows, form)))];
+  const roots = [word, ...aramaicStems].flatMap(form => findLemmas(atlasSquare.rows, form));
+  return formatSquareScriptLemmas(token, roots);
 }
 
 export function syriacDictionaryVariants(input) {

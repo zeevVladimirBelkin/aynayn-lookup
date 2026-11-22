@@ -25,6 +25,28 @@ conjugations. The tarballs omit a standalone license file, so the standard
 [MIT license text](LICENSE-DIVERSE-LEMMAS-MIT.txt) accompanies the npm metadata.
 [Upstream package](https://www.npmjs.com/package/@hg0428/diverse-lemmas-data) · [Hebrew lemmas](https://unpkg.com/@hg0428/diverse-lemmas-data@1.0.0/he/lemmas.json) · [Hebrew ambiguity map](https://unpkg.com/@hg0428/diverse-lemmas-data@1.0.0/he/ambiguity_map.json)
 
+### Pointed Hebrew
+
+**oshb-he-pointed.tsv** derives from the Open Scriptures Hebrew Bible Project
+and Hebrew Lexicon. The export joins the parts of each Hebrew word in the
+Westminster Leningrad Codex and looks up the pointed headword by its Strong
+number. It indexes pointed and unpointed spellings of the original word and
+unpointed headwords. Lookup keys keep niqqud and omit cantillation and meteg.
+[CC BY 4.0](LICENSE-CC-BY-4.0.txt) · [Upstream license and attribution](LICENSE-OSHB.md) · [Pinned OSHB corpus](https://github.com/openscriptures/morphhb/tree/db6c5c9b46b8f39346f10915ddb1a70dcd429901) · [Pinned Hebrew Lexicon](https://github.com/openscriptures/HebrewLexicon/tree/21c9add13bc727d3a951361778e97e3ff7afd1ce)
+
+**unimorph-he-pointed.tsv** derives from UniMorph's vocalized Hebrew paradigms
+annotated by Omer Goldman from Wiktionary. The export retains single-word
+pointed forms and lemmas and indexes their unpointed headwords.
+[CC BY-SA 3.0](LICENSE-CC-BY-SA-3.0.txt) · [Pinned UniMorph source and credits](https://github.com/unimorph/heb/tree/b2bff12338caa1922e6aeea128c617730f93d334)
+
+Regenerate these tables with the pinned OSHB tarball as `oshb.tar.gz`, the
+pinned lexicon file as `HebrewStrong.xml` and the pinned UniMorph file as
+`heb_voc` in the input directory.
+
+```powershell
+python -B tools/build-semitic-lemma-data.py --pointed-only .\pointed-hebrew-inputs src/lex/semitic/lemma-data
+```
+
 ## Aramaic
 
 **macula-arc.tsv** derives from MACULA Hebrew Linguistic Datasets, available at
