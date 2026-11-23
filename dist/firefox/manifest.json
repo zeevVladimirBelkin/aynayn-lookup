@@ -111,6 +111,11 @@
         "id": "romajidesu_frame_scripts",
         "enabled": true,
         "path": "dnr/romajidesu-frame-rules.json"
+      },
+      {
+        "id": "romajidesu_translator_frame",
+        "enabled": true,
+        "path": "dnr/romajidesu-translator-frame-rules.json"
       }
     ]
   },

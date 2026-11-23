@@ -23,14 +23,14 @@ import { AynAyn } from "../common-module.js";
         url: "https://www.romajidesu.com/translator/" + encodeURIComponent(query),
         embedDirect: true,
         frameSandbox: frameSandbox,
-        requiresFrameHeaderSupport: false,
+        requiresFrameHeaderSupport: true,
         // Every Japanese input is a translator request, not a dictionary-presence lookup.
         probe: { type: "always" },
         frameOptions: {
-          loadingReadySelectors: ["#left_column .res_japanese", "#res_romaji, #res_kana"],
+          loadingReadySelectors: [".tr-line", "[x-ref='romaji'], [x-ref='kana']"],
           loadingReadyWaitMs: 45000
         },
-        scrollRule: { toSelector: "#left_column h2:has(+ .res_japanese)" }
+        scrollRule: { toSelector: "section[data-track-view='translate_japanese']" }
       }
     ];
   }
