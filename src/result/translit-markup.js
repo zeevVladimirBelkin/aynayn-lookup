@@ -52,13 +52,14 @@ export function buildTranslitPunctuationMarkup(text, offset, boundaries) {
     return markup + AynAyn.escapeHtml(text.slice(start));
   }
 
-export function buildTranslitWordMarkup(part, text, modifierClass, liftShadda = false, direction = "", language = "") {
-  const classes = "translit-word" + (modifierClass ? " " + modifierClass : "");
+export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "") {
+  const classes = [clickablePart && "translit-word", modifierClass].filter(Boolean).join(" ");
   // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
   // Only apply to transliterated Hebrew text, not original Arabic
   const escapedText = AynAyn.escapeHtml(text);
   const processedText = liftShadda ? escapedText.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escapedText;
-  return "<span class=\"" + classes + "\" data-part-id=\"" + String(part.id) + "\"" +
+  return "<span" + (classes ? " class=\"" + classes + "\"" : "") +
+    (clickablePart ? " data-part-id=\"" + String(clickablePart.id) + "\"" : "") +
     (direction ? " dir=\"" + direction + "\"" : "") + (language ? " lang=\"" + language + "\"" : "") + ">" +
     processedText +
     "</span>";
@@ -79,6 +80,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
     markup += ">";
 
     // Keep provider/word-click forms intact; script switches affect display only.
+    const hasMultipleWords = model.parts.filter(part => part.isword).length > 1;
     const displayParts = displayMode === "original" ? model.parts :
       transliteratePartsForTarget(model.parts, displayPreferences?.translitTarget, displayPreferences, model.wordContext);
     const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
@@ -106,28 +108,29 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
         continue;
       }
 
+      const clickablePart = hasMultipleWords ? part : null;
       if (displayMode === "original") {
-        markup += buildTranslitWordMarkup(part, part.src);
+        markup += buildTranslitWordMarkup(clickablePart, part.src);
         continue;
       }
 
       if (displayMode === "combined") {
         if (trans === part.src) {
-          markup += buildTranslitWordMarkup(part, part.src, "translit-word--original", false, latin ? "auto" : "");
+          markup += buildTranslitWordMarkup(clickablePart, part.src, "translit-word--original", false, latin ? "auto" : "");
           continue;
         }
 
         markup += "<span class=\"translit-pair\">" +
-          buildTranslitWordMarkup(part, part.src, "translit-word--original", false, latin ? "auto" : "") +
+          buildTranslitWordMarkup(clickablePart, part.src, "translit-word--original", false, latin ? "auto" : "") +
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
-          (part.kana ? buildTranslitWordMarkup(part, part.kana, "translit-word--kana", false, "ltr", "ja") +
+          (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +
-          buildTranslitWordMarkup(part, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "") +
+          buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "") +
           ")</span>";
         continue;
       }
 
-      markup += buildTranslitWordMarkup(part, trans, "", !latin, latin ? "ltr" : "");
+      markup += buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "");
     }
 
     markup += "</div>";
