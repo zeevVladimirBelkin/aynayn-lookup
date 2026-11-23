@@ -369,8 +369,8 @@ const perfectPatterns = [
     ['اِسْتَفْعَل', 10, 'active'], ['اُسْتُفْعِل', 10, 'passive']
 ].map(([pattern, form, voice]) => template(pattern, { pos: 'verb', aspect: 'perfect', form, voice }));
 const hollowPerfect = { ...template('فَال', { pos: 'verb', aspect: 'perfect', form: 1, voice: 'active' }), weakMiddle: true };
-const activePerfectSpelling = new Map(perfectPatterns.filter(model => model.grammar.voice === 'active')
-    .map(model => [model.grammar.form, spelling(model.letters)]));
+const activePerfect = new Map(perfectPatterns.filter(model => model.grammar.voice === 'active')
+    .map(model => [model.grammar.form, model]));
 const imperfectPatterns = [
     ['يَفْعَل', 1, 'active'], ['يَفْعِل', 1, 'active'], ['يَفْعُل', 1, 'active'], ['يُفْعَل', 1, 'passive'],
     ['يُفَعِّل', 2, 'active'], ['يُفَعَّل', 2, 'passive'],
@@ -688,19 +688,27 @@ function verbalAnalyses(letters, prefix, pronoun, prefixRole = null) {
             mood: reading.grammar.aspect === 'imperfect' ? mood : reading.grammar.mood } }));
 }
 
+// Rebuild a regular verb in the same derived form. Form I needs lexical
+// evidence for its middle vowel, so its pattern supplies only the letters.
+function regularVerbCitation({ grammar, root }, vocalized = false) {
+    if (grammar.pos !== 'verb' || root?.length !== 3 || /[ويىءأإؤئآ]/u.test(root)) return '';
+    const model = activePerfect.get(grammar.form);
+    const pattern = vocalized && grammar.form !== 1 ? model.pattern + 'َ' : spelling(model.letters);
+    return pattern.replace(/[فعل]/gu, slot => root['فعل'.indexOf(slot)]).normalize('NFC');
+}
+
 function dictionaryForms(analyses, article, letters) {
     const forms = new Set();
     // A dictionary may stop at the first hit. Prefer an attested reading
     // such as الذي in وبالذي over a shorter split supported only by a pattern.
     const readings = [...analyses].sort((a, b) =>
         Number(b.evidence.includes('lexicon')) - Number(a.evidence.includes('lexicon')));
-    for (const { stem, lemma, grammar, root, suffix } of readings) {
+    for (const reading of readings) {
+        const { stem, lemma, suffix } = reading;
         if (lemma) forms.add(lemma);
-        if (grammar.pos === 'verb' && root?.length === 3 && !/[ويىءأإؤئآ]/u.test(root)) {
-            // Rebuild the citation form of a regular verb in the same derived form.
-            // For example يستغفر has the inflectional stem ستغفر and headword استغفر.
-            const pattern = activePerfectSpelling.get(grammar.form);
-            forms.add(pattern.replace(/[فعل]/gu, slot => root['فعل'.indexOf(slot)]));
+        const citation = regularVerbCitation(reading);
+        if (citation) {
+            forms.add(citation);
         } else {
             if (['ات', 'تان', 'تين', 'ة'].includes(suffix)) forms.add(stem + 'ة');
             forms.add(stem);
@@ -797,4 +805,4 @@ function analyzeArabicWord(word, context = {}) {
         finalCharacterIndex: letters.length ? Array.from(parsedWord).indexOf(letters.at(-1).character) : -1 };
 }
 
-export { analyzeArabicWord, buildFinalYudEvidence };
+export { analyzeArabicWord, buildFinalYudEvidence, regularVerbCitation };

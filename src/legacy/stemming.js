@@ -13,6 +13,7 @@ import { debug } from "../legacy-shim.js";
 import { heb } from "./tables.js";
 import { firstArabicWord, filterOutOpts, expandLigatures } from "../lex/alifAlef.js";
 import { analyzeArabicWord } from "../lex/arabic-morphology.js";
+import { arabicDictionaryForms, arabicLookupAlternatives, standardArabicWord } from "../lex/semitic/arabic-lookup.js";
 
 const { isArray, ArrayPlus } = utils;
 
@@ -20,19 +21,28 @@ function arStemming(word, filteredOnly, hasSpaces, woArticleOnly) {
     if (!word) return [];
     if (hasSpaces || /\s/u.test(word)) return [word];
     const expanded = expandLigatures(word);
-    const analysis = analyzeArabicWord(expanded, { forLookup: true });
+    const standard = standardArabicWord(expanded);
+    const analysis = analyzeArabicWord(standard || expanded, { forLookup: true });
     if (!analysis.normalized && /[^\p{L}\p{M}\u200c\u200d]/u.test(expanded)) return [word];
 
-    const unpointed = analysis.normalized || filterOutOpts(expanded.normalize('NFC'));
-    const spellings = filteredOnly ? [unpointed] : [word, unpointed];
-    if (!filteredOnly && analysis.normalized) {
-        const pointed = firstArabicWord(expanded);
-        if (pointed && pointed !== word) spellings.splice(1, 0, pointed);
-    }
+    const unpointed = analysis.normalized || filterOutOpts((standard || expanded).normalize('NFC'));
     const withoutArticle = analysis.hasArticle === true
         ? analysis.articleCandidates.map(article => article.stem) : [];
+    const lemmas = arabicDictionaryForms(standard, analysis);
+    const alternatives = arabicLookupAlternatives(standard, analysis, lemmas);
+    if (lemmas.length) {
+        // A bare inflection can lead a provider to a different entry (كُتُب / كَتَبَ).
+        const first = filteredOnly ? unpointed : word;
+        const preferred = woArticleOnly ? withoutArticle : [];
+        return [...new Set([...preferred, first, ...lemmas, unpointed, ...alternatives])];
+    }
+    const spellings = filteredOnly ? [unpointed] : [word, unpointed];
+    if (!filteredOnly && analysis.normalized) {
+        const pointed = standard || firstArabicWord(expanded);
+        if (pointed && pointed.normalize('NFC') !== word.normalize('NFC')) spellings.splice(1, 0, pointed);
+    }
     const forms = woArticleOnly ? [...withoutArticle, ...spellings] : [...spellings, ...withoutArticle];
-    return [...new Set([...forms, ...analysis.lookupForms])];
+    return [...new Set([...forms, ...analysis.lookupForms, ...alternatives])];
 }
 
 const _yudmem = heb.yud+heb.mem_sofit;

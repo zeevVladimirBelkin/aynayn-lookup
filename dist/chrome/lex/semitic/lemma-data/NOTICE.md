@@ -1,9 +1,30 @@
-# Hebrew and Aramaic lookup data
+# Hebrew, Aramaic and Arabic lookup data
 
 These uncompressed UTF-8 tables supply local single-word lookup candidates.
 Each row starts with a normalized spelling and continues with lemmas or roots,
 separated by tabs. The tables and their source materials retain their respective
 licenses.
+
+## Arabic
+
+**unimorph-ar.tsv** derives from the Modern Standard Arabic paradigms annotated
+by Salam Khalifa and Nizar Habash (CAMeL Lab, NYU Abu Dhabi). Their `ara_atb`
+and `ara_new` tables contain inflections generated with CalimaStar. Each export
+row groups readings under one consonantal spelling. Verb readings have a
+`V:` prefix so that article-bearing words select nominal readings. A reading may carry a
+different dictionary form after `|`. The export omits final short vowels
+and productive definite articles from indexed readings and supplies the predictable
+fatha before long alif and at the end of regular perfect verb headwords.
+The derived table is distributed under CC BY-SA 3.0. [License](LICENSE-CC-BY-SA-3.0.txt) · [Upstream documentation and credits](README-UniMorph-Arabic.md) · [Pinned UniMorph Arabic source](https://github.com/unimorph/ara/tree/e9b7521ab75e3a7da6f996a428031164993e6f19)
+
+Run the exporter with both pinned files in the input directory.
+
+```powershell
+python -B tools/build-arabic-lemma-data.py .\arabic-inputs src/lex/semitic/lemma-data/unimorph-ar.tsv
+```
+
+The supplemental noun readings used by the lookup rules follow the Cairo Arabic
+Language Academy's *al-Muʿjam al-Wasīṭ*. [بصر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/بصر) · [دبر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/دبر) · [ضغث](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغث) · [ضغن](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغن) · [صلب](https://www.arabicacademy.gov.eg/ar/search_engine/roots/صلب) · [نعم](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نعم) · [عشي](https://www.arabicacademy.gov.eg/ar/محرك-البحث/العشي)
 
 ## Hebrew
 

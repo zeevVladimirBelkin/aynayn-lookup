@@ -314,16 +314,15 @@ import {
 
   function buildVariants(legacy, input, transliteration, script, preferences) {
     const hasSpaces = /\s/.test(input);
-    const arabicForms = script === "arab" ? legacy.arStemming(input, true, hasSpaces) : null;
-    const filteredInput = arabicForms ? arabicForms[0] : legacy.filterOutOpts(input);
-    const variants = [input, filteredInput];
+    const arabicForms = script === "arab" ? legacy.arStemming(input, false, hasSpaces) : null;
+    const variants = arabicForms ? arabicForms.slice(0, 2) : [input, legacy.filterOutOpts(input)];
 
     if (transliteration && transliteration !== input) {
       variants.push(transliteration, legacy.filterOutOpts(transliteration));
     }
 
     if (arabicForms) {
-      variants.push(...arabicForms.slice(1));
+      variants.push(...arabicForms.slice(2));
     } else if (script === "heb") {
       const hebrewStems = squareScriptStems(legacy, input, hasSpaces, true);
       variants.push.apply(variants, hebrewStems);

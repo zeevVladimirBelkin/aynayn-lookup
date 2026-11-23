@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { findLemmas, prepareLemmaTable } from "../lemma-table.js";
+import { prepareArabicLookup, standardArabicWord } from "./arabic-lookup.js";
 
 const HEBREW_WORD = /^[\u05D0-\u05EA]+$/u;
 const HEBREW_NIQQUD = /[\u05B0-\u05BC\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/u;
@@ -60,6 +61,7 @@ function shortPhrase(input, limit) {
 
 export async function prepareSemiticLookup(input, includeSyriacHebrewLookups, phraseWordLimit = 0) {
   const word = dictionaryWord(input);
+  if (/^\p{Script=Arabic}+$/u.test(word) && standardArabicWord(input)) return prepareArabicLookup();
   let tables;
   if (HEBREW_WORD.test(word)) {
     tables = [...squareTables, ...pointedHebrewTables];
