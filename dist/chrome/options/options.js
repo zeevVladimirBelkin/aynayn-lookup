@@ -13,7 +13,8 @@ import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat
 import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "../lex/lat/sanskrit-reading.js";
 import {
   TABS, LEGACY_SEARCH_SUBTABS, LEGACY_TRANSLATION_SOURCE_ITEMS, LEGACY_TRANSLATION_TARGET_ITEMS, LEGACY_TRANSLATION_COMPATIBILITY_ITEMS,
-  LIVING_ARABIC_SUBOPTION_IDS, CDSL_SUBOPTION_IDS, SMART_LATIN_OPTION, GOOGLE_TRANSLATE_OPTION, DEVANAGARI_LOOKUP_GROUP, SANSKRIT_RESET_ACTION
+  LIVING_ARABIC_SUBOPTION_IDS, CDSL_SUBOPTION_IDS, HAWRAMANI_DICTIONARY_OPTIONS, HAWRAMANI_SUBOPTION_IDS,
+  SMART_LATIN_OPTION, GOOGLE_TRANSLATE_OPTION, DEVANAGARI_LOOKUP_GROUP, SANSKRIT_RESET_ACTION
 } from "./schema.js";
 
 (function () {
@@ -430,6 +431,9 @@ import {
       for (const subgroup of item.subgroups) {
         const fieldset = document.createElement("fieldset");
         fieldset.className = "legacy-search-checkbox-subgroup";
+        if (subgroup.columns) {
+          fieldset.classList.add("legacy-search-checkbox-subgroup--columns");
+        }
 
         const legend = document.createElement("legend");
         legend.textContent = subgroup.label;
@@ -768,6 +772,9 @@ import {
         values[key] = field.value;
       }
     }
+    values.hawramaniDictionaries = HAWRAMANI_DICTIONARY_OPTIONS
+      .filter(option => form.elements.namedItem(option.id)?.checked)
+      .map(option => option.category);
     return Object.assign(values, customSanskrit);
   }
 
@@ -783,9 +790,17 @@ import {
           typeof preferences[key] === "string" ? preferences[key] : "";
       }
     }
+    const hawramaniDictionaries = Array.isArray(preferences.hawramaniDictionaries) ? preferences.hawramaniDictionaries : [];
+    for (const option of HAWRAMANI_DICTIONARY_OPTIONS) {
+      const field = form.elements.namedItem(option.id);
+      if (field) {
+        field.checked = hawramaniDictionaries.includes(option.category);
+      }
+    }
     syncGoogleAiControls();
     syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
     syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
+    syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);
     syncWiktionaryControls();
     syncEthiopicControls();
     syncDevanagariControls();
@@ -1007,6 +1022,7 @@ import {
       syncGoogleAiControls();
       syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
       syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
+      syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);
       syncWiktionaryControls();
       syncEthiopicControls();
       syncDevanagariControls();

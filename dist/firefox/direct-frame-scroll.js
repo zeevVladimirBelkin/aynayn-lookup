@@ -75,14 +75,56 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     return isFinite(number) ? number : fallback;
   }
 
+  function arabicWords(text) {
+    return String(text || "").normalize("NFKC")
+      .replace(/[\p{M}\u0640\u200C-\u200F]/gu, "")
+      .replace(/\u0671/gu, "ا")
+      .match(/\p{Script=Arabic}+/gu) || [];
+  }
+
+  function arabicHeadword(text) {
+    return arabicWords(text).join("");
+  }
+
+  function findDictionaryTarget(entries, match) {
+    const forms = new Set(match.forms.map(arabicHeadword).filter(Boolean));
+    const roots = new Set(match.roots.map(arabicHeadword).filter(Boolean));
+    const matchesForm = word => forms.has(word) || (word.startsWith("ال") && forms.has(word.slice(2)));
+    const focus = definition => Array.from(definition.querySelectorAll(match.highlightSelector))
+      .find(element => matchesForm(arabicHeadword(element.textContent))) || definition;
+    let matchingRoot = null;
+
+    for (const entry of entries) {
+      const heading = arabicHeadword(entry.querySelector(match.headingSelector)?.textContent);
+      for (const definition of entry.querySelectorAll(match.definitionSelector)) {
+        if (!definition.textContent?.trim()) continue;
+        const subheading = Array.from(definition.querySelectorAll(match.subheadingSelector))
+          .find(element => matchesForm(arabicHeadword(element.textContent)));
+        if (subheading) return subheading;
+        if (matchesForm(heading)) return focus(definition);
+        if (!matchingRoot && roots.has(heading) &&
+            arabicWords(definition.innerText || definition.textContent).some(matchesForm)) {
+          matchingRoot = definition;
+        }
+      }
+    }
+    return matchingRoot && focus(matchingRoot);
+  }
+
+  function findSelectorTarget(selector, entryMatch) {
+    if (!selector) return null;
+    try {
+      return entryMatch ? findDictionaryTarget(document.querySelectorAll(selector), entryMatch)
+        : document.querySelector(selector);
+    } catch (error) {
+      return null;
+    }
+  }
+
   function scrollTarget(rule) {
     const selector = rule.toSelector || rule.scrollToSelector;
     if (selector) {
-      try {
-        return document.querySelector(selector);
-      } catch (error) {
-        return null;
-      }
+      return findSelectorTarget(selector, rule.entryMatch);
     }
 
     const elementId = rule.toElementId || rule.scrollToElement;
@@ -207,15 +249,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   }
 
   function matchesSelector(selector) {
-    if (!selector) {
-      return false;
-    }
-
-    try {
-      return Boolean(document.querySelector(selector));
-    } catch (error) {
-      return false;
-    }
+    return Boolean(findSelectorTarget(selector));
   }
 
   function matchesText(text, expected) {
@@ -242,10 +276,15 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     if (matchesSelector(rule.notFoundSelector) || matchesText(text, rule.notFoundString)) {
       return "not_found";
     }
-    if (matchesSelector(rule.foundSelector) || matchesText(text, rule.foundString)) {
+    const ready = matchesSelector(rule.readySelector);
+    if (rule.entryMatch && rule.readySelector && !ready) {
+      // Finish receiving the entries before choosing between an exact headword and a root.
+      return "";
+    }
+    if (findSelectorTarget(rule.foundSelector, rule.entryMatch) || matchesText(text, rule.foundString)) {
       return "found";
     }
-    if (matchesSelector(rule.readySelector)) {
+    if (ready) {
       return "not_found";
     }
 

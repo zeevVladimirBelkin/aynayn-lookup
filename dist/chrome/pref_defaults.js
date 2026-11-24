@@ -205,6 +205,12 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     qamoos: true,
     // Enable Aratools results.
     aratools: true,
+    // Enable the selected Arabic Lexicon (Hawramani) sources.
+    hawramaniEnabled: true,
+    // Search all Arabic Lexicon dictionaries together.
+    hawramani: false,
+    // Store checked Arabic Lexicon category IDs. Salmone and Lane's Lexicon are selected by default.
+    hawramaniDictionaries: [52, 50],
     // Enable RomajiDesu Japanese translation results.
     romajidesu: true,
     // Enable Living Arabic results.

@@ -1085,6 +1085,14 @@ textarea:focus,
   gap: 5px;
 }
 
+.legacy-search-checkbox-subgroup--columns {
+  grid-column: 1 / -1;
+}
+
+.legacy-search-checkbox-subgroup--columns .legacy-search-checkbox-subgroup-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
 .legacy-search-checkbox-subgroup-list .legacy-search-suboption-checkbox {
   margin-inline-start: 0;
 }

@@ -18,6 +18,7 @@ import * as glosbeProviders from "./glosbe.js";
 import * as forvoProviders from "./forvo.js";
 import * as qamoosProviders from "./qamoos.js";
 import * as aratoolsProviders from "./aratools.js";
+import * as hawramaniProviders from "./hawramani.js";
 import * as livingArabicProviders from "./livingarabic.js";
 import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
@@ -367,7 +368,7 @@ import {
     return groups.map(function (group) {
       return Object.assign({}, group, {
         links: group.links.filter(function (link) {
-          return !link.dictionaryOnly;
+          return !link.dictionaryOnly || link.allowLongText;
         })
       });
     }).filter(function (group) {
@@ -846,6 +847,7 @@ import {
     );
 
     links.push(...aratoolsProviders.buildLinks(model, preferences));
+    links.push(...hawramaniProviders.buildLinks(model, preferences));
 
     links.push.apply(
       links,

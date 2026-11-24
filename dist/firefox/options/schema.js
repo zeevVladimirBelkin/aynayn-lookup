@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
 import { CDSL_DICTIONARY_OPTIONS } from "../providers/cdsl.js";
+import { HAWRAMANI_DICTIONARIES } from "../providers/hawramani.js";
 
 // Presentation metadata only; defaults and domain definitions remain in their owning modules.
 const translateToRussian = "russianDicts";
@@ -68,6 +69,15 @@ export const LIVING_ARABIC_SUBOPTION_IDS = LIVING_ARABIC_DICTIONARY_OPTIONS
     return option.id;
   });
 
+export const HAWRAMANI_DICTIONARY_OPTIONS = HAWRAMANI_DICTIONARIES.map(book => ({
+  id: "hawramaniDictionary" + book.category,
+  label: book.title + " (AR → " + book.target.toUpperCase() + ")",
+  category: book.category,
+  target: book.target
+}));
+
+export const HAWRAMANI_SUBOPTION_IDS = ["hawramani", ...HAWRAMANI_DICTIONARY_OPTIONS.map(option => option.id)];
+
 export const LEGACY_SEARCH_SUBTABS = [
   {
     id: "gp",
@@ -100,6 +110,29 @@ export const LEGACY_SEARCH_SUBTABS = [
       },
       { id: "qamoos", label: "Qamoos" },
       { id: "aratools", label: "Aratools" },
+      {
+        id: "hawramaniEnabled",
+        label: "Arabic Lexicon (Hawramani)",
+        subgroups: [
+          {
+            label: "Search",
+            items: [{ id: "hawramani", label: "All dictionaries (AR ↔ EN)" }]
+          },
+          {
+            label: "Arabic–English",
+            items: HAWRAMANI_DICTIONARY_OPTIONS.filter(option => option.target === "en")
+          },
+          {
+            label: "Arabic–French",
+            items: HAWRAMANI_DICTIONARY_OPTIONS.filter(option => option.target === "fr")
+          },
+          {
+            label: "Arabic–Arabic",
+            columns: true,
+            items: HAWRAMANI_DICTIONARY_OPTIONS.filter(option => option.target === "ar")
+          }
+        ]
+      },
       { id: "romajidesu", label: "RomajiDesu" },
       {
         id: "livingarabic",
