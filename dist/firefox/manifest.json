@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ע\\ع (Ayn\\Ayn) Lookup",
-  "version": "4.1",
+  "version": "4.1.1",
   "description": "__MSG_extension_description__",
   "default_locale": "en",
   "icons": {
@@ -156,6 +156,16 @@
       ],
       "js": [
         "providers/injectable/abyssinica-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.aratools.com/"
+      ],
+      "js": [
+        "providers/injectable/aratools-frame.js"
       ],
       "run_at": "document_idle",
       "all_frames": true

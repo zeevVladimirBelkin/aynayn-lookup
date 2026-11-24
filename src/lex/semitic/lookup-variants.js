@@ -61,7 +61,7 @@ function shortPhrase(input, limit) {
 
 export async function prepareSemiticLookup(input, includeSyriacHebrewLookups, phraseWordLimit = 0) {
   const word = dictionaryWord(input);
-  if (/^\p{Script=Arabic}+$/u.test(word) && standardArabicWord(input)) return prepareArabicLookup();
+  if (/^\p{Script_Extensions=Arabic}+$/u.test(word) && standardArabicWord(input)) return prepareArabicLookup();
   let tables;
   if (HEBREW_WORD.test(word)) {
     tables = [...squareTables, ...pointedHebrewTables];

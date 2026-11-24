@@ -23,8 +23,10 @@ Run the exporter with both pinned files in the input directory.
 python -B tools/build-arabic-lemma-data.py .\arabic-inputs src/lex/semitic/lemma-data/unimorph-ar.tsv
 ```
 
-The supplemental noun readings used by the lookup rules follow the Cairo Arabic
-Language Academy's *al-Muʿjam al-Wasīṭ*. [بصر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/بصر) · [دبر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/دبر) · [ضغث](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغث) · [ضغن](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغن) · [صلب](https://www.arabicacademy.gov.eg/ar/search_engine/roots/صلب) · [نعم](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نعم) · [عشي](https://www.arabicacademy.gov.eg/ar/محرك-البحث/العشي)
+The supplemental noun and verb readings used by the lookup rules follow the Cairo Arabic
+Language Academy's *al-Muʿjam al-Wasīṭ*. [بصر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/بصر) · [دبر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/دبر) · [ضغث](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغث) · [ضغن](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغن) · [صلب](https://www.arabicacademy.gov.eg/ar/search_engine/roots/صلب) · [نعم](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نعم) · [عشي](https://www.arabicacademy.gov.eg/ar/محرك-البحث/العشي) · [أَهْوَى](https://www.arabicacademy.gov.eg/ar/محرك-البحث/أهوى)
+[أمانيّ](https://www.arabicacademy.gov.eg/ar/search_engine/roots/مني) · [مليون](https://www.arabicacademy.gov.eg/ar/search_engine/roots/مليون) · [وصيّ](https://www.arabicacademy.gov.eg/ar/search_engine/roots/وصي) · [نجّى](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نجو) · [عصى](https://www.arabicacademy.gov.eg/ar/search_engine/roots/عصي)
+[عَبْد](https://www.arabicacademy.gov.eg/ar/search_engine/roots/عبد) · [إِلَه](https://www.arabicacademy.gov.eg/ar/search_engine/roots/أله) · [مَلَك](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ملك) · [رُؤْيَا](https://www.arabicacademy.gov.eg/ar/search_engine/roots/رأي) · [فَرْج](https://www.arabicacademy.gov.eg/ar/search_engine/roots/فرج)
 
 ## Hebrew
 

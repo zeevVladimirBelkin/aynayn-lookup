@@ -99,6 +99,7 @@ export const LEGACY_SEARCH_SUBTABS = [
         subgroups: [{ label: "Dictionaries", items: CDSL_DICTIONARY_OPTIONS }]
       },
       { id: "qamoos", label: "Qamoos" },
+      { id: "aratools", label: "Aratools" },
       { id: "romajidesu", label: "RomajiDesu" },
       {
         id: "livingarabic",

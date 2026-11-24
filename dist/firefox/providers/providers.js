@@ -17,6 +17,7 @@ import * as geezProviders from "./geez.js";
 import * as glosbeProviders from "./glosbe.js";
 import * as forvoProviders from "./forvo.js";
 import * as qamoosProviders from "./qamoos.js";
+import * as aratoolsProviders from "./aratools.js";
 import * as livingArabicProviders from "./livingarabic.js";
 import * as yidictProviders from "./yidict.js";
 import * as phoeProviders from "./phoe.js";
@@ -844,6 +845,8 @@ import {
       )
     );
 
+    links.push(...aratoolsProviders.buildLinks(model, preferences));
+
     links.push.apply(
       links,
       livingArabicProviders.buildLinks(
@@ -1296,6 +1299,10 @@ import {
 
     if (qamoosProviders.handlesProbeType(probe.type)) {
       return qamoosProviders.resolveService(service);
+    }
+
+    if (probe.type === "aratools") {
+      return aratoolsProviders.resolveService(service);
     }
 
     if (yidictProviders.handlesProbeType(probe.type)) {
