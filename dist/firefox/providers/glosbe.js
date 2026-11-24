@@ -101,7 +101,7 @@ import * as providerUtils from "./provider-utils.js";
         }
         break;
       case "arab":
-        if (preferences.translateFromArabic) {
+        if (preferences.translateFromArabic || !providerUtils.isNotArabicScriptModel(model)) {
           add("ar");
         }
         if (preferences.translatePersian) {
