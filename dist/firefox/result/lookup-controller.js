@@ -218,7 +218,8 @@ export class LookupController extends ResultComponent {
       preserveTranslitPane: true,
       contextLanguageInfo: self.contextLanguageInfo,
       ...options,
-      wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans } : null
+      wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
+        ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
     }).catch(() => null);
   }
 

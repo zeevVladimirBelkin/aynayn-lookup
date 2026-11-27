@@ -52,17 +52,42 @@ export function buildTranslitPunctuationMarkup(text, offset, boundaries) {
     return markup + AynAyn.escapeHtml(text.slice(start));
   }
 
-export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "") {
+function renderWordText(text, liftShadda, recoveredVowels) {
+  const escapeText = value => {
+    const escaped = AynAyn.escapeHtml(value);
+    // The lifted shadda is specific to the Hebrew transliteration.
+    return liftShadda ? escaped.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escaped;
+  };
+  if (!recoveredVowels?.length) return escapeText(text);
+
+  const points = new Set(recoveredVowels);
+  return Array.from(text.matchAll(/\P{M}\p{M}*|\p{M}+/gu), ({ 0: cluster, index }) => {
+    if (!liftShadda) {
+      return points.has(index) ? '<span class="translit-recovered-vowel">' + escapeText(cluster) + '</span>'
+        : escapeText(cluster);
+    }
+
+    let marked = false;
+    const hatafHiriq = /\u05B0\u05B4/u.test(cluster);
+    const content = cluster.replace(/./gus, (character, offset) => {
+      if (!points.has(index + offset) || !/[\u05B0-\u05BC\u05C7]/u.test(character)) return escapeText(character);
+      marked = true;
+      const placement = /[\u05B9\u05BA\u05BC]/u.test(character) || hatafHiriq && character === '\u05B4'
+        ? ' translit-recovered-vowel--left' : hatafHiriq && character === '\u05B0' ? ' translit-recovered-vowel--right' : '';
+      return '<span class="translit-recovered-vowel translit-recovered-vowel--point' + placement +
+        '" data-point="' + character + '">' + character + '</span>';
+    });
+    return marked ? '<span class="translit-pointed-letter">' + content + '</span>' : content;
+  }).join("");
+}
+
+export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredVowels) {
   const classes = [clickablePart && "translit-word", modifierClass].filter(Boolean).join(" ");
-  // Wrap Arabic shadda (U+0651) in a span to lift it above the base character
-  // Only apply to transliterated Hebrew text, not original Arabic
-  const escapedText = AynAyn.escapeHtml(text);
-  const processedText = liftShadda ? escapedText.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escapedText;
-  return "<span" + (classes ? " class=\"" + classes + "\"" : "") +
+  const tag = recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
+  return "<" + tag + (classes ? " class=\"" + classes + "\"" : "") +
     (clickablePart ? " data-part-id=\"" + String(clickablePart.id) + "\"" : "") +
     (direction ? " dir=\"" + direction + "\"" : "") + (language ? " lang=\"" + language + "\"" : "") + ">" +
-    processedText +
-    "</span>";
+    renderWordText(text, liftShadda, recoveredVowels) + "</" + tag + ">";
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
@@ -125,12 +150,12 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
           (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +
-          buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "") +
+          buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "", "", part.recoveredVowels) +
           ")</span>";
         continue;
       }
 
-      markup += buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "");
+      markup += buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "", "", part.recoveredVowels);
     }
 
     markup += "</div>";

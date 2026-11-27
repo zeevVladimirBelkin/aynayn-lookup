@@ -81,7 +81,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
             const attrs = characters[index]?.attributes;
             if (!vowels || !attrs || attrs.vowels || attrs.tanwin || attrs.a_dead_mother || attrs.silent_letter) continue;
             if (analysis.analyses.every(reading => reading.inherentVowels.some(record => record.index === index && record.vowels === vowels))) {
-                for (const vowel of vowels) attrs.addModifierCharacter(vowel);
+                for (const vowel of vowels) attrs.addRecoveredVowel(vowel);
             }
         }
     }
@@ -127,7 +127,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
         const beforePrevious = letters[position - 2];
         if (previous.hamzaOnYud &&
             (longAlifs.has(beforePrevious?.index) || beforePrevious?.attrs.alif_madda)) continue;
-        previous.addModifierCharacter(ar.fatha);
+        previous.addRecoveredVowel(ar.fatha);
         longAlifs.add(current.index);
     }
     // Once hamza's /a/ is established, its seat can establish the stronger
@@ -141,7 +141,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
             vowel === ar.damma && previous.hamza_below ||
             (previous.simpleAlif || previous.waw || previous.yud) &&
                 !(previous.hamza_above || previous.hamza_below)) continue;
-        previous.addModifierCharacter(vowel);
+        previous.addRecoveredVowel(vowel);
     }
     for (let position = 0; position < letters.length; position++) {
         const a = letters[position].attrs;
@@ -152,7 +152,7 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
         const next = letters[position + 1]?.attrs;
         if (next?.simpleAlif && !next.maksura && !next.hamza_above && !next.hamza_below && !next.wasla) continue;
         const longA = longAlifs.has(letters[position - 1]?.index) || letters[position - 1]?.attrs.alif_madda;
-        if (longA) a.addModifierCharacter(ar.kasrah);
+        if (longA) a.addRecoveredVowel(ar.kasrah);
     }
     // Keep menuqqad as determined from the source, not the inferred marks.
     return true;
@@ -269,7 +269,7 @@ function recoverPreHamzaSukun(parsedWord) {
                 mark.attributes?.fatha || (a.waw ? mark.attributes?.kasrah : mark.attributes?.damma));
             if (!consonantal) continue;
         }
-        a.addModifierCharacter(ar.sukoon);
+        a.addRecoveredVowel(ar.sukoon);
     }
 }
 
@@ -287,7 +287,7 @@ function recoverBoundPrepositionVowels(parsedWord) {
             candidate.letter === segment.letter && candidate.vowel === segment.vowel))) continue;
         const attrs = parsedWord.at(segment.index)?.attributes;
         if (!attrs || attrs.vowels || attrs.tanwin || attrs.shadda || attrs.a_dead_mother || attrs.silent_letter) continue;
-        attrs.addModifierCharacter(segment.vowel === 'kasrah' ? ar.kasrah : ar.fatha);
+        attrs.addRecoveredVowel(segment.vowel === 'kasrah' ? ar.kasrah : ar.fatha);
     }
     // Do not change menuqqad: the inferred prefix is not source pointing.
 }
@@ -335,7 +335,8 @@ function recoverLexicalVowels(parsedWord) {
     letters.forEach((letter, index) => {
         for (const mark of entry.letters[index].attributes.modifiers) {
             if (!letter.attributes.modifiers.some(modifier => sameLexicalMark(modifier, mark))) {
-                letter.attributes.addModifierCharacter(mark.character);
+                if (mark.attributes?.vowel) letter.attributes.addRecoveredVowel(mark.character);
+                else letter.attributes.addModifierCharacter(mark.character);
             }
         }
     });
@@ -413,10 +414,10 @@ function recoverMissingDaggerAlif(parsedWord) {
 
         if (isolatedAlef && secondLamMarks.length === 0) {
             secondLam.attributes.addModifierCharacter(ar.shadda);
-            secondLam.attributes.addModifierCharacter(ar.dagger_alif);
+            secondLam.attributes.addRecoveredVowel(ar.dagger_alif);
             parsedWord.menuqqad = true;
         } else if (hasShadda && !hasDaggerAlif) {
-            secondLam.attributes.addModifierCharacter(ar.dagger_alif);
+            secondLam.attributes.addRecoveredVowel(ar.dagger_alif);
             parsedWord.menuqqad = true;
         }
     }
@@ -442,6 +443,7 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     const finalCharacter = parsedWord.at(analysis.finalCharacterIndex);
     const modifiers = finalCharacter.attributes.modifiers.map(modifier => modifier.character).join('');
     const recoveredYud = parseWord(ar.yeh + modifiers).first;
+    recoveredYud.attributes.copyRecoveredVowels(finalCharacter.attributes);
     finalCharacter.char = recoveredYud.char;
     finalCharacter.setAttributes(recoveredYud.attributes);
 }

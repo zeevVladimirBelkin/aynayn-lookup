@@ -1115,7 +1115,8 @@ import {
           id: index,
           isword: part.isword,
           src: part.src,
-          trans: part.trans || part.src
+          trans: part.trans || part.src,
+          ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {})
         };
       });
   }
@@ -1141,11 +1142,13 @@ import {
       typeof queryContext.word === 'string' && AynAyn.normalizeText(queryContext.word) === normalizedInput &&
       typeof queryContext.transliteration === 'string'
       ? { text: queryContext.text, partIndex: queryContext.partIndex,
-          word: normalizedInput, transliteration: queryContext.transliteration } : null;
+          word: normalizedInput, transliteration: queryContext.transliteration,
+          ...(queryContext.recoveredVowels?.length ? { recoveredVowels: queryContext.recoveredVowels } : {}) } : null;
     // Word clicks reuse exactly the already displayed form. Keep source context
     // for future search-variant generation, without retransliterating the word.
     const transliterated = displayedWord
-      ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration }], wordContext: displayedWord }
+      ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration,
+          recoveredVowels: displayedWord.recoveredVowels }], wordContext: displayedWord }
       : legacy.transliterate2(normalizedInput, preferences, queryContext);
     const parts = buildTextParts(transliterated);
     const transliteration = displayedWord ? displayedWord.transliteration : legacy.anyTransliterable(normalizedInput)

@@ -89,8 +89,20 @@ class CharacterAttributes {
     get modifiers() {
         return this.#modifierCharacters.filter(record => record.appendTail).map(record => ({
             character: record.character,
-            attributes: record.tableEntry ? { ...record.tableEntry } : null
+            attributes: record.recoveredVowel ? { ...record.tableEntry, recoveredVowel: true }
+                : record.tableEntry ? { ...record.tableEntry } : null
         }));
+    }
+
+    hasRecoveredVowel(character) {
+        return this.#modifierCharacters.some(record => record.recoveredVowel &&
+            (character === undefined || record.character === character));
+    }
+
+    copyRecoveredVowels(source) {
+        for (const record of this.#modifierCharacters) {
+            if (record.appendTail && source.hasRecoveredVowel(record.character)) record.recoveredVowel = true;
+        }
     }
 
     hasTableHamzaOrMadda() {
@@ -183,7 +195,11 @@ class CharacterAttributes {
         return this;
     }
 
-    addModifierCharacter(modifierCharacter, appendTail = true) {
+    addRecoveredVowel(character) {
+        return this.addModifierCharacter(character, true, true);
+    }
+
+    addModifierCharacter(modifierCharacter, appendTail = true, recoveredVowel = false) {
         if (this.#modifierCharacters.length === 0) {
             this.#baseAttributes = { ...this };
         }
@@ -199,7 +215,8 @@ class CharacterAttributes {
             character,
             tableEntry: modifierCharacter?.attributes?.t ??
                 transTable[charcode(character)],
-            appendTail
+            appendTail,
+            recoveredVowel
         };
         this.#modifierCharacters.push(record);
         this.#applyModifierCharacter(record);

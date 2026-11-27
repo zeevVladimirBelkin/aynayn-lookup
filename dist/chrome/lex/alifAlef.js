@@ -327,13 +327,16 @@ function transliterate2(text,options,wordContext=undefined,wordRenderer=translit
                 prevWord = { ar: anyHejazi(s), src: s, isArabPreposition: isArabPreposition(s) };
                 continue;
             }
+            const recoveredVowels = [];
             let context = { text: sourceText, textParts: rv.textParts, partIndex: i,
                 prevWord, finalYudEvidence, missingVowelEvidence,
+                onRecoveredVowel: index => recoveredVowels.push(index),
                 standaloneWord: selectedPartIndex !== null };
 
             rv.textParts[i].trans = wordRenderer(
                 s, options, context
             );
+            if (recoveredVowels.length) rv.textParts[i].recoveredVowels = recoveredVowels;
 
             prevWord = {
                 ar: anyHejazi(s),

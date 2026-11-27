@@ -91,9 +91,10 @@ function smartLatinParts(source, preferences, wordContext = undefined) {
     // A model word can contain adjacent scripts. Keep its original boundaries
     // and IDs while interpreting only the Arabic/Syriac runs.
     const runs = word.match(/[\p{Script=Arabic}\p{M}\u0640\u200C\u200D]+|[\p{Script=Syriac}\p{M}\u200C\u200D]+|[^\p{Script=Arabic}\p{Script=Syriac}\p{M}\u0640\u200C\u200D]+/gu) || [];
-    return runs.map(run => /[\p{Script=Arabic}\p{Script=Syriac}]/u.test(run)
-      ? transliterateSmartLatinWord(run, options, runs.length === 1 ? context : undefined)
-      : transliterateLatin(withoutArabicSukun(run), options)).join("");
+    return runs.reduce((text, run) => text + (/[\p{Script=Arabic}\p{Script=Syriac}]/u.test(run)
+      ? transliterateSmartLatinWord(run, options, runs.length === 1 ? context : undefined,
+        index => context.onRecoveredVowel(text.length + index))
+      : transliterateLatin(withoutArabicSukun(run), options)), "");
   });
   return result.textParts.map(part => part.isword && /[\p{Script=Arabic}\p{Script=Syriac}]/u.test(part.src) ? part :
     { ...part, trans: transliterateLatin(withoutArabicSukun(part.src), preferences) });
@@ -138,10 +139,20 @@ export function transliteratePartsForTarget(parts, target, preferences = {}, wor
     }
     if (consumed) continue;
     // Existing Ethiopic numeral results and all source word IDs are preserved.
-    const trans = smart && smartPart?.src === part.src ? smartPart.trans :
+    const useSmartPart = smart && smartPart?.src === part.src;
+    const trans = useSmartPart ? smartPart.trans :
       transliterateForTarget(part.src, part.trans, target, scriptPreferences);
-    display.push(trans === part.trans ? part : { ...part, trans });
-    if (trans !== part.trans) changed = true;
+    const recoveredVowels = useSmartPart ? smartPart.recoveredVowels :
+      target !== "latin" && trans === part.trans ? part.recoveredVowels : undefined;
+    if (trans === part.trans && recoveredVowels === part.recoveredVowels) {
+      display.push(part);
+    } else {
+      const displayPart = { ...part, trans };
+      if (recoveredVowels?.length) displayPart.recoveredVowels = recoveredVowels;
+      else delete displayPart.recoveredVowels;
+      display.push(displayPart);
+      changed = true;
+    }
   }
   let japaneseContext;
   if (preferences.translitJapanese !== false && typeof wordContext?.text === "string" &&

@@ -136,7 +136,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         .map(([index]) => characters[index].attributes));
     const groups = [];
     const leading = [];
-    const wawDaggerAlifOwners = new WeakSet();
+    const wawDaggerAlifOwners = new WeakMap();
     const alifLengtheningOwners = new WeakSet();
     const maddaOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
@@ -221,7 +221,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             !(attrs.shadda || attrs.hamza_above || attrs.hamza_below) &&
             attrs.hasDaggerAlif && previous.hasFatha;
         if (transferWawDaggerAlif) {
-            wawDaggerAlifOwners.add(previous);
+            wawDaggerAlifOwners.set(previous, attrs.hasRecoveredVowel(ar.dagger_alif));
             attrs.removeModifierByAttribute('alif');
         }
 
@@ -258,7 +258,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const lengtheningAndConsonantalYud = attrs.shadda && isKasrahLengthener(attrs, previous, next);
         if (lengtheningAndConsonantalYud && endOfWord && parsedWord.menuqqad &&
             !attrs.hasAnySoundingVowel && !attrs.sukoon) {
-            attrs.addModifierCharacter(ar.kasrah);
+            attrs.addRecoveredVowel(ar.kasrah);
         }
 
        if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
@@ -356,6 +356,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             nextShuruk = false;
         }
         const shuruk = attrs.waw && previous.damma && !syriacMarks.get(index - 1)?.vowels.length && isBareLengthener(attrs);
+        const recoveredShuruk = shuruk && previous.hasRecoveredVowel?.(ar.damma);
         // These are rendering choices; retain the original vowel on the parsed
         // preceding consonant so the following waw can still recognize shuruk.
         if (nextShuruk) {
@@ -389,8 +390,9 @@ function buildTransliterationSequence(text, options, context = undefined) {
             // Length supplied by a lost hamza needs no artificial alef/yud.
             // Keep the source attributes for neighbouring letters' vowel roles.
             vowels = reading.vowelSpelling === heb.qamats
-                ? [mark(ar.dagger_alif, { h: heb.qamats, vowel: true, alif: true }, vowelOwner)]
-                : [literal(reading.vowelSpelling, vowelOwner)];
+                ? [mark(ar.dagger_alif, { h: heb.qamats, vowel: true, alif: true,
+                    recoveredVowel: reading.recoveredVowel }, vowelOwner)]
+                : [{ ...literal(reading.vowelSpelling, vowelOwner), recoveredVowel: reading.recoveredVowel }];
         }
 
         if (baseAttributes?.h === heb.alef) {
@@ -428,7 +430,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             modifier.attributes?.dagesh && reducedModifiers.has(modifier.character));
         if (attrs.dagesh && !reducedDagesh || yudShadda) {
             tokens.push({ ...literal(attrs.mem ? heb.patah : syriac && attrs.waw ? heb.holam : heb.dagesh, vowelOwner),
-                maddaCarrier: shuruk });
+                maddaCarrier: shuruk, recoveredVowel: recoveredShuruk });
         }
         const antidagesh = marks(attrs.antidagesh, attrs)
             .filter(modifier => !reducedModifiers.has(modifier.character));
@@ -500,7 +502,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         groups.push({
             sourceIndex: index, source: sourceCharacters[index], attributes: attrs, baseAttributes: base.attributes,
             reading, wasla, silentArticleLetter: arabicWord && silent && Boolean(wasla || articleAssimilation),
-            shuruk, nextShuruk, lengtheningYud: isKasrahLengthener(attrs, previous, next),
+            shuruk, nextShuruk, recoveredShuruk, lengtheningYud: isKasrahLengthener(attrs, previous, next),
             lengtheningAndConsonantalYud, vowels, vowelOwner,
             tokens,
             silent,
@@ -536,10 +538,11 @@ function buildTransliterationSequence(text, options, context = undefined) {
 
 // Hebrew serialization consumes the same source-aware reading sequence as Latin.
 // Keep its spelling preferences and legacy mark ordering local to this renderer.
-function renderHebrewSequence(readingSequence) {
+function renderHebrewSequence(readingSequence, onRecoveredVowel) {
     const { options } = readingSequence;
-    if (readingSequence.segments) return readingSequence.segments
-        .map(segment => typeof segment === 'string' ? segment : renderHebrewSequence(segment)).join('');
+    if (readingSequence.segments) return readingSequence.segments.reduce((text, segment) =>
+        text + (typeof segment === 'string' ? segment : renderHebrewSequence(segment,
+            onRecoveredVowel && (index => onRecoveredVowel(text.length + index)))), '');
     const { sequence, arabicWord, canInferMissingVowels, hejaziReadings,
         wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners } = readingSequence;
     const { suppressComments, dontUseSofiyot, use4AlifHamzaBelow,
@@ -555,6 +558,10 @@ function renderHebrewSequence(readingSequence) {
 
     function annotation(...children) {
         return { children };
+    }
+
+    function pointed(text, recoveredVowel, from = 0) {
+        return text && recoveredVowel && onRecoveredVowel ? { text, recoveredVowel, from } : text;
     }
 
     function hamzaKasrah(vowel, writtenVowel = true) {
@@ -602,18 +609,21 @@ function renderHebrewSequence(readingSequence) {
 
     function renderToken(item, previous, next, afterNext, vocalizedAlefNext) {
         const attrs = item.attributes;
-        if (!attrs) return item.character;
+        if (!attrs) return pointed(item.character, item.recoveredVowel);
         if (attrs.hejaziSilent) return suppressComments ? '' : annotation(attrs.hejaziSilent);
         // Its own vowel identifies this alef as the pronounced glottal stop.
         if (attrs.alif_madda) return heb.alef + lengthenA(item);
         const knownFatha = item.vowelOwner?.hasFatha;
+        const inferredFatha = !knownFatha || item.vowelOwner?.hasRecoveredVowel?.(ar.fatha);
         // Qamats already preserves /a:/. Omit only its bare source alif before
         // any vocalized alef; annotated letters do not block this.
         // Hamza and inserted vowel-carrier alefs have no pureLongAlif flag.
         const hasLongA = lengthenedAOwners.has(item.vowelOwner) || item.vowelOwner?.last_vowel === heb.qamats ||
             item.vowelOwner?.vowels?.includes(heb.qamats);
         if (attrs.pureLongAlif && hasLongA && vocalizedAlefNext) return '';
-        if (attrs.geminationShva || attrs.beforeHamzaSukun) return { preservedShva: true };
+        if (attrs.geminationShva || attrs.beforeHamzaSukun) {
+            return { preservedShva: true, recoveredVowel: attrs.recoveredVowel };
+        }
         if (attrs.geminationFirstHalf && attrs.hamzaConsonant &&
             (attrs.alif || attrs.hamza || attrs.hamza_above_ya || attrs.hamza_above_waw || attrs.h === alef4)) {
             const seat = attrs.hamza_above_waw ? (suppressComments ? '' : annotation(heb.waw)) :
@@ -629,8 +639,9 @@ function renderHebrewSequence(readingSequence) {
         if (attrs.tanwinCarrier) return suppressComments ? '' : annotation(heb.alef);
         if (attrs.lengtheningMaksura) return attrs.h;
         if (attrs.silentDaggerWaw) return suppressComments ? heb.waw : annotation(heb.waw);
-        if (attrs.fatha && (wawDaggerAlifOwners.has(item.vowelOwner) ||
-            alifLengtheningOwners.has(item.vowelOwner))) return lengthenA(item);
+        if (attrs.fatha && (wawDaggerAlifOwners.has(item.vowelOwner) || alifLengtheningOwners.has(item.vowelOwner))) {
+            return pointed(lengthenA(item), attrs.recoveredVowel || wawDaggerAlifOwners.get(item.vowelOwner));
+        }
         if (next) {
             // The same hamza vowel policy applies to a short vowel and its
             // tanwin form. Retain nun separately from the hamza's vowel/seat.
@@ -654,15 +665,17 @@ function renderHebrewSequence(readingSequence) {
                 const nun = hamzaMark.forward ? heb.nun_sofit : '';
                 const ending = accusativeCarrier && next.tanwinCarrier && !suppressComments
                     ? [annotation(heb.alef), nun] : [nun];
+                const vocalized = pointed(spelling, hamzaMark.recoveredVowel ||
+                    hamzaMark.fatha && wawDaggerAlifOwners.get(item.vowelOwner));
                 if (attrs.hamza_above_waw) {
-                    return [suppressComments ? '' : annotation(heb.waw), spelling, ...ending];
+                    return [suppressComments ? '' : annotation(heb.waw), vocalized, ...ending];
                 }
-                if (attrs.hamza_above_ya && !suppressComments) return [annotation(heb.yud), spelling, ...ending];
-                return [spelling, ...ending];
+                if (attrs.hamza_above_ya && !suppressComments) return [annotation(heb.yud), vocalized, ...ending];
+                return [vocalized, ...ending];
             }
             const shadda = attrs.shadda ? ar.shadda : '';
             if (attrs.fatha && next.alif && !(next.articleAlif || next.hamza_above || next.hamza_below)) {
-                const result = [shadda + lengthenA(item)];
+                const result = [pointed(shadda + lengthenA(item), attrs.recoveredVowel)];
                 if (next.maksura) {
                     skip++;
                     result.push(suppressComments ? heb.yud : annotation(heb.yud));
@@ -680,14 +693,14 @@ function renderHebrewSequence(readingSequence) {
                 const terminalWawHamza = next.hamza_above_waw && !afterNext && previous?.fatha;
                 if ((canInferMissingVowels || knownFatha) && (!next.hamza_above_waw || terminalWawHamza) &&
                     !(next.hamza_below && use4AlifHamzaBelow === 'alefWithHatafSegol')) {
-                    return lengthenA(item);
+                    return pointed(lengthenA(item), inferredFatha);
                 }
             }
             if (next.hamza_above_waw &&
                 !(attrs.vowel || (attrs.alif && previous?.fatha && !(attrs.hamza_above || attrs.hamza_below)))) {
                 // The seat alone cannot distinguish the two possible dammas.
                 // Proven preceding damma was attached during source recovery.
-                return attrs.h ?? item.character;
+                return pointed(attrs.h ?? item.character, attrs.recoveredVowel);
             }
             if (attrs.hamza_above_waw) {
                 const seat = suppressComments ? '' : annotation(heb.waw);
@@ -703,7 +716,7 @@ function renderHebrewSequence(readingSequence) {
                         result += hamzaKasrah(next);
                     }
                 } else if (!attrs.afterConsonantSukun) result += heb.shva;
-                return [seat, result];
+                return [seat, pointed(result, next.recoveredVowel && !next.damma)];
             }
             if (attrs.hamza_above_ya && next.vowel && !next.sukoon) {
                 let result = heb.alef;
@@ -717,7 +730,8 @@ function renderHebrewSequence(readingSequence) {
                     skip++;
                     result += hamzaKasrah(next);
                 }
-                return suppressComments ? result : [annotation(heb.yud), result];
+                const vocalized = pointed(result, next.recoveredVowel);
+                return suppressComments ? vocalized : [annotation(heb.yud), vocalized];
             }
             if (attrs.maksura) {
                 if (next.alif && next.vowel) skip++;
@@ -728,21 +742,22 @@ function renderHebrewSequence(readingSequence) {
                 if (previous?.h?.endsWith(heb.shva)) return heb.alef;
                 if (next.fatha && afterNext?.alif && !(afterNext.hamza_below || afterNext.hamza_above)) {
                     skip += 2;
-                    return attrs.h + heb.alef + lengthenA(item);
+                    const base = attrs.h + heb.alef;
+                    return pointed(base + lengthenA(item), next.recoveredVowel, base.length);
                 }
                 return attrs.h/* + heb.alef*/;
             }
             if (simpleAlif(attrs) && next.marbuta) {
                 return previous?.fatha || !canInferMissingVowels && !knownFatha
-                    ? attrs.h : lengthenA(item) + attrs.h;
+                    ? attrs.h : pointed(lengthenA(item) + attrs.h, inferredFatha);
             }
             if (previous && !previous.vowel && attrs.alif && next.fatha && (canInferMissingVowels || knownFatha)) {
                 skip++;
-                return lengthenA(item) + heb.alef;
+                return pointed(lengthenA(item) + heb.alef, next.recoveredVowel);
             }
         }
         if (attrs.alif && attrs.vowel && attrs.h === heb.qamats) {
-            return lengthenA(item);
+            return pointed(lengthenA(item), attrs.recoveredVowel);
         }
         if (attrs.hamza_above_ya) {
             return [suppressComments ? '' : annotation(heb.yud), heb.alef + (attrs.afterConsonantSukun ? '' : heb.shva)];
@@ -759,19 +774,21 @@ function renderHebrewSequence(readingSequence) {
         if (attrs.hamza_below && (attrs.h === alef4 || attrs.alif)) {
             return heb.alef + hamzaVowel({ h: heb.hiriq }, attrs.lengthenedKasrah, attrs.afterConsonantSukun, false);
         }
-        return attrs.h ?? item.character;
+        return pointed(attrs.h ?? item.character, attrs.recoveredVowel);
     }
 
     function addMadda(rendered, item) {
         const owner = item.vowelOwner;
         if (!owner || !maddaOwners.has(owner) || renderedMaddaOwners.has(owner)) return rendered;
         if (Array.isArray(rendered)) return rendered.map(part => addMadda(part, item));
-        if (typeof rendered !== 'string' || !rendered) return rendered;
-        const vowel = /[\u05B1-\u05BB\u05C7]/u.exec(rendered);
+        const spelling = typeof rendered === 'string' ? rendered : rendered?.text;
+        if (!spelling) return rendered;
+        const vowel = /[\u05B1-\u05BB\u05C7]/u.exec(spelling);
         if (!vowel && !item.maddaCarrier) return rendered;
         renderedMaddaOwners.add(owner);
-        const end = vowel ? vowel.index + 1 : rendered.length;
-        return rendered.slice(0, end) + heb.metegOrSilluq + rendered.slice(end);
+        const end = vowel ? vowel.index + 1 : spelling.length;
+        return pointed(spelling.slice(0, end) + heb.metegOrSilluq + spelling.slice(end), rendered.recoveredVowel,
+            rendered.from > end ? rendered.from + 1 : rendered.from);
     }
 
     const output = [];
@@ -811,79 +828,121 @@ function renderHebrewSequence(readingSequence) {
     // Final Hebrew spelling/mark ordering; contextual rules above use parser records.
     function serialize(parts) {
         let text = '';
-        const preservedShvaEnds = [];
+        const preservedShvaEnds = [], recoveredVowels = [];
         for (const part of parts) {
-            const child = typeof part === 'string' ? { text: part, preservedShvaEnds: [] }
-                : part.preservedShva ? { text: heb.shva, preservedShvaEnds: [1] }
-                : serialize(part.children);
-            const bracketed = typeof part !== 'string' && !part.preservedShva;
+            const bracketed = Boolean(part.children);
+            const child = bracketed ? serialize(part.children) : {
+                text: part.text ?? (part.preservedShva ? heb.shva : part),
+                preservedShvaEnds: part.preservedShva ? [1] : [],
+                recoveredVowels: []
+            };
+            if (part.recoveredVowel && onRecoveredVowel) {
+                for (const match of child.text.matchAll(/[\u05B0-\u05BC\u05C7]/gu)) {
+                    if (match.index >= (part.from ?? 0)) child.recoveredVowels.push(match.index);
+                }
+            }
             const fragment = bracketed ? (part.reconstructed ? '{' : '[') + child.text +
                 (part.reconstructed ? '}' : ']') : child.text;
             const combined = concat(text, fragment);
             const offset = combined.length - fragment.length + (bracketed ? 1 : 0);
             preservedShvaEnds.push(...child.preservedShvaEnds.map(end => offset + end));
+            // concat can move a vowel point before the previous letter's geresh.
+            const movedBeforeGeresh = text.endsWith(heb.geresh) && combined[text.length] === heb.geresh;
+            for (const index of child.recoveredVowels) {
+                recoveredVowels.push(offset + index - (index === 0 && movedBeforeGeresh ? 1 : 0));
+            }
             text = combined;
         }
-        return { text, preservedShvaEnds };
+        return { text, preservedShvaEnds, recoveredVowels };
     }
     const serialized = serialize(output);
     let res = serialized.text;
 
     if (res.length>1) res=makeSofit(res,dontUseSofiyot, Boolean(hejaziReadings));
-    function cleanSpelling(spelling) {
+    function cleanSpelling(spelling, points) {
         if (!arabicWord) return spelling;
-        spelling=spelling.replace(rx02,rp02,'g')
-            //  .replace(rx3,'$1') // أُمّ
-            .replace(rx1,heb.patah,'g')
-            .replace(rx2,heb.qamats,'g')
-            .replace(rx4,rp4,'g')
-            .replace(alef3,alef3_rp);
+        spelling = spelling.replace(rx02, rp02);
+        spelling = replaceSpelling(spelling, points, rx1, heb.patah, 0);
+        spelling = replaceSpelling(spelling, points, rx2, heb.qamats, 0);
+        spelling = replaceSpelling(spelling, points, rx4, rp4, 1);
+        spelling = replaceSpelling(spelling, points, alef3, alef3_rp, 0, 0);
 
         if (useHatafPatah4AlifHamzaAbove === true) {
-            spelling=spelling.replace(alef5,alef5_rp,'g');
+            spelling = replaceSpelling(spelling, points, alef5, alef5_rp, 1, -1);
         }
 
         if (useHatafQamatz4WawHamzaAbove) {
-            spelling=spelling.replace(alef6,alef6_rp,'g');
+            spelling = replaceSpelling(spelling, points, alef6, alef6_rp, 1, -1);
         }
         return spelling;
     }
 
     // Preserve shadda-generated shva and a consonant's sukun before hamza.
     // Cleanup boundaries keep their code-point positions available to filtering.
-    const preservedShvas = new Set(), fragments = [];
-    let start = 0, characterOffset = 0;
-    for (const end of serialized.preservedShvaEnds) {
-        const fragment = cleanSpelling(res.slice(start, end));
-        const characters = Array.from(fragment);
-        const shvaIndex = characters.lastIndexOf(heb.shva);
-        if (shvaIndex >= 0) preservedShvas.add(characterOffset + shvaIndex);
-        fragments.push(fragment);
-        characterOffset += characters.length;
+    const preservedShvas = new Set(), recoveredVowels = [];
+    let start = 0, characterOffset = 0, cleaned = '';
+    function appendFragment(end, preserveShva = false) {
+        const points = serialized.recoveredVowels.filter(index => index >= start && index < end)
+            .map(index => index - start);
+        const fragment = cleanSpelling(res.slice(start, end), points);
+        recoveredVowels.push(...points.map(index => cleaned.length + index));
+        cleaned += fragment;
+        if (preserveShva) {
+            const characters = Array.from(fragment);
+            const shvaIndex = characters.lastIndexOf(heb.shva);
+            if (shvaIndex >= 0) preservedShvas.add(characterOffset + shvaIndex);
+            characterOffset += characters.length;
+        }
         start = end;
     }
-    fragments.push(cleanSpelling(res.slice(start)));
-    res = fragments.join('');
+    for (const end of serialized.preservedShvaEnds) appendFragment(end, true);
+    appendFragment(res.length);
+    res = cleaned;
 
     if (arabicWord) {
         // This option describes Arabic hamza, not the resulting Hebrew script.
         // Syriac, Hebrew and mixed-script input must retain their own shvas.
         // Mater-letter sukuns were already suppressed independently above.
         if (useShvaForHamzaOnly) {
-            res = restrictShvaToAlef(res, preservedShvas, Boolean(hejaziReadings));
+            res = restrictShvaToAlef(res, preservedShvas, Boolean(hejaziReadings), recoveredVowels);
         }
         // Word-initial alef is consonantal, so an auxiliary Alef+Shva is redundant.
         // An alef with Arabic hamza is a separate source consonant, not a carrier.
-        res = res.replace(rx3, '');
+        res = replaceSpelling(res, recoveredVowels, rx3, '');
         // Omit plain initial shva, preserving the shva+hiriq hataf notation.
-        res = res.replace(/^אְ(?!ִ)/, heb.alef);
+        res = replaceSpelling(res, recoveredVowels, /^אְ(?!ִ)/, heb.alef);
     }
+    if (onRecoveredVowel) recoveredVowels.forEach(onRecoveredVowel);
     return res;
 
 }
 
 function transliterateWord2(text, options, context = undefined) {
-    return renderHebrewSequence(buildTransliterationSequence(text, options, context));
+    return renderHebrewSequence(buildTransliterationSequence(text, options, context), context?.onRecoveredVowel);
+}
+
+// Keep UTF-16 positions in sync with Hebrew spelling replacements. A replacement
+// can inherit the point from one character of the match or from a run of vowels.
+function replaceSpelling(text, points, pattern, replacement, targetPoint, sourcePoint) {
+    if (!points.length) return text.replace(pattern, replacement);
+    const previous = points.splice(0);
+    let cursor = 0, shift = 0;
+    const result = text.replace(pattern, (match, ...args) => {
+        const index = args.at(-2);
+        while (previous[cursor] < index) points.push(previous[cursor++] + shift);
+        const end = index + match.length;
+        const vowelIndex = sourcePoint === -1 ? end - 1 : index + sourcePoint;
+        let recovered = false;
+        while (previous[cursor] < end) {
+            if (sourcePoint === undefined || previous[cursor] === vowelIndex) recovered = true;
+            cursor++;
+        }
+        if (recovered && targetPoint !== undefined) points.push(index + shift + targetPoint);
+        shift += replacement.length - match.length;
+        return replacement;
+    });
+    while (cursor < previous.length) points.push(previous[cursor++] + shift);
+    return result;
 }
 
 // A vowel carrier after hamza is selected by the vowel preferences.

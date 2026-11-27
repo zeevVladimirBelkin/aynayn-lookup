@@ -211,6 +211,11 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     if (typeof context.word === "string" && normalizeText(context.word) && typeof context.transliteration === "string") {
       sanitized.word = normalizeText(context.word);
       sanitized.transliteration = context.transliteration;
+      if (Array.isArray(context.recoveredVowels)) {
+        const positions = context.recoveredVowels.filter(index => Number.isInteger(index) &&
+          index >= 0 && index < sanitized.transliteration.length);
+        if (positions.length) sanitized.recoveredVowels = positions;
+      }
     }
     return sanitized;
   }

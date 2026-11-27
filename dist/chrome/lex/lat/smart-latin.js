@@ -40,9 +40,10 @@ function literal(text) {
 
 // Read source records and semantic roles, never the generated Hebrew string.
 // Annotation kind, source identity, and vowel ownership survive both renderers.
-export function renderLatinSequence(sequence, preferences = sequence.options) {
-    if (sequence.segments) return sequence.segments.map(segment =>
-        typeof segment === "string" ? segment : renderLatinSequence(segment, preferences)).join("");
+export function renderLatinSequence(sequence, preferences = sequence.options, onRecoveredVowel) {
+    if (sequence.segments) return sequence.segments.reduce((text, segment) =>
+        text + (typeof segment === "string" ? segment : renderLatinSequence(segment, preferences,
+            onRecoveredVowel && (index => onRecoveredVowel(text.length + index)))), "");
     const { groups, arabicWord, alifLengtheningOwners, wawDaggerAlifOwners } = sequence;
     const suppress = preferences.suppressComments === true;
     const vowelLengths = new Map();
@@ -66,12 +67,12 @@ export function renderLatinSequence(sequence, preferences = sequence.options) {
     const prolongedOwners = new Set();
     const alifMaddaOwners = new Set(groups.filter(group => group.source.attributes.alif_madda)
         .map(group => group.attributes));
-    const append = (text, vowel = false, owner = null) => {
+    const append = (text, vowel = false, owner = null, recoveredVowel = false) => {
         if (!text) return;
         const prolonged = vowel && sequence.maddaOwners.has(owner) &&
             !alifMaddaOwners.has(owner) && !prolongedOwners.has(owner);
         if (prolonged) prolongedOwners.add(owner);
-        output.push({ text: text + (prolonged ? "\u0302" : ""), vowel, prolonged });
+        output.push({ text: text + (prolonged ? "\u0302" : ""), vowel, prolonged, recoveredVowel });
     };
     for (let index = 0; index < groups.length; index++) {
         const group = groups[index], attrs = group.attributes, base = group.baseAttributes || {};
@@ -114,10 +115,11 @@ export function renderLatinSequence(sequence, preferences = sequence.options) {
             (next || attrs.hasAnySoundingVowel || attrs.sukoon)) annotate(sourceSpelling(group));
 
         const length = vowelLengths.get(attrs);
+        const recoveredLongA = attrs.hasRecoveredVowel("ٰ") || wawDaggerAlifOwners.get(attrs);
         const precedingLength = vowelLengths.get(group.vowelOwner);
         const longAlif = base.pureLongAlif && precedingLength === "a";
         if (group.shuruk) {
-            append("ū", true, attrs);
+            append("ū", true, attrs, group.recoveredShuruk);
             appendTanwin(group);
             tail();
             continue;
@@ -135,7 +137,8 @@ export function renderLatinSequence(sequence, preferences = sequence.options) {
         else append(consonant);
         const emittedQualities = new Set();
         if (reading?.vowelQuality && !group.nextShuruk) {
-            append(reading.longVowel || length ? longVowels[reading.vowelQuality] : reading.vowelQuality, true, attrs);
+            append(reading.longVowel || length ? longVowels[reading.vowelQuality] : reading.vowelQuality,
+                true, attrs, reading.recoveredVowel);
             emittedQualities.add(reading.vowelQuality);
         }
         for (const modifier of modifiers) {
@@ -146,7 +149,10 @@ export function renderLatinSequence(sequence, preferences = sequence.options) {
             const quality = mark.fatha ? "a" : mark.kasrah ? "i" : mark.damma ? "u" :
                 modifier.character === "ٰ" ? "a" : null;
             if (quality) {
-                if (!emittedQualities.has(quality)) append(length === quality ? longVowels[length] : quality, true, attrs);
+                if (!emittedQualities.has(quality)) {
+                    append(length === quality ? longVowels[length] : quality, true, attrs,
+                        mark.recoveredVowel || quality === "a" && recoveredLongA);
+                }
                 emittedQualities.add(quality);
             } else if (Object.hasOwn(smartArabicVowels, modifier.character)) {
                 append(smartArabicVowels[modifier.character]);
@@ -168,21 +174,28 @@ export function renderLatinSequence(sequence, preferences = sequence.options) {
             // Accent that surviving vowel rather than emitting the same vowel twice.
             if (item.attributes?.vowel === false || groups.some(item => item.reading?.transferredVowel)) {
                 const vowel = output.findLast(item => item.vowel);
-                if (vowel) { vowel.text = text + (vowel.prolonged ? "\u0302" : ""); continue; }
+                if (vowel) {
+                    vowel.text = text + (vowel.prolonged ? "\u0302" : "");
+                    vowel.recoveredVowel = false;
+                    continue;
+                }
             }
             const position = output.at(-1)?.annotation ? output.length - 1 : output.length;
             output.splice(position, 0, { text });
         }
     }
-    return output.map(item => item.annotation
-        ? suppress ? item.retain ? item.text : "" :
-            (item.reconstructed ? "{" : "[") + item.text + (item.reconstructed ? "}" : "]")
-        : item.text).join("").normalize("NFC");
+    let spelling = "";
+    for (const item of output) {
+        if (item.recoveredVowel && onRecoveredVowel) onRecoveredVowel(spelling.normalize("NFC").length);
+        spelling += item.annotation ? suppress ? item.retain ? item.text : "" :
+            (item.reconstructed ? "{" : "[") + item.text + (item.reconstructed ? "}" : "]") : item.text;
+    }
+    return spelling.normalize("NFC");
 }
 
-export function transliterateSmartLatinWord(text, preferences = {}, context = undefined) {
+export function transliterateSmartLatinWord(text, preferences = {}, context = undefined, onRecoveredVowel) {
     // Build annotations even when hidden: removal and the wasla exception are
     // rendering decisions, not changes to the source reading.
     return renderLatinSequence(buildTransliterationSequence(text,
-        { ...preferences, suppressComments: false }, context), preferences);
+        { ...preferences, suppressComments: false }, context), preferences, onRecoveredVowel);
 }

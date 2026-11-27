@@ -86,25 +86,31 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
                 !keepVowels && m.attributes?.vowel) continue;
             replacement.attributes.addModifierCharacter(m.character);
         }
+        replacement.attributes.copyRecoveredVowels(a);
         characters[index] = replacement;
         return replacement.attributes;
     };
-    const vowel = (index, quality, long = false) => {
+    const hasRecoveredSoundingVowel = owner => owner.modifiers.some(({ attributes }) =>
+            attributes?.recoveredVowel && !attributes.sukoon);
+    const vowel = (index, quality, long = false, owner = source[index].attributes) => {
         const a = characters[index].attributes;
+        const recoveredVowel = hasRecoveredSoundingVowel(owner);
         a.removeModifierByAttribute('vowel');
-        a.addModifierCharacter(shortMarks[quality] || longSpellings[quality]);
+        const spelling = shortMarks[quality] || longSpellings[quality];
+        if (recoveredVowel) a.addRecoveredVowel(spelling);
+        else a.addModifierCharacter(spelling);
         update(index, { vowelSpelling: long ? longSpellings[quality] : null,
-            vowelQuality: quality, longVowel: long });
+            vowelQuality: quality, longVowel: long, recoveredVowel });
     };
-    const lengthen = (before, index, quality, followingMater = false) => {
+    const lengthen = (before, index, quality, followingMater = false, owner = source[before].attributes) => {
         const seat = seatOf(source[index].attributes);
         const matching = quality === 'a' ? ar.alif : quality === 'i' ? ar.yeh : 'و';
         if (seat === matching && !followingMater) {
             replace(index, matching, false);
-            vowel(before, quality);
+            vowel(before, quality, false, owner);
             update(index, { kind: 'mater', longVowel: true, vowelQuality: quality });
         } else {
-            vowel(before, quality, !followingMater);
+            vowel(before, quality, !followingMater, owner);
             silent(index, 'vowel-contraction');
         }
     };
@@ -154,7 +160,9 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         if (conflictingPointing(a) || previous && conflictingPointing(previous)) continue;
         const accusativeCarrier = next && plainAlif(next) && position === indices.length - 2 &&
             (a.modifiers.some(m => m.attributes?.accusative) || next.modifiers.some(m => m.attributes?.accusative));
-        const own = vowelOf(a) || (accusativeCarrier ? vowelOf(next) : null);
+        const ownVowel = vowelOf(a);
+        const own = ownVowel || (accusativeCarrier ? vowelOf(next) : null);
+        const ownVowelOwner = ownVowel ? a : next;
         const precedingVowel = previous && vowelOf(previous);
         const ownLong = Boolean(a.madda || a.alif_madda ||
             after !== silentWawIndex && own && bareMater(next, own));
@@ -180,7 +188,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         // not a shuruk. Preserve any explicitly written ending on that consonant.
         const beforePrevious = source[indices[position - 2]]?.attributes;
         if (terminal && previous && bareMater(previous, 'u') && beforePrevious && vowelOf(beforePrevious) === 'u') {
-            if (own) vowel(before, own);
+            if (own) vowel(before, own, false, ownVowelOwner);
             else characters[before].attributes.removeModifierByAttribute('sukoon');
             characters[before].attributes.addModifierCharacter(ar.shadda);
             characters[before].attributes.hejaziConsonant = true;
@@ -195,10 +203,10 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
             if (own) {
                 if ((a.madda || a.alif_madda) && !bareMater(next, own)) {
                     replace(index, ar.alif, false);
-                    vowel(before, 'a');
+                    vowel(before, 'a', false, a);
                     update(index, { kind: 'mater', longVowel: true, vowelQuality: 'a' });
                 } else {
-                    vowel(before, own);
+                    vowel(before, own, false, ownVowelOwner);
                     silent(index, 'post-consonantal-hamza', true);
                     if (accusativeCarrier && next.tanwin) update(after, { transferredVowel: true });
                 }
@@ -212,11 +220,11 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         }
         if (!a.tanwin && own && precedingVowel && !previousLongA && !previous.tanwin) {
             if (ownLong && ['i', 'u'].includes(precedingVowel) && ['i', 'u'].includes(own)) {
-                lengthen(before, index, own, bareMater(next, own));
+                lengthen(before, index, own, bareMater(next, own), ownVowelOwner);
                 continue;
             }
             if (precedingVowel === 'a' && own === 'a') {
-                lengthen(before, index, 'a', bareMater(next, 'a'));
+                lengthen(before, index, 'a', bareMater(next, 'a'), hasRecoveredSoundingVowel(a) ? a : previous);
                 continue;
             }
             const glide = precedingVowel === 'i' ? ar.yeh : precedingVowel === 'u' ? 'و' : own === 'i' ? ar.yeh : 'و';
@@ -224,7 +232,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
                 // In prefixed أولئك/أولو/etc. the spelling already provides a
                 // waw for the new glide. Reuse it with short /u/, rather than
                 // emitting a synthetic waw followed by a second bracketed one.
-                vowel(after, own);
+                vowel(after, own, false, ownVowelOwner);
                 characters[after].attributes.hejaziConsonant = true;
                 update(after, { kind: 'glide', reason: 'reuse-orthographic-waw' });
                 silent(index, 'hamza-before-orthographic-waw');
@@ -240,7 +248,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         if ((a.madda || a.alif_madda) && !precedingVowel && !previousLongA &&
             previous && !previous.waw && !previous.yud && !previous.hasHamza) {
             replace(index, ar.alif, false);
-            vowel(before, 'a');
+            vowel(before, 'a', false, a);
             update(index, { kind: 'mater', longVowel: true, vowelQuality: 'a' });
             continue;
         }

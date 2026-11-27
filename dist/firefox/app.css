@@ -2000,6 +2000,7 @@ textarea:focus,
 }
 
 .translit-result {
+  --recovered-vowel-color: #9b1744;
   display: block;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -2018,8 +2019,10 @@ textarea:focus,
 }
 
 .translit-word:hover,
-.translit-word.is-active {
+.translit-word.is-active,
+.translit-pair:hover .translit-word {
   color: #d53131;
+  --recovered-vowel-color: #0879b9;
 }
 
 .lift-shadda {
@@ -2029,8 +2032,38 @@ textarea:focus,
   /*margin-left: -0.25em;*/
 }
 
-.translit-pair:hover .translit-word {
-  color: #d53131;
+.translit-recovered-vowel {
+  color: var(--recovered-vowel-color);
+  font-weight: 1000;
+  -webkit-text-stroke: 0.015em;
+}
+
+.translit-pointed-letter {
+  position: relative;
+}
+
+.translit-recovered-vowel--point {
+  display: inline-block;
+  width: 0;
+  color: transparent;
+}
+
+/* Keep the selectable text inline and paint the point at its letter. */
+.translit-recovered-vowel--point::after {
+  content: attr(data-point);
+  position: absolute;
+  left: calc(50% - 0.24em);
+  width: 0;
+  direction: ltr;
+  color: var(--recovered-vowel-color);
+}
+
+.translit-recovered-vowel--left::after {
+  left: calc(50% - 0.34em);
+}
+
+.translit-recovered-vowel--right::after {
+  left: calc(50% - 0.14em);
 }
 
 .translit-pair-separator {
