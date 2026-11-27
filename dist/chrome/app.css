@@ -2067,20 +2067,42 @@ textarea:focus,
 }
 
 .translit-vocalized-word {
+  display: inline-block;
   position: relative;
 }
 
-.translit-vocalized-word > .translit-recovered-vowel {
-  font-weight: inherit;
+/* Difference of two complete, normally shaped words isolates the added ink. */
+.translit-source-recovered-point {
+  position: absolute;
+  inset: -0.4em;
+  pointer-events: none;
+  isolation: isolate;
+  filter: url("#aynayn-harakat-red");
 }
 
-.translit-source-overlay::after {
-  content: attr(data-source);
+.translit-source-recovered-point::before,
+.translit-source-recovered-point::after {
   position: absolute;
-  inset-inline-start: 0;
-  width: max-content;
-  pointer-events: none;
-  -webkit-text-stroke: var(--recovered-vowel-stroke);
+  inset: 0;
+  padding: 0.4em;
+  color: white;
+  background-color: black;
+  text-align: start;
+}
+
+.translit-source-recovered-point::before {
+  content: attr(data-pointed);
+}
+
+.translit-source-recovered-point::after {
+  content: attr(data-source);
+  mix-blend-mode: difference;
+}
+
+.translit-word:hover .translit-source-recovered-point,
+.translit-word.is-active .translit-source-recovered-point,
+.translit-pair:hover .translit-word .translit-source-recovered-point {
+  filter: url("#aynayn-harakat-blue");
 }
 
 .translit-pointed-letter {

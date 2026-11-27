@@ -7,6 +7,20 @@
     <link rel="stylesheet" href="app.css">
   </head>
   <body class="translit-frame-body">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <filter id="aynayn-harakat-red" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"/>
+        <feMorphology operator="dilate" radius=".4" result="accent"/>
+        <feFlood flood-color="#9b1744"/>
+        <feComposite in2="accent" operator="in"/>
+      </filter>
+      <filter id="aynayn-harakat-blue" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0"/>
+        <feMorphology operator="dilate" radius=".4" result="accent"/>
+        <feFlood flood-color="#0879b9"/>
+        <feComposite in2="accent" operator="in"/>
+      </filter>
+    </svg>
     <div id="container" class="translit-frame-container"></div>
     <script src="pref_defaults.js"></script>
     <script src="common.js"></script>

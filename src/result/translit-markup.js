@@ -104,17 +104,11 @@ function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) 
     return buildTranslitWordMarkup(clickablePart, part.src, modifierClass, false, direction);
   }
 
-  const points = new Set(vocalized.recoveredVowels);
-  const text = vocalized.text.replace(/./gus, (character, index) => {
-    const escaped = AynAyn.escapeHtml(character);
-    return points.has(index) ? '<span class="translit-source-recovered-point">' + escaped + '</span>' : escaped;
-  });
-  // Both layers shape the complete word, including ligatures. The decorative
-  // layer paints the written letters and marks back over the highlight color.
-  const content = '<span class="translit-recovered-vowel">' + text + '</span>' +
-    '<span class="translit-source-overlay" aria-hidden="true" data-source="' + AynAyn.escapeHtml(part.src) + '"></span>';
+  const text = AynAyn.escapeHtml(vocalized.text);
+  const accent = '<span class="translit-source-recovered-point" aria-hidden="true" data-pointed="' +
+    text + '" data-source="' + AynAyn.escapeHtml(part.src) + '"></span>';
   const classes = [modifierClass, "translit-vocalized-word"].filter(Boolean).join(" ");
-  return wrapWordMarkup("nobr", clickablePart, content, classes, "auto", "ar");
+  return wrapWordMarkup("nobr", clickablePart, text + accent, classes, "auto", "ar");
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
