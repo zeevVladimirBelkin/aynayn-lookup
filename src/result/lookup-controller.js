@@ -59,6 +59,7 @@ export class LookupController extends ResultComponent {
     self.preferences = null;
     self.historyEntries = [];
     self.activeLookup = null;
+    self.pendingLookup = null;
     self.activeSourceDescription = "";
     self.activeLookupPreservesTranslitPane = false;
     self.contextLanguageInfo = null;
@@ -418,6 +419,8 @@ export class LookupController extends ResultComponent {
     const self = this;
     if (self.disposed) return;
     const progressRunId = self.beginLookupProgress();
+    const pendingLookup = { lookup, fallbackDescription, options };
+    self.pendingLookup = pendingLookup;
     if (!options?.preserveSandhiSuggestions) {
       self.sandhi.clearSandhiSuggestions();
       self.morphology.clearSandhiSuggestions();
@@ -451,6 +454,7 @@ export class LookupController extends ResultComponent {
         return;
       }
       const sourceDescription = self.sourceDescriptionFor(lookup, fallbackDescription);
+      self.pendingLookup = null;
       self.renderModel(
         model,
         sourceDescription,
@@ -462,6 +466,9 @@ export class LookupController extends ResultComponent {
         await self.rememberHistory(model, sourceDescription);
       }
     } finally {
+      if (self.pendingLookup === pendingLookup) {
+        self.pendingLookup = null;
+      }
       if (!progressIsManagedBySourceChecks) {
         self.finishLookupProgress(progressRunId);
       }
@@ -504,18 +511,25 @@ export class LookupController extends ResultComponent {
     self.window.close();
   }
 
+  setPreferences(preferences) {
+    this.preferences = preferences;
+    this.layout.setBrowserPaneVisible(preferences.translate || preferences.showUnicode);
+    this.translit.applyTranslitFontSize();
+  }
+
   refreshPreferencesAndHistory() {
     const self = this;
+    const previousPreferences = self.preferences;
     return Promise.all([
       AynAyn.loadPreferences(),
       AynAyn.loadLookupHistory()
     ]).then(function (results) {
       if (self.disposed) return;
-      const previousPreferences = self.preferences;
-      self.preferences = results[0];
-      self.translit.applyTranslitFontSize();
-      if (translitDisplayModeChanged(previousPreferences, self.preferences)) {
-        self.translit.refreshTranslitPaneForDisplayMode();
+      if (self.preferences === previousPreferences) {
+        self.setPreferences(results[0]);
+        if (translitDisplayModeChanged(previousPreferences, self.preferences)) {
+          self.translit.refreshTranslitPaneForDisplayMode();
+        }
       }
       self.historyEntries = results[1];
       self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
@@ -610,8 +624,9 @@ export class LookupController extends ResultComponent {
     if (self.disposed) return;
     self.lockChromiumResultWindowZoomGestures();
 
-    self.preferences = await AynAyn.loadPreferences();
+    const preferences = await AynAyn.loadPreferences();
     if (self.disposed) return;
+    self.setPreferences(preferences);
     self.historyEntries = await AynAyn.loadLookupHistory();
     if (self.disposed) return;
 
@@ -630,7 +645,6 @@ export class LookupController extends ResultComponent {
     toggleHidden(self.notes, true);
     toggleHidden(self.variantsPanel, true);
     self.browser.syncBrowserButtons();
-    self.translit.applyTranslitFontSize();
 
     self.resultFrame.addEventListener("load", function () {
       self.translit.setResultContent(self.translit.pendingMarkup);
@@ -804,16 +818,18 @@ export class LookupController extends ResultComponent {
           previousPreferences,
           nextPreferences
         );
-        self.preferences = nextPreferences;
-        self.translit.applyTranslitFontSize();
+        self.setPreferences(nextPreferences);
         if (displayModeChanged) {
           self.translit.refreshTranslitPaneForDisplayMode();
         }
-        if (
-          preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
-          self.activeLookup &&
-          self.activeLookup.input
-        ) {
+        if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences)) return;
+        if (previousPreferences.translate && !nextPreferences.translate) {
+          self.browser.resetBrowserPane();
+        }
+        if (self.pendingLookup) {
+          const { lookup, fallbackDescription, options } = self.pendingLookup;
+          self.applyLookupRecord(lookup, fallbackDescription, options).catch(() => null);
+        } else if (self.activeLookup?.input) {
           self.applyLookupRecord(
             { text: self.activeLookup.input, source: null },
             self.activeSourceDescription,

@@ -1575,6 +1575,21 @@ textarea:focus,
   background: #fff;
 }
 
+.result-layout--translit-only {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.result-layout--translit-only > .translit-pane {
+  /* Override the splitter's inline height until the lower pane is shown again. */
+  height: auto !important;
+  min-height: 0;
+}
+
+.result-layout--translit-only > .splitter-bar,
+.result-layout--translit-only > .dict-vbox {
+  display: none;
+}
+
 .translit-frame {
   display: block;
   width: 100%;
