@@ -11,11 +11,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { AynAyn } from "../common-module.js";
 import { heb, ar, isSyr, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
-import { analyzeArabicWord } from "./arabic-morphology.js";
 import { analyzeSyriacMarks } from "./syriac-marks.js";
 import { resolveAncientHejaziReading } from "./hejazi-reading.js";
-import { readQuranicInitials } from "./quranic-initials.js";
-import { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverPreHamzaSukun, recoverMissingLongVowels } from "./recovery.js";
+import { prepareWordReading } from "./word-reading.js";
 import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
 let wordsWhereFirstWaWIsSilent =
@@ -59,11 +57,10 @@ function buildTransliterationSequence(text, options, context = undefined) {
         useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
         useHatafQamatz4WawHamzaAbove,
         useShvaForHamzaOnly,
-        ignoreStandaloneMadda,
         ancientHejaziReading
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
-    const initials = readQuranicInitials(word, context);
+    const { initials, parsedWord, canInferMissingVowels } = prepareWordReading(word, options, context);
     if (initials) {
         // Initials name letters, so ordinary article/wasla rules do not apply
         // to the abbreviated source. Render each fully written name normally.
@@ -75,27 +72,9 @@ function buildTransliterationSequence(text, options, context = undefined) {
             ...(initials.suffix ? [buildTransliterationSequence(initials.suffix, options)] : [])
         ] };
     }
-    const sourceEvidence = context?.missingVowelEvidence?.get(context.partIndex);
-    const cachedWord = sourceEvidence?.word === word &&
-        (sourceEvidence.ignoreStandaloneMadda ?? true) === (ignoreStandaloneMadda !== false)
-        ? sourceEvidence.parsedWord : null;
-    // Recovery and reading profiles must never change reusable source evidence.
-    const parsedWord = cachedWord ? Object.assign(cachedWord.clone(), {
-        menuqqad: cachedWord.menuqqad, numberOfConsonants: cachedWord.numberOfConsonants,
-        tanwin: cachedWord.tanwin
-    }) : parseWord(word, options);
-    const analysis = analyzeArabicWord(parsedWord, context);
+    const { analysis } = parsedWord;
     const article = analysis.hasArticle === true ? analysis.article : null;
     const articleFoundAt = article ? (article.alifIndex >= 0 ? article.alifIndex : article.lamIndex) : -1;
-
-    parsedWord.analysis = analysis;
-    const canInferMissingVowels = recoverMissingLongVowels(parsedWord, context, word);
-    recoverBoundPrepositionVowels(parsedWord);
-    recoverLexicalVowels(parsedWord);
-    recoverMissingDaggerAlif(parsedWord);
-    recoverFinalYud(parsedWord, context?.finalYudEvidence);
-    recoverArticleShadda(parsedWord);
-    recoverPreHamzaSukun(parsedWord);
 
     const characters = Array.from(parsedWord, character => character.clone());
     const firstLetterIndex = characters.findIndex(character => isWordLetter(String(character)));

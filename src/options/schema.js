@@ -485,6 +485,10 @@ export const TABS = [
             description: "Shows or hides online results and controls online searches for new lookups."
           },
           {
+            id: "restoreArabicSourceHarakat",
+            label: "Arabic — Restore Harakat (Tashkeel)"
+          },
+          {
             id: "showUnicode",
             label: "Show unicode info (debug)",
             description: "Adds the legacy Unicode result tab."

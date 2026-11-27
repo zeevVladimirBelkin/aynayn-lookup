@@ -21,6 +21,7 @@ import { expandLigatures, parseWord } from "./parsed-word.js";
 import { hebConsonants, niqud, hebWordPunctuation } from "./word-helpers.js";
 import { transliterateWord2 } from "./transliterate-word.js";
 import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js";
+import { prepareWordReading, sourceVocalization } from "./word-reading.js";
 import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
@@ -243,7 +244,7 @@ function sheepsAndGoatsNG(
 }
 
 
-function transliterate2(text,options,wordContext=undefined,wordRenderer=transliterateWord2) {
+function prepareTextParts(text, options, wordContext, wordRenderer) {
     options=options||{};
     const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
     const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
@@ -264,7 +265,7 @@ function transliterate2(text,options,wordContext=undefined,wordRenderer=translit
                 {
                     isword:false,
                     src:s,
-                    trans:transliterate_none_word(s)
+                    ...(wordRenderer ? { trans: transliterate_none_word(s) } : {})
                 }
             );
         },
@@ -303,7 +304,7 @@ function transliterate2(text,options,wordContext=undefined,wordRenderer=translit
     if (contextualWord) {
         const selected = rv.textParts[wordContext.partIndex];
         if (!selected?.isword || AynAyn.normalizeText(selected.src) !== AynAyn.normalizeText(text)) {
-            return transliterate2(text, options, undefined, wordRenderer);
+            return prepareTextParts(text, options, undefined, wordRenderer);
         }
         selectedPartIndex = wordContext.partIndex;
         rv.wordContext = { text: sourceText, partIndex: selectedPartIndex };
@@ -314,41 +315,49 @@ function transliterate2(text,options,wordContext=undefined,wordRenderer=translit
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
-        if (!rv.textParts[i].isword) {
-            if (!isOnlySpaces(rv.textParts[i].src)) {
+        const part = rv.textParts[i];
+        if (!part.isword) {
+            if (!isOnlySpaces(part.src)) {
                 prevWord = false;
             }
             continue;
         }
         rv.nwords++;
-        if (anyTransliterable(rv.textParts[i].src)) {
-            let s = convertGeezNumerals(rv.textParts[i].src);
+        if (anyTransliterable(part.src)) {
+            const s = wordRenderer ? convertGeezNumerals(part.src) : part.src;
+            const arabic = anyHejazi(s);
             if (selectedPartIndex !== null && i !== selectedPartIndex) {
-                prevWord = { ar: anyHejazi(s), src: s, isArabPreposition: isArabPreposition(s) };
+                prevWord = { ar: arabic, src: s, isArabPreposition: isArabPreposition(s) };
                 continue;
             }
-            const recoveredVowels = [];
-            let context = { text: sourceText, textParts: rv.textParts, partIndex: i,
+            const context = { text: sourceText, textParts: rv.textParts, partIndex: i,
                 prevWord, finalYudEvidence, missingVowelEvidence,
-                onRecoveredVowel: index => recoveredVowels.push(index),
                 standaloneWord: selectedPartIndex !== null };
 
-            rv.textParts[i].trans = wordRenderer(
-                s, options, context
-            );
-            if (recoveredVowels.length) rv.textParts[i].recoveredVowels = recoveredVowels;
+            if (arabic) {
+                // Source pointing is available even when no transliteration is requested.
+                context.wordReading = prepareWordReading(part.src, options, context);
+                const vocalized = sourceVocalization(context.wordReading);
+                if (vocalized) part.sourceVocalization = vocalized;
+            }
+            if (wordRenderer) {
+                const recoveredVowels = [];
+                context.onRecoveredVowel = index => recoveredVowels.push(index);
+                part.trans = wordRenderer(s, options, context);
+                if (recoveredVowels.length) part.recoveredVowels = recoveredVowels;
+            }
 
             prevWord = {
-                ar: anyHejazi(s),
+                ar: arabic,
                 src: s,
-                trans: rv.textParts[i].trans,
+                trans: part.trans,
                 isArabPreposition: isArabPreposition(s)
             }
         } else {
-            if (!isOnlySpaces(rv.textParts[i].src)) {
+            if (!isOnlySpaces(part.src)) {
                 prevWord = false;
             }
-            rv.textParts[i].trans = convertGeezNumerals(rv.textParts[i].src);
+            if (wordRenderer) part.trans = convertGeezNumerals(part.src);
         }
         if (i === selectedPartIndex) break;
     }
@@ -358,6 +367,14 @@ function transliterate2(text,options,wordContext=undefined,wordRenderer=translit
         rv.nwords = 1;
     }
     return rv;
+}
+
+function recoverSourceParts(text, options, wordContext) {
+    return prepareTextParts(text, options, wordContext, null).textParts;
+}
+
+function transliterate2(text,options,wordContext=undefined,wordRenderer=transliterateWord2) {
+    return prepareTextParts(text, options, wordContext, wordRenderer);
 }
 
 function transliterate(text,options,wordContext=undefined) {
@@ -397,5 +414,5 @@ function transliterate_none_word(text) {
 export {
     expandLigatures, filterOutOpts, firstArabicWord, getAttribute,
     heb2lat, heb2phoe, heb2phoe_dup, heb2syr, heb2syr_dup,
-    parseWord, transliterate, transliterate2, transliterateWord2, isArabPreposition
+    parseWord, recoverSourceParts, transliterate, transliterate2, transliterateWord2, isArabPreposition
 };

@@ -44,6 +44,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitFontSize: 26,
     // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
     translitDisplayMode: "combined",
+    // Show recovered vowel marks in the original Arabic text.
+    restoreArabicSourceHarakat: false,
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
     // Apply shared reading rules to Latin; false retains strict ISO spelling.

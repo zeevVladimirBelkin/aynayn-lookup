@@ -2028,6 +2028,7 @@ textarea:focus,
 
 .translit-result {
   --recovered-vowel-color: #9b1744;
+  --recovered-vowel-stroke: 0.015em;
   display: block;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -2062,7 +2063,24 @@ textarea:focus,
 .translit-recovered-vowel {
   color: var(--recovered-vowel-color);
   font-weight: 1000;
-  -webkit-text-stroke: 0.015em;
+  -webkit-text-stroke: var(--recovered-vowel-stroke);
+}
+
+.translit-vocalized-word {
+  position: relative;
+}
+
+.translit-vocalized-word > .translit-recovered-vowel {
+  font-weight: inherit;
+}
+
+.translit-source-overlay::after {
+  content: attr(data-source);
+  position: absolute;
+  inset-inline-start: 0;
+  width: max-content;
+  pointer-events: none;
+  -webkit-text-stroke: var(--recovered-vowel-stroke);
 }
 
 .translit-pointed-letter {

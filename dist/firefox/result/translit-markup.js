@@ -16,12 +16,16 @@ export function normalizeTranslitDisplayMode(value) {
     return value === "original" || value === "combined" ? value : "translit";
   }
 
+function displayTextForPart(part, displayMode) {
+  return String((displayMode === "original" ? part.sourceVocalization?.text ?? part.src : part.trans) ?? "");
+}
+
 export function verseNumberBoundaries(parts, displayMode) {
     let text = "";
     const punctuation = new Set(), boundaries = new Map();
     for (const part of parts) {
       if (displayMode !== "original" && part.spaceBefore) text += " ";
-      const fragment = String((displayMode === "original" ? part.src : part.trans) ?? "");
+      const fragment = displayTextForPart(part, displayMode);
       if (!part.isword) {
         for (const match of fragment.matchAll(/[﴿﴾]/gu)) punctuation.add(text.length + match.index);
       }
@@ -81,13 +85,36 @@ function renderWordText(text, liftShadda, recoveredVowels) {
   }).join("");
 }
 
-export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredVowels) {
+function wrapWordMarkup(tag, clickablePart, content, modifierClass, direction, language) {
   const classes = [clickablePart && "translit-word", modifierClass].filter(Boolean).join(" ");
-  const tag = recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
   return "<" + tag + (classes ? " class=\"" + classes + "\"" : "") +
     (clickablePart ? " data-part-id=\"" + String(clickablePart.id) + "\"" : "") +
     (direction ? " dir=\"" + direction + "\"" : "") + (language ? " lang=\"" + language + "\"" : "") + ">" +
-    renderWordText(text, liftShadda, recoveredVowels) + "</" + tag + ">";
+    content + "</" + tag + ">";
+}
+
+export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredVowels) {
+  const tag = recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
+  return wrapWordMarkup(tag, clickablePart, renderWordText(text, liftShadda, recoveredVowels), modifierClass, direction, language);
+}
+
+function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) {
+  const vocalized = part.sourceVocalization;
+  if (!vocalized?.recoveredVowels.length) {
+    return buildTranslitWordMarkup(clickablePart, part.src, modifierClass, false, direction);
+  }
+
+  const points = new Set(vocalized.recoveredVowels);
+  const text = vocalized.text.replace(/./gus, (character, index) => {
+    const escaped = AynAyn.escapeHtml(character);
+    return points.has(index) ? '<span class="translit-source-recovered-point">' + escaped + '</span>' : escaped;
+  });
+  // Both layers shape the complete word, including ligatures. The decorative
+  // layer paints the written letters and marks back over the highlight color.
+  const content = '<span class="translit-recovered-vowel">' + text + '</span>' +
+    '<span class="translit-source-overlay" aria-hidden="true" data-source="' + AynAyn.escapeHtml(part.src) + '"></span>';
+  const classes = [modifierClass, "translit-vocalized-word"].filter(Boolean).join(" ");
+  return wrapWordMarkup("nobr", clickablePart, content, classes, "auto", "ar");
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
@@ -106,8 +133,10 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
 
     // Keep provider/word-click forms intact; script switches affect display only.
     const hasMultipleWords = model.parts.filter(part => part.isword).length > 1;
-    const displayParts = displayMode === "original" ? model.parts :
+    const parts = displayMode === "original" ? model.parts :
       transliteratePartsForTarget(model.parts, displayPreferences?.translitTarget, displayPreferences, model.wordContext);
+    const displayParts = displayMode === "translit" || displayPreferences?.restoreArabicSourceHarakat === true ? parts :
+      parts.map(part => part.sourceVocalization ? { ...part, sourceVocalization: undefined } : part);
     const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
     let displayOffset = 0;
     for (const part of displayParts) {
@@ -115,7 +144,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
         markup += " ";
         displayOffset += 1;
       }
-      const displayedText = String((displayMode === "original" ? part.src : part.trans) ?? "");
+      const displayedText = displayTextForPart(part, displayMode);
       const partOffset = displayOffset;
       displayOffset += displayedText.length;
       const trans = part.trans;
@@ -135,18 +164,18 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
 
       const clickablePart = hasMultipleWords ? part : null;
       if (displayMode === "original") {
-        markup += buildTranslitWordMarkup(clickablePart, part.src);
+        markup += buildOriginalWordMarkup(clickablePart, part);
         continue;
       }
 
       if (displayMode === "combined") {
         if (trans === part.src) {
-          markup += buildTranslitWordMarkup(clickablePart, part.src, "translit-word--original", false, latin ? "auto" : "");
+          markup += buildOriginalWordMarkup(clickablePart, part, "translit-word--original", latin ? "auto" : "");
           continue;
         }
 
         markup += "<span class=\"translit-pair\">" +
-          buildTranslitWordMarkup(clickablePart, part.src, "translit-word--original", false, latin ? "auto" : "") +
+          buildOriginalWordMarkup(clickablePart, part, "translit-word--original", latin ? "auto" : "") +
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
           (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +

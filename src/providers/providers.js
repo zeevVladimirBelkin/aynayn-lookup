@@ -1116,7 +1116,8 @@ import {
           isword: part.isword,
           src: part.src,
           trans: part.trans || part.src,
-          ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {})
+          ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}),
+          ...(part.sourceVocalization ? { sourceVocalization: part.sourceVocalization } : {})
         };
       });
   }
@@ -1144,11 +1145,14 @@ import {
       ? { text: queryContext.text, partIndex: queryContext.partIndex,
           word: normalizedInput, transliteration: queryContext.transliteration,
           ...(queryContext.recoveredVowels?.length ? { recoveredVowels: queryContext.recoveredVowels } : {}) } : null;
-    // Word clicks reuse exactly the already displayed form. Keep source context
-    // for future search-variant generation, without retransliterating the word.
+    // Reuse the saved transliteration and recover the source's pointing from its occurrence.
+    const sourcePart = displayedWord && legacy.anyHejazi(normalizedInput)
+      ? legacy.recoverSourceParts(normalizedInput, preferences, displayedWord)[0] : null;
     const transliterated = displayedWord
       ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration,
-          recoveredVowels: displayedWord.recoveredVowels }], wordContext: displayedWord }
+          recoveredVowels: displayedWord.recoveredVowels,
+          sourceVocalization: sourcePart?.src === normalizedInput ? sourcePart.sourceVocalization : undefined }],
+          wordContext: displayedWord }
       : legacy.transliterate2(normalizedInput, preferences, queryContext);
     const parts = buildTextParts(transliterated);
     const transliteration = displayedWord ? displayedWord.transliteration : legacy.anyTransliterable(normalizedInput)

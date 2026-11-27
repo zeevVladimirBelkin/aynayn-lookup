@@ -26,11 +26,11 @@ export function normalizeTranslitFontSize(value) {
   }
 
 export function translitDisplayModeChanged(previousPreferences, nextPreferences) {
-    return normalizeTranslitDisplayMode(
-      previousPreferences && previousPreferences.translitDisplayMode
-    ) !== normalizeTranslitDisplayMode(
-      nextPreferences && nextPreferences.translitDisplayMode
-    ) || (previousPreferences?.translitTarget === "latin") !==
+    const displayMode = normalizeTranslitDisplayMode(nextPreferences?.translitDisplayMode);
+    return normalizeTranslitDisplayMode(previousPreferences?.translitDisplayMode) !== displayMode ||
+      (displayMode !== "translit" && (previousPreferences?.restoreArabicSourceHarakat === true) !==
+        (nextPreferences?.restoreArabicSourceHarakat === true)) ||
+      (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
       (previousPreferences?.suppressComments ?? AynAyn.DEFAULT_PREFERENCES.suppressComments) !==
@@ -54,6 +54,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "translate" &&
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
+        key !== "restoreArabicSourceHarakat" &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
