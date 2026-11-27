@@ -39,6 +39,8 @@ export class ServiceBrowser extends ResultComponent {
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.services = [];
     self.selectedService = null;
+    self.hiddenSelectedService = null;
+    self.onlineSourcesVisible = true;
     self.browserTabActionButtons = [];
     self.browserStatusTimer = 0;
     self.sequence = 0;
@@ -49,6 +51,38 @@ export class ServiceBrowser extends ResultComponent {
       onCandidateComplete: self.selectFirstAvailable,
       onComplete: self.probingComplete, onVerification: self.showServiceVerification,
       onVerificationEnd: self.endServiceVerification, onRetry: self.waitForProviderRetry });
+  }
+
+  getVisibleServices() {
+    return this.onlineSourcesVisible ? this.services : this.services.filter(service => service.groupTitle === "Tools");
+  }
+
+  hasOnlineResults() {
+    return this.services.some(service =>
+      service.groupTitle !== "Tools" && service.probeStatus !== "verification_required");
+  }
+
+  setOnlineSourcesVisible(visible) {
+    if (this.onlineSourcesVisible === visible) return;
+    this.onlineSourcesVisible = visible;
+    if (!visible) {
+      this.hiddenSelectedService = this.selectedService;
+      this.prober.cancel();
+      this.clearBrowserStatusTimer();
+      for (const service of this.services) this.clearGoogleAiUnavailableRetry(service);
+    }
+
+    const available = this.getVisibleServices();
+    const preferred = (visible && this.hiddenSelectedService) || this.selectedService;
+    if (visible) this.hiddenSelectedService = null;
+    this.selectedService = available.includes(preferred) ? preferred : available[0] || null;
+    if (this.selectedService && !this.selectedService.frame?.aynaynServiceLoadBound) {
+      this.openService(this.selectedService);
+    } else {
+      this.setActiveServiceChrome();
+      this.syncBrowserButtons();
+    }
+    this.onLayout();
   }
 
   syncBrowserLoadingOverlay() {
@@ -82,7 +116,8 @@ export class ServiceBrowser extends ResultComponent {
 
   isEmbeddedServiceFrameSource(source) {
     const self = this;
-    return Boolean(self.serviceForFrameSource(source));
+    const service = self.serviceForFrameSource(source);
+    return Boolean(service && (self.onlineSourcesVisible !== false || service.groupTitle === "Tools"));
   }
 
   removeUnavailableGoogleAiService(service) {
@@ -164,6 +199,7 @@ export class ServiceBrowser extends ResultComponent {
     }
 
     if (self.services.indexOf(service) < 0 || runId !== self.prober.runId) {
+      service.notFoundFallbackPending = false;
       discardRetainedDirectFrameProbe(resolution);
       return;
     }
@@ -279,7 +315,7 @@ export class ServiceBrowser extends ResultComponent {
   handleEmbeddedServiceMessage(event) {
     const self = this;
     const message = event.data;
-    if (!message || message.type !== "aynayn-google-ai-overview-unavailable") {
+    if (self.onlineSourcesVisible === false || !message || message.type !== "aynayn-google-ai-overview-unavailable") {
       return;
     }
 
@@ -565,6 +601,7 @@ export class ServiceBrowser extends ResultComponent {
     }
     self.services = [];
     self.selectedService = null;
+    self.hiddenSelectedService = null;
     self.clearBrowserStatusTimer();
     self.serviceStrip.innerHTML = "";
     self.dictPaneStack.innerHTML = "";
@@ -887,6 +924,7 @@ export class ServiceBrowser extends ResultComponent {
       const active = Boolean(self.selectedService && service.key === self.selectedService.key);
 
       if (service.button) {
+        toggleHidden(service.button, self.onlineSourcesVisible === false && service.groupTitle !== "Tools");
         service.button.classList.toggle("is-active", active);
         service.button.setAttribute("aria-selected", active ? "true" : "false");
       }
@@ -915,7 +953,7 @@ export class ServiceBrowser extends ResultComponent {
 
   openService(service, options) {
     const self = this;
-    if (!service) {
+    if (!service || (self.onlineSourcesVisible === false && service.groupTitle !== "Tools")) {
       return;
     }
 
@@ -1072,6 +1110,7 @@ export class ServiceBrowser extends ResultComponent {
     }
     self.services = [];
     self.selectedService = null;
+    self.hiddenSelectedService = null;
     self.clearBrowserStatusTimer();
     self.serviceStrip.innerHTML = "";
     self.dictPaneStack.innerHTML = "";
@@ -1094,8 +1133,9 @@ export class ServiceBrowser extends ResultComponent {
     return self.prober.probeServices(candidates, runId, onDictionaryMiss);
   }
   selectFirstAvailable() {
-    if (!this.disposed && !this.selectedService && this.services.length) {
-      this.openService(this.services[0]);
+    if (!this.disposed && !this.selectedService) {
+      const [first] = this.getVisibleServices();
+      if (first) this.openService(first);
     }
   }
 

@@ -28,6 +28,7 @@ import {
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
   let latestSaveRequest = 0;
+  let pendingTranslateSave = 0;
 
   function setStatus(message) {
     saveStatus.textContent = message;
@@ -962,14 +963,21 @@ import {
     document.getElementById("devanagariReading-references").hidden = !isHindi;
   }
 
-  function queuePreferenceSave(preferences, messages) {
+  function queuePreferenceSave(preferences, messages, { translateOnly = false, reset = false } = {}) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
+    if (translateOnly || reset) pendingTranslateSave = requestId;
     setStatus(messages.saving);
 
     saveQueue = saveQueue.then(async function () {
       try {
-        const saved = await AynAyn.savePreferences(snapshot);
+        let nextPreferences = snapshot;
+        if (translateOnly) {
+          nextPreferences = { ...await AynAyn.loadPreferences(), translate: snapshot.translate };
+        } else if (!reset && Object.hasOwn(savedPreferences, "translate")) {
+          snapshot.translate = savedPreferences.translate;
+        }
+        const saved = await AynAyn.savePreferences(nextPreferences);
         savedPreferences = saved;
         if (requestId === latestSaveRequest) {
           applyPreferences(saved);
@@ -980,6 +988,8 @@ import {
           applyPreferences(savedPreferences);
           setStatus("Unable to save options.");
         }
+      } finally {
+        if (pendingTranslateSave === requestId) pendingTranslateSave = 0;
       }
     });
 
@@ -999,6 +1009,14 @@ import {
     savedPreferences = await AynAyn.loadPreferences();
     applyPreferences(savedPreferences);
     setStatus("Options loaded.");
+
+    const translateControl = form.elements.namedItem("translate");
+    AynAyn.rawApi?.storage?.onChanged?.addListener(function (changes, areaName) {
+      if (areaName !== "sync" || !changes.preferences) return;
+      const translate = changes.preferences.newValue?.translate ?? AynAyn.DEFAULT_PREFERENCES.translate;
+      savedPreferences = { ...savedPreferences, translate };
+      if (!pendingTranslateSave && translateControl) translateControl.checked = Boolean(translate);
+    });
 
     form.addEventListener("change", function (event) {
       if (
@@ -1027,10 +1045,11 @@ import {
       syncEthiopicControls();
       syncDevanagariControls();
       syncLatinControls();
-      queuePreferenceSave(readForm(), {
+      const translateOnly = id === "translate";
+      queuePreferenceSave(translateOnly ? { translate: event.target.checked } : readForm(), {
         saving: "Saving options...",
         saved: "Options saved."
-      });
+      }, { translateOnly });
     });
 
     if (resetButton) {
@@ -1040,7 +1059,7 @@ import {
         queuePreferenceSave(defaults, {
           saving: "Restoring defaults...",
           saved: "Defaults restored."
-        });
+        }, { reset: true });
       });
     }
   }

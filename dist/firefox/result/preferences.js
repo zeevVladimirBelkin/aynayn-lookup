@@ -51,13 +51,18 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
 
     for (const key of keys) {
       if (
+        key !== "translate" &&
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
-        !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key) &&
-        previousPreferences[key] !== nextPreferences[key]
+        !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
       ) {
+        const previous = previousPreferences[key];
+        const next = nextPreferences[key];
+        if (previous === next) continue;
+        if (Array.isArray(previous) && Array.isArray(next) &&
+            previous.length === next.length && previous.every((value, index) => value === next[index])) continue;
         return true;
       }
     }

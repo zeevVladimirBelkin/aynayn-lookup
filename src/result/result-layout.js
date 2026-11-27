@@ -31,8 +31,9 @@ export class ResultLayout extends ResultComponent {
     self.getServices = getServices;
   }
 
-  setBrowserPaneVisible(visible) {
+  setBrowserPaneVisible(visible, onlineSourcesVisible) {
     this.resultLayoutRoot?.classList.toggle("result-layout--translit-only", !visible);
+    this.resultLayoutRoot?.classList.toggle("result-layout--online-sources-hidden", !onlineSourcesVisible);
   }
 
   measuredHeight(element, fallback) {

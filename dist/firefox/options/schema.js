@@ -482,7 +482,7 @@ export const TABS = [
           {
             id: "translate",
             label: "Translate w/online translation services",
-            description: "Shows or hides online sources in the current result and in future lookups."
+            description: "Shows or hides online results and controls online searches for new lookups."
           },
           {
             id: "showUnicode",

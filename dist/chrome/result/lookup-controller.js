@@ -50,6 +50,7 @@ export class LookupController extends ResultComponent {
     self.openSelectedServiceButton = self.document.getElementById("open-selected-service");
     self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
     self.browserBackButton = self.document.getElementById("browser-back");
+    self.onlineSourcesToggle = self.document.getElementById("toggle-online-sources");
     self.zoomInButton = self.document.getElementById("zoom-in");
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.translitZoomInButton = self.document.getElementById("translit-zoom-in");
@@ -57,6 +58,7 @@ export class LookupController extends ResultComponent {
     self.variantsPanel = self.document.getElementById("variants-panel");
     self.variantList = self.document.getElementById("variant-list");
     self.preferences = null;
+    self.onlineSourcesSave = Promise.resolve();
     self.historyEntries = [];
     self.activeLookup = null;
     self.pendingLookup = null;
@@ -87,7 +89,7 @@ export class LookupController extends ResultComponent {
       onLayout: () => self.layout?.scheduleServiceStripLayout(),
       onLookupSettled: () => self.finishLookupProgress(self.lookupProgressRunId),
       getTranslitModel: () => self.translit.model });
-    self.layout = new ResultLayout({ document, getServices: () => self.browser.services });
+    self.layout = new ResultLayout({ document, getServices: self.browser.getVisibleServices });
   }
 
   renderSanskritAnalyses() {
@@ -513,8 +515,55 @@ export class LookupController extends ResultComponent {
 
   setPreferences(preferences) {
     this.preferences = preferences;
-    this.layout.setBrowserPaneVisible(preferences.translate || preferences.showUnicode);
+    const showOnlineSources = Boolean(preferences.translate);
+    this.layout.setBrowserPaneVisible(showOnlineSources || preferences.showUnicode, showOnlineSources);
+    this.browser.setOnlineSourcesVisible(showOnlineSources);
+    if (this.onlineSourcesToggle) {
+      this.onlineSourcesToggle.disabled = false;
+      this.onlineSourcesToggle.setAttribute("aria-pressed", String(!showOnlineSources));
+      this.onlineSourcesToggle.title = showOnlineSources ? "Hide online results" : "Show online results";
+    }
     this.translit.applyTranslitFontSize();
+  }
+
+  toggleOnlineSources() {
+    this.onlineSourcesSave = this.onlineSourcesSave.then(async () => {
+      if (this.disposed) return;
+      const preferences = await AynAyn.loadPreferences();
+      await AynAyn.savePreferences({ ...preferences, translate: !preferences.translate });
+    }).catch(() => this.setStatus("Unable to save the online sources setting."));
+  }
+
+  applyPreferences(nextPreferences) {
+    const previousPreferences = this.preferences;
+    const sourcesChanged = previousPreferences.translate !== nextPreferences.translate;
+    this.setPreferences(nextPreferences);
+    if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
+      this.translit.refreshTranslitPaneForDisplayMode();
+    }
+    if (sourcesChanged && !nextPreferences.translate && !this.pendingLookup) {
+      this.finishLookupProgress(this.lookupProgressRunId);
+    }
+    const needsSources = nextPreferences.translate ? !this.browser.hasOnlineResults() :
+      nextPreferences.showUnicode && !this.browser.getVisibleServices().length;
+    if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
+        !(sourcesChanged && (this.pendingLookup || needsSources))) return;
+
+    if (this.pendingLookup) {
+      const { lookup, fallbackDescription, options } = this.pendingLookup;
+      this.applyLookupRecord(lookup, fallbackDescription, options).catch(() => null);
+    } else if (this.activeLookup?.input) {
+      this.applyLookupRecord(
+        { text: this.activeLookup.input, source: null },
+        this.activeSourceDescription,
+        {
+          remember: false,
+          preserveTranslitPane: this.activeLookupPreservesTranslitPane,
+          contextLanguageInfo: this.contextLanguageInfo,
+          wordContext: this.activeLookup.wordContext
+        }
+      ).catch(() => null);
+    }
   }
 
   refreshPreferencesAndHistory() {
@@ -526,10 +575,7 @@ export class LookupController extends ResultComponent {
     ]).then(function (results) {
       if (self.disposed) return;
       if (self.preferences === previousPreferences) {
-        self.setPreferences(results[0]);
-        if (translitDisplayModeChanged(previousPreferences, self.preferences)) {
-          self.translit.refreshTranslitPaneForDisplayMode();
-        }
+        self.applyPreferences(results[0]);
       }
       self.historyEntries = results[1];
       self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
@@ -728,6 +774,10 @@ export class LookupController extends ResultComponent {
       self.setStatus("Browser zoom: " + String(Math.round(self.browser.selectedService.browserZoom * 100)) + "%.");
     });
 
+    if (self.onlineSourcesToggle) {
+      self.listen(self.onlineSourcesToggle, "click", self.toggleOnlineSources);
+    }
+
     if (self.translitZoomInButton) {
       self.translitZoomInButton.addEventListener("click", function () {
         self.updateTranslitFontSize(TRANSLIT_FONT_SIZE_STEP);
@@ -806,43 +856,10 @@ export class LookupController extends ResultComponent {
 
     const onStorageChanged = function (changes, areaName) {
       if (areaName === "sync" && changes.preferences) {
-        const previousPreferences = Object.assign(
-          AynAyn.cloneDefaults(),
-          changes.preferences.oldValue || {}
-        );
-        const nextPreferences = Object.assign(
+        self.applyPreferences(Object.assign(
           AynAyn.cloneDefaults(),
           changes.preferences.newValue || {}
-        );
-        const displayModeChanged = translitDisplayModeChanged(
-          previousPreferences,
-          nextPreferences
-        );
-        self.setPreferences(nextPreferences);
-        if (displayModeChanged) {
-          self.translit.refreshTranslitPaneForDisplayMode();
-        }
-        if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences)) return;
-        if (previousPreferences.translate && !nextPreferences.translate) {
-          self.browser.resetBrowserPane();
-        }
-        if (self.pendingLookup) {
-          const { lookup, fallbackDescription, options } = self.pendingLookup;
-          self.applyLookupRecord(lookup, fallbackDescription, options).catch(() => null);
-        } else if (self.activeLookup?.input) {
-          self.applyLookupRecord(
-            { text: self.activeLookup.input, source: null },
-            self.activeSourceDescription,
-            {
-              remember: false,
-              preserveTranslitPane: self.activeLookupPreservesTranslitPane,
-              contextLanguageInfo: self.contextLanguageInfo,
-              wordContext: self.activeLookup.wordContext
-            }
-          ).catch(function () {
-            return null;
-          });
-        }
+        ));
         return;
       }
 
