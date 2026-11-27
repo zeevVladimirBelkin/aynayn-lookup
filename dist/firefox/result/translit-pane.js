@@ -81,6 +81,20 @@ export class TranslitPane extends ResultComponent {
     }
   }
 
+  keepWordVisible(word) {
+    if (!word.isConnected || !word.classList.contains("is-active")) return;
+    const scroller = this.frameDocument()?.scrollingElement;
+    const viewportHeight = this.resultFrame?.clientHeight;
+    if (!scroller || !viewportHeight) return;
+
+    const { top, bottom } = word.getBoundingClientRect();
+    if (top < 0 && bottom <= viewportHeight) {
+      scroller.scrollTop += Math.floor(top);
+    } else if (top > 0 && bottom > viewportHeight) {
+      scroller.scrollTop += Math.ceil(Math.min(top, bottom - viewportHeight));
+    }
+  }
+
   attachPartHandlers() {
     const self = this;
     const container = self.getResultContainer();
@@ -100,7 +114,9 @@ export class TranslitPane extends ResultComponent {
 
       node.addEventListener("click", function () {
         self.markActivePart(partId);
-        self.onWordLookup(part, self.model, "Derived from word breakdown");
+        self.onWordLookup(part, self.model, "Derived from word breakdown", {
+          onOnlineSourcesOpened: () => self.keepWordVisible(node)
+        });
       });
     }
   }

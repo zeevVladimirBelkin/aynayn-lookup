@@ -219,6 +219,7 @@ export class LookupController extends ResultComponent {
     const wordContext = model.wordContext || { text: model.input, partIndex: part.id };
     return self.saveAndApplyLookup(lookupForm, sourceDescription, {
       preserveTranslitPane: true,
+      enableOnlineSources: !self.preferences.translate,
       contextLanguageInfo: self.contextLanguageInfo,
       ...options,
       wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
@@ -417,13 +418,18 @@ export class LookupController extends ResultComponent {
     return fallback || "";
   }
 
-  async applyLookupRecord(lookup, fallbackDescription, options) {
+  async applyLookupRecord(lookup, fallbackDescription, {
+    enableOnlineSources = false, onOnlineSourcesOpened, ...options
+  } = {}) {
     const self = this;
     if (self.disposed) return;
     const progressRunId = self.beginLookupProgress();
-    const pendingLookup = { lookup, fallbackDescription, options };
+    const pendingLookup = {
+      lookup, fallbackDescription, options,
+      enablingOnlineSources: enableOnlineSources && !self.preferences.translate
+    };
     self.pendingLookup = pendingLookup;
-    if (!options?.preserveSandhiSuggestions) {
+    if (!options.preserveSandhiSuggestions) {
       self.sandhi.clearSandhiSuggestions();
       self.morphology.clearSandhiSuggestions();
     }
@@ -435,9 +441,17 @@ export class LookupController extends ResultComponent {
         return;
       }
 
+      if (pendingLookup.enablingOnlineSources) {
+        self.browser.resetBrowserPane("Checking online sources...");
+        await self.saveOnlineSources(true, pendingLookup);
+        pendingLookup.enablingOnlineSources = false;
+        if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
+        if (self.preferences.translate) onOnlineSourcesOpened?.();
+      }
+
       const inheritedContextLanguageInfo =
-        options && options.contextLanguageInfo ? options.contextLanguageInfo : null;
-      const wordContext = options && options.wordContext || lookup && lookup.wordContext;
+        options.contextLanguageInfo || null;
+      const wordContext = options.wordContext || lookup?.wordContext;
       const model =
         await AynAynProviders.buildModelWithLanguageDetection(
           normalized,
@@ -460,11 +474,11 @@ export class LookupController extends ResultComponent {
       self.renderModel(
         model,
         sourceDescription,
-        Object.assign({}, options || {}, { lookupProgressRunId: progressRunId })
+        { ...options, lookupProgressRunId: progressRunId }
       );
       progressIsManagedBySourceChecks = true;
 
-      if (!options || options.remember !== false) {
+      if (options.remember !== false) {
         await self.rememberHistory(model, sourceDescription);
       }
     } finally {
@@ -527,11 +541,25 @@ export class LookupController extends ResultComponent {
   }
 
   toggleOnlineSources() {
+    this.saveOnlineSources();
+  }
+
+  saveOnlineSources(enabled, pendingLookup) {
+    const canSave = () => !this.disposed && (!pendingLookup || this.pendingLookup === pendingLookup);
     this.onlineSourcesSave = this.onlineSourcesSave.then(async () => {
-      if (this.disposed) return;
+      if (!canSave()) return;
       const preferences = await AynAyn.loadPreferences();
-      await AynAyn.savePreferences({ ...preferences, translate: !preferences.translate });
+      if (!canSave()) return;
+      const previousPreferences = this.preferences;
+      const translate = enabled ?? !preferences.translate;
+      const savedPreferences = translate === preferences.translate
+        ? preferences
+        : await AynAyn.savePreferences({ ...preferences, translate });
+      if (pendingLookup && canSave() && this.preferences === previousPreferences) {
+        this.applyPreferences(savedPreferences);
+      }
     }).catch(() => this.setStatus("Unable to save the online sources setting."));
+    return this.onlineSourcesSave;
   }
 
   applyPreferences(nextPreferences) {
@@ -541,6 +569,8 @@ export class LookupController extends ResultComponent {
     if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
       this.translit.refreshTranslitPaneForDisplayMode();
     }
+    // A word lookup waiting on this setting builds its model from the latest preferences.
+    if (this.pendingLookup?.enablingOnlineSources) return;
     if (sourcesChanged && !nextPreferences.translate && !this.pendingLookup) {
       this.finishLookupProgress(this.lookupProgressRunId);
     }
