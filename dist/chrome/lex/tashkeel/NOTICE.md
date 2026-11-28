@@ -124,7 +124,7 @@ below. [Corpus archive](https://sourceforge.net/projects/tashkeela/files/) ·
 - The two Al Jazeera files in `texts.txt/msa/aljazeera/` contributed 37,498
   accepted word occurrences at weight 4.
 - A sample of 1,792 numbered paragraphs from *Tafsir Ibn Abi Hatim al-Razi*
-  (`texts.txt/تفسير ابن أبي حاتم.txt`) contributed 45,039 occurrences of
+  (`texts.txt/تفسير ابن أبي حاتم.txt`) contributed 46,967 occurrences of
   readings already present in the main corpus. The digital edition
   carries a note about automatic preparation and differences from the
   print edition. The extraction removed marked verse quotations and 303
@@ -134,6 +134,15 @@ below. [Corpus archive](https://sourceforge.net/projects/tashkeela/files/) ·
 
 The modern book and news inputs excluded 799 fragments whose unpointed
 text duplicated training or evaluation passages.
+
+## TigreGotico Arabic diacritized text
+
+Tigre Gótico Lda's `arabic_diacritized_text` training split at revision
+`b9ac17960a5d01bd110267a0b736ab844ad30f71` contributed 343,543 accepted word
+occurrences from 31,000 sampled passages at weight 1. The bundled tables
+retain counts of word forms and short contexts from the sample. The dataset
+license is unspecified in the upstream repository.
+[Source revision](https://huggingface.co/datasets/TigreGotico/arabic_diacritized_text/commit/b9ac17960a5d01bd110267a0b736ab844ad30f71)
 
 ## Kuwait Scientific Encyclopedia for Children
 
@@ -178,7 +187,12 @@ keeping the number of supporting observations unchanged. Archives,
 original texts and audio are training inputs kept outside extension
 packages.
 
+## Evaluation
+
 Run `node --experimental-vm-modules tools/evaluate-tashkeel-model.cjs reference.txt`
 with a held-out, vocalized UTF-8 reference. An optional second argument
-selects another generated model. The evaluation counts omitted and
-incorrect marks separately. A substituted vowel contributes to both counts.
+selects another generated model.
+
+The primary criterion for model selection is the **percentage of incorrect
+marks among all placed marks**. Report omissions separately as a percentage
+of reference marks. A substituted vowel contributes to both counts.
