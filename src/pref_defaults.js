@@ -46,6 +46,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     translitDisplayMode: "combined",
     // Show recovered vowel marks in the original Arabic text.
     restoreArabicSourceHarakat: false,
+    // Choose how Tashkeel fills gaps after the ordinary Arabic reading.
+    arabicTashkeelMode: "balanced",
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
     // Apply shared reading rules to Latin; false retains strict ISO spelling.

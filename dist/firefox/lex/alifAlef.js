@@ -314,7 +314,8 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
         ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
         : undefined;
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
-    const tashkeelReadings = options.restoreArabicSourceHarakat === true ? findTashkeelReadings(rv.textParts) : null;
+    const tashkeelReadings = options.restoreArabicSourceHarakat === true
+        ? options.tashkeelReadings ?? findTashkeelReadings(rv.textParts) : null;
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         const part = rv.textParts[i];

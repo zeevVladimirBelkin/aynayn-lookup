@@ -15,12 +15,13 @@ import { bindManualLookup } from "../manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
+import { tashkeelWord, vowelMark } from "../lex/tashkeel/model.js";
 import { MIN_BROWSER_ZOOM, MAX_BROWSER_ZOOM, BROWSER_ZOOM_STEP, TRANSLIT_FONT_SIZE_STEP } from "./constants.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { flattenServices } from "./service-labels.js";
 import { currentFrameUrl } from "./frame-utils.js";
 import { toggleHidden } from "./dom.js";
-import { normalizeTranslitFontSize, translitDisplayModeChanged, preferencesRequireLookupRefresh } from "./preferences.js";
+import { normalizeTranslitFontSize, tashkeelSettingsChanged, translitDisplayModeChanged, preferencesRequireLookupRefresh } from "./preferences.js";
 import { ResultComponent } from "./component.js";
 import { TranslitPane } from "./translit-pane.js";
 import { SandhiPanel } from "./sandhi-panel.js";
@@ -51,6 +52,7 @@ export class LookupController extends ResultComponent {
     self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
     self.browserBackButton = self.document.getElementById("browser-back");
     self.onlineSourcesToggle = self.document.getElementById("toggle-online-sources");
+    self.tashkeelToggle = self.document.getElementById("toggle-tashkeel");
     self.zoomInButton = self.document.getElementById("zoom-in");
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.translitZoomInButton = self.document.getElementById("translit-zoom-in");
@@ -58,7 +60,7 @@ export class LookupController extends ResultComponent {
     self.variantsPanel = self.document.getElementById("variants-panel");
     self.variantList = self.document.getElementById("variant-list");
     self.preferences = null;
-    self.onlineSourcesSave = Promise.resolve();
+    self.toolbarPreferenceSave = Promise.resolve();
     self.historyEntries = [];
     self.activeLookup = null;
     self.pendingLookup = null;
@@ -144,6 +146,7 @@ export class LookupController extends ResultComponent {
     for (const panel of panels) {
       panel.classList.toggle("is-active", panel.id === targetId);
     }
+    if (groupName === "main") self.updateTashkeelToggleVisibility();
   }
 
   bindTabs() {
@@ -185,33 +188,15 @@ export class LookupController extends ResultComponent {
     return normalized;
   }
 
-  updateTranslitFontSize(delta) {
-    const self = this;
-    const currentSize = normalizeTranslitFontSize(
-      self.preferences && self.preferences.translitFontSize
+  async updateTranslitFontSize(delta) {
+    const savedPreferences = await this.saveToolbarPreference(
+      "translitFontSize",
+      size => normalizeTranslitFontSize(normalizeTranslitFontSize(size) + delta),
+      "Could not save the transliteration font size."
     );
-    const nextSize = normalizeTranslitFontSize(currentSize + delta);
-    const previousPreferences = self.preferences;
-    const nextPreferences = Object.assign(AynAyn.cloneDefaults(), self.preferences || {}, {
-      translitFontSize: nextSize
-    });
-
-    self.preferences = nextPreferences;
-    self.translit.applyTranslitFontSize();
-    self.setStatus("Transliteration font size: " + String(nextSize) + "px.");
-
-    AynAyn.savePreferences(nextPreferences).then(function (savedPreferences) {
-      if (self.preferences === nextPreferences) {
-        self.preferences = savedPreferences;
-        self.translit.applyTranslitFontSize();
-      }
-    }).catch(function () {
-      if (self.preferences === nextPreferences) {
-        self.preferences = previousPreferences;
-        self.translit.applyTranslitFontSize();
-      }
-      self.setStatus("Could not save the transliteration font size.");
-    });
+    if (savedPreferences) {
+      this.setStatus("Transliteration font size: " + String(savedPreferences.translitFontSize) + "px.");
+    }
   }
 
   lookupTranslitPart(part, model, sourceDescription, { lookupForm = part.src, ...options } = {}) {
@@ -362,6 +347,7 @@ export class LookupController extends ResultComponent {
     }
     toggleHidden(self.variantsPanel, true);
     self.translit.setResultContent("");
+    self.updateTashkeelToggleVisibility();
     self.browser.resetBrowserPane(message);
     self.renderHistory("");
     self.setStatus(message || "");
@@ -384,6 +370,10 @@ export class LookupController extends ResultComponent {
       self.translit.clearActivePartState();
       self.translit.model = model;
       self.translit.setResultContent(prepareTransliteratedContent(model, true, self.preferences));
+      self.updateTashkeelToggleVisibility();
+      if (self.preferences.restoreArabicSourceHarakat === true && /[ء-غف-يٱ]/u.test(model.input)) {
+        void self.translit.refreshTranslitPaneForDisplayMode();
+      }
     }
     self.renderHistory(model.input);
 
@@ -527,6 +517,15 @@ export class LookupController extends ResultComponent {
     self.window.close();
   }
 
+  updateTashkeelToggleVisibility() {
+    if (!this.tashkeelToggle) return;
+    const hasUnvocalizedWord = this.isLookupPanelActive() && this.translit?.model?.parts.some(({ isword, src }) => {
+      const word = isword ? tashkeelWord(src) : null;
+      return word && !word.marks.some(marks => marks.some(mark => vowelMark.test(mark) || mark === "\u0670"));
+    });
+    this.tashkeelToggle.hidden = !hasUnvocalizedWord;
+  }
+
   setPreferences(preferences) {
     this.preferences = preferences;
     const showOnlineSources = Boolean(preferences.translate);
@@ -537,6 +536,14 @@ export class LookupController extends ResultComponent {
       this.onlineSourcesToggle.setAttribute("aria-pressed", String(!showOnlineSources));
       this.onlineSourcesToggle.title = showOnlineSources ? "Hide online results" : "Show online results";
     }
+    if (this.tashkeelToggle) {
+      const restoreHarakat = preferences.restoreArabicSourceHarakat === true;
+      this.tashkeelToggle.disabled = false;
+      this.tashkeelToggle.setAttribute("aria-pressed", String(restoreHarakat));
+      this.tashkeelToggle.title = restoreHarakat
+        ? "Disable Arabic vowel restoration (Tashkeel)"
+        : "Enable Arabic vowel restoration (Tashkeel). Automatically restored vowels may be incorrect.";
+    }
     this.translit.applyTranslitFontSize();
   }
 
@@ -545,21 +552,32 @@ export class LookupController extends ResultComponent {
   }
 
   saveOnlineSources(enabled, pendingLookup) {
+    return this.saveToolbarPreference("translate", value => enabled ?? !value,
+      "Unable to save the online sources setting.", pendingLookup);
+  }
+
+  toggleTashkeel() {
+    return this.saveToolbarPreference("restoreArabicSourceHarakat", value => value !== true,
+      "Unable to save the Tashkeel setting.");
+  }
+
+  saveToolbarPreference(key, updateValue, errorMessage, pendingLookup) {
     const canSave = () => !this.disposed && (!pendingLookup || this.pendingLookup === pendingLookup);
-    this.onlineSourcesSave = this.onlineSourcesSave.then(async () => {
+    this.toolbarPreferenceSave = this.toolbarPreferenceSave.then(async () => {
       if (!canSave()) return;
       const preferences = await AynAyn.loadPreferences();
       if (!canSave()) return;
       const previousPreferences = this.preferences;
-      const translate = enabled ?? !preferences.translate;
-      const savedPreferences = translate === preferences.translate
+      const value = updateValue(preferences[key]);
+      const savedPreferences = value === preferences[key]
         ? preferences
-        : await AynAyn.savePreferences({ ...preferences, translate });
+        : await AynAyn.savePreferences({ ...preferences, [key]: value });
       if (pendingLookup && canSave() && this.preferences === previousPreferences) {
         this.applyPreferences(savedPreferences);
       }
-    }).catch(() => this.setStatus("Unable to save the online sources setting."));
-    return this.onlineSourcesSave;
+      return savedPreferences;
+    }).catch(() => this.setStatus(errorMessage));
+    return this.toolbarPreferenceSave;
   }
 
   applyPreferences(nextPreferences) {
@@ -567,8 +585,7 @@ export class LookupController extends ResultComponent {
     const sourcesChanged = previousPreferences.translate !== nextPreferences.translate;
     this.setPreferences(nextPreferences);
     if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
-      const harakatChanged = (previousPreferences.restoreArabicSourceHarakat === true) !==
-        (nextPreferences.restoreArabicSourceHarakat === true);
+      const harakatChanged = tashkeelSettingsChanged(previousPreferences, nextPreferences);
       this.translit.refreshTranslitPaneForDisplayMode(harakatChanged);
     }
     // A word lookup waiting on this setting builds its model from the latest preferences.
@@ -808,6 +825,10 @@ export class LookupController extends ResultComponent {
 
     if (self.onlineSourcesToggle) {
       self.listen(self.onlineSourcesToggle, "click", self.toggleOnlineSources);
+    }
+
+    if (self.tashkeelToggle) {
+      self.listen(self.tashkeelToggle, "click", self.toggleTashkeel);
     }
 
     if (self.translitZoomInButton) {

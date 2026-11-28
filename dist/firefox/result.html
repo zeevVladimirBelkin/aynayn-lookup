@@ -15,8 +15,11 @@
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
           <div class="translit-font-controls" role="group" aria-label="Lookup controls">
+            <button id="toggle-tashkeel" class="browser-toolbar-button browser-toolbar-button--toggle" type="button" aria-label="Restore Arabic vowel marks (Tashkeel)" aria-pressed="false" aria-controls="result-frame" hidden disabled>
+              <span lang="ar" dir="ltr" aria-hidden="true"><bdi>عَ</bdi>/<bdi>ع</bdi></span>
+            </button>
             <button id="new-lookup" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Enter new text" aria-label="Enter new text" aria-haspopup="dialog" aria-controls="manual-lookup-dialog"></button>
-            <button id="toggle-online-sources" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Hide online results" aria-label="Hide online results" aria-pressed="false" aria-controls="dict-vbox" disabled></button>
+            <button id="toggle-online-sources" class="browser-toolbar-button browser-toolbar-button--icon browser-toolbar-button--toggle" type="button" title="Hide online results" aria-label="Hide online results" aria-pressed="false" aria-controls="dict-vbox" disabled></button>
             <button id="translit-zoom-in" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Increase transliteration font size" aria-label="Increase transliteration font size"></button>
             <button id="translit-zoom-out" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Decrease transliteration font size" aria-label="Decrease transliteration font size"></button>
           </div>

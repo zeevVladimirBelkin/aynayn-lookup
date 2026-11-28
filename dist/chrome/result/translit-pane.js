@@ -11,8 +11,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { refreshTashkeelParts } from "../lex/tashkeel/refresh.js";
+import { prepareRawiTashkeel } from "../lex/tashkeel/rawi/prepare.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
-import { normalizeTranslitFontSize } from "./preferences.js";
+import { normalizeTranslitFontSize, translitDisplayModeChanged } from "./preferences.js";
 import { ResultComponent } from "./component.js";
 
 export class TranslitPane extends ResultComponent {
@@ -141,20 +142,27 @@ export class TranslitPane extends ResultComponent {
 
   async refreshTranslitPaneForDisplayMode(harakatChanged = false) {
     const self = this;
+    const previousModel = self.model;
+    if (!previousModel) return;
     const selectedPreferences = self.getPreferences();
-    if (harakatChanged && self.model) {
-      self.model = refreshTashkeelParts(self.model, selectedPreferences);
+    const model = harakatChanged ? refreshTashkeelParts(previousModel, selectedPreferences) : previousModel;
+    if (model !== previousModel) {
+      // Show the statistical reading while Rawi prepares the contextual reading.
+      self.model = model;
+      self.setResultContent(prepareTransliteratedContent(model, true, selectedPreferences));
     }
-    const model = self.model;
-    if (!model) return;
+    const preparations = [prepareRawiTashkeel(model, selectedPreferences)];
     if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
-      await Promise.all([
+      preparations.push(
         prepareJapaneseTransliteration(model.input, selectedPreferences),
         prepareHindiTransliteration(model.input, selectedPreferences)
-      ]);
+      );
     }
-    if (model === self.model && selectedPreferences === self.getPreferences()) {
-      self.setResultContent(prepareTransliteratedContent(model, true, selectedPreferences));
+    const [displayModel] = await Promise.all(preparations);
+    const currentPreferences = self.getPreferences();
+    if (model === self.model && !translitDisplayModeChanged(selectedPreferences, currentPreferences)) {
+      self.model = displayModel;
+      self.setResultContent(prepareTransliteratedContent(displayModel, true, currentPreferences));
       self.onDisplayRefreshed();
     }
   }

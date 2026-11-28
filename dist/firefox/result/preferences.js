@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 import { SCRIPT_TRANSLITERATION_PREFERENCE_IDS } from "../lex/lat/script-options.js";
+import { activeTashkeelMode } from "../lex/tashkeel/modes.js";
 import { DEFAULT_TRANSLIT_FONT_SIZE, MIN_TRANSLIT_FONT_SIZE, MAX_TRANSLIT_FONT_SIZE } from "./constants.js";
 import { normalizeTranslitDisplayMode } from "./translit-markup.js";
 
@@ -25,11 +26,14 @@ export function normalizeTranslitFontSize(value) {
     );
   }
 
+export function tashkeelSettingsChanged(previousPreferences, nextPreferences) {
+    return activeTashkeelMode(previousPreferences) !== activeTashkeelMode(nextPreferences);
+}
+
 export function translitDisplayModeChanged(previousPreferences, nextPreferences) {
     const displayMode = normalizeTranslitDisplayMode(nextPreferences?.translitDisplayMode);
     return normalizeTranslitDisplayMode(previousPreferences?.translitDisplayMode) !== displayMode ||
-      (previousPreferences?.restoreArabicSourceHarakat === true) !==
-        (nextPreferences?.restoreArabicSourceHarakat === true) ||
+      tashkeelSettingsChanged(previousPreferences, nextPreferences) ||
       (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
@@ -55,6 +59,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
         key !== "restoreArabicSourceHarakat" &&
+        key !== "arabicTashkeelMode" &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)

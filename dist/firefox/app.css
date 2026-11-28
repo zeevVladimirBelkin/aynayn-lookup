@@ -1834,15 +1834,29 @@ textarea:focus,
   background-image: url("classic-toolbar/new_lookup.svg");
 }
 
-#toggle-online-sources {
+.browser-toolbar-button--toggle {
   background-color: #f5f7fa;
+  background-image: none;
+}
+
+.browser-toolbar-button--toggle[aria-pressed="true"] {
+  background-color: #d9e7f6;
+}
+
+#toggle-online-sources {
   background-image: url("classic-toolbar/hide_online_results.svg");
 }
 
 #toggle-online-sources[aria-pressed="true"] {
-  background-color: #d9e7f6;
   background-image: url("classic-toolbar/show_online_results.svg");
   border-color: #547ca7;
+}
+
+#toggle-tashkeel {
+  padding-inline: 2px;
+  font-size: 17px;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 #zoom-in,

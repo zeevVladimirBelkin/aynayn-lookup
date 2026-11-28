@@ -9,6 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 import { AynAyn } from "../common-module.js";
+import { normalizeTashkeelMode } from "../lex/tashkeel/modes.js";
 import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
 import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "../lex/lat/sanskrit-reading.js";
 import {
@@ -24,11 +25,12 @@ import {
   const optionsFooter = document.querySelector(".window-footer");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
+  const toolbarTogglePreferences = ["translate", "restoreArabicSourceHarakat"];
+  const pendingToggleSaves = new Map();
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
   let latestSaveRequest = 0;
-  let pendingTranslateSave = 0;
 
   function setStatus(message) {
     saveStatus.textContent = message;
@@ -64,16 +66,27 @@ import {
     optionTitle.textContent = item.label;
     copy.appendChild(optionTitle);
 
-    if (item.description) {
-      const optionDescription = document.createElement("span");
-      optionDescription.className = "option-description";
-      optionDescription.textContent = item.description;
-      copy.appendChild(optionDescription);
-    }
-
     const select = document.createElement("select");
     select.id = item.id;
     select.name = item.id;
+    const choices = item.options ?? [];
+    const hasChoiceDescriptions = choices.some(option => option.description);
+    let optionDescription;
+    if (item.description || hasChoiceDescriptions) {
+      optionDescription = document.createElement("span");
+      optionDescription.className = "option-description";
+      optionDescription.id = item.id + "-description";
+      if (hasChoiceDescriptions) {
+        optionDescription.setAttribute("data-select-description", "");
+        optionDescription.setAttribute("aria-live", "polite");
+      } else {
+        optionDescription.textContent = item.description;
+        copy.appendChild(optionDescription);
+      }
+      optionTitle.id = item.id + "-label";
+      select.setAttribute("aria-labelledby", optionTitle.id);
+      select.setAttribute("aria-describedby", optionDescription.id);
+    }
     select.disabled = Boolean(item.disabled);
     if (item.disabledReason) {
       select.title = item.disabledReason;
@@ -81,23 +94,60 @@ import {
       label.classList.add("option-item--disabled");
     }
 
-    for (const optionDefinition of item.options || []) {
+    for (const optionDefinition of choices) {
       const option = document.createElement("option");
       option.value = optionDefinition.value;
       option.textContent = optionDefinition.label;
+      if (optionDefinition.description) option.dataset.description = optionDefinition.description;
       select.appendChild(option);
     }
 
     label.appendChild(copy);
     label.appendChild(select);
+    if (hasChoiceDescriptions) {
+      label.appendChild(optionDescription);
+      syncSelectDescription(select);
+      select.addEventListener("change", () => syncSelectDescription(select));
+    }
+    const control = withOptionReferences(label, item);
     if (item.id === "translitTarget") {
       const row = document.createElement("div");
       row.className = "translit-target-row";
-      row.appendChild(label);
+      row.appendChild(control);
       row.appendChild(buildStandardOption(SMART_LATIN_OPTION));
       return row;
     }
-    return label;
+    return control;
+  }
+
+  function syncSelectDescription(select) {
+    const description = select.nextElementSibling;
+    if (description?.hasAttribute("data-select-description")) {
+      description.textContent = select.selectedOptions[0]?.dataset.description ?? "";
+    }
+  }
+
+  function withOptionReferences(control, item) {
+    if (!item.references?.length) return control;
+    // Keep links outside the label so they can be opened without changing the setting.
+    const wrapper = document.createElement("div");
+    wrapper.className = "option-with-references";
+    wrapper.appendChild(control);
+    const references = document.createElement("ul");
+    references.className = "option-references";
+    references.id = item.id + "-references";
+    for (const reference of item.references) {
+      const entry = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = reference.url;
+      link.textContent = reference.title;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      entry.appendChild(link);
+      references.appendChild(entry);
+    }
+    wrapper.appendChild(references);
+    return wrapper;
   }
 
   function buildStandardOption(item) {
@@ -154,9 +204,14 @@ import {
       wrapper.appendChild(buildStandardOption({ ...item, suboptions: null }));
       const group = document.createElement("fieldset");
       group.className = "option-suboptions";
-      const legend = document.createElement("legend");
-      legend.textContent = "Language and output";
-      group.appendChild(legend);
+      const groupLabel = item.suboptionsLabel ?? "Language and output";
+      if (groupLabel) {
+        const legend = document.createElement("legend");
+        legend.textContent = groupLabel;
+        group.appendChild(legend);
+      } else {
+        group.setAttribute("aria-label", item.label);
+      }
       for (const option of item.suboptions) group.appendChild(buildStandardOption(option));
       wrapper.appendChild(group);
       return wrapper;
@@ -208,29 +263,7 @@ import {
       copy.appendChild(standard);
     }
     label.appendChild(copy);
-    if (item.references?.length) {
-      // Keep reference links outside the label so following a source does not
-      // activate the checkbox or autosave a changed reading preference.
-      const wrapper = document.createElement("div");
-      wrapper.className = "option-with-references";
-      wrapper.appendChild(label);
-      const references = document.createElement("ul");
-      references.className = "option-references";
-      references.id = item.id + "-references";
-      for (const reference of item.references) {
-        const entry = document.createElement("li");
-        const link = document.createElement("a");
-        link.href = reference.url;
-        link.textContent = reference.title;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        entry.appendChild(link);
-        references.appendChild(entry);
-      }
-      wrapper.appendChild(references);
-      return wrapper;
-    }
-    return label;
+    return withOptionReferences(label, item);
   }
 
   function buildSubtabGroup(group) {
@@ -787,8 +820,13 @@ import {
       if (field && field.type === "checkbox") {
         field.checked = Boolean(preferences[key]);
       } else if (field && field.type === "select-one") {
-        field.value = key === "sanskritReadingPreset" ? sanskritReadingMode(preferences) :
-          typeof preferences[key] === "string" ? preferences[key] : "";
+        if (key === "arabicTashkeelMode") {
+          field.value = normalizeTashkeelMode(preferences[key]);
+        } else {
+          field.value = key === "sanskritReadingPreset" ? sanskritReadingMode(preferences) :
+            typeof preferences[key] === "string" ? preferences[key] : "";
+        }
+        syncSelectDescription(field);
       }
     }
     const hawramaniDictionaries = Array.isArray(preferences.hawramaniDictionaries) ? preferences.hawramaniDictionaries : [];
@@ -806,6 +844,13 @@ import {
     syncEthiopicControls();
     syncDevanagariControls();
     syncLatinControls();
+    syncArabicTashkeelControls();
+  }
+
+  function syncArabicTashkeelControls() {
+    const restore = form.elements.namedItem("restoreArabicSourceHarakat");
+    const mode = form.elements.namedItem("arabicTashkeelMode");
+    if (restore && mode) mode.disabled = !restore.checked;
   }
 
   function syncGoogleAiControls() {
@@ -963,19 +1008,20 @@ import {
     document.getElementById("devanagariReading-references").hidden = !isHindi;
   }
 
-  function queuePreferenceSave(preferences, messages, { translateOnly = false, reset = false } = {}) {
+  function queuePreferenceSave(preferences, messages, { toggleId, reset = false } = {}) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
-    if (translateOnly || reset) pendingTranslateSave = requestId;
+    const pendingToggles = toolbarTogglePreferences.filter(id => reset || id === toggleId);
+    for (const id of pendingToggles) pendingToggleSaves.set(id, requestId);
     setStatus(messages.saving);
 
     saveQueue = saveQueue.then(async function () {
       try {
         let nextPreferences = snapshot;
-        if (translateOnly) {
-          nextPreferences = { ...await AynAyn.loadPreferences(), translate: snapshot.translate };
-        } else if (!reset && Object.hasOwn(savedPreferences, "translate")) {
-          snapshot.translate = savedPreferences.translate;
+        if (toggleId) {
+          nextPreferences = { ...await AynAyn.loadPreferences(), [toggleId]: snapshot[toggleId] };
+        } else if (!reset) {
+          for (const id of toolbarTogglePreferences) snapshot[id] = savedPreferences[id];
         }
         const saved = await AynAyn.savePreferences(nextPreferences);
         savedPreferences = saved;
@@ -989,7 +1035,9 @@ import {
           setStatus("Unable to save options.");
         }
       } finally {
-        if (pendingTranslateSave === requestId) pendingTranslateSave = 0;
+        for (const id of pendingToggles) {
+          if (pendingToggleSaves.get(id) === requestId) pendingToggleSaves.delete(id);
+        }
       }
     });
 
@@ -1010,12 +1058,15 @@ import {
     applyPreferences(savedPreferences);
     setStatus("Options loaded.");
 
-    const translateControl = form.elements.namedItem("translate");
     AynAyn.rawApi?.storage?.onChanged?.addListener(function (changes, areaName) {
       if (areaName !== "sync" || !changes.preferences) return;
-      const translate = changes.preferences.newValue?.translate ?? AynAyn.DEFAULT_PREFERENCES.translate;
-      savedPreferences = { ...savedPreferences, translate };
-      if (!pendingTranslateSave && translateControl) translateControl.checked = Boolean(translate);
+      for (const id of toolbarTogglePreferences) {
+        const value = changes.preferences.newValue?.[id] ?? AynAyn.DEFAULT_PREFERENCES[id];
+        savedPreferences[id] = value;
+        const control = form.elements.namedItem(id);
+        if (!pendingToggleSaves.has(id) && control) control.checked = Boolean(value);
+      }
+      syncArabicTashkeelControls();
     });
 
     form.addEventListener("change", function (event) {
@@ -1045,11 +1096,12 @@ import {
       syncEthiopicControls();
       syncDevanagariControls();
       syncLatinControls();
-      const translateOnly = id === "translate";
-      queuePreferenceSave(translateOnly ? { translate: event.target.checked } : readForm(), {
+      syncArabicTashkeelControls();
+      const toggleId = toolbarTogglePreferences.includes(id) ? id : undefined;
+      queuePreferenceSave(toggleId ? { [id]: event.target.checked } : readForm(), {
         saving: "Saving options...",
         saved: "Options saved."
-      }, { translateOnly });
+      }, { toggleId });
     });
 
     if (resetButton) {

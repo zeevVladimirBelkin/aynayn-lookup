@@ -486,7 +486,42 @@ export const TABS = [
           },
           {
             id: "restoreArabicSourceHarakat",
-            label: "Arabic — Restore Harakat (Tashkeel)"
+            label: "Arabic — Restore Harakat (Tashkeel)",
+            suboptionsLabel: "",
+            suboptions: [
+              {
+                id: "arabicTashkeelMode",
+                kind: "select",
+                label: "Restoration mode",
+                options: [
+                  {
+                    value: "balanced",
+                    label: "Balanced (filtered Rawi)",
+                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                      "Rawi proposes marks for the remaining gaps. Its proposals are checked against the surrounding words, " +
+                      "or against word-form counts if no context matches."
+                  },
+                  {
+                    value: "coverage",
+                    label: "Higher coverage (Rawi)",
+                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                      "It then applies Rawi's proposals directly to the remaining gaps. This fills more gaps and " +
+                      "can introduce more incorrect marks."
+                  },
+                  {
+                    value: "statistical",
+                    label: "Statistical only (AynAyn)",
+                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                      "Its statistical tables then use the surrounding words and word-form counts to fill supported gaps. " +
+                      "Uncertain positions stay unmarked."
+                  }
+                ],
+                references: [
+                  { title: "Rawi INT8 model", url: "https://huggingface.co/TigreGotico/rawi-ensemble" },
+                  { title: "Rawi license (Apache 2.0)", url: "https://www.apache.org/licenses/LICENSE-2.0" }
+                ]
+              }
+            ]
           },
           {
             id: "showUnicode",

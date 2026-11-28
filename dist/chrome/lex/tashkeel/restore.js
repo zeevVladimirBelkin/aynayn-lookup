@@ -19,7 +19,7 @@ import * as modelData from "./model-data.js";
 const { model, stemReadings, tracksObservations } = modelData;
 const legacyMaximumSourceWeight = 4;
 
-function contextEvidence(candidates, neighbors, lexicalFeatures) {
+export function contextEvidence(candidates, neighbors, lexicalFeatures, threshold = markConfidenceThreshold) {
     for (const [key, weight] of tashkeelContexts(neighbors, lexicalFeatures)) {
         const entries = candidates.map(candidate => candidate.contexts?.[key] ?? 0);
         const counts = entries.map(entry => Array.isArray(entry) ? entry[0] : entry);
@@ -27,7 +27,7 @@ function contextEvidence(candidates, neighbors, lexicalFeatures) {
         const observations = entries.map(entry => Array.isArray(entry) ? entry[1] :
             tracksObservations ? entry : Math.ceil(entry / legacyMaximumSourceWeight));
         const observedTotal = observations.reduce((sum, count) => sum + count, 0);
-        if (confidenceFromSupport(observedTotal, observedTotal) >= markConfidenceThreshold &&
+        if (confidenceFromSupport(observedTotal, observedTotal) >= threshold &&
             counts.some(count => count !== counts[0])) {
             return { scores: counts.map(count => weight * count / (total + 1)), observations, observedTotal };
         }
@@ -35,7 +35,7 @@ function contextEvidence(candidates, neighbors, lexicalFeatures) {
     return null;
 }
 
-function endingPosition(candidate) {
+export function endingPosition(candidate) {
     const last = candidate.bare.length - 1;
     return candidate.bare.endsWith("ا") && candidate.marks[last - 1]?.includes("\u064B") ? last - 1 : last;
 }

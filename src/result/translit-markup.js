@@ -115,6 +115,7 @@ function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) 
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
+    if (model.tashkeelReadings) displayPreferences = { ...displayPreferences, tashkeelReadings: model.tashkeelReadings };
     const displayMode = normalizeTranslitDisplayMode(
       displayPreferences?.translitDisplayMode
     );
