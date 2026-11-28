@@ -23,6 +23,7 @@ import { transliterateWord2 } from "./transliterate-word.js";
 import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js";
 import { prepareWordReading, sourceVocalization } from "./word-reading.js";
 import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
+import { findTashkeelReadings } from "./tashkeel/restore.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -313,6 +314,7 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
         ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
         : undefined;
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
+    const tashkeelReadings = options.restoreArabicSourceHarakat === true ? findTashkeelReadings(rv.textParts) : null;
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         const part = rv.textParts[i];
@@ -331,7 +333,7 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
                 continue;
             }
             const context = { text: sourceText, textParts: rv.textParts, partIndex: i,
-                prevWord, finalYudEvidence, missingVowelEvidence,
+                prevWord, finalYudEvidence, missingVowelEvidence, tashkeelReading: tashkeelReadings?.get(i),
                 standaloneWord: selectedPartIndex !== null };
 
             if (arabic) {

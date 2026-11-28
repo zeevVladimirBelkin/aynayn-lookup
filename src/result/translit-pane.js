@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
+import { refreshTashkeelParts } from "../lex/tashkeel/refresh.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { normalizeTranslitFontSize } from "./preferences.js";
 import { ResultComponent } from "./component.js";
@@ -138,10 +139,13 @@ export class TranslitPane extends ResultComponent {
     }
   }
 
-  async refreshTranslitPaneForDisplayMode() {
+  async refreshTranslitPaneForDisplayMode(harakatChanged = false) {
     const self = this;
-    const model = self.model;
     const selectedPreferences = self.getPreferences();
+    if (harakatChanged && self.model) {
+      self.model = refreshTashkeelParts(self.model, selectedPreferences);
+    }
+    const model = self.model;
     if (!model) return;
     if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
       await Promise.all([

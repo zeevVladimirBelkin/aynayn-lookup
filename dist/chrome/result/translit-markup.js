@@ -56,6 +56,11 @@ export function buildTranslitPunctuationMarkup(text, offset, boundaries) {
     return markup + AynAyn.escapeHtml(text.slice(start));
   }
 
+function recoveredPointOverlay(pointed, source, className) {
+  return '<span class="' + className + '" aria-hidden="true" data-pointed="' +
+    AynAyn.escapeHtml(pointed) + '" data-source="' + AynAyn.escapeHtml(source) + '"></span>';
+}
+
 function renderWordText(text, liftShadda, recoveredVowels) {
   const escapeText = value => {
     const escaped = AynAyn.escapeHtml(value);
@@ -71,17 +76,16 @@ function renderWordText(text, liftShadda, recoveredVowels) {
         : escapeText(cluster);
     }
 
-    let marked = false;
-    const hatafHiriq = /\u05B0\u05B4/u.test(cluster);
-    const content = cluster.replace(/./gus, (character, offset) => {
-      if (!points.has(index + offset) || !/[\u05B0-\u05BC\u05C7]/u.test(character)) return escapeText(character);
-      marked = true;
-      const placement = /[\u05B9\u05BA\u05BC]/u.test(character) || hatafHiriq && character === '\u05B4'
-        ? ' translit-recovered-vowel--left' : hatafHiriq && character === '\u05B0' ? ' translit-recovered-vowel--right' : '';
-      return '<span class="translit-recovered-vowel translit-recovered-vowel--point' + placement +
-        '" data-point="' + character + '">' + character + '</span>';
-    });
-    return marked ? '<span class="translit-pointed-letter">' + content + '</span>' : content;
+    const withoutShadda = cluster.replace(/\u0651/g, '');
+    const source = cluster.replace(/./gus, (character, offset) =>
+      character === '\u0651' || points.has(index + offset) ? '' : character);
+    if (source === withoutShadda) return escapeText(cluster);
+
+    // Shape the vowel together with its Hebrew letter. Keep the separately
+    // lifted shadda outside that cluster so it cannot change the vowel anchor.
+    return '<span class="translit-pointed-letter" dir="rtl">' + escapeText(withoutShadda) +
+      recoveredPointOverlay(withoutShadda, source, 'translit-recovered-vowel--point') +
+      '</span>' + escapeText(cluster.replace(/[^\u0651]/g, ''));
   }).join("");
 }
 
@@ -105,8 +109,7 @@ function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) 
   }
 
   const text = AynAyn.escapeHtml(vocalized.text);
-  const accent = '<span class="translit-source-recovered-point" aria-hidden="true" data-pointed="' +
-    text + '" data-source="' + AynAyn.escapeHtml(part.src) + '"></span>';
+  const accent = recoveredPointOverlay(vocalized.text, part.src, 'translit-source-recovered-point');
   const classes = [modifierClass, "translit-vocalized-word"].filter(Boolean).join(" ");
   return wrapWordMarkup("nobr", clickablePart, text + accent, classes, "auto", "ar");
 }

@@ -1138,7 +1138,9 @@ import {
       : providerUtils.classifyCyrillicLanguage(normalizedInput, script);
     const queryContext = typeof wordContext?.word === 'string' && AynAyn.normalizeText(wordContext.word) !== normalizedInput
       ? null : wordContext;
-    const displayedWord = queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&
+    // Keep the original sentence in history so later lookups use the current Tashkeel setting.
+    const restoreTashkeel = preferences.restoreArabicSourceHarakat === true && legacy.anyHejazi(normalizedInput);
+    const displayedWord = !restoreTashkeel && queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&
       Number.isInteger(queryContext.partIndex) && queryContext.partIndex >= 0 &&
       typeof queryContext.word === 'string' && AynAyn.normalizeText(queryContext.word) === normalizedInput &&
       typeof queryContext.transliteration === 'string'
@@ -1157,6 +1159,11 @@ import {
     const parts = buildTextParts(transliterated);
     const transliteration = displayedWord ? displayedWord.transliteration : legacy.anyTransliterable(normalizedInput)
       ? transliterated.textParts.map(part => part.trans).join('') : normalizedInput;
+    const useSourceReading = restoreTashkeel || (displayedWord && legacy.anyHejazi(normalizedInput));
+    const lookupPreferences = useSourceReading ? { ...preferences, restoreArabicSourceHarakat: false } : preferences;
+    const lookupTransliteration = useSourceReading
+      ? legacy.transliterate(normalizedInput, lookupPreferences, queryContext)
+      : transliteration;
 
     const combinedLanguageDetection =
       providerUtils.combineLanguageDetection(lookupInput, languageDetection);
@@ -1184,15 +1191,16 @@ import {
       direction: metrics.rtl ? "rtl" : "ltr"
     };
 
-    const variants = buildVariants(legacy, normalizedInput, transliteration, script, preferences);
+    const variants = buildVariants(legacy, normalizedInput, lookupTransliteration, script, lookupPreferences);
     model.variants = variants;
-    // Provider builders receive a separate spelling model. The source model,
-    // clickable words, history and Unicode inspection retain the original text.
-    const lookupModel = lookupInput === normalizedInput ? model : {
+    // Provider builders use the source-based reading for their variants and queries.
+    const convertLookupScript = lookupInput !== normalizedInput;
+    const lookupModel = !convertLookupScript && !useSourceReading ? model : {
       ...model,
       input: lookupInput,
-      transliteration: brahmiToDevanagari(transliteration),
-      variants: AynAyn.uniqueStrings(variants.map(brahmiToDevanagari))
+      transliteration: convertLookupScript ? brahmiToDevanagari(lookupTransliteration) : lookupTransliteration,
+      variants: convertLookupScript ? AynAyn.uniqueStrings(variants.map(brahmiToDevanagari)) : variants,
+      wordContext: useSourceReading ? null : model.wordContext
     };
     lookupModel.devanagariDictionaryQueries = devanagariDictionaryQueries(
       lookupInput,
@@ -1203,7 +1211,7 @@ import {
       ((script === "syr" || script === "impar") && preferences.translateSyriacAsHebrew);
     if (useHebrewLemmaForAramaic && wordCount <= PURE_DICTIONARY_MAX_WORDS) {
       lookupModel.hebrewLookupVariants = hebrewLookupVariants(
-        nativeSquareScript ? lookupInput : transliteration,
+        nativeSquareScript ? lookupInput : lookupTransliteration,
         {
           useHebrewLemmaForAramaic,
           phraseWordLimit: PURE_DICTIONARY_MAX_WORDS,
@@ -1211,19 +1219,19 @@ import {
         }
       );
     }
-    let groups = preferences.translate
+    let groups = lookupPreferences.translate
       ? [
-          buildQuickLinks(lookupModel, preferences),
-          buildLanguageLinks(lookupModel, preferences, legacy),
-          buildBioLinks(lookupModel, preferences),
-          buildHebrewLinks(lookupModel, preferences),
-          buildClassicSourceLinks(lookupModel, preferences, legacy),
-          buildLyricsLinks(lookupModel, preferences),
-          buildFunnyLinks(lookupModel, preferences),
-          buildEncyclopediaLinks(lookupModel, preferences),
-          buildTranslationLinks(lookupModel, preferences),
-          buildWikipediaDictionaryGroup(lookupModel, preferences, legacy),
-          buildWikiGroup(lookupModel, preferences)
+          buildQuickLinks(lookupModel, lookupPreferences),
+          buildLanguageLinks(lookupModel, lookupPreferences, legacy),
+          buildBioLinks(lookupModel, lookupPreferences),
+          buildHebrewLinks(lookupModel, lookupPreferences),
+          buildClassicSourceLinks(lookupModel, lookupPreferences, legacy),
+          buildLyricsLinks(lookupModel, lookupPreferences),
+          buildFunnyLinks(lookupModel, lookupPreferences),
+          buildEncyclopediaLinks(lookupModel, lookupPreferences),
+          buildTranslationLinks(lookupModel, lookupPreferences),
+          buildWikipediaDictionaryGroup(lookupModel, lookupPreferences, legacy),
+          buildWikiGroup(lookupModel, lookupPreferences)
         ].filter(function (group) {
           return group.links.length > 0;
         })

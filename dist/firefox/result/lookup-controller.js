@@ -567,7 +567,9 @@ export class LookupController extends ResultComponent {
     const sourcesChanged = previousPreferences.translate !== nextPreferences.translate;
     this.setPreferences(nextPreferences);
     if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
-      this.translit.refreshTranslitPaneForDisplayMode();
+      const harakatChanged = (previousPreferences.restoreArabicSourceHarakat === true) !==
+        (nextPreferences.restoreArabicSourceHarakat === true);
+      this.translit.refreshTranslitPaneForDisplayMode(harakatChanged);
     }
     // A word lookup waiting on this setting builds its model from the latest preferences.
     if (this.pendingLookup?.enablingOnlineSources) return;

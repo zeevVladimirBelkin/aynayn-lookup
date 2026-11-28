@@ -11,6 +11,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { readQuranicInitials } from "./quranic-initials.js";
+import { applyTashkeelReading } from "./tashkeel/restore.js";
 import {
     recoverArticleShadda, recoverBoundPrepositionVowels, recoverFinalYud,
     recoverLexicalVowels, recoverMissingDaggerAlif, recoverMissingLongVowels, recoverPreHamzaSukun
@@ -36,6 +37,9 @@ export function prepareWordReading(word, options, context) {
     recoverBoundPrepositionVowels(parsedWord);
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
+    if (options?.restoreArabicSourceHarakat === true && applyTashkeelReading(parsedWord, context?.tashkeelReading)) {
+        parsedWord.analysis = analyzeArabicWord(parsedWord, context);
+    }
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
     recoverArticleShadda(parsedWord);
     recoverPreHamzaSukun(parsedWord);

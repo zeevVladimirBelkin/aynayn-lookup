@@ -2066,13 +2066,14 @@ textarea:focus,
   -webkit-text-stroke: var(--recovered-vowel-stroke);
 }
 
-.translit-vocalized-word {
+.translit-vocalized-word,
+.translit-pointed-letter {
   display: inline-block;
   position: relative;
 }
 
-/* Difference of two complete, normally shaped words isolates the added ink. */
-.translit-source-recovered-point {
+/* Compare native glyphs to isolate the ink of recovered marks. */
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point) {
   position: absolute;
   inset: -0.4em;
   pointer-events: none;
@@ -2080,8 +2081,8 @@ textarea:focus,
   filter: url("#aynayn-harakat-red");
 }
 
-.translit-source-recovered-point::before,
-.translit-source-recovered-point::after {
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::before,
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::after {
   position: absolute;
   inset: 0;
   padding: 0.4em;
@@ -2090,47 +2091,19 @@ textarea:focus,
   text-align: start;
 }
 
-.translit-source-recovered-point::before {
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::before {
   content: attr(data-pointed);
 }
 
-.translit-source-recovered-point::after {
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::after {
   content: attr(data-source);
   mix-blend-mode: difference;
 }
 
-.translit-word:hover .translit-source-recovered-point,
-.translit-word.is-active .translit-source-recovered-point,
-.translit-pair:hover .translit-word .translit-source-recovered-point {
+.translit-word:hover :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
+.translit-word.is-active :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
+.translit-pair:hover .translit-word :is(.translit-source-recovered-point, .translit-recovered-vowel--point) {
   filter: url("#aynayn-harakat-blue");
-}
-
-.translit-pointed-letter {
-  position: relative;
-}
-
-.translit-recovered-vowel--point {
-  display: inline-block;
-  width: 0;
-  color: transparent;
-}
-
-/* Keep the selectable text inline and paint the point at its letter. */
-.translit-recovered-vowel--point::after {
-  content: attr(data-point);
-  position: absolute;
-  left: calc(50% - 0.24em);
-  width: 0;
-  direction: ltr;
-  color: var(--recovered-vowel-color);
-}
-
-.translit-recovered-vowel--left::after {
-  left: calc(50% - 0.34em);
-}
-
-.translit-recovered-vowel--right::after {
-  left: calc(50% - 0.14em);
 }
 
 .translit-pair-separator {

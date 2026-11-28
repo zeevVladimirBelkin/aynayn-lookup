@@ -28,8 +28,8 @@ export function normalizeTranslitFontSize(value) {
 export function translitDisplayModeChanged(previousPreferences, nextPreferences) {
     const displayMode = normalizeTranslitDisplayMode(nextPreferences?.translitDisplayMode);
     return normalizeTranslitDisplayMode(previousPreferences?.translitDisplayMode) !== displayMode ||
-      (displayMode !== "translit" && (previousPreferences?.restoreArabicSourceHarakat === true) !==
-        (nextPreferences?.restoreArabicSourceHarakat === true)) ||
+      (previousPreferences?.restoreArabicSourceHarakat === true) !==
+        (nextPreferences?.restoreArabicSourceHarakat === true) ||
       (previousPreferences?.translitTarget === "latin") !==
       (nextPreferences?.translitTarget === "latin") ||
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
