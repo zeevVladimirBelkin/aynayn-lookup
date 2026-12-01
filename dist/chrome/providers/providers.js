@@ -47,6 +47,8 @@ import {
     geez: "Ge'ez / Ethiopic",
     rus: "Russian / Cyrillic",
     west: "Latin",
+    han: "Han",
+    kana: "Japanese",
     other: "Mixed"
   };
 
@@ -1180,6 +1182,7 @@ import {
       transliteration: transliteration,
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
+      letterCounts: metrics.letterCounts,
       languageInfo: languageInfo,
       contextLanguageInfo: contextLanguageInfo || null,
       wordContext: transliterated.wordContext || null,

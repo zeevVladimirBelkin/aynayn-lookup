@@ -13,7 +13,7 @@ import { analyzeArabicWord } from "./arabic-morphology.js";
 import { readQuranicInitials } from "./quranic-initials.js";
 import { applyTashkeelReading } from "./tashkeel/restore.js";
 import {
-    recoverArticleShadda, recoverBoundPrepositionVowels, recoverFinalYud,
+    recoverArticleShadda, recoverBoundPrepositionVowels, recoverFinalYud, recoverGovernedEnding,
     recoverLexicalVowels, recoverMissingDaggerAlif, recoverMissingLongVowels, recoverPreHamzaSukun
 } from "./recovery.js";
 
@@ -37,6 +37,7 @@ export function prepareWordReading(word, options, context) {
     recoverBoundPrepositionVowels(parsedWord);
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
+    recoverGovernedEnding(parsedWord, context);
     if (options?.restoreArabicSourceHarakat === true && applyTashkeelReading(parsedWord, context?.tashkeelReading)) {
         parsedWord.analysis = analyzeArabicWord(parsedWord, context);
     }

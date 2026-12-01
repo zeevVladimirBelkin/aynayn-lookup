@@ -343,9 +343,14 @@ function isWordLetter(c) {
          isPhoeLetter(c)||isImparLetter(c)||isInWordSupplement(c)||isCombiningDiacriticalMark(c);
 }
 
+const BASE_LETTER = /[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]/u;
+const HAN_SCRIPT = /\p{Script=Han}/u;
+const KANA_SCRIPT = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
 function calcTextMetrics(s) {
     var rv={
       west:0, heb:0, arab:0, rus:0, geez:0, syr:0, phoe:0, other:0, impar:0, rtl:false, prev:'west',
+      letterCounts: { total: 0, han: 0, kana: 0 },
       prevaling:function() {
         var bestSelector=false, bestVal=0, overall=0;
         for (var k in this)  {
@@ -357,15 +362,31 @@ function calcTextMetrics(s) {
               }
            }
         }
+        // Japanese text can combine Han and kana in the same word.
+        const hanAndKanaCount = this.letterCounts.han + this.letterCounts.kana;
+        if (hanAndKanaCount > bestVal) {
+          bestSelector = this.letterCounts.kana ? 'kana' : 'han';
+        }
         this.prev=bestSelector;
         var crtl=this.arab+this.heb+this.syr+this.phoe;
-        this.rtl=crtl*2>overall;
+        this.rtl=crtl*2>overall+hanAndKanaCount;
         return bestSelector;
       }
     };
-    var utx=decodeUnicode(s);
-    for (var i=0;i<utx.length;i++) {
-      var c=utx[i];
+    for (const character of s) {
+      const isBaseLetter = BASE_LETTER.test(character);
+      if (isBaseLetter) {
+        ++rv.letterCounts.total;
+        if (HAN_SCRIPT.test(character)) {
+          ++rv.letterCounts.han;
+          continue;
+        }
+        if (KANA_SCRIPT.test(character)) {
+          ++rv.letterCounts.kana;
+          continue;
+        }
+      }
+      const c = character.codePointAt(0);
       if (isGeez(c)) ++rv.geez; else
       if (isHejazi(c)) ++rv.arab; else
       if (isSyr(c)) ++rv.syr; else
@@ -374,7 +395,7 @@ function calcTextMetrics(s) {
       if (isRus(c)) ++rv.rus; else
       if (isWestern(c)) ++rv.west; else
       if (isImpar(c) ) ++rv.impar; else
-      if (isUnicodeLetters(c)||isHan(c)) ++rv.other;
+      if (isBaseLetter) ++rv.other;
     }
     rv.prevaling();
     return rv;

@@ -2042,7 +2042,6 @@ textarea:focus,
 
 .translit-result {
   --recovered-vowel-color: #9b1744;
-  --recovered-vowel-stroke: 0.015em;
   display: block;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -2076,8 +2075,6 @@ textarea:focus,
 
 .translit-recovered-vowel {
   color: var(--recovered-vowel-color);
-  font-weight: 1000;
-  -webkit-text-stroke: var(--recovered-vowel-stroke);
 }
 
 .translit-vocalized-word,

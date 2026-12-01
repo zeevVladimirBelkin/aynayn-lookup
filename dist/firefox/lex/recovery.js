@@ -10,7 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { ar, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
-import { analyzeArabicWord } from "./arabic-morphology.js";
+import { analyzeArabicWord, hasAttestedNominalStem } from "./arabic-morphology.js";
 
 export { buildFinalYudEvidence } from "./arabic-morphology.js";
 
@@ -273,15 +273,14 @@ function recoverPreHamzaSukun(parsedWord) {
     }
 }
 
-// Recover only bi/ka supported by every reading and an attested nominal stem.
-// An article spelling or a pattern-only split is insufficient. Lam's typed
-// alternatives are retained by morphology, but are not vocalized here.
+// Recover a bound preposition when every reading identifies the same segment
+// and confirms its nominal stem. This requires resolving the role of lam.
 function recoverBoundPrepositionVowels(parsedWord) {
     const analysis = parsedWord.analysis || analyzeArabicWord(parsedWord);
     const readings = analysis.analyses;
     if (!readings.length) return;
     for (const segment of readings[0].prefixSegments || []) {
-        if (segment.kind !== 'preposition' || !segment.confirmed || !['ب', 'ك'].includes(segment.letter)) continue;
+        if (segment.kind !== 'preposition' || !segment.confirmed || !['ب', 'ك', 'ل'].includes(segment.letter)) continue;
         if (!readings.every(reading => reading.prefixSegments?.some(candidate =>
             candidate.kind === segment.kind && candidate.confirmed && candidate.index === segment.index &&
             candidate.letter === segment.letter && candidate.vowel === segment.vowel))) continue;
@@ -290,6 +289,29 @@ function recoverBoundPrepositionVowels(parsedWord) {
         attrs.addRecoveredVowel(segment.vowel === 'kasrah' ? ar.kasrah : ar.fatha);
     }
     // Do not change menuqqad: the inferred prefix is not source pointing.
+}
+
+function recoverGovernedEnding(parsedWord, context) {
+    if (!context?.prevWord?.ar) return;
+    const governor = context.prevWord.src?.normalize('NFKC');
+    const genitive = /^إِ?لَى$/u.test(governor);
+    if (!genitive && !/^لَنْ?$/u.test(governor)) return;
+    const separator = context.textParts?.[context.partIndex - 1];
+    if (separator?.isword || /[\r\n\u2028\u2029]/u.test(separator?.src)) return;
+
+    const { analyses, normalized, finalCharacterIndex } = parsedWord.analysis;
+    if (!analyses.length || /[اآويى]$/u.test(normalized)) return;
+    const attrs = parsedWord.at(finalCharacterIndex).attributes;
+    if (attrs.vowels || attrs.tanwin || attrs.a_dead_mother || attrs.silent_letter) return;
+
+    // The adjacent governor fixes the mark only for these inflectional shapes.
+    const supportsEnding = genitive
+        ? reading => reading.prefix === 'ال' && reading.article && reading.grammar.pos === 'noun' &&
+            reading.grammar.inflectable !== false && hasAttestedNominalStem(reading)
+        : reading => reading.grammar.aspect === 'imperfect' && reading.prefix.length === 1;
+    if (analyses.every(reading => !reading.suffix && !reading.pronoun && supportsEnding(reading))) {
+        attrs.addRecoveredVowel(genitive ? ar.kasrah : ar.fatha);
+    }
 }
 
 function recoverLexicalVowels(parsedWord) {
@@ -448,4 +470,5 @@ function recoverFinalYud(parsedWord, finalYudEvidence) {
     finalCharacter.setAttributes(recoveredYud.attributes);
 }
 
-export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels, recoverPreHamzaSukun, recoverMissingLongVowels, buildMissingVowelEvidence };
+export { recoverFinalYud, recoverMissingDaggerAlif, recoverArticleShadda, recoverLexicalVowels, recoverBoundPrepositionVowels,
+    recoverGovernedEnding, recoverPreHamzaSukun, recoverMissingLongVowels, buildMissingVowelEvidence };

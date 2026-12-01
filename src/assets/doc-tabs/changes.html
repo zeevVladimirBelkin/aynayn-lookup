@@ -316,6 +316,14 @@
 		      <ul>
 		      </ul>
 	      </li>
+	      <li>
+		      2026-11-29  ver 5.1 :
+		      <ul>
+			      <li>added separate Han and kana counts to script detection and used them to limit RomajiDesu to Japanese and possible kanji input, including mixed Arabic or Hebrew selections with substantial kana or Han text.</li>
+			      <li>recovered missing vowels on attached Arabic Lam prepositions when the word analysis confirms that reading. Restored missing endings in supported phrases, such as <bdi lang="ar">إِلَى الْبَيْتِ</bdi> and <bdi lang="ar">لَنْ يكتبَ</bdi>, while preserving written vowels.</li>
+			      <li>kept recovered vowel marks highlighted by color while using the same weight as the surrounding text.</li>
+		      </ul>
+	      </li>
 	    </ul>
     </main>
     <script src="changes.js"></script>

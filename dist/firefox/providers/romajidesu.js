@@ -10,9 +10,20 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { AynAyn } from "../common-module.js";
 
+  const UNSUPPORTED_SCRIPT = /[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+  const ARABIC_OR_HEBREW = /[\p{Script_Extensions=Arabic}\p{Script_Extensions=Hebrew}]/u;
+  const MIN_MIXED_KANA_OR_HAN_LETTERS = 3;
+  const MIN_MIXED_KANA_OR_HAN_SHARE = 0.25;
+
   function buildLinks(model, frameSandbox) {
     const query = AynAyn.normalizeText(model.input);
-    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) {
+    const { han, kana, total } = model.letterCounts;
+    const kanaOrHanCount = kana + han;
+    const substantialKanaOrHan = kanaOrHanCount >= MIN_MIXED_KANA_OR_HAN_LETTERS &&
+      kanaOrHanCount / total >= MIN_MIXED_KANA_OR_HAN_SHARE;
+    // Han-only input can be Japanese.
+    if (!kanaOrHanCount || UNSUPPORTED_SCRIPT.test(query) ||
+        (ARABIC_OR_HEBREW.test(query) && !substantialKanaOrHan)) {
       return [];
     }
 

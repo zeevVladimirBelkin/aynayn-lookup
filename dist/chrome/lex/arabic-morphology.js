@@ -230,7 +230,7 @@ const knownRoots = new Map(Object.entries({
 
 // Inherent gender is lexical: a consonantal pattern cannot supply it.
 // This enriches successful noun analyses without restricting pattern matching.
-const nounGenders = new Map([['شمس', 'feminine'], ['تاج', 'masculine']]);
+const nounGenders = new Map([['شمس', 'feminine'], ['تاج', 'masculine'], ['بيت', 'masculine']]);
 // Attested noun patterns can resolve article readings against speculative
 // suffix splits (الركن must not turn into an invented verb الرك + ن).
 const attestedNounPatterns = new Map([['ركن', 'فُعْل'], ['كتاب', 'فِعَال']]);
@@ -281,11 +281,15 @@ function prefixForms(letters, prefix) {
             ...(article ? [article] : [])] }));
 }
 
+function hasAttestedNominalStem({ stem, grammar, evidence }) {
+    const normalized = key(stem);
+    return ['noun', 'adjective', 'participle', 'pronoun'].includes(grammar.pos) &&
+        (evidence.includes('lexicon') || knownRoots.has(normalized) || nounGenders.has(normalized) ||
+            attestedNounPatterns.has(normalized));
+}
+
 function withPrefixSegments(reading, form) {
-    const stem = key(reading.stem);
-    const attested = ['noun', 'adjective', 'participle', 'pronoun'].includes(reading.grammar.pos) &&
-        (reading.evidence.includes('lexicon') || knownRoots.has(stem) || nounGenders.has(stem) ||
-            attestedNounPatterns.has(stem));
+    const attested = hasAttestedNominalStem(reading);
     return { ...reading, prefixSegments: form.segments.map(segment => segment.kind === 'preposition'
         ? { ...segment, confirmed: attested } : { ...segment }) };
 }
@@ -805,4 +809,4 @@ function analyzeArabicWord(word, context = {}) {
         finalCharacterIndex: letters.length ? Array.from(parsedWord).indexOf(letters.at(-1).character) : -1 };
 }
 
-export { analyzeArabicWord, buildFinalYudEvidence, regularVerbCitation };
+export { analyzeArabicWord, buildFinalYudEvidence, hasAttestedNominalStem, regularVerbCitation };

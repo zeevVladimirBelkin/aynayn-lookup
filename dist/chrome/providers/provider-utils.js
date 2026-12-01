@@ -51,7 +51,9 @@ import { englishWordlist } from "./wordlists/english.js";
       metrics.prev === "impar" ||
       metrics.prev === "geez" ||
       metrics.prev === "rus" ||
-      metrics.prev === "west"
+      metrics.prev === "west" ||
+      metrics.prev === "han" ||
+      metrics.prev === "kana"
     ) {
       return metrics.prev;
     }
