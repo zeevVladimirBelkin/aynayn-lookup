@@ -45,7 +45,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     // Choose whether the upper pane shows transliteration ("translit"), original text ("original"), or both ("combined").
     translitDisplayMode: "combined",
     // Show recovered vowel marks in the original Arabic text.
-    restoreArabicSourceHarakat: false,
+    restoreArabicSourceHarakat: true,
     // Choose how Tashkeel fills gaps after the ordinary Arabic reading.
     arabicTashkeelMode: "balanced",
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
