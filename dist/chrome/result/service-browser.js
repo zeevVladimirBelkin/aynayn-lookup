@@ -988,7 +988,17 @@ export class ServiceBrowser extends ResultComponent {
 
   openServiceByKey(key, options) {
     const self = this;
-    self.openService(self.findServiceByKey(key), options);
+    const service = self.findServiceByKey(key);
+    if (service && service !== self.selectedService && self.isPreferredGoogleAiService(self.selectedService)) {
+      self.primaryGoogleAiReleased = true;
+    }
+    self.openService(service, options);
+  }
+
+  isPreferredGoogleAiService(service) {
+    return Boolean(this.preferredGoogleAiLanguage &&
+      service?.googleAiTranslation && service.probeStatus !== "verification_required" &&
+      service.translationTargetCode === this.preferredGoogleAiLanguage);
   }
 
   handleServiceStripActivation(target) {
@@ -1022,7 +1032,8 @@ export class ServiceBrowser extends ResultComponent {
 
     self.onLayout();
 
-    if (!self.selectedService) {
+    if (!self.selectedService || self.primaryGoogleAiReleased ||
+        (self.isPreferredGoogleAiService(service) && !self.isPreferredGoogleAiService(self.selectedService))) {
       self.openService(service);
       return;
     }
@@ -1102,8 +1113,10 @@ export class ServiceBrowser extends ResultComponent {
     });
   }
 
-  renderServiceStrip(candidates, onDictionaryMiss) {
+  renderServiceStrip(candidates, onDictionaryMiss, preferredLanguage = null) {
     const self = this;
+    self.preferredGoogleAiLanguage = preferredLanguage;
+    self.primaryGoogleAiReleased = false;
     const runId = self.prober.cancel();
     for (const service of self.services) {
       self.clearGoogleAiUnavailableRetry(service);

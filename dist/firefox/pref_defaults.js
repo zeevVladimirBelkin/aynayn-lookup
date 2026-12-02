@@ -253,6 +253,8 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     googleAiEtymology: false,
     // Expand Google AI Search results by clicking Show More automatically.
     expandedGoogleAiSearch: true,
+    // Keep the primary-language Google AI response selected as results arrive.
+    keepPrimaryGoogleAiSelected: false,
     // Enable Wiktionary results.
     wiktionary: true,
     // Require a matching Wiktionary entry rather than full-text search results.

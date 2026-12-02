@@ -386,7 +386,9 @@ export class LookupController extends ResultComponent {
         if (!shown) return self.sandhi.showSandhiSuggestions(model, runId);
       }).catch(() => null);
     }
-    const sourceChecks = self.browser.renderServiceStrip(flattenServices(model), onDictionaryMiss).catch(function () {
+    const preferredLanguage = self.preferences.keepPrimaryGoogleAiSelected
+      ? self.preferences.primaryLookupLanguage : null;
+    const sourceChecks = self.browser.renderServiceStrip(flattenServices(model), onDictionaryMiss, preferredLanguage).catch(function () {
       if (self.disposed || options?.lookupProgressRunId !== self.lookupProgressRunId) return;
       self.previewEmpty.textContent = "Unable to check the enabled online sources right now.";
       toggleHidden(self.previewEmpty, false);
