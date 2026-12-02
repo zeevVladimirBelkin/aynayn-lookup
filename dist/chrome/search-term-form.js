@@ -9,7 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
 export function bindSearchTermForm({
-  form, textarea, submitButton, cancelButton, errorMessage,
+  form, textarea, submitButton, cancelButton, clearButton, errorMessage,
   normalizeText, onSubmit, onEmptySubmit
 }) {
   let submitting = false;
@@ -25,9 +25,23 @@ export function bindSearchTermForm({
     if (cancelButton) {
       cancelButton.disabled = submitting;
     }
+    if (clearButton) {
+      clearButton.disabled = submitting || !textarea.value;
+    }
     textarea.readOnly = submitting;
     form.setAttribute("aria-busy", String(submitting));
   }
+
+  function reset(text = "") {
+    textarea.value = text;
+    clearError();
+    syncForm();
+  }
+
+  clearButton?.addEventListener("click", function () {
+    reset();
+    textarea.focus();
+  });
 
   textarea.addEventListener("input", function () {
     clearError();
@@ -73,11 +87,7 @@ export function bindSearchTermForm({
 
   syncForm();
   return {
-    reset() {
-      textarea.value = "";
-      clearError();
-      syncForm();
-    },
+    reset,
     isSubmitting() {
       return submitting;
     }

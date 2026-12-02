@@ -10,7 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 import { bindSearchTermForm } from "./search-term-form.js";
 
-export function bindManualLookup({ document, normalizeText, onLookup }) {
+export function bindManualLookup({ document, normalizeText, getLookupText, onLookup }) {
   const button = document.getElementById("new-lookup");
   const dialog = document.getElementById("manual-lookup-dialog");
   if (!button || !dialog) {
@@ -21,12 +21,14 @@ export function bindManualLookup({ document, normalizeText, onLookup }) {
   const textarea = document.getElementById("manual-lookup-text");
   const submitButton = document.getElementById("manual-lookup-submit");
   const cancelButton = document.getElementById("manual-lookup-cancel");
+  const clearButton = document.getElementById("manual-lookup-clear");
   const errorMessage = document.getElementById("manual-lookup-error");
   const controller = bindSearchTermForm({
     form: form,
     textarea: textarea,
     submitButton: submitButton,
     cancelButton: cancelButton,
+    clearButton: clearButton,
     errorMessage: errorMessage,
     normalizeText: normalizeText,
     onSubmit: async function (text) {
@@ -36,7 +38,7 @@ export function bindManualLookup({ document, normalizeText, onLookup }) {
   });
 
   button.addEventListener("click", function () {
-    controller.reset();
+    controller.reset(getLookupText());
     dialog.showModal();
     textarea.focus();
   });
@@ -45,7 +47,7 @@ export function bindManualLookup({ document, normalizeText, onLookup }) {
     if (event.key !== "Tab") {
       return;
     }
-    const controls = [textarea, cancelButton, submitButton].filter(control => !control.disabled);
+    const controls = [textarea, clearButton, cancelButton, submitButton].filter(control => !control.disabled);
     const first = controls[0];
     const last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) {

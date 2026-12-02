@@ -729,6 +729,8 @@ export class LookupController extends ResultComponent {
     bindManualLookup({
       document: self.document,
       normalizeText: AynAyn.normalizeText,
+      getLookupText: () => self.pendingLookup?.lookup?.text || self.activeLookup?.input ||
+        self.historyEntries[0]?.text || "",
       onLookup: async function (text) {
         self.activateTab("main", "lookup-panel");
         await self.saveAndApplyLookup(text, "Manually entered text");
