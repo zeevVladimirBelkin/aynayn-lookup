@@ -7,17 +7,40 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the  &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
-import { cacheLexicalFeatures, tashkeelWord, vowelMark } from "../model.js";
+import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
 import { model } from "../model-data.js";
 import { spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
-import { balancedMarkConfidenceThreshold, confidenceFromSupport, endingConfidenceThreshold } from "../confidence.js";
+import {
+    balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
+    confidenceFromSupport, endingConfidenceThreshold
+} from "../confidence.js";
+
+const fatha = "\u064e", damma = "\u064f", kasra = "\u0650", sukun = "\u0652";
+const demonstrativeMarks = {
+    ذلك: [[fatha, "\u0670"], [kasra], [fatha, kasra, sukun]],
+    تلك: [[kasra], [sukun], [fatha, kasra, sukun]]
+};
 
 function optionalSukun(mark, letter) {
-    return mark === "\u0652" && letter !== "و" && letter !== "ي";
+    return mark === sukun && letter !== "و" && letter !== "ي";
 }
 
-function compatibleReadings(word, fixedMarks) {
+function followsGoverningPreposition(previous, lexicalFeatures) {
+    return prepositionSpelling(previous, lexicalFeatures) &&
+        lexicalFeatures(previous.pointed).analysis.analyses.every(reading => !reading.pronoun);
+}
+
+function verbOnlyEnding(word, lexicalFeatures) {
+    const end = endingPosition(word);
+    if (!word.marks[end].some(mark => vowelMark.test(mark))) return -1;
+    // These demonstratives carry lexical marks that also fit productive verb templates.
+    const demonstrative = demonstrativeMarks[word.bare];
+    if (demonstrative && matchesPattern(demonstrative, word.marks)) return -1;
+    return lexicalFeatures(word.pointed).pos === "verb" ? end : -1;
+}
+
+function compatibleReadings(word, fixedMarks, followsPreposition, lexicalFeatures) {
     const candidates = [];
     for (const [pointed, , contexts, observations] of model[word.bare] ?? []) {
         const reading = tashkeelWord(pointed);
@@ -25,23 +48,85 @@ function compatibleReadings(word, fixedMarks) {
             marks.every(mark => optionalSukun(mark, word.bare[position]) || reading.marks[position].includes(mark)))) continue;
         candidates.push({ word: reading, contexts, observations });
     }
-    return candidates;
+    if (!followsPreposition) return candidates;
+    const permitted = candidates.filter(candidate => verbOnlyEnding(candidate.word, lexicalFeatures) < 0);
+    return permitted.length ? permitted : candidates;
 }
 
-function mergeProposedMarks(word, proposed, fixedMarks, candidates, context) {
+function afterPreposition(reading, fixedWord, lexicalFeatures) {
+    const end = verbOnlyEnding(reading, lexicalFeatures);
+    if (end < 0) return reading;
+    if (fixedWord.marks[end].some(mark => vowelMark.test(mark))) return null;
+
+    // Shared internal marks can still be appropriate for a nominal reading.
+    const marks = reading.marks.slice();
+    marks[end] = marks[end].filter(mark => !vowelMark.test(mark));
+    const partial = tashkeelWord(spellingWithMarks(reading.bare, marks));
+    return partial?.pointed !== fixedWord.pointed ? partial : null;
+}
+
+function governedVerbEnding(previous) {
+    if (!previous) return undefined;
+    if (/^لَ?نْ?$/u.test(previous.pointed)) return fatha;
+    if (previous.pointed === "سَوْفَ") return damma;
+    if (previous.pointed === "لَمْ") return sukun;
+}
+
+function matchesPattern(pattern, marks) {
+    return marks.every((attached, position) => attached.every(mark => pattern[position].includes(mark)));
+}
+
+function confirmVerbPatterns(word, previous, lexicalFeatures) {
+    const governedEnding = governedVerbEnding(previous);
+    const futurePrefix = !governedEnding && /^س[أنيت]/u.test(word.bare);
+    const ending = governedEnding || (futurePrefix && damma);
+    if (!ending) return null;
+
+    const offset = futurePrefix ? 1 : 0;
+    const prefix = word.bare.slice(0, offset + 1);
+    if (!/[أنيت]$/u.test(prefix)) return null;
+    const { analyses } = lexicalFeatures(word.pointed).analysis;
+    if (futurePrefix && analyses.some(reading =>
+        !reading.prefixSegments?.some(segment => segment.kind === "future" && segment.index === 0))) return null;
+    const forms = analyses.filter(reading => reading.grammar.aspect === "imperfect");
+    if (!forms.length || forms.some(reading => reading.prefix !== prefix || reading.suffix || reading.pronoun ||
+        reading.root?.length !== 3 || /[اآويىءأإؤئة]/u.test(reading.root))) return null;
+
+    // Read the templates with the source marks before consulting Rawi.
+    const patterns = [];
+    for (const { pattern } of forms) {
+        const marks = tashkeelWord(pattern)?.marks;
+        if (!marks || marks.length + offset !== word.bare.length) return null;
+        if (futurePrefix) marks.unshift([fatha]);
+        marks.at(-1).push(ending);
+        if (matchesPattern(marks, word.marks)) patterns.push(marks);
+    }
+    return patterns.length ? { patterns, ending, futurePrefix } : null;
+}
+
+function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, verb) {
     const observations = context?.observations ?? candidates?.map(candidate => candidate.observations);
     const total = context?.observedTotal ?? observations?.reduce((sum, count) => sum + count, 0);
     const ending = endingPosition({ bare: word.bare, marks: proposed });
+    const additions = fixedMarks.map((fixed, position) => {
+        const fixedVowel = fixed.some(mark => vowelMark.test(mark));
+        return proposed[position].filter(mark => !fixed.includes(mark) &&
+            !(fixedVowel && vowelMark.test(mark)) && !optionalSukun(mark, word.bare[position]));
+    });
+    const matchesVerb = verb?.patterns.some(pattern => matchesPattern(pattern, additions));
     let added = false;
     const marks = fixedMarks.map((fixed, position) => {
-        const fixedVowel = fixed.some(mark => vowelMark.test(mark));
-        const accepted = proposed[position].filter(mark => {
+        const accepted = additions[position].filter(mark => {
             const vowel = vowelMark.test(mark);
-            if (fixed.includes(mark) || (fixedVowel && vowel) || optionalSukun(mark, word.bare[position])) return false;
             if (!candidates) return true;
+            const agrees = verb?.patterns.every(pattern => pattern[position].includes(mark));
+            if (agrees && ((position === word.bare.length - 1 && mark === verb.ending) ||
+                (verb.futurePrefix && position === 0 && mark === fatha))) return true;
+            if (verb && !matchesVerb && !agrees) return false;
             const support = candidates.reduce((sum, candidate, index) =>
                 sum + (candidate.word.marks[position].includes(mark) ? observations[index] : 0), 0);
-            const threshold = position === ending && vowel ? endingConfidenceThreshold : balancedMarkConfidenceThreshold;
+            const threshold = position === ending && vowel ? endingConfidenceThreshold :
+                matchesVerb && agrees ? balancedVerbMarkConfidenceThreshold : balancedMarkConfidenceThreshold;
             return confidenceFromSupport(support, total) >= threshold;
         });
         added ||= accepted.length > 0;
@@ -61,14 +146,21 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
         for (const [position, { index, word }] of passage.entries()) {
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
-            const candidates = requireConfirmation ? compatibleReadings(word, fixed[position].marks) : null;
-            if (candidates?.length === 0) continue;
+            const previous = fixed[position - 1];
+            const followsPreposition = requireConfirmation && followsGoverningPreposition(previous, lexicalFeatures);
+            const candidates = requireConfirmation
+                ? compatibleReadings(word, fixed[position].marks, followsPreposition, lexicalFeatures) : null;
+            const verb = requireConfirmation && !followsPreposition
+                ? confirmVerbPatterns(fixed[position], previous, lexicalFeatures) : null;
+            if (candidates?.length === 0 && !verb) continue;
             const context = candidates?.length > 1 ? contextEvidence(candidates, {
-                previous: fixed[position - 1], beforePrevious: fixed[position - 2],
+                previous, beforePrevious: fixed[position - 2],
                 next: passage[position + 1]?.word, afterNext: passage[position + 2]?.word
             }, lexicalFeatures, balancedMarkConfidenceThreshold) : null;
-            const reading = mergeProposedMarks(word, proposed, fixed[position].marks, candidates, context);
-            if (reading) readings.set(index, reading);
+            const reading = mergeProposedMarks(word, proposed, fixed[position].marks, candidates, context, verb);
+            const accepted = reading && followsPreposition
+                ? afterPreposition(reading, fixed[position], lexicalFeatures) : reading;
+            if (accepted) readings.set(index, accepted);
         }
     }
     return readings;

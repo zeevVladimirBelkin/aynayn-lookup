@@ -10,6 +10,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  **/
 export const markConfidenceThreshold = 0.86;
 export const balancedMarkConfidenceThreshold = 0.84;
+export const balancedVerbMarkConfidenceThreshold = 0.8;
 export const endingConfidenceThreshold = 0.94;
 
 // A contrary observation keeps sparse unanimous readings below the threshold.

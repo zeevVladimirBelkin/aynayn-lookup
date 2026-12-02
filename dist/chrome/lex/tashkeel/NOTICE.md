@@ -192,6 +192,10 @@ dated 2026-10-14. [Source and terms](https://hadeethenc.com/ar/home)
 
 ## Build
 
+Context keys appear once in a shared dictionary. Each reading with context
+evidence stores a row number. Typed arrays hold the key IDs, weighted
+counts, and observation counts for that row.
+
 Run `node tools/build-tashkeel-model.mjs corpus.json src/lex/tashkeel/model-data.js`
 from the extension repository. The input is a JSON array of objects with
 `file` and positive integer `weight` fields. Paths are relative to the
@@ -239,13 +243,26 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    readings and meets the internal-mark confidence threshold for their
    combined support. When no such context is available,
    use the overall counts for the compatible readings of that word form.
+   After a governing preposition, prefer table readings that allow a
+   nonverbal interpretation. A preposition with an attached object
+   pronoun already has its complement.
 4. **Check each proposed mark.** Divide the observations supporting that
    mark by the total observations for the chosen evidence plus one. Accept
    a mark at 0.84 confidence, or at 0.94 for final vowels, including
    fathatan written before a final alif. A selected context governs the
    decision even when the word-form counts favor the proposal. Keep the
    source and first-stage marks and add supported marks in the remaining
-   positions. New sukun is added only on waw (`و`) or ya (`ي`).
+   positions. After a governing preposition, omit a newly proposed
+   ending that makes the reading exclusively verbal and retain compatible
+   internal marks. New sukun is added only on waw (`و`) or ya (`ي`).
+
+   In recognized verb contexts, compare the proposal with the regular
+   imperfect templates compatible with the existing marks. This applies
+   to `لن`, `لَمْ`, `سَوْفَ` and an unambiguous attached future `سـ`.
+   If the proposal fits a template, an internal mark shared by all the
+   compatible templates uses 0.80 confidence. The governed ending and
+   the vowel on a resolved future prefix can confirm a matching proposal
+   directly from morphology, including for an unlisted form.
 5. **Update the display.** Apply the confirmed reading to the current
    result. The original spelling and source-based variants supply provider
    queries. If the worker fails, the result uses the statistical AynAyn

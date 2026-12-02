@@ -16,12 +16,33 @@ import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "./c
 import { confidenceFromSupport, endingConfidenceThreshold, markConfidenceThreshold } from "./confidence.js";
 import * as modelData from "./model-data.js";
 
-const { model, stemReadings, tracksObservations } = modelData;
+const { model, stemReadings, tracksObservations, contextKeys, contextArrays } = modelData;
 const legacyMaximumSourceWeight = 4;
+let contextIds;
+
+function indexedContextEntry(row, id) {
+    if (row == null) return 0;
+    const [offsets, ids, counts, observations] = contextArrays;
+    let start = offsets[row], end = offsets[row + 1];
+    while (start < end) {
+        const middle = start + Math.floor((end - start) / 2);
+        const key = ids[middle];
+        if (key === id) return [counts[middle], observations[middle]];
+        if (key < id) start = middle + 1;
+        else end = middle;
+    }
+    return 0;
+}
 
 export function contextEvidence(candidates, neighbors, lexicalFeatures, threshold = markConfidenceThreshold) {
+    if (candidates.every(({ contexts }) => contexts == null)) return null;
+    if (contextKeys && !contextIds) contextIds = new Map(contextKeys.map((key, id) => [key, id]));
     for (const [key, weight] of tashkeelContexts(neighbors, lexicalFeatures)) {
-        const entries = candidates.map(candidate => candidate.contexts?.[key] ?? 0);
+        const id = contextIds?.get(key);
+        if (contextIds && id === undefined) continue;
+        const entries = contextIds
+            ? candidates.map(({ contexts }) => indexedContextEntry(contexts, id))
+            : candidates.map(({ contexts }) => contexts?.[key] ?? 0);
         const counts = entries.map(entry => Array.isArray(entry) ? entry[0] : entry);
         const total = counts.reduce((sum, count) => sum + count, 0);
         const observations = entries.map(entry => Array.isArray(entry) ? entry[1] :
