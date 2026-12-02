@@ -9,7 +9,7 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).
  **/
 import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
 import { model } from "../model-data.js";
-import { spellingWithMarks } from "../clitics.js";
+import { isInflectingNominal, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
 import {
     balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
@@ -21,6 +21,10 @@ const demonstrativeMarks = {
     ذلك: [[fatha, "\u0670"], [kasra], [fatha, kasra, sukun]],
     تلك: [[kasra], [sukun], [fatha, kasra, sukun]]
 };
+const compoundOrdinalStems = new Set([
+    "حادي", "ثاني", "ثالث", "رابع", "خامس", "سادس", "سابع", "ثامن", "تاسع",
+    "حادية", "ثانية", "ثالثة", "رابعة", "خامسة", "سادسة", "سابعة", "ثامنة", "تاسعة"
+]);
 
 function optionalSukun(mark, letter) {
     return mark === sukun && letter !== "و" && letter !== "ي";
@@ -63,6 +67,27 @@ function afterPreposition(reading, fixedWord, lexicalFeatures) {
     marks[end] = marks[end].filter(mark => !vowelMark.test(mark));
     const partial = tashkeelWord(spellingWithMarks(reading.bare, marks));
     return partial?.pointed !== fixedWord.pointed ? partial : null;
+}
+
+function confirmNominalEnding(reading, fixedWord, proposedEnding, followsPreposition, next, lexicalFeatures) {
+    const current = reading ?? fixedWord;
+    if (!proposedEnding?.includes(kasra) || /[اآويى]$/u.test(current.bare) ||
+        current.marks.at(-1).some(mark => vowelMark.test(mark))) return reading;
+
+    const { analyses } = lexicalFeatures(fixedWord.pointed).analysis;
+    if (!analyses.length || !analyses.every(candidate => isInflectingNominal(candidate) &&
+        candidate.article && !candidate.pronoun && !candidate.suffix &&
+        ((followsPreposition && candidate.prefix === "ال") ||
+            candidate.prefixSegments?.some(segment => segment.kind === "preposition" && segment.confirmed)))) return reading;
+
+    const ordinalTail = current.bare.endsWith("ة") ? "عشرة" : "عشر";
+    if (next?.bare === ordinalTail && analyses.some(candidate =>
+        compoundOrdinalStems.has(current.bare.slice(candidate.prefix.length)))) return reading;
+
+    const marks = current.marks.slice();
+    marks[marks.length - 1] = [...marks.at(-1), kasra];
+    const genitive = tashkeelWord(spellingWithMarks(current.bare, marks));
+    return genitive && lexicalFeatures(genitive.pointed).genitive ? genitive : reading;
 }
 
 function governedVerbEnding(previous) {
@@ -147,20 +172,25 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
             const previous = fixed[position - 1];
+            const next = passage[position + 1]?.word;
+            const fixedWord = fixed[position];
             const followsPreposition = requireConfirmation && followsGoverningPreposition(previous, lexicalFeatures);
             const candidates = requireConfirmation
-                ? compatibleReadings(word, fixed[position].marks, followsPreposition, lexicalFeatures) : null;
+                ? compatibleReadings(word, fixedWord.marks, followsPreposition, lexicalFeatures) : null;
             const verb = requireConfirmation && !followsPreposition
-                ? confirmVerbPatterns(fixed[position], previous, lexicalFeatures) : null;
-            if (candidates?.length === 0 && !verb) continue;
+                ? confirmVerbPatterns(fixedWord, previous, lexicalFeatures) : null;
             const context = candidates?.length > 1 ? contextEvidence(candidates, {
                 previous, beforePrevious: fixed[position - 2],
-                next: passage[position + 1]?.word, afterNext: passage[position + 2]?.word
+                next, afterNext: passage[position + 2]?.word
             }, lexicalFeatures, balancedMarkConfidenceThreshold) : null;
-            const reading = mergeProposedMarks(word, proposed, fixed[position].marks, candidates, context, verb);
+            const reading = candidates?.length === 0 && !verb
+                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb);
             const accepted = reading && followsPreposition
-                ? afterPreposition(reading, fixed[position], lexicalFeatures) : reading;
-            if (accepted) readings.set(index, accepted);
+                ? afterPreposition(reading, fixedWord, lexicalFeatures) : reading;
+            const confirmed = requireConfirmation
+                ? confirmNominalEnding(accepted, fixedWord, proposed.at(-1), followsPreposition, next, lexicalFeatures)
+                : accepted;
+            if (confirmed) readings.set(index, confirmed);
         }
     }
     return readings;

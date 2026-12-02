@@ -256,6 +256,12 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    ending that makes the reading exclusively verbal and retain compatible
    internal marks. New sukun is added only on waw (`و`) or ya (`ي`).
 
+   A governing preposition or confirmed attached preposition can
+   confirm Rawi's proposed final kasra on a simple declinable form with
+   a definite article. The proposed ending must be genitive in all
+   compatible analyses. This confirmation skips the first word of a
+   recognized compound ordinal.
+
    In recognized verb contexts, compare the proposal with the regular
    imperfect templates compatible with the existing marks. This applies
    to `لن`, `لَمْ`, `سَوْفَ` and an unambiguous attached future `سـ`.
