@@ -23,8 +23,30 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
 
   const LEGACY_ACADEMIC_PREFERENCE = "eng_phraseology_rus";
 
+  const LOOKUP_TARGET_LANGUAGES = [
+    { id: "translateToAmharic", code: "am", label: "Amharic" },
+    { id: "translateToAramaic", code: "arc", label: "Aramaic" },
+    { id: "translateToArabic", code: "ar", label: "Arabic" },
+    { id: "translateToEnglish", code: "en", label: "English" },
+    { id: "translateToHebrew", code: "he", label: "Hebrew" },
+    { id: "translateToJapanese", code: "ja", label: "Japanese" },
+    { id: "translateToMaltese", code: "mt", label: "Maltese" },
+    { id: "translateToSpanish", code: "es", label: "Spanish" },
+    { id: "translateToPortuguese", code: "pt", label: "Portuguese" },
+    { id: "translateToPolish", code: "pl", label: "Polish" },
+    { id: "russianDicts", code: "ru", label: "Russian" },
+    { id: "translateToYiddish", code: "yi", label: "Yiddish" }
+  ];
+
+  function resolvePrimaryLookupLanguage(requestedLanguage, checkedLanguages) {
+    if (checkedLanguages.some(language => language.code === requestedLanguage)) {
+      return requestedLanguage;
+    }
+    return checkedLanguages[0]?.code ?? "en";
+  }
+
   function normalizePreferences(preferences) {
-    const supplied = Object.assign({}, preferences || {});
+    const { googleAiEtymologyTarget: legacyTarget, ...supplied } = preferences || {};
     const hasAcademic = Object.prototype.hasOwnProperty.call(supplied, "academic");
     const hasLegacyAcademic = Object.prototype.hasOwnProperty.call(
       supplied,
@@ -36,7 +58,15 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     }
 
     delete supplied[LEGACY_ACADEMIC_PREFERENCE];
-    return Object.assign(cloneDefaults(), supplied);
+
+    const merged = Object.assign(cloneDefaults(), supplied);
+    const checkedLanguages = LOOKUP_TARGET_LANGUAGES.filter(language => merged[language.id]);
+    const requestedLanguage = supplied.primaryLookupLanguage ?? (legacyTarget || merged.primaryLookupLanguage);
+    merged.primaryLookupLanguage = resolvePrimaryLookupLanguage(requestedLanguage, checkedLanguages);
+    merged.googleAiEtymology = supplied.googleAiEtymology === undefined
+      ? legacyTarget === requestedLanguage && legacyTarget === merged.primaryLookupLanguage
+      : supplied.googleAiEtymology === true;
+    return merged;
   }
 
   function chromeLastError() {
@@ -384,6 +414,9 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
   Object.assign(AynAyn, {
     rawApi: rawApi,
     DEFAULT_PREFERENCES: DEFAULT_PREFERENCES,
+    LOOKUP_TARGET_LANGUAGES: LOOKUP_TARGET_LANGUAGES,
+    resolvePrimaryLookupLanguage: resolvePrimaryLookupLanguage,
+    normalizePreferences: normalizePreferences,
     cloneDefaults: cloneDefaults,
     normalizeText: normalizeText,
     setInputPreprocessor: setInputPreprocessor,

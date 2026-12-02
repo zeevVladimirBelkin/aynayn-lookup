@@ -911,10 +911,7 @@ export class LookupController extends ResultComponent {
 
     const onStorageChanged = function (changes, areaName) {
       if (areaName === "sync" && changes.preferences) {
-        self.applyPreferences(Object.assign(
-          AynAyn.cloneDefaults(),
-          changes.preferences.newValue || {}
-        ));
+        self.applyPreferences(AynAyn.normalizePreferences(changes.preferences.newValue));
         return;
       }
 

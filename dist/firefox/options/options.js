@@ -15,7 +15,7 @@ import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_
 import {
   TABS, LEGACY_SEARCH_SUBTABS, LEGACY_TRANSLATION_SOURCE_ITEMS, LEGACY_TRANSLATION_TARGET_ITEMS, LEGACY_TRANSLATION_COMPATIBILITY_ITEMS,
   LIVING_ARABIC_SUBOPTION_IDS, CDSL_SUBOPTION_IDS, HAWRAMANI_DICTIONARY_OPTIONS, HAWRAMANI_SUBOPTION_IDS,
-  SMART_LATIN_OPTION, GOOGLE_TRANSLATE_OPTION, DEVANAGARI_LOOKUP_GROUP, SANSKRIT_RESET_ACTION
+  SMART_LATIN_OPTION, GOOGLE_TRANSLATE_OPTION, PRIMARY_LOOKUP_LANGUAGE_OPTION, DEVANAGARI_LOOKUP_GROUP, SANSKRIT_RESET_ACTION
 } from "./schema.js";
 
 (function () {
@@ -25,6 +25,8 @@ import {
   const optionsFooter = document.querySelector(".window-footer");
   const resetButton = document.getElementById("reset-button");
   const saveStatus = document.getElementById("save-status");
+  const english = AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === "en");
+  const googleTranslateSuboptionIds = GOOGLE_TRANSLATE_OPTION.suboptions.map(option => option.id);
   const toolbarTogglePreferences = ["translate", "restoreArabicSourceHarakat"];
   const pendingToggleSaves = new Map();
 
@@ -499,56 +501,7 @@ import {
       return group;
     }
 
-    if (item.id !== GOOGLE_TRANSLATE_OPTION.id) {
-      return row;
-    }
-
-    const group = document.createElement("div");
-    group.className = "legacy-search-option-group";
-    group.appendChild(row);
-
-    const suboption = document.createElement("div");
-    suboption.classList.add("legacy-search-suboption");
-
-    const etymologyLabel = document.createElement("label");
-    etymologyLabel.classList.add("legacy-search-suboption-label");
-    etymologyLabel.htmlFor = GOOGLE_TRANSLATE_OPTION.etymology.id;
-    etymologyLabel.textContent = GOOGLE_TRANSLATE_OPTION.etymology.label;
-    etymologyLabel.title = GOOGLE_TRANSLATE_OPTION.etymology.tooltip;
-    suboption.appendChild(etymologyLabel);
-
-    const target = document.createElement("select");
-    target.id = GOOGLE_TRANSLATE_OPTION.etymology.id;
-    target.name = GOOGLE_TRANSLATE_OPTION.etymology.id;
-    target.title = GOOGLE_TRANSLATE_OPTION.etymology.tooltip;
-    target.setAttribute("aria-label", GOOGLE_TRANSLATE_OPTION.etymology.accessibleLabel);
-
-    for (const definition of GOOGLE_TRANSLATE_OPTION.etymology.options) {
-      const option = document.createElement("option");
-      option.value = definition.value;
-      option.textContent = definition.label;
-      target.appendChild(option);
-    }
-    suboption.appendChild(target);
-    group.appendChild(suboption);
-
-    const expansionRow = document.createElement("label");
-    expansionRow.className = "legacy-search-item legacy-search-suboption-checkbox";
-    expansionRow.htmlFor = GOOGLE_TRANSLATE_OPTION.expansion.id;
-
-    const expansion = document.createElement("input");
-    expansion.type = "checkbox";
-    expansion.id = GOOGLE_TRANSLATE_OPTION.expansion.id;
-    expansion.name = GOOGLE_TRANSLATE_OPTION.expansion.id;
-    expansionRow.appendChild(expansion);
-
-    const expansionCopy = document.createElement("span");
-    expansionCopy.className = "legacy-search-label";
-    expansionCopy.textContent = GOOGLE_TRANSLATE_OPTION.expansion.label;
-    expansionRow.appendChild(expansionCopy);
-    group.appendChild(expansionRow);
-
-    return group;
+    return row;
   }
 
   function buildLegacyTranslationOption(item) {
@@ -698,6 +651,7 @@ import {
     wrapper.setAttribute("data-panel-id", tab.id);
     wrapper.setAttribute("role", "tabpanel");
     wrapper.hidden = !active;
+    wrapper.appendChild(buildSelectOption(PRIMARY_LOOKUP_LANGUAGE_OPTION));
 
     const shell = document.createElement("div");
     shell.className = "legacy-search-shell";
@@ -819,7 +773,7 @@ import {
       const field = form.elements.namedItem(key);
       if (field && field.type === "checkbox") {
         field.checked = Boolean(preferences[key]);
-      } else if (field && field.type === "select-one") {
+      } else if (field && field.type === "select-one" && key !== PRIMARY_LOOKUP_LANGUAGE_OPTION.id) {
         if (key === "arabicTashkeelMode") {
           field.value = normalizeTashkeelMode(preferences[key]);
         } else {
@@ -836,7 +790,8 @@ import {
         field.checked = hawramaniDictionaries.includes(option.category);
       }
     }
-    syncGoogleAiControls();
+    syncPrimaryLookupLanguage(preferences.primaryLookupLanguage);
+    syncSearchSuboptions(GOOGLE_TRANSLATE_OPTION.id, googleTranslateSuboptionIds);
     syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
     syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
     syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);
@@ -853,37 +808,20 @@ import {
     if (restore && mode) mode.disabled = !restore.checked;
   }
 
-  function syncGoogleAiControls() {
-    const googleTranslate = form.elements.namedItem("google_translate");
-    const target = form.elements.namedItem("googleAiEtymologyTarget");
-    const expansion = form.elements.namedItem("expandedGoogleAiSearch");
-    if (!googleTranslate || !target || !expansion) {
-      return;
+  function syncPrimaryLookupLanguage(requestedLanguage) {
+    const select = form.elements.namedItem(PRIMARY_LOOKUP_LANGUAGE_OPTION.id);
+    const checkedLanguages = AynAyn.LOOKUP_TARGET_LANGUAGES.filter(language =>
+      form.elements.namedItem(language.id).checked);
+    const languages = checkedLanguages.length ? checkedLanguages : [english];
+    select.innerHTML = "";
+    for (const language of languages) {
+      const option = document.createElement("option");
+      option.value = language.code;
+      option.textContent = language.label;
+      select.appendChild(option);
     }
-
-    target.disabled = !googleTranslate.checked;
-    expansion.disabled = !googleTranslate.checked;
-    const targetPlaceholder = target.children[0];
-    if (targetPlaceholder && targetPlaceholder.value === "") {
-      targetPlaceholder.textContent = target.value
-        ? "Disable etymology"
-        : "Choose language to enable";
-    }
-    if (expansion.parentNode) {
-      expansion.parentNode.classList.toggle(
-        "legacy-search-item--disabled",
-        expansion.disabled
-      );
-    }
-    const targetLabel = target.parentNode && target.parentNode.children[0];
-    if (targetLabel) {
-      const etymologyIsActive = !target.disabled && Boolean(target.value);
-      targetLabel.classList.toggle(
-        "legacy-search-suboption-label--inactive",
-        !etymologyIsActive
-      );
-      targetLabel.classList.add("legacy-search-suboption-label--warning");
-    }
+    select.value = AynAyn.resolvePrimaryLookupLanguage(requestedLanguage, checkedLanguages);
+    select.disabled = checkedLanguages.length < 2;
   }
 
   function syncSearchSuboptions(masterId, optionIds) {
@@ -1078,6 +1016,10 @@ import {
       }
 
       const id = event.target.name;
+      if (AynAyn.LOOKUP_TARGET_LANGUAGES.some(language => language.id === id)) {
+        const selected = form.elements.namedItem(PRIMARY_LOOKUP_LANGUAGE_OPTION.id).value;
+        syncPrimaryLookupLanguage(selected);
+      }
       if (SANSKRIT_READING_PREFERENCE_IDS.includes(id)) {
         const preset = form.elements.namedItem("sanskritReadingPreset");
         if (preset.value === "default" && event.target.value !== AynAyn.DEFAULT_PREFERENCES[id]) {
@@ -1088,7 +1030,7 @@ import {
           customSanskrit[id] = event.target.value;
         }
       }
-      syncGoogleAiControls();
+      syncSearchSuboptions(GOOGLE_TRANSLATE_OPTION.id, googleTranslateSuboptionIds);
       syncSearchSuboptions("livingarabic", LIVING_ARABIC_SUBOPTION_IDS);
       syncSearchSuboptions("cdsl", CDSL_SUBOPTION_IDS);
       syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);

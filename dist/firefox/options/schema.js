@@ -8,40 +8,28 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
  This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
  under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
  **/
+import { AynAyn } from "../common-module.js";
 import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
 import { CDSL_DICTIONARY_OPTIONS } from "../providers/cdsl.js";
 import { HAWRAMANI_DICTIONARIES } from "../providers/hawramani.js";
 
 // Presentation metadata only; defaults and domain definitions remain in their owning modules.
-const translateToRussian = "russianDicts";
-
-export const GOOGLE_AI_ETYMOLOGY_TARGETS = [
-  { code: "en", label: "English" },
-  { code: "ru", label: "Russian" },
-  { code: "he", label: "Hebrew" },
-  { code: "ar", label: "Arabic" },
-  { code: "am", label: "Amharic" },
-  { code: "ja", label: "Japanese" },
-  { code: "es", label: "Spanish" },
-  { code: "pt", label: "Portuguese" },
-  { code: "pl", label: "Polish" },
-  { code: "mt", label: "Maltese" }
-];
+export const PRIMARY_LOOKUP_LANGUAGE_OPTION = {
+  id: "primaryLookupLanguage",
+  label: "Primary lookup language"
+};
 
 export const GOOGLE_TRANSLATE_OPTION = {
   id: "google_translate",
   label: "Google (AI) translate",
-  etymology: {
-    id: "googleAiEtymologyTarget",
-    label: "Include etymology in:",
-    tooltip: "Etymology requests may appear in your Google Search history.",
-    accessibleLabel: "Etymology target language",
-    options: [
-      { value: "", label: "Choose language to enable" },
-      ...GOOGLE_AI_ETYMOLOGY_TARGETS.map(language => ({ value: language.code, label: language.label }))
-    ]
-  },
-  expansion: { id: "expandedGoogleAiSearch", label: 'Auto-click "Show More"' }
+  suboptions: [
+    {
+      id: "googleAiEtymology",
+      label: "Include etymology in the primary language",
+      tooltip: "Etymology requests may appear in your Google Search history."
+    },
+    { id: "expandedGoogleAiSearch", label: 'Auto-click "Show More"' }
+  ]
 };
 
 export const LIVING_ARABIC_DICTIONARY_OPTIONS = [
@@ -220,25 +208,13 @@ export const LEGACY_TRANSLATION_SOURCE_ITEMS = [
   { id: "turkish", label: "Turkish" }
 ];
 
-export const LEGACY_TRANSLATION_TARGET_ITEMS = [
-  { id: "translateToAmharic", label: "Amharic" },
-  { id: "translateToAramaic", label: "Aramaic" },
-  { id: "translateToArabic", label: "Arabic" },
-  { id: "translateToEnglish", label: "English" },
-  { id: "translateToHebrew", label: "Hebrew" },
-  { id: "translateToJapanese", label: "Japanese" },
-  { id: "translateToMaltese", label: "Maltese" },
-  { id: "translateToSpanish", label: "Spanish" },
-  { id: "translateToPortuguese", label: "Portuguese" },
-  { id: "translateToPolish", label: "Polish" },
-  { id: translateToRussian, label: "Russian" },
-  {
+export const LEGACY_TRANSLATION_TARGET_ITEMS = AynAyn.LOOKUP_TARGET_LANGUAGES.flatMap(language =>
+  language.code === "ru" ? [language, {
     id: "forceTranslateCyrillicToRussian",
     label: "Force translate Cyrillic to Russian",
     suboption: true
-  },
-  { id: "translateToYiddish", label: "Yiddish" }
-];
+  }] : [language]
+);
 
 export const LEGACY_TRANSLATION_COMPATIBILITY_ITEMS = [
   { id: "translateSyriacAsHebrew", label: "Translate Syriac with Hebrew dictionaries" },

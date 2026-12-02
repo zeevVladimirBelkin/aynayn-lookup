@@ -247,8 +247,10 @@ Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
     livingArabicExamples: true,
     // Enable Google AI/mobile translation results.
     google_translate: true,
-    // Store the Google AI etymology target, or an empty string to disable it.
-    googleAiEtymologyTarget: "",
+    // Use this language for lookup features that request a primary target.
+    primaryLookupLanguage: "en",
+    // Include etymology in eligible Google AI lookups in the primary language.
+    googleAiEtymology: false,
     // Expand Google AI Search results by clicking Show More automatically.
     expandedGoogleAiSearch: true,
     // Enable Wiktionary results.

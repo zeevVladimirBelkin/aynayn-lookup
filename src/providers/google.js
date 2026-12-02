@@ -12,20 +12,9 @@ import { AynAyn } from "../common-module.js";
 import * as providerUtils from "./provider-utils.js";
 import * as providerNetwork from "./provider-network.js";
 
-  const translateToRussian = "russianDicts";
   const forceTranslateCyrillicToRussian = "forceTranslateCyrillicToRussian";
-  const TRANSLATION_TARGETS = [
-    { pref: "translateToEnglish", code: "en", label: "English" },
-    { pref: translateToRussian, code: "ru", label: "Russian" },
-    { pref: "translateToHebrew", code: "he", label: "Hebrew" },
-    { pref: "translateToArabic", code: "ar", label: "Arabic" },
-    { pref: "translateToAmharic", code: "am", label: "Amharic" },
-    { pref: "translateToJapanese", code: "ja", label: "Japanese" },
-    { pref: "translateToSpanish", code: "es", label: "Spanish" },
-    { pref: "translateToPortuguese", code: "pt", label: "Portuguese" },
-    { pref: "translateToPolish", code: "pl", label: "Polish" },
-    { pref: "translateToMaltese", code: "mt", label: "Maltese" }
-  ];
+  const TRANSLATION_TARGETS = ["en", "ru", "he", "ar", "am", "ja", "es", "pt", "pl", "mt"]
+    .map(code => AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === code));
   const WESTERN_SOURCE_TARGETS = [
     { pref: "translateFromEnglish", code: "en", label: "English" },
     { pref: "translateFromLatin", code: "la", label: "Latin" },
@@ -645,8 +634,8 @@ import * as providerNetwork from "./provider-network.js";
     return links;
   }
 
-  function translationTargetIsEnabled(model, preferences, target, source) {
-    if (!preferences[target.pref]) {
+  function translationTargetIsEnabled(model, preferences, target, source, includeEtymology) {
+    if (!preferences[target.id] && !(target.code === "en" && includeEtymology)) {
       return false;
     }
     if (target.code === "ar" && model.script === "arab") {
@@ -660,10 +649,6 @@ import * as providerNetwork from "./provider-network.js";
 
     return Boolean(preferences[forceTranslateCyrillicToRussian]) ||
       providerUtils.isNotRussianCyrillicModel(model);
-  }
-
-  function googleAiEtymologyIsEnabled(preferences, target) {
-    return preferences.googleAiEtymologyTarget === target.code;
   }
 
   function buildGoogleTranslationLink(query, requestSourceCode, forcedSourceCode, target) {
@@ -709,6 +694,12 @@ import * as providerNetwork from "./provider-network.js";
       return [];
     }
 
+    const etymologyTarget = preferences.googleAiEtymology === true
+      ? AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === preferences.primaryLookupLanguage)
+      : undefined;
+    const extraEtymologyTarget = etymologyTarget && !TRANSLATION_TARGETS.includes(etymologyTarget);
+    const targets = extraEtymologyTarget ? [...TRANSLATION_TARGETS, etymologyTarget] : TRANSLATION_TARGETS;
+
     const links = [];
     const browserDetection = model.browserLanguageDetection;
     const detectedYiddishSourceCode = model.script === "heb" &&
@@ -732,9 +723,13 @@ import * as providerNetwork from "./provider-network.js";
       const requestSourceCode = source.forcedSourceCode ||
         detectedYiddishSourceCode ||
         (model.script === "phoen" ? source.code : "auto");
-      for (const target of TRANSLATION_TARGETS) {
+      const wantsEtymology = Boolean(etymologyTarget) && isEtymologyLookupText(source.query);
+      for (const target of targets) {
+        const includeEtymology = wantsEtymology && target === etymologyTarget;
+        const etymologyOnly = extraEtymologyTarget && target === etymologyTarget;
         if (
-          !translationTargetIsEnabled(model, preferences, target, source) ||
+          (etymologyOnly && !includeEtymology) ||
+          !translationTargetIsEnabled(model, preferences, target, source, includeEtymology) ||
           target.code === detectedSource.code
         ) {
           continue;
@@ -746,9 +741,7 @@ import * as providerNetwork from "./provider-network.js";
           target
         );
 
-        if (useAi) {
-          const includeEtymology = googleAiEtymologyIsEnabled(preferences, target) &&
-            isEtymologyLookupText(source.query);
+        if (useAi || includeEtymology) {
           links.push(
             buildDirectSearchLink({
               title: "Google AI trans " + effectiveSource.label + ">" + target.label,
@@ -768,12 +761,9 @@ import * as providerNetwork from "./provider-network.js";
                 removeUrlParameters: ["csuir"]
               },
               googleAiTranslation: true,
-              notFoundFallbackService: buildGoogleTranslationLink(
-                source.query,
-                requestSourceCode,
-                source.forcedSourceCode,
-                target
-              ),
+              notFoundFallbackService: !etymologyOnly && preferences[target.id]
+                ? buildGoogleTranslationLink(source.query, requestSourceCode, source.forcedSourceCode, target)
+                : undefined,
               requiresFrameHeaderSupport: true,
               translationSourceCode: effectiveSource.code,
               translationTargetCode: target.code,

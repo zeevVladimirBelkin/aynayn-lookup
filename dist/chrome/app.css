@@ -972,6 +972,10 @@ textarea:focus,
   padding: 8px;
 }
 
+.legacy-search-tab-panel > .option-item--select {
+  grid-template-columns: auto minmax(0, 160px);
+}
+
 .legacy-search-shell {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
@@ -1120,32 +1124,12 @@ textarea:focus,
   line-height: 1.3;
 }
 
-.legacy-search-suboption {
-  display: grid;
-  grid-template-columns: auto minmax(140px, 1fr);
-  gap: 8px;
-  align-items: center;
-  margin-inline-start: 24px;
-  color: var(--text);
-  font-size: 0.9rem;
-}
-
-.legacy-search-suboption select {
-  min-width: 0;
-  max-width: 220px;
-  padding: 3px 6px;
-}
-
 .legacy-search-suboption-checkbox {
   margin-inline-start: 24px;
   font-size: 0.9rem;
 }
 
-.legacy-search-suboption-label--inactive {
-  opacity: 0.55;
-}
-
-.legacy-search-suboption-label--warning {
+.legacy-search-suboption-checkbox[for="googleAiEtymology"]:not(.legacy-search-item--disabled) .legacy-search-label {
   color: #b42318;
   font-weight: 700;
 }
