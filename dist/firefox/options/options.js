@@ -27,7 +27,9 @@ import {
   const saveStatus = document.getElementById("save-status");
   const english = AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === "en");
   const googleTranslateSuboptionIds = GOOGLE_TRANSLATE_OPTION.suboptions.map(option => option.id);
-  const toolbarTogglePreferences = ["translate", "restoreArabicSourceHarakat"];
+  const toolbarTogglePreferences = [
+    "translate", "restoreArabicSourceHarakat", "google_search", "google_translate", "keepPrimaryGoogleAiSelected"
+  ];
   const pendingToggleSaves = new Map();
 
   let savedPreferences = AynAyn.cloneDefaults();
@@ -1004,6 +1006,7 @@ import {
         const control = form.elements.namedItem(id);
         if (!pendingToggleSaves.has(id) && control) control.checked = Boolean(value);
       }
+      syncSearchSuboptions(GOOGLE_TRANSLATE_OPTION.id, googleTranslateSuboptionIds);
       syncArabicTashkeelControls();
     });
 

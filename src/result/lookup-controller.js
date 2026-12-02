@@ -52,6 +52,7 @@ export class LookupController extends ResultComponent {
     self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
     self.browserBackButton = self.document.getElementById("browser-back");
     self.onlineSourcesToggle = self.document.getElementById("toggle-online-sources");
+    self.primaryGoogleAiToggle = self.document.getElementById("toggle-primary-google-ai");
     self.tashkeelToggle = self.document.getElementById("toggle-tashkeel");
     self.zoomInButton = self.document.getElementById("zoom-in");
     self.zoomOutButton = self.document.getElementById("zoom-out");
@@ -189,9 +190,10 @@ export class LookupController extends ResultComponent {
   }
 
   async updateTranslitFontSize(delta) {
-    const savedPreferences = await this.saveToolbarPreference(
-      "translitFontSize",
-      size => normalizeTranslitFontSize(normalizeTranslitFontSize(size) + delta),
+    const savedPreferences = await this.saveToolbarPreferences(
+      preferences => ({
+        translitFontSize: normalizeTranslitFontSize(normalizeTranslitFontSize(preferences.translitFontSize) + delta)
+      }),
       "Could not save the transliteration font size."
     );
     if (savedPreferences) {
@@ -533,10 +535,18 @@ export class LookupController extends ResultComponent {
     const showOnlineSources = Boolean(preferences.translate);
     this.layout.setBrowserPaneVisible(showOnlineSources || preferences.showUnicode, showOnlineSources);
     this.browser.setOnlineSourcesVisible(showOnlineSources);
+    this.browser.preferredGoogleAiLanguage = preferences.keepPrimaryGoogleAiSelected
+      ? preferences.primaryLookupLanguage : null;
     if (this.onlineSourcesToggle) {
       this.onlineSourcesToggle.disabled = false;
       this.onlineSourcesToggle.setAttribute("aria-pressed", String(!showOnlineSources));
       this.onlineSourcesToggle.title = showOnlineSources ? "Hide online results" : "Show online results";
+    }
+    if (this.primaryGoogleAiToggle) {
+      const pinned = Boolean(preferences.keepPrimaryGoogleAiSelected);
+      this.primaryGoogleAiToggle.disabled = false;
+      this.primaryGoogleAiToggle.setAttribute("aria-pressed", String(pinned));
+      this.primaryGoogleAiToggle.title = pinned ? "Unpin primary-language response" : "Pin primary-language response";
     }
     if (this.tashkeelToggle) {
       const restoreHarakat = preferences.restoreArabicSourceHarakat === true;
@@ -554,26 +564,36 @@ export class LookupController extends ResultComponent {
   }
 
   saveOnlineSources(enabled, pendingLookup) {
-    return this.saveToolbarPreference("translate", value => enabled ?? !value,
+    return this.saveToolbarPreferences(preferences => ({ translate: enabled ?? !preferences.translate }),
       "Unable to save the online sources setting.", pendingLookup);
   }
 
+  togglePrimaryGoogleAi() {
+    return this.saveToolbarPreferences(preferences => {
+      if (preferences.keepPrimaryGoogleAiSelected) {
+        return { keepPrimaryGoogleAiSelected: false };
+      }
+      return { google_search: true, google_translate: true, keepPrimaryGoogleAiSelected: true };
+    }, "Unable to save the primary-language Google AI setting.");
+  }
+
   toggleTashkeel() {
-    return this.saveToolbarPreference("restoreArabicSourceHarakat", value => value !== true,
+    return this.saveToolbarPreferences(preferences => ({ restoreArabicSourceHarakat: preferences.restoreArabicSourceHarakat !== true }),
       "Unable to save the Tashkeel setting.");
   }
 
-  saveToolbarPreference(key, updateValue, errorMessage, pendingLookup) {
+  saveToolbarPreferences(getUpdates, errorMessage, pendingLookup) {
     const canSave = () => !this.disposed && (!pendingLookup || this.pendingLookup === pendingLookup);
     this.toolbarPreferenceSave = this.toolbarPreferenceSave.then(async () => {
       if (!canSave()) return;
       const preferences = await AynAyn.loadPreferences();
       if (!canSave()) return;
       const previousPreferences = this.preferences;
-      const value = updateValue(preferences[key]);
-      const savedPreferences = value === preferences[key]
-        ? preferences
-        : await AynAyn.savePreferences({ ...preferences, [key]: value });
+      const updates = getUpdates(preferences);
+      const changed = Object.entries(updates).some(([id, value]) => preferences[id] !== value);
+      const savedPreferences = changed
+        ? await AynAyn.savePreferences({ ...preferences, ...updates })
+        : preferences;
       if (pendingLookup && canSave() && this.preferences === previousPreferences) {
         this.applyPreferences(savedPreferences);
       }
@@ -598,7 +618,16 @@ export class LookupController extends ResultComponent {
     const needsSources = nextPreferences.translate ? !this.browser.hasOnlineResults() :
       nextPreferences.showUnicode && !this.browser.getVisibleServices().length;
     if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
-        !(sourcesChanged && (this.pendingLookup || needsSources))) return;
+        !(sourcesChanged && (this.pendingLookup || needsSources))) {
+      if (!previousPreferences.keepPrimaryGoogleAiSelected && nextPreferences.keepPrimaryGoogleAiSelected) {
+        this.browser.primaryGoogleAiReleased = false;
+        if (!this.browser.isPreferredGoogleAiService(this.browser.selectedService)) {
+          const preferred = this.browser.getVisibleServices().find(this.browser.isPreferredGoogleAiService);
+          if (preferred) this.browser.openService(preferred);
+        }
+      }
+      return;
+    }
 
     if (this.pendingLookup) {
       const { lookup, fallbackDescription, options } = this.pendingLookup;
@@ -829,6 +858,10 @@ export class LookupController extends ResultComponent {
 
     if (self.onlineSourcesToggle) {
       self.listen(self.onlineSourcesToggle, "click", self.toggleOnlineSources);
+    }
+
+    if (self.primaryGoogleAiToggle) {
+      self.listen(self.primaryGoogleAiToggle, "click", self.togglePrimaryGoogleAi);
     }
 
     if (self.tashkeelToggle) {

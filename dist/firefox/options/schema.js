@@ -29,7 +29,7 @@ export const GOOGLE_TRANSLATE_OPTION = {
       tooltip: "Etymology requests may appear in your Google Search history."
     },
     { id: "expandedGoogleAiSearch", label: 'Auto-click "Show More"' },
-    { id: "keepPrimaryGoogleAiSelected", label: "Keep primary-language response selected" }
+    { id: "keepPrimaryGoogleAiSelected", label: "Pin primary-language response" }
   ]
 };
 

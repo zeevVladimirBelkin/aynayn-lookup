@@ -49,6 +49,9 @@ export function translitDisplayModeChanged(previousPreferences, nextPreferences)
   }
 
 export function preferencesRequireLookupRefresh(previousPreferences, nextPreferences) {
+    // Add ordinary Google Search on the next lookup if Google AI was already available.
+    const pinEnabledWithGoogleAi = !previousPreferences.keepPrimaryGoogleAiSelected &&
+      nextPreferences.keepPrimaryGoogleAiSelected && previousPreferences.google_translate;
     const keys = new Set(
       Object.keys(previousPreferences).concat(Object.keys(nextPreferences))
     );
@@ -62,6 +65,8 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "arabicTashkeelMode" &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
+        key !== "keepPrimaryGoogleAiSelected" &&
+        !(pinEnabledWithGoogleAi && key === "google_search" && nextPreferences.google_search === true) &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
       ) {
         const previous = previousPreferences[key];

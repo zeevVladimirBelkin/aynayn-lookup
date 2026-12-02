@@ -1833,6 +1833,10 @@ textarea:focus,
 
 #toggle-online-sources[aria-pressed="true"] {
   background-image: url("classic-toolbar/show_online_results.svg");
+}
+
+#toggle-online-sources[aria-pressed="true"],
+#toggle-primary-google-ai[aria-pressed="true"] {
   border-color: #547ca7;
 }
 
