@@ -620,11 +620,7 @@ export class LookupController extends ResultComponent {
     if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
         !(sourcesChanged && (this.pendingLookup || needsSources))) {
       if (!previousPreferences.keepPrimaryGoogleAiSelected && nextPreferences.keepPrimaryGoogleAiSelected) {
-        this.browser.primaryGoogleAiReleased = false;
-        if (!this.browser.isPreferredGoogleAiService(this.browser.selectedService)) {
-          const preferred = this.browser.getVisibleServices().find(this.browser.isPreferredGoogleAiService);
-          if (preferred) this.browser.openService(preferred);
-        }
+        this.browser.selectPreferredGoogleAiService();
       }
       return;
     }

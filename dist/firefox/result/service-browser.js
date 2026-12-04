@@ -39,6 +39,8 @@ export class ServiceBrowser extends ResultComponent {
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.services = [];
     self.selectedService = null;
+    self.hasManualServiceSelection = false;
+    self.isProbing = false;
     self.hiddenSelectedService = null;
     self.onlineSourcesVisible = true;
     self.browserTabActionButtons = [];
@@ -68,6 +70,7 @@ export class ServiceBrowser extends ResultComponent {
     if (!visible) {
       this.hiddenSelectedService = this.selectedService;
       this.prober.cancel();
+      this.isProbing = false;
       this.clearBrowserStatusTimer();
       for (const service of this.services) this.clearGoogleAiUnavailableRetry(service);
     }
@@ -596,6 +599,8 @@ export class ServiceBrowser extends ResultComponent {
   resetBrowserPane(message) {
     const self = this;
     self.prober.cancel();
+    self.isProbing = false;
+    self.hasManualServiceSelection = false;
     for (const service of self.services) {
       self.clearGoogleAiUnavailableRetry(service);
     }
@@ -989,9 +994,8 @@ export class ServiceBrowser extends ResultComponent {
   openServiceByKey(key, options) {
     const self = this;
     const service = self.findServiceByKey(key);
-    if (service && service !== self.selectedService && self.isPreferredGoogleAiService(self.selectedService)) {
-      self.primaryGoogleAiReleased = true;
-    }
+    if (!service) return;
+    self.hasManualServiceSelection = true;
     self.openService(service, options);
   }
 
@@ -999,6 +1003,13 @@ export class ServiceBrowser extends ResultComponent {
     return Boolean(this.preferredGoogleAiLanguage &&
       service?.googleAiTranslation && service.probeStatus !== "verification_required" &&
       service.translationTargetCode === this.preferredGoogleAiLanguage);
+  }
+
+  selectPreferredGoogleAiService() {
+    if ((this.isProbing && this.hasManualServiceSelection) ||
+        this.isPreferredGoogleAiService(this.selectedService)) return;
+    const preferred = this.getVisibleServices().find(this.isPreferredGoogleAiService);
+    if (preferred) this.openService(preferred);
   }
 
   handleServiceStripActivation(target) {
@@ -1032,8 +1043,9 @@ export class ServiceBrowser extends ResultComponent {
 
     self.onLayout();
 
-    if (!self.selectedService || self.primaryGoogleAiReleased ||
-        (self.isPreferredGoogleAiService(service) && !self.isPreferredGoogleAiService(self.selectedService))) {
+    if (!self.selectedService ||
+        (!self.hasManualServiceSelection && self.isPreferredGoogleAiService(service) &&
+          !self.isPreferredGoogleAiService(self.selectedService))) {
       self.openService(service);
       return;
     }
@@ -1116,8 +1128,9 @@ export class ServiceBrowser extends ResultComponent {
   renderServiceStrip(candidates, onDictionaryMiss, preferredLanguage = null) {
     const self = this;
     self.preferredGoogleAiLanguage = preferredLanguage;
-    self.primaryGoogleAiReleased = false;
     const runId = self.prober.cancel();
+    self.hasManualServiceSelection = false;
+    self.isProbing = candidates.length > 0;
     for (const service of self.services) {
       self.clearGoogleAiUnavailableRetry(service);
     }
@@ -1143,7 +1156,9 @@ export class ServiceBrowser extends ResultComponent {
     self.previewEmpty.textContent = "Checking classic sources using the old result logic...";
     self.syncBrowserButtons();
     self.onStatus("Checking enabled online sources using the legacy result checks...");
-    return self.prober.probeServices(candidates, runId, onDictionaryMiss);
+    return self.prober.probeServices(candidates, runId, onDictionaryMiss).finally(() => {
+      if (runId === self.prober.runId) self.isProbing = false;
+    });
   }
   selectFirstAvailable() {
     if (!this.disposed && !this.selectedService) {
