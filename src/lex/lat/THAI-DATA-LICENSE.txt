@@ -1,0 +1,43 @@
+Thai pronunciation data: separate third-party material
+
+The dictionary payload in thai-pronunciations.js is adapted from the Thai
+Grapheme to Phoneme (G2P) Wiktionary Corpus, assembled by PyThaiNLP using
+WikiPron from Wiktionary contributors' pronunciations, scraped 23 July 2022.
+It is licensed under Creative Commons Attribution-ShareAlike 3.0 Unported:
+https://creativecommons.org/licenses/by-sa/3.0/
+Legal terms: https://creativecommons.org/licenses/by-sa/3.0/legalcode
+
+Attribution: Wiktionary contributors; PyThaiNLP; WikiPron.
+Upstream project: https://github.com/PyThaiNLP/thai-g2p-wiktionary-corpus
+Source: wiktionary-23-7-2022-clean.tsv
+https://github.com/PyThaiNLP/thai-g2p-wiktionary-corpus/blob/main/wiktionary-23-7-2022-clean.tsv
+Exact upstream Git blob: 83a52c51fe24959a7b742eb87c2806988fc71908
+Upstream license declaration:
+https://github.com/PyThaiNLP/thai-g2p-wiktionary-corpus/blob/main/README.md
+
+The repository's Apache-2.0 code license does not replace the corpus's
+explicit CC-BY-SA 3.0 license. This derived dictionary remains CC-BY-SA 3.0.
+The AynAyn-authored JavaScript wrapper and converter use CPAL-1.0.
+No endorsement by Wiktionary, PyThaiNLP, WikiPron, or ISO is implied.
+
+Changes made for AynAyn in 2026:
+- Retain only headwords consisting entirely of Thai characters/signs.
+- Map IPA pronunciation to simplified Roman spelling: omit tones and vowel
+  length; use c for /tɕ/, ch for /tɕʰ/, an apostrophe for syllable-initial /ʔ/,
+  ae for /ɛ/, oe for /ɤ/, ue for /ɯ/, i/o for final /j,w/, and no final /ʔ/.
+- Exclude pronunciations containing unsupported/nonstandard phonetic symbols.
+- Keep the first usable reading of each headword in upstream order.
+- Store tab-delimited headword/reading records in a JavaScript string.
+
+This supports ISO 11940-2:2007-style simplified transcription, but it is not
+a claim of exhaustive ISO conformity or a Royal Institute dictionary.
+Homographs use a fixed reading rather than contextual sense disambiguation;
+upstream errors/omissions and dictionary segmentation can affect output.
+Unlisted words use approximate Thai spelling and syllable rules. Tones and
+vowel lengths are intentionally not represented. Recognized unspoken signs
+without a direct Latin equivalent are omitted; abbreviation and repetition
+expansions are not invented. Other scripts and ordinary punctuation remain
+unchanged.
+
+Standard description and pronunciation requirements:
+https://www.iso.org/standard/29544.html

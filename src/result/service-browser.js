@@ -1,0 +1,1198 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+import { AynAyn } from "../common-module.js";
+import * as AynAynProviders from "../providers/providers.js";
+import { mountCdslArticle } from "../providers/cdsl-article.js";
+import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "../service-tab-open.js";
+import { verificationOrigins } from "../provider-verification.js";
+import { DEFAULT_BROWSER_ZOOM, MIN_BROWSER_ZOOM, MAX_BROWSER_ZOOM, GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS, GOOGLE_AI_UNAVAILABLE_RETRY_DELAY_MS } from "./constants.js";
+import { notFoundFallbackServiceFor } from "./service-labels.js";
+import { serviceFrameOrigin, applyServiceFrameUrlCleanup, retryServiceFrameWithoutUrlParameters, createServiceKey, currentFrameUrl, requestServiceFrameLocation, requestDirectFrameScroll, discardRetainedDirectFrameProbe, isUsableFrameUrl, isPersistableFrameUrl, serviceFrameSandbox, serviceDisplayRequest } from "./frame-utils.js";
+import { toggleHidden } from "./dom.js";
+import { isProbeFailureStatus } from "./service-status.js";
+import { ResultComponent } from "./component.js";
+import { ServiceProber } from "./service-prober.js";
+import { ServiceState } from "./service-state.js";
+import { ServiceStrip } from "./service-strip.js";
+
+export class ServiceBrowser extends ResultComponent {
+  constructor({ document = globalThis.document, onStatus, onLayout, onLookupSettled, getTranslitModel } = {}) {
+    super(document);
+    const self = this;
+    self.lookupProgress = self.document.getElementById("lookup-progress");
+    self.browserLoading = self.document.getElementById("browser-loading");
+    self.serviceStrip = self.document.getElementById("service-strip");
+    self.previewEmpty = self.document.getElementById("preview-empty");
+    self.dictPaneStack = self.document.getElementById("dict-pane-stack");
+    self.openSelectedServiceButton = self.document.getElementById("open-selected-service");
+    self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
+    self.browserBackButton = self.document.getElementById("browser-back");
+    self.zoomInButton = self.document.getElementById("zoom-in");
+    self.zoomOutButton = self.document.getElementById("zoom-out");
+    self.services = [];
+    self.selectedService = null;
+    self.hasManualServiceSelection = false;
+    self.isProbing = false;
+    self.hiddenSelectedService = null;
+    self.onlineSourcesVisible = true;
+    self.browserTabActionButtons = [];
+    self.browserStatusTimer = 0;
+    self.sequence = 0;
+    Object.assign(self, { onStatus, onLayout, onLookupSettled, getTranslitModel });
+    self.strip = new ServiceStrip({ document, onSelect: self.openServiceByKey });
+    self.prober = new ServiceProber({ document,
+      onService: self.appendResolvedService, onProgress: self.updateProbeProgress,
+      onCandidateComplete: self.selectFirstAvailable,
+      onComplete: self.probingComplete, onVerification: self.showServiceVerification,
+      onVerificationEnd: self.endServiceVerification, onRetry: self.waitForProviderRetry });
+  }
+
+  getVisibleServices() {
+    return this.onlineSourcesVisible ? this.services : this.services.filter(service => service.groupTitle === "Tools");
+  }
+
+  hasOnlineResults() {
+    return this.services.some(service =>
+      service.groupTitle !== "Tools" && service.probeStatus !== "verification_required");
+  }
+
+  setOnlineSourcesVisible(visible) {
+    if (this.onlineSourcesVisible === visible) return;
+    this.onlineSourcesVisible = visible;
+    if (!visible) {
+      this.hiddenSelectedService = this.selectedService;
+      this.prober.cancel();
+      this.isProbing = false;
+      this.clearBrowserStatusTimer();
+      for (const service of this.services) this.clearGoogleAiUnavailableRetry(service);
+    }
+
+    const available = this.getVisibleServices();
+    const preferred = (visible && this.hiddenSelectedService) || this.selectedService;
+    if (visible) this.hiddenSelectedService = null;
+    this.selectedService = available.includes(preferred) ? preferred : available[0] || null;
+    if (this.selectedService && !this.selectedService.frame?.aynaynServiceLoadBound) {
+      this.openService(this.selectedService);
+    } else {
+      this.setActiveServiceChrome();
+      this.syncBrowserButtons();
+    }
+    this.onLayout();
+  }
+
+  syncBrowserLoadingOverlay() {
+    const self = this;
+    if (!self.browserLoading) {
+      return;
+    }
+    const loading = self.selectedService
+      ? Boolean(self.selectedService.loading || !self.selectedService.loaded || (
+          self.selectedService.frameOptions &&
+          Array.isArray(self.selectedService.frameOptions.loadingReadySelectors) &&
+          self.selectedService.frameOptions.loadingReadySelectors.length &&
+          !self.selectedService.renderedReady
+        ))
+      : Boolean(self.lookupProgress && !self.lookupProgress.hidden);
+    self.browserLoading.hidden = !loading;
+    if (self.dictPaneStack) {
+      self.dictPaneStack.setAttribute("aria-busy", loading ? "true" : "false");
+    }
+  }
+
+  serviceForFrameSource(source) {
+    const self = this;
+    for (const service of self.services) {
+      if (service.frame && service.frame.contentWindow === source) {
+        return service;
+      }
+    }
+    return null;
+  }
+
+  isEmbeddedServiceFrameSource(source) {
+    const self = this;
+    const service = self.serviceForFrameSource(source);
+    return Boolean(service && (self.onlineSourcesVisible !== false || service.groupTitle === "Tools"));
+  }
+
+  removeUnavailableGoogleAiService(service) {
+    const self = this;
+    self.clearGoogleAiUnavailableRetry(service);
+    const serviceIndex = self.services.indexOf(service);
+    if (serviceIndex < 0) {
+      return;
+    }
+
+    const wasSelected = self.selectedService === service;
+    if (service.button) {
+      service.button.remove();
+    }
+    if (service.pane) {
+      service.pane.remove();
+    } else if (service.frame) {
+      service.frame.remove();
+    }
+    self.services.splice(serviceIndex, 1);
+
+    if (wasSelected) {
+      self.selectedService = null;
+      if (self.services.length) {
+        self.openService(self.services[0]);
+      }
+    }
+
+    if (!self.selectedService) {
+      toggleHidden(self.previewEmpty, false);
+      toggleHidden(self.dictPaneStack, true);
+      self.previewEmpty.textContent = "No enabled online sources reported results for this lookup.";
+      self.onStatus(self.lookupReadyStatus() + " No enabled online sources reported results for this lookup.");
+    }
+    self.setActiveServiceChrome();
+    self.syncBrowserButtons();
+    self.onLayout();
+  }
+
+  async replaceUnavailableGoogleAiService(service) {
+    const self = this;
+    if (!service || service.notFoundFallbackPending) {
+      return;
+    }
+
+    self.clearGoogleAiUnavailableRetry(service);
+    let fallbackService = notFoundFallbackServiceFor(service);
+    if (!fallbackService) {
+      self.removeUnavailableGoogleAiService(service);
+      return;
+    }
+
+    if (fallbackService.googleAiMode && service._aiModeInputs) {
+      service._aiModeInputs.add(service.note);
+    }
+    service.notFoundFallbackPending = true;
+    const runId = self.prober.runId;
+    let resolution;
+    try {
+      if (fallbackService.verification) {
+        fallbackService = Object.assign({}, fallbackService, {
+          probeOrder: service.probeOrder, _requestQueue: service._requestQueue,
+          _aiModeInputs: service._aiModeInputs
+        });
+        const resolveFallback = async function () {
+          const result = await self.prober.resolveServiceCandidate(fallbackService, runId);
+          fallbackService = result.candidate;
+          return result.resolution;
+        };
+        resolution = service._requestQueue
+          ? await service._requestQueue.run(fallbackService.verification.group, resolveFallback)
+          : await resolveFallback();
+        resolution = resolution || { status: "probe_failed" };
+      } else {
+        resolution = await AynAynProviders.resolveService(fallbackService);
+      }
+    } catch (error) {
+      resolution = { status: "probe_failed" };
+    }
+
+    if (self.services.indexOf(service) < 0 || runId !== self.prober.runId) {
+      service.notFoundFallbackPending = false;
+      discardRetainedDirectFrameProbe(resolution);
+      return;
+    }
+    if (isProbeFailureStatus(resolution.status)) {
+      self.removeUnavailableGoogleAiService(service);
+      return;
+    }
+
+    const wasSelected = self.selectedService === service;
+    if (service.pane) {
+      service.pane.remove();
+    } else if (service.frame) {
+      service.frame.remove();
+    }
+
+    service.replaceDefinition(fallbackService);
+    Object.assign(service, {
+      browserTabActions: [],
+      currentUrl: resolution.url || fallbackService.url,
+      embedDirect: Boolean(resolution.probeFrame),
+      frame: resolution.probeFrame || null,
+      frameCredentialless: false,
+      frameSandbox: resolution.probeFrame ? fallbackService.frameSandbox : "",
+      googleAiTranslation: Boolean(fallbackService.googleAiTranslation),
+      loaded: Boolean(resolution.probeFrame),
+      notFoundFallbackPending: false,
+      notFoundFallbackService: null,
+      pane: resolution.probePane || null,
+      probeStatus: resolution.status || "found",
+      requiresFrameHeaderSupport: Boolean(
+        fallbackService.googleAiTranslation && fallbackService.requiresFrameHeaderSupport
+      ),
+      resolvedQuery: resolution.query || fallbackService.note || "",
+      sourceUrl: resolution.sourceUrl || fallbackService.sourceUrl || fallbackService.url
+    });
+
+    if (service.button) {
+      service.button.textContent = service.chipLabel;
+      service.button.title = service.groupTitle + ": " + service.title;
+    }
+
+    if (wasSelected || !self.selectedService) {
+      self.openService(service);
+    } else {
+      self.setActiveServiceChrome();
+      self.syncBrowserButtons();
+    }
+    self.onLayout();
+  }
+
+  clearGoogleAiUnavailableRetry(service) {
+    const self = this;
+    if (!service) {
+      return;
+    }
+
+    if (service.googleAiUnavailableRetryTimer) {
+      clearTimeout(service.googleAiUnavailableRetryTimer);
+    }
+    service.googleAiUnavailableRetryTimer = 0;
+  }
+
+  retryUnavailableGoogleAiService(service) {
+    const self = this;
+    if (
+      !service ||
+      !service.googleAiTranslation ||
+      self.services.indexOf(service) < 0 ||
+      service.googleAiUnavailableRetryTimer
+    ) {
+      return;
+    }
+
+    const failedAttempts = (Number(service.googleAiUnavailableAttempts) || 0) + 1;
+    service.googleAiUnavailableAttempts = failedAttempts;
+    if (failedAttempts >= GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS) {
+      return self.replaceUnavailableGoogleAiService(service);
+    }
+
+    const nextAttempt = failedAttempts + 1;
+    const retryDelayMs = GOOGLE_AI_UNAVAILABLE_RETRY_DELAY_MS * failedAttempts;
+    self.onStatus(
+      "Google AI is temporarily unavailable. Retrying " + service.title +
+      " (attempt " + String(nextAttempt) + " of " +
+      String(GOOGLE_AI_UNAVAILABLE_MAX_ATTEMPTS) + ") in " +
+      String(Math.ceil(retryDelayMs / 1000)) + " seconds."
+    );
+    service.googleAiUnavailableRetryTimer = setTimeout(function () {
+      service.googleAiUnavailableRetryTimer = 0;
+      if (
+        self.services.indexOf(service) < 0 ||
+        !service.googleAiTranslation
+      ) {
+        return;
+      }
+
+      if (self.selectedService === service) {
+        self.openService(service, {
+          forceReload: true,
+          googleAiUnavailableRetry: true
+        });
+        return;
+      }
+
+      self.discardServiceFrame(service);
+      const frame = self.ensureServiceFrame(service);
+      self.loadServiceFrame(service, frame, { forceReload: true }).catch(function () {
+        frame.src = service.currentUrl || service.url;
+      });
+    }, retryDelayMs);
+  }
+
+  handleEmbeddedServiceMessage(event) {
+    const self = this;
+    const message = event.data;
+    if (self.onlineSourcesVisible === false || !message || message.type !== "aynayn-google-ai-overview-unavailable") {
+      return;
+    }
+
+    const service = self.serviceForFrameSource(event.source);
+    if (
+      !service ||
+      service.probeStatus === "verification_required" ||
+      !service.googleAiTranslation ||
+      event.origin !== serviceFrameOrigin(service)
+    ) {
+      return;
+    }
+
+    if (message.reason === "language") {
+      const url = message.url || service.currentUrl || service.url;
+      applyServiceFrameUrlCleanup(service, service.frame, url);
+      if (retryServiceFrameWithoutUrlParameters(service, service.frame, url)) return;
+      return self.replaceUnavailableGoogleAiService(service);
+    }
+    if (
+      message.reason === "missing" && service.notFoundFallbackService &&
+      service.notFoundFallbackService.googleAiMode
+    ) {
+      return self.replaceUnavailableGoogleAiService(service);
+    }
+    return self.retryUnavailableGoogleAiService(service);
+  }
+
+  handleServiceFrameLoadingMessage(event) {
+    const self = this;
+    const message = event.data;
+    if (!message || ![
+      "aynayn-direct-frame-ready", "aynayn-service-frame-content-ready"
+    ].includes(message.type)) {
+      return;
+    }
+    const service = self.serviceForFrameSource(event.source);
+    if (!service || !service.frame) {
+      return;
+    }
+    let navigationUrl;
+    try {
+      const url = new URL(String(message.url || ""));
+      if (!["http:", "https:"].includes(url.protocol) ||
+          (event.origin !== "null" && event.origin !== url.origin)) {
+        return;
+      }
+      navigationUrl = normalizeServiceNavigationUrl(service, url.href).split("#")[0];
+    } catch (error) {
+      return;
+    }
+    if (message.type === "aynayn-direct-frame-ready") {
+      service.frameBridgeReady = true;
+      service.renderedReady = false;
+      service.frameLoadingUrl = navigationUrl;
+      service.loading = true;
+      requestDirectFrameScroll(service, service.frame);
+    } else {
+      if (service.frameLoadingUrl && service.frameLoadingUrl !== navigationUrl) {
+        return;
+      }
+      service.frameBridgeReady = true;
+      if (message.renderedReady === true || message.readinessTimedOut === true) {
+        service.renderedReady = true;
+      }
+      service.loading = false;
+      service.loaded = true;
+      requestDirectFrameScroll(service, service.frame);
+      if (self.selectedService && self.selectedService.key === service.key) {
+        self.clearBrowserStatusTimer();
+        self.onStatus(message.readinessTimedOut ? "Source did not finish loading." : self.embeddedReadyStatus());
+        self.syncBrowserButtons();
+      }
+    }
+    self.syncBrowserLoadingOverlay();
+  }
+
+  handleServiceFrameLocationMessage(event) {
+    const self = this;
+    const message = event.data;
+    if (
+      !message ||
+      ![
+        "aynayn-direct-frame-ready",
+        "aynayn-service-frame-location"
+      ].includes(message.type)
+    ) {
+      return;
+    }
+
+    const service = self.serviceForFrameSource(event.source);
+    if (!service || !service.frame) {
+      return;
+    }
+
+    try {
+      const url = new URL(String(message.url || ""));
+      if (
+        !["http:", "https:"].includes(url.protocol) ||
+        (event.origin !== "null" && event.origin !== url.origin)
+      ) {
+        return;
+      }
+
+      const cleanUrl = normalizeServiceNavigationUrl(service, url.href);
+      service.currentUrl = cleanUrl;
+      service.frame.aynaynCurrentUrl = cleanUrl;
+      applyServiceFrameUrlCleanup(service, service.frame, url.href);
+    } catch (error) {
+      return;
+    }
+  }
+
+  handleEmbeddedSelectionMessage(event) {
+    const self = this;
+    const message = event.data;
+
+    if (
+      event.origin !== "null" ||
+      !message ||
+      message.type !== "aynayn-embedded-selection" ||
+      !self.isEmbeddedServiceFrameSource(event.source)
+    ) {
+      return;
+    }
+
+    try {
+      const maybePromise = AynAyn.rawApi.runtime.sendMessage({
+        type: "aynayn-selection",
+        selection: AynAyn.normalizeText(message.selection)
+      });
+      if (maybePromise && typeof maybePromise.catch === "function") {
+        maybePromise.catch(function () {
+          return null;
+        });
+      }
+    } catch (error) {
+      return;
+    }
+  }
+
+  hasClickableWords() {
+    const self = this;
+    if (!self.getTranslitModel()) {
+      return false;
+    }
+
+    return self.getTranslitModel().parts.filter(function (part) {
+      return part.isword;
+    }).length > 1;
+  }
+
+  lookupReadyStatus() {
+    const self = this;
+    if (self.hasClickableWords()) {
+      return "Lookup ready. Click a word in the upper pane to rerun the search on that unit.";
+    }
+
+    return "Lookup ready.";
+  }
+
+  embeddedReadyStatus() {
+    const self = this;
+    if (self.selectedService && self.selectedService.probeStatus === "verification_required") {
+      return "Complete the provider verification below to continue.";
+    }
+    let message = "Embedded source ready.";
+
+    if (self.hasClickableWords()) {
+      message += " Click a word in the upper pane to rerun the search on that unit.";
+    }
+
+    return message;
+  }
+
+  clearBrowserStatusTimer() {
+    const self = this;
+    if (self.browserStatusTimer) {
+      clearTimeout(self.browserStatusTimer);
+      self.browserStatusTimer = 0;
+    }
+  }
+
+  syncBrowserTabActionButtons() {
+    const self = this;
+    for (const button of self.browserTabActionButtons) {
+      button.remove();
+    }
+    self.browserTabActionButtons = [];
+
+    const service = self.selectedService;
+    const actions = service && Array.isArray(service.browserTabActions)
+      ? service.browserTabActions
+      : [];
+    let insertionPoint = self.openSelectedServiceButton;
+    for (const action of actions) {
+      if (
+        !action ||
+        !action.id ||
+        !action.title ||
+        !action.buttonClass
+      ) {
+        continue;
+      }
+
+      const button = self.document.createElement("button");
+      button.type = "button";
+      button.className =
+        "browser-toolbar-button browser-toolbar-button--icon " +
+        action.buttonClass;
+      button.title = action.title;
+      button.setAttribute("aria-label", action.title);
+      button.setAttribute("data-browser-tab-action", action.id);
+      button.addEventListener("click", function () {
+        openServiceInBrowserTab(
+          service,
+          currentFrameUrl(service.frame),
+          {
+            createTab: AynAyn.createTab,
+            document: self.document
+          },
+          action
+        );
+      });
+      insertionPoint.after(button);
+      insertionPoint = button;
+      self.browserTabActionButtons.push(button);
+    }
+  }
+
+  syncBrowserButtons() {
+    const self = this;
+    const hasService = Boolean(self.selectedService);
+    self.openSelectedServiceButton.disabled = !hasService;
+    self.reloadSelectedPreviewButton.disabled = !hasService;
+    self.zoomInButton.disabled = !hasService;
+    self.zoomOutButton.disabled = !hasService;
+    self.browserBackButton.disabled = !hasService || Boolean(self.selectedService?.cdslArticleHtml);
+    self.syncBrowserTabActionButtons();
+  }
+
+  serviceBrowserZoom(service) {
+    const self = this;
+    const zoom = Number(service && service.browserZoom);
+    if (!Number.isFinite(zoom)) {
+      return DEFAULT_BROWSER_ZOOM;
+    }
+
+    return Math.max(MIN_BROWSER_ZOOM, Math.min(MAX_BROWSER_ZOOM, zoom));
+  }
+
+  applyZoomToFrame(service, frame) {
+    const self = this;
+    const zoom = self.serviceBrowserZoom(service);
+    frame.style.width = "100%";
+    frame.style.height = frame.parentNode && frame.parentNode.classList.contains("has-verification")
+      ? "calc(100% - 74px)" : "100%";
+
+    if ("zoom" in frame.style) {
+      frame.style.zoom = zoom.toFixed(2);
+      frame.style.transform = "";
+      frame.style.transformOrigin = "";
+      return;
+    }
+
+    frame.style.zoom = "";
+    frame.style.transform = zoom === 1 ? "" : "scale(" + zoom.toFixed(2) + ")";
+    frame.style.transformOrigin = zoom === 1 ? "" : "top left";
+  }
+
+  applyBrowserZoom() {
+    const self = this;
+    if (self.selectedService && self.selectedService.frame) {
+      self.applyZoomToFrame(self.selectedService, self.selectedService.frame);
+    }
+  }
+
+  resetBrowserPane(message) {
+    const self = this;
+    self.prober.cancel();
+    self.isProbing = false;
+    self.hasManualServiceSelection = false;
+    for (const service of self.services) {
+      self.clearGoogleAiUnavailableRetry(service);
+    }
+    self.services = [];
+    self.selectedService = null;
+    self.hiddenSelectedService = null;
+    self.clearBrowserStatusTimer();
+    self.serviceStrip.innerHTML = "";
+    self.dictPaneStack.innerHTML = "";
+    toggleHidden(self.previewEmpty, false);
+    toggleHidden(self.dictPaneStack, true);
+    self.previewEmpty.textContent = message || "Run a lookup to populate the source strip and browser pane.";
+    self.syncBrowserLoadingOverlay();
+    self.syncBrowserButtons();
+    self.onLayout();
+  }
+
+  showServiceVerification(service, frame, pane, runId, challengeUrl, retry, skip) {
+    const self = this;
+    if (runId !== self.prober.runId || service._verificationView) return;
+    const allowedOrigins = verificationOrigins(service);
+    let safeUrl = service.url;
+    try {
+      if (allowedOrigins.includes(new URL(challengeUrl).origin)) safeUrl = challengeUrl;
+    } catch (error) {
+      // Keep the provider's original URL if the reported location is invalid.
+    }
+    const view = new ServiceState(service, {
+      key: createServiceKey(service, service.probeOrder),
+      chipLabel: service.chipLabel + " (verification)",
+      currentUrl: safeUrl,
+      embedDirect: true,
+      frame: frame,
+      frameCredentialless: false,
+      frameSandbox: service.verification.frameSandbox || service.frameSandbox,
+      pane: pane,
+      loaded: true,
+      scrollRule: null,
+      probeStatus: "verification_required"
+    });
+    const verificationSandbox = serviceFrameSandbox(view);
+    const shouldReloadForVerification =
+      (typeof frame.getAttribute === "function" && frame.getAttribute("sandbox") !== verificationSandbox) ||
+      (typeof frame.hasAttribute === "function" && frame.hasAttribute("credentialless"));
+    frame.setAttribute("sandbox", verificationSandbox);
+    frame.removeAttribute("credentialless");
+    service._verificationView = view;
+    const bar = self.document.createElement("div");
+    bar.className = "provider-verification";
+    bar.setAttribute("role", "status");
+    const label = self.document.createElement("span");
+    label.textContent = "Complete verification below to continue.";
+    bar.appendChild(label);
+    for (const action of [
+      ["Retry lookup", retry],
+      ["Open verification in browser", async function () {
+        try {
+          await openServiceInBrowserTab(Object.assign({}, view, {
+            url: safeUrl, currentUrl: safeUrl, sourceUrl: safeUrl, request: null
+          }), safeUrl, { createTab: AynAyn.createTab, document: self.document });
+        } catch (error) {
+          self.onStatus("Unable to open the verification page.");
+        }
+      }],
+      ["Skip for this lookup", function () {
+        if (service._requestQueue) service._requestQueue.skip(service.verification.group);
+        skip();
+      }]
+    ]) {
+      const button = self.document.createElement("button");
+      button.type = "button";
+      button.textContent = action[0];
+      button.addEventListener("click", action[1]);
+      bar.appendChild(button);
+    }
+    pane.insertBefore(bar, frame);
+    view.verificationBar = bar;
+    self.appendResolvedService(view);
+    pane.classList.add("has-verification");
+    if (shouldReloadForVerification && runId === self.prober.runId) {
+      frame.src = safeUrl;
+    }
+    self.onLookupSettled(undefined);
+  }
+
+  endServiceVerification(service) {
+    const self = this;
+    const view = service._verificationView;
+    if (!view) return;
+    service._verificationView = null;
+    if (view.verificationBar) view.verificationBar.remove();
+    if (view.button) view.button.remove();
+    if (view.pane) view.pane.classList.remove("has-verification");
+    const index = self.services.indexOf(view);
+    if (index >= 0) self.services.splice(index, 1);
+    if (self.selectedService === view) self.selectedService = null;
+  }
+
+  restoreServiceBackUrl(service, frame) {
+    const self = this;
+    const backUrl = String(service && service.backUrl || "").trim();
+    if (!backUrl || !frame) {
+      return false;
+    }
+
+    service.currentUrl = backUrl;
+    service.loaded = false;
+    frame.remove();
+    service.frame = null;
+    const replacementFrame = self.ensureServiceFrame(service);
+    replacementFrame.src = backUrl;
+    self.setActiveServiceChrome();
+    return true;
+  }
+
+  discardServiceFrame(service) {
+    const self = this;
+    if (!service || !service.frame) {
+      return;
+    }
+
+    const frame = service.frame;
+    service.frame = null;
+    service.loaded = false;
+    if (typeof frame.remove === "function") {
+      frame.remove();
+    } else if (frame.parentNode && typeof frame.parentNode.removeChild === "function") {
+      frame.parentNode.removeChild(frame);
+    }
+  }
+
+  findServiceByKey(key) {
+    const self = this;
+    return self.services.find(function (service) {
+      return service.key === key;
+    }) || null;
+  }
+
+  ensureServicePane(service) {
+    const self = this;
+    const pane = service.pane || self.document.createElement("div");
+    pane.className = "dict-browser-pane" +
+      (service.probeStatus === "verification_required" ? " has-verification" : "");
+    pane.dataset.serviceKey = service.key;
+    pane.hidden = true;
+    pane.setAttribute("aria-hidden", "true");
+    pane.style.position = "";
+    pane.style.left = "";
+    pane.style.top = "";
+    pane.style.width = "";
+    pane.style.height = "";
+    pane.style.opacity = "";
+    pane.style.display = "none";
+    pane.style.visibility = "hidden";
+    pane.style.pointerEvents = "none";
+    if (pane.parentNode !== self.dictPaneStack) {
+      if (pane.isConnected && typeof self.dictPaneStack.moveBefore === "function") {
+        // Preserve the loaded iframe when adopting a probe staged outside the hidden stack.
+        self.dictPaneStack.moveBefore(pane, null);
+      } else {
+        self.dictPaneStack.appendChild(pane);
+      }
+    }
+    service.pane = pane;
+    return pane;
+  }
+
+  ensureServiceFrame(service, options) {
+    const self = this;
+    const pane = self.ensureServicePane(service);
+    const frame = service.frame || self.document.createElement("iframe");
+    if (!frame.name) {
+      frame.name = "aynayn-service-frame-" + String(Date.now()) + "-" + String(++self.sequence);
+    }
+
+    frame.className = "dict-browser-frame";
+    frame.title = service.title;
+    frame.removeAttribute("aria-hidden");
+    frame.removeAttribute("tabindex");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.style.position = "";
+    frame.style.left = "";
+    frame.style.top = "";
+    frame.style.opacity = "";
+    frame.style.pointerEvents = "";
+    const sandbox = serviceFrameSandbox(service);
+    frame.setAttribute("sandbox", sandbox);
+    if (service.frameCredentialless) {
+      frame.setAttribute("credentialless", "");
+    } else {
+      frame.removeAttribute("credentialless");
+    }
+
+    if (!frame.aynaynServiceLoadBound) {
+      frame.addEventListener("load", function () {
+        if (service.frame !== frame) {
+          return;
+        }
+        const loadedUrl = service.cdslArticleHtml && frame.hasAttribute("srcdoc")
+          ? "about:srcdoc" : currentFrameUrl(frame);
+        if (!isUsableFrameUrl(loadedUrl)) {
+          return;
+        }
+        service.loaded = true;
+        service.loading = false;
+        if (!service.frameBridgeReady) {
+          service.renderedReady = true;
+        }
+        self.syncBrowserLoadingOverlay();
+        if (isPersistableFrameUrl(loadedUrl)) {
+          service.currentUrl = loadedUrl;
+        }
+        if (!service.cdslArticleHtml) {
+          requestServiceFrameLocation(frame);
+          requestDirectFrameScroll(service, frame);
+        }
+
+        if (self.selectedService && self.selectedService.key === service.key) {
+          self.clearBrowserStatusTimer();
+          self.onStatus(self.embeddedReadyStatus());
+          self.syncBrowserButtons();
+        }
+      });
+      frame.addEventListener("error", function () {
+        if (service.frame !== frame) {
+          return;
+        }
+        service.loaded = true;
+        service.loading = false;
+        service.renderedReady = true;
+        self.syncBrowserLoadingOverlay();
+        if (self.selectedService && self.selectedService.key === service.key) {
+          self.onStatus("Unable to load " + service.title + ".");
+        }
+      });
+      frame.aynaynServiceLoadBound = true;
+    }
+
+    if (frame.parentNode !== pane) {
+      pane.appendChild(frame);
+    }
+
+    service.frame = frame;
+    self.applyZoomToFrame(service, frame);
+    if (service.loaded && !service.cdslArticleHtml) {
+      requestServiceFrameLocation(frame);
+      requestDirectFrameScroll(service, frame);
+    }
+    return frame;
+  }
+
+  submitFormEncodedPostToFrame(request, frame) {
+    const self = this;
+    const form = self.document.createElement("form");
+    const targetName = frame.name || "aynayn-service-frame-" + String(Date.now()) + "-" + String(++self.sequence);
+    frame.name = targetName;
+    form.action = request.url;
+    form.enctype = "application/x-www-form-urlencoded";
+    form.method = "post";
+    form.target = targetName;
+    form.hidden = true;
+
+    const fields = new URLSearchParams(String(request.body || ""));
+    for (const [name, value] of fields) {
+      const input = self.document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    }
+
+    self.document.body.appendChild(form);
+    try {
+      form.submit();
+    } finally {
+      form.remove();
+    }
+  }
+
+  async loadServiceFrame(service, frame, options) {
+    const self = this;
+    const forceReload = Boolean(options && options.forceReload);
+    if (service.cdslArticleHtml) {
+      if (!forceReload && service.loaded) return;
+      service.loading = true;
+      service.renderedReady = false;
+      self.syncBrowserLoadingOverlay();
+      mountCdslArticle(frame, service.cdslArticleHtml);
+      return;
+    }
+
+    const nextUrl = service.frameOptions && service.frameOptions.removeUrlParameters
+      ? normalizeServiceNavigationUrl(service, service.currentUrl || service.url)
+      : service.currentUrl || service.url;
+    const activeUrl = service.loaded && !forceReload
+      ? currentFrameUrl(frame)
+      : "";
+
+    if (!forceReload && isUsableFrameUrl(activeUrl)) {
+      return;
+    }
+
+    service.loading = true;
+    service.renderedReady = false;
+    service.frameBridgeReady = false;
+    service.frameLoadingUrl = String(nextUrl).split("#")[0];
+    self.syncBrowserLoadingOverlay();
+    frame.removeAttribute("srcdoc");
+    const request = serviceDisplayRequest(service, nextUrl);
+    const method = String(request && request.method || "GET").toUpperCase();
+    const contentType = String(request && request.contentType || "").toLowerCase();
+    if (
+      method === "POST" &&
+      contentType.indexOf("application/x-www-form-urlencoded") === 0
+    ) {
+      self.submitFormEncodedPostToFrame(request, frame);
+      return;
+    }
+
+    frame.src = nextUrl;
+  }
+
+  setActiveServiceChrome() {
+    const self = this;
+    for (const service of self.services) {
+      const active = Boolean(self.selectedService && service.key === self.selectedService.key);
+
+      if (service.button) {
+        toggleHidden(service.button, self.onlineSourcesVisible === false && service.groupTitle !== "Tools");
+        service.button.classList.toggle("is-active", active);
+        service.button.setAttribute("aria-selected", active ? "true" : "false");
+      }
+      if (service.pane) {
+        if (service.pane.parentNode !== self.dictPaneStack) {
+          if (service.pane.isConnected && typeof self.dictPaneStack.moveBefore === "function") {
+            self.dictPaneStack.moveBefore(service.pane, null);
+          } else {
+            self.dictPaneStack.appendChild(service.pane);
+          }
+        }
+        service.pane.hidden = !active;
+        service.pane.setAttribute("aria-hidden", active ? "false" : "true");
+        service.pane.classList.toggle("is-active", active);
+        service.pane.style.display = active ? "block" : "none";
+        service.pane.style.visibility = active ? "visible" : "hidden";
+        service.pane.style.pointerEvents = active ? "auto" : "none";
+        service.pane.style.zIndex = active ? "2" : "1";
+      }
+    }
+
+    toggleHidden(self.previewEmpty, Boolean(self.selectedService));
+    toggleHidden(self.dictPaneStack, !self.selectedService);
+    self.syncBrowserLoadingOverlay();
+  }
+
+  openService(service, options) {
+    const self = this;
+    if (!service || (self.onlineSourcesVisible === false && service.groupTitle !== "Tools")) {
+      return;
+    }
+
+    if (options && options.forceReload) {
+      if (!options.googleAiUnavailableRetry) {
+        self.clearGoogleAiUnavailableRetry(service);
+        service.googleAiUnavailableAttempts = 0;
+      }
+      self.discardServiceFrame(service);
+    }
+    self.selectedService = service;
+    self.clearBrowserStatusTimer();
+    const frame = self.ensureServiceFrame(service, options);
+    self.setActiveServiceChrome();
+    if (service.loaded) {
+      requestDirectFrameScroll(service, frame);
+    }
+    self.applyBrowserZoom();
+    self.syncBrowserButtons();
+    self.onStatus(service.loaded ? self.embeddedReadyStatus() : "Loading " + service.title + ".");
+    self.loadServiceFrame(service, frame, options).catch(function () {
+      if (service.cdslArticleHtml) {
+        service.loading = false;
+        service.renderedReady = true;
+        self.syncBrowserLoadingOverlay();
+        self.onStatus("Unable to display " + service.title + ".");
+        return;
+      }
+      frame.src = service.currentUrl || service.url;
+    });
+  }
+
+  openServiceByKey(key, options) {
+    const self = this;
+    const service = self.findServiceByKey(key);
+    if (!service) return;
+    self.hasManualServiceSelection = true;
+    self.openService(service, options);
+  }
+
+  isPreferredGoogleAiService(service) {
+    return Boolean(this.preferredGoogleAiLanguage &&
+      service?.googleAiTranslation && service.probeStatus !== "verification_required" &&
+      service.translationTargetCode === this.preferredGoogleAiLanguage);
+  }
+
+  selectPreferredGoogleAiService() {
+    if ((this.isProbing && this.hasManualServiceSelection) ||
+        this.isPreferredGoogleAiService(this.selectedService)) return;
+    const preferred = this.getVisibleServices().find(this.isPreferredGoogleAiService);
+    if (preferred) this.openService(preferred);
+  }
+
+  handleServiceStripActivation(target) {
+    const self = this;
+    const button = target && target.closest ? target.closest(".service-chip") : null;
+    if (!button || !self.serviceStrip.contains(button)) {
+      return false;
+    }
+
+    const serviceKey = button.dataset.serviceKey;
+    if (!serviceKey) {
+      return false;
+    }
+
+    self.openServiceByKey(serviceKey);
+    return true;
+  }
+
+  appendResolvedService(service) {
+    const self = this;
+    const button = self.strip.append(service);
+    service.button = button;
+    const insertionIndex = self.services.findIndex(function (existingService) {
+      return existingService.probeOrder > service.probeOrder;
+    });
+    if (insertionIndex < 0) {
+      self.services.push(service);
+    } else {
+      self.services.splice(insertionIndex, 0, service);
+    }
+
+    self.onLayout();
+
+    if (!self.selectedService ||
+        (!self.hasManualServiceSelection && self.isPreferredGoogleAiService(service) &&
+          !self.isPreferredGoogleAiService(self.selectedService))) {
+      self.openService(service);
+      return;
+    }
+
+    self.setActiveServiceChrome();
+    self.syncBrowserButtons();
+  }
+
+  updateProbeProgress(total, completed) {
+    const self = this;
+    if (self.selectedService) {
+      return;
+    }
+
+    if (completed < total) {
+      self.previewEmpty.textContent =
+        "Checking classic sources using the old result logic (" +
+        String(completed) + "/" + String(total) + ").";
+      self.onStatus("Checking enabled online sources using the legacy result checks...");
+      return;
+    }
+
+    if (!self.services.length) {
+      self.previewEmpty.textContent = "No enabled online sources reported results for this lookup.";
+      self.onStatus(self.lookupReadyStatus() + " No enabled online sources reported results for this lookup.");
+      return;
+    }
+
+    self.onStatus(self.lookupReadyStatus());
+  }
+
+  waitForProviderRetry(service, resolution, runId) {
+    const self = this;
+    return new Promise(function (resolve) {
+      const controller = new AbortController();
+      self.prober.controllers.add(controller);
+      const queue = service._requestQueue;
+      const group = service.verification.group;
+      if (queue) queue.pause(group);
+      const notice = self.document.createElement("div");
+      notice.className = "provider-rate-limit";
+      notice.setAttribute("role", "status");
+      const label = self.document.createElement("span");
+      const retry = self.document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry lookup";
+      const skip = self.document.createElement("button");
+      skip.type = "button";
+      skip.textContent = "Skip for this lookup";
+      const header = String(resolution.retryAfter || "");
+      const seconds = /^\d+$/.test(header) ? Number(header) : NaN;
+      const parsedDate = Date.parse(header);
+      const until = Number.isFinite(seconds) ? Date.now() + seconds * 1000
+        : Number.isFinite(parsedDate) ? parsedDate : Date.now() + 60000;
+      function refresh() {
+        const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+        retry.disabled = remaining > 0;
+        label.textContent = (service.verification.label || service.groupTitle) +
+          " is limiting requests. " + (remaining ? "Retry available in " + remaining + "s. " : "You can retry or skip. ");
+      }
+      const timer = setInterval(refresh, 1000);
+      function finish(shouldRetry) {
+        clearInterval(timer);
+        notice.remove();
+        self.prober.controllers.delete(controller);
+        if (queue) queue.resume(group);
+        resolve(shouldRetry && runId === self.prober.runId);
+      }
+      retry.addEventListener("click", function () { if (!retry.disabled) finish(true); });
+      skip.addEventListener("click", function () { if (queue) queue.skip(group); finish(false); });
+      controller.signal.addEventListener("abort", function () { finish(false); }, { once: true });
+      notice.append(label, retry, skip);
+      // The strip is rebuilt during layout, so keep this notice beside it.
+      self.serviceStrip.parentNode.insertBefore(notice, self.serviceStrip.nextSibling);
+      refresh();
+      self.onLookupSettled(undefined);
+    });
+  }
+
+  renderServiceStrip(candidates, onDictionaryMiss, preferredLanguage = null) {
+    const self = this;
+    self.preferredGoogleAiLanguage = preferredLanguage;
+    const runId = self.prober.cancel();
+    self.hasManualServiceSelection = false;
+    self.isProbing = candidates.length > 0;
+    for (const service of self.services) {
+      self.clearGoogleAiUnavailableRetry(service);
+    }
+    self.services = [];
+    self.selectedService = null;
+    self.hiddenSelectedService = null;
+    self.clearBrowserStatusTimer();
+    self.serviceStrip.innerHTML = "";
+    self.dictPaneStack.innerHTML = "";
+    toggleHidden(self.previewEmpty, false);
+    toggleHidden(self.dictPaneStack, true);
+    self.onLayout();
+    self.syncBrowserLoadingOverlay();
+
+    if (!candidates.length) {
+      self.previewEmpty.textContent = "No online services are enabled for this lookup.";
+      self.syncBrowserButtons();
+      self.onStatus(self.lookupReadyStatus());
+      onDictionaryMiss?.();
+      return Promise.resolve();
+    }
+
+    self.previewEmpty.textContent = "Checking classic sources using the old result logic...";
+    self.syncBrowserButtons();
+    self.onStatus("Checking enabled online sources using the legacy result checks...");
+    return self.prober.probeServices(candidates, runId, onDictionaryMiss).finally(() => {
+      if (runId === self.prober.runId) self.isProbing = false;
+    });
+  }
+  selectFirstAvailable() {
+    if (!this.disposed && !this.selectedService) {
+      const [first] = this.getVisibleServices();
+      if (first) this.openService(first);
+    }
+  }
+
+  probingComplete() {
+    this.selectFirstAvailable();
+    if (!this.selectedService) {
+      toggleHidden(this.previewEmpty, false);
+      toggleHidden(this.dictPaneStack, true);
+    }
+    this.syncBrowserButtons();
+  }
+
+  dispose() {
+    this.prober.dispose();
+    for (const service of this.services) this.clearGoogleAiUnavailableRetry(service);
+    this.clearBrowserStatusTimer();
+    this.strip.dispose();
+    super.dispose();
+  }
+
+}

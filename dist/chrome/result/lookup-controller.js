@@ -1,0 +1,1006 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+import { AynAyn } from "../common-module.js";
+import * as AynAynProviders from "../providers/providers.js";
+import { openServiceInBrowserTab } from "../service-tab-open.js";
+import { bindManualLookup } from "../manual-lookup-dialog.js";
+import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
+import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
+import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
+import { tashkeelWord, vowelMark } from "../lex/tashkeel/model.js";
+import { MIN_BROWSER_ZOOM, MAX_BROWSER_ZOOM, BROWSER_ZOOM_STEP, TRANSLIT_FONT_SIZE_STEP } from "./constants.js";
+import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
+import { flattenServices } from "./service-labels.js";
+import { currentFrameUrl } from "./frame-utils.js";
+import { toggleHidden } from "./dom.js";
+import { normalizeTranslitFontSize, tashkeelSettingsChanged, translitDisplayModeChanged, preferencesRequireLookupRefresh } from "./preferences.js";
+import { ResultComponent } from "./component.js";
+import { TranslitPane } from "./translit-pane.js";
+import { SandhiPanel } from "./sandhi-panel.js";
+import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
+import { ServiceBrowser } from "./service-browser.js";
+import { ResultLayout } from "./result-layout.js";
+
+export class LookupController extends ResultComponent {
+  constructor({ document = globalThis.document } = {}) {
+    super(document);
+    const self = this;
+    self.resultFrame = self.document.getElementById("result-frame");
+    self.lookupPanel = self.document.getElementById("lookup-panel");
+    self.lookupProgress = self.document.getElementById("lookup-progress");
+    self.resultWindowShell = self.document.querySelector(".result-window-shell");
+    self.closeWindowButton = self.document.getElementById("close-window");
+    self.lookupStatus = self.document.getElementById("lookup-status");
+    self.historySelect = self.document.getElementById("history-select");
+    self.notes = self.document.getElementById("notes");
+    self.tabCaptionsBox = self.document.getElementById("tabCaptionsBox");
+    self.dictVBox = self.document.getElementById("dict-vbox");
+    self.translitPane = self.document.querySelector(".translit-pane");
+    self.resultLayoutRoot = self.lookupPanel ? self.lookupPanel.querySelector(".result-layout") : null;
+    self.previewEmpty = self.document.getElementById("preview-empty");
+    self.dictPaneStack = self.document.getElementById("dict-pane-stack");
+    self.dictBrowserShell = self.document.querySelector(".dict-browser-shell");
+    self.openSelectedServiceButton = self.document.getElementById("open-selected-service");
+    self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
+    self.browserBackButton = self.document.getElementById("browser-back");
+    self.onlineSourcesToggle = self.document.getElementById("toggle-online-sources");
+    self.primaryGoogleAiToggle = self.document.getElementById("toggle-primary-google-ai");
+    self.tashkeelToggle = self.document.getElementById("toggle-tashkeel");
+    self.zoomInButton = self.document.getElementById("zoom-in");
+    self.zoomOutButton = self.document.getElementById("zoom-out");
+    self.translitZoomInButton = self.document.getElementById("translit-zoom-in");
+    self.translitZoomOutButton = self.document.getElementById("translit-zoom-out");
+    self.variantsPanel = self.document.getElementById("variants-panel");
+    self.variantList = self.document.getElementById("variant-list");
+    self.preferences = null;
+    self.toolbarPreferenceSave = Promise.resolve();
+    self.historyEntries = [];
+    self.activeLookup = null;
+    self.pendingLookup = null;
+    self.activeSourceDescription = "";
+    self.activeLookupPreservesTranslitPane = false;
+    self.contextLanguageInfo = null;
+    self.currentLookupStamp = "";
+    self.lookupProgressRunId = 0;
+
+  }
+
+  mountComponents() {
+    const self = this;
+    const document = self.document;
+    self.translit = new TranslitPane({ document, getPreferences: () => self.preferences,
+      onWordLookup: self.lookupTranslitPart,
+      onDisplayRefreshed: self.renderSanskritAnalyses });
+    self.sandhi = new SandhiPanel({ document, getPreferences: () => self.preferences,
+      onWordLookup: self.lookupTranslitPart,
+      onSuggestionsReady: self.renderSanskritAnalyses,
+      isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
+    self.morphology = new SandhiPanel({ document, getPreferences: () => self.preferences,
+      panelId: "sanskrit-morphology", label: "Morphology", suggest: sanskritMorphology,
+      onWordLookup: self.lookupTranslitPart,
+      onSuggestionsReady: self.renderSanskritAnalyses,
+      isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
+    self.browser = new ServiceBrowser({ document, onStatus: self.setStatus,
+      onLayout: () => self.layout?.scheduleServiceStripLayout(),
+      onLookupSettled: () => self.finishLookupProgress(self.lookupProgressRunId),
+      getTranslitModel: () => self.translit.model });
+    self.layout = new ResultLayout({ document, getServices: self.browser.getVisibleServices });
+  }
+
+  renderSanskritAnalyses() {
+    this.sandhi.renderSandhiSuggestions({ addLemmasFrom: this.morphology.models });
+    this.morphology.renderSandhiSuggestions({ exclude: this.sandhi.models });
+  }
+
+  setStatus(message) {
+    const self = this;
+    if (!self.lookupStatus) {
+      return;
+    }
+    self.lookupStatus.textContent = message || "";
+  }
+
+  beginLookupProgress() {
+    const self = this;
+    const runId = self.lookupProgressRunId + 1;
+    self.lookupProgressRunId = runId;
+    if (self.lookupProgress) {
+      self.lookupProgress.hidden = false;
+    }
+    self.browser.syncBrowserLoadingOverlay();
+    return runId;
+  }
+
+  finishLookupProgress(runId) {
+    const self = this;
+    if (!self.lookupProgress || runId !== self.lookupProgressRunId) {
+      return;
+    }
+    self.lookupProgress.hidden = true;
+    self.browser.syncBrowserLoadingOverlay();
+  }
+
+  isLookupPanelActive() {
+    const self = this;
+    return !self.lookupPanel || self.lookupPanel.classList.contains("is-active");
+  }
+
+  activateTab(groupName, targetId) {
+    const self = this;
+    const buttons = self.document.querySelectorAll("[data-tab-group=\"" + groupName + "\"]");
+    const panels = self.document.querySelectorAll("[data-panel-group=\"" + groupName + "\"]");
+
+    for (const button of buttons) {
+      const active = button.getAttribute("data-tab-target") === targetId;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-selected", active ? "true" : "false");
+    }
+
+    for (const panel of panels) {
+      panel.classList.toggle("is-active", panel.id === targetId);
+    }
+    if (groupName === "main") self.updateTashkeelToggleVisibility();
+  }
+
+  bindTabs() {
+    const self = this;
+    for (const button of self.document.querySelectorAll("[data-tab-target]")) {
+      button.addEventListener("click", function () {
+        self.activateTab(button.getAttribute("data-tab-group"), button.getAttribute("data-tab-target"));
+      });
+    }
+  }
+
+  truncateTitle(text) {
+    const self = this;
+    const normalized = AynAyn.normalizeText(text);
+    if (!normalized) {
+      return "";
+    }
+    if (normalized.length > 30) {
+      return normalized.slice(0, 26) + " ...";
+    }
+    return normalized;
+  }
+
+  updateWindowTitle(text) {
+    const self = this;
+    const summary = self.truncateTitle(text);
+    self.document.title = summary ? "Ayn Ayn -- " + summary : "Ayn Ayn";
+  }
+
+  truncateHistoryText(text) {
+    const self = this;
+    const normalized = AynAyn.normalizeText(text);
+    if (!normalized) {
+      return "";
+    }
+    if (normalized.length > 70) {
+      return normalized.slice(0, 66) + " ...";
+    }
+    return normalized;
+  }
+
+  async updateTranslitFontSize(delta) {
+    const savedPreferences = await this.saveToolbarPreferences(
+      preferences => ({
+        translitFontSize: normalizeTranslitFontSize(normalizeTranslitFontSize(preferences.translitFontSize) + delta)
+      }),
+      "Could not save the transliteration font size."
+    );
+    if (savedPreferences) {
+      this.setStatus("Transliteration font size: " + String(savedPreferences.translitFontSize) + "px.");
+    }
+  }
+
+  lookupTranslitPart(part, model, sourceDescription, { lookupForm = part.src, ...options } = {}) {
+    const self = this;
+    const wordContext = model.wordContext || { text: model.input, partIndex: part.id };
+    return self.saveAndApplyLookup(lookupForm, sourceDescription, {
+      preserveTranslitPane: true,
+      enableOnlineSources: !self.preferences.translate,
+      contextLanguageInfo: self.contextLanguageInfo,
+      ...options,
+      wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
+        ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
+    }).catch(() => null);
+  }
+
+  buildHistoryLabel(entry) {
+    const self = this;
+    return self.truncateHistoryText(entry && entry.text);
+  }
+
+  renderHistory(selectedText) {
+    const self = this;
+    const normalizedSelectedText = AynAyn.normalizeText(selectedText);
+    self.historySelect.innerHTML = "";
+
+    const placeholder = self.document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
+    placeholder.selected = !normalizedSelectedText;
+    self.historySelect.appendChild(placeholder);
+
+    for (const entry of self.historyEntries) {
+      const option = self.document.createElement("option");
+      option.value = entry.text;
+      option.textContent = self.buildHistoryLabel(entry);
+      option.title = AynAyn.normalizeText(entry && entry.text);
+      option.dataset.sourceDescription = entry.sourceDescription || "";
+      option.selected = entry.text === normalizedSelectedText;
+      self.historySelect.appendChild(option);
+    }
+
+    const selectedOption = self.historySelect.selectedOptions && self.historySelect.selectedOptions[0]
+      ? self.historySelect.selectedOptions[0]
+      : null;
+    self.historySelect.title = selectedOption ? selectedOption.title || selectedOption.textContent : "";
+  }
+
+  async rememberHistory(model, sourceDescription) {
+    const self = this;
+    self.historyEntries = await AynAyn.saveLookupHistory([
+      {
+        text: model.input,
+        label: joinTransliteratedParts(transliteratePartsForTarget(
+          model.parts, self.preferences?.translitTarget, self.preferences, model.wordContext)),
+        scriptLabel: model.scriptLabel,
+        sourceDescription: sourceDescription || "",
+        wordContext: model.wordContext,
+        updatedAt: new Date().toISOString()
+      }
+    ].concat(self.historyEntries));
+
+    self.renderHistory(model.input);
+  }
+
+  appendNote(text) {
+    const self = this;
+    if (!self.notes) {
+      return;
+    }
+    const note = self.document.createElement("p");
+    note.className = "note-pill";
+    note.textContent = text;
+    self.notes.appendChild(note);
+  }
+
+  renderNotes(model, sourceDescription) {
+    const self = this;
+    if (!self.notes) {
+      return;
+    }
+    self.notes.innerHTML = "";
+
+    if (sourceDescription) {
+      self.appendNote(sourceDescription);
+    }
+    if (model.scriptLabel) {
+      self.appendNote("Script: " + model.scriptLabel);
+    }
+    if (model.transliteration !== model.input) {
+      self.appendNote("Original: " + model.input);
+    }
+    for (const noteText of model.notes) {
+      self.appendNote(noteText);
+    }
+
+    toggleHidden(self.notes, self.notes.childElementCount === 0);
+  }
+
+  renderVariants(model) {
+    const self = this;
+    if (!self.variantList || !self.variantsPanel) {
+      return;
+    }
+
+    self.variantList.innerHTML = "";
+
+    const variantsToRender = model.variants.filter(function (variant) {
+      return variant !== model.input;
+    });
+
+    if (!variantsToRender.length) {
+      toggleHidden(self.variantsPanel, true);
+      return;
+    }
+
+    toggleHidden(self.variantsPanel, false);
+    for (const variant of variantsToRender) {
+      const button = self.document.createElement("button");
+      button.type = "button";
+      button.className = "variant-chip";
+      button.textContent = variant;
+      button.addEventListener("click", function () {
+        self.saveAndApplyLookup(variant, "Derived from search variants").catch(function () {
+          return null;
+        });
+      });
+      self.variantList.appendChild(button);
+    }
+  }
+
+  clearLookupView(message) {
+    const self = this;
+    self.sandhi.clearSandhiSuggestions();
+    self.morphology.clearSandhiSuggestions();
+    self.activeLookup = null;
+    self.translit.model = null;
+    self.translit.clearActivePartState();
+    self.activeSourceDescription = "";
+    self.activeLookupPreservesTranslitPane = false;
+    self.contextLanguageInfo = null;
+    self.updateWindowTitle("");
+    if (self.notes) {
+      self.notes.innerHTML = "";
+    }
+    toggleHidden(self.notes, true);
+    if (self.variantList) {
+      self.variantList.innerHTML = "";
+    }
+    toggleHidden(self.variantsPanel, true);
+    self.translit.setResultContent("");
+    self.updateTashkeelToggleVisibility();
+    self.browser.resetBrowserPane(message);
+    self.renderHistory("");
+    self.setStatus(message || "");
+  }
+
+  renderModel(model, sourceDescription, options) {
+    const self = this;
+    const preserveTranslitPane = Boolean(
+      options && options.preserveTranslitPane && self.translit.model
+    );
+    self.contextLanguageInfo =
+      model.contextLanguageInfo || model.languageInfo || null;
+    self.activeLookup = model;
+    self.activeSourceDescription = sourceDescription || "";
+    self.activeLookupPreservesTranslitPane = preserveTranslitPane;
+    self.updateWindowTitle(model.input);
+    self.renderNotes(model, self.activeSourceDescription);
+    self.renderVariants(model);
+    if (!preserveTranslitPane) {
+      self.translit.clearActivePartState();
+      self.translit.model = model;
+      self.translit.setResultContent(prepareTransliteratedContent(model, true, self.preferences));
+      self.updateTashkeelToggleVisibility();
+      if (self.preferences.restoreArabicSourceHarakat === true && /[ء-غف-يٱ]/u.test(model.input)) {
+        void self.translit.refreshTranslitPaneForDisplayMode();
+      }
+    }
+    self.renderHistory(model.input);
+
+    let onDictionaryMiss = null;
+    if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
+      const runId = options?.lookupProgressRunId;
+      self.morphology.showSandhiSuggestions(model, runId).catch(() => null);
+      const confirmed = self.sandhi.showSandhiSuggestions(model, runId, true).catch(() => false);
+      onDictionaryMiss = () => confirmed.then(shown => {
+        if (!shown) return self.sandhi.showSandhiSuggestions(model, runId);
+      }).catch(() => null);
+    }
+    const preferredLanguage = self.preferences.keepPrimaryGoogleAiSelected
+      ? self.preferences.primaryLookupLanguage : null;
+    const sourceChecks = self.browser.renderServiceStrip(flattenServices(model), onDictionaryMiss, preferredLanguage).catch(function () {
+      if (self.disposed || options?.lookupProgressRunId !== self.lookupProgressRunId) return;
+      self.previewEmpty.textContent = "Unable to check the enabled online sources right now.";
+      toggleHidden(self.previewEmpty, false);
+      toggleHidden(self.dictPaneStack, true);
+      self.setStatus(self.browser.lookupReadyStatus() + " Some online sources could not be checked.");
+    });
+    sourceChecks.then(function () {
+      self.finishLookupProgress(options && options.lookupProgressRunId);
+    });
+  }
+
+  sourceDescriptionFor(lookup, fallback) {
+    if (lookup?.sourceDescription) {
+      return lookup.sourceDescription;
+    }
+    if (lookup && lookup.source && lookup.source.title) {
+      return "From " + lookup.source.title;
+    }
+    return fallback || "";
+  }
+
+  async applyLookupRecord(lookup, fallbackDescription, {
+    enableOnlineSources = false, onOnlineSourcesOpened, ...options
+  } = {}) {
+    const self = this;
+    if (self.disposed) return;
+    const progressRunId = self.beginLookupProgress();
+    const pendingLookup = {
+      lookup, fallbackDescription, options,
+      enablingOnlineSources: enableOnlineSources && !self.preferences.translate
+    };
+    self.pendingLookup = pendingLookup;
+    if (!options.preserveSandhiSuggestions) {
+      self.sandhi.clearSandhiSuggestions();
+      self.morphology.clearSandhiSuggestions();
+    }
+    let progressIsManagedBySourceChecks = false;
+    try {
+      const normalized = AynAyn.normalizeText(lookup && lookup.text);
+      if (!normalized) {
+        self.clearLookupView("Select text in a page to begin, or use the search popup when nothing is selected.");
+        return;
+      }
+
+      if (pendingLookup.enablingOnlineSources) {
+        self.browser.resetBrowserPane("Checking online sources...");
+        await self.saveOnlineSources(true, pendingLookup);
+        pendingLookup.enablingOnlineSources = false;
+        if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
+        if (self.preferences.translate) onOnlineSourcesOpened?.();
+      }
+
+      const inheritedContextLanguageInfo =
+        options.contextLanguageInfo || null;
+      const wordContext = options.wordContext || lookup?.wordContext;
+      const model =
+        await AynAynProviders.buildModelWithLanguageDetection(
+          normalized,
+          self.preferences,
+          inheritedContextLanguageInfo,
+          wordContext
+        );
+      if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
+      if (normalizeTranslitDisplayMode(self.preferences?.translitDisplayMode) !== "original") {
+        await Promise.all([
+          prepareJapaneseTransliteration(model.input, self.preferences),
+          prepareHindiTransliteration(model.input, self.preferences)
+        ]);
+      }
+      if (progressRunId !== self.lookupProgressRunId) {
+        return;
+      }
+      const sourceDescription = self.sourceDescriptionFor(lookup, fallbackDescription);
+      self.pendingLookup = null;
+      self.renderModel(
+        model,
+        sourceDescription,
+        { ...options, lookupProgressRunId: progressRunId }
+      );
+      progressIsManagedBySourceChecks = true;
+
+      if (options.remember !== false) {
+        await self.rememberHistory(model, sourceDescription);
+      }
+    } finally {
+      if (self.pendingLookup === pendingLookup) {
+        self.pendingLookup = null;
+      }
+      if (!progressIsManagedBySourceChecks) {
+        self.finishLookupProgress(progressRunId);
+      }
+    }
+  }
+
+  async saveAndApplyLookup(text, sourceDescription, options) {
+    const self = this;
+    if (self.disposed) return;
+    const normalized = AynAyn.normalizeText(text);
+    if (!normalized) {
+      return;
+    }
+
+    const lookupStamp = new Date().toISOString();
+    self.currentLookupStamp = lookupStamp;
+    const lookup = await AynAyn.saveLookup({
+      text: normalized,
+      source: null,
+      wordContext: options && options.wordContext,
+      updatedAt: lookupStamp
+    });
+    if (self.disposed) return;
+    self.currentLookupStamp = lookup.updatedAt || lookupStamp;
+    await self.applyLookupRecord(lookup, sourceDescription, options);
+  }
+
+  async closeCurrentView() {
+    const self = this;
+    try {
+      const tabs = await AynAyn.queryTabs({ active: true, currentWindow: true });
+      if (tabs && tabs.length && typeof tabs[0].id !== "undefined") {
+        await AynAyn.removeTab(tabs[0].id);
+        return;
+      }
+    } catch (error) {
+      // Fall back to window.close().
+    }
+
+    self.window.close();
+  }
+
+  updateTashkeelToggleVisibility() {
+    if (!this.tashkeelToggle) return;
+    const hasUnvocalizedWord = this.isLookupPanelActive() && this.translit?.model?.parts.some(({ isword, src }) => {
+      const word = isword ? tashkeelWord(src) : null;
+      return word && !word.marks.some(marks => marks.some(mark => vowelMark.test(mark) || mark === "\u0670"));
+    });
+    this.tashkeelToggle.hidden = !hasUnvocalizedWord;
+  }
+
+  setPreferences(preferences) {
+    this.preferences = preferences;
+    const showOnlineSources = Boolean(preferences.translate);
+    this.layout.setBrowserPaneVisible(showOnlineSources || preferences.showUnicode, showOnlineSources);
+    this.browser.setOnlineSourcesVisible(showOnlineSources);
+    this.browser.preferredGoogleAiLanguage = preferences.keepPrimaryGoogleAiSelected
+      ? preferences.primaryLookupLanguage : null;
+    if (this.onlineSourcesToggle) {
+      this.onlineSourcesToggle.disabled = false;
+      this.onlineSourcesToggle.setAttribute("aria-pressed", String(!showOnlineSources));
+      this.onlineSourcesToggle.title = showOnlineSources ? "Hide online results" : "Show online results";
+    }
+    if (this.primaryGoogleAiToggle) {
+      const pinned = Boolean(preferences.keepPrimaryGoogleAiSelected);
+      this.primaryGoogleAiToggle.disabled = false;
+      this.primaryGoogleAiToggle.setAttribute("aria-pressed", String(pinned));
+      this.primaryGoogleAiToggle.title = pinned ? "Unpin primary-language response" : "Pin primary-language response";
+    }
+    if (this.tashkeelToggle) {
+      const restoreHarakat = preferences.restoreArabicSourceHarakat === true;
+      this.tashkeelToggle.disabled = false;
+      this.tashkeelToggle.setAttribute("aria-pressed", String(restoreHarakat));
+      this.tashkeelToggle.title = restoreHarakat
+        ? "Disable Arabic vowel restoration (Tashkeel)"
+        : "Enable Arabic vowel restoration (Tashkeel). Automatically restored vowels may be incorrect.";
+    }
+    this.translit.applyTranslitFontSize();
+  }
+
+  toggleOnlineSources() {
+    this.saveOnlineSources();
+  }
+
+  saveOnlineSources(enabled, pendingLookup) {
+    return this.saveToolbarPreferences(preferences => ({ translate: enabled ?? !preferences.translate }),
+      "Unable to save the online sources setting.", pendingLookup);
+  }
+
+  togglePrimaryGoogleAi() {
+    return this.saveToolbarPreferences(preferences => {
+      if (preferences.keepPrimaryGoogleAiSelected) {
+        return { keepPrimaryGoogleAiSelected: false };
+      }
+      return { google_search: true, google_translate: true, keepPrimaryGoogleAiSelected: true };
+    }, "Unable to save the primary-language Google AI setting.");
+  }
+
+  toggleTashkeel() {
+    return this.saveToolbarPreferences(preferences => ({ restoreArabicSourceHarakat: preferences.restoreArabicSourceHarakat !== true }),
+      "Unable to save the Tashkeel setting.");
+  }
+
+  saveToolbarPreferences(getUpdates, errorMessage, pendingLookup) {
+    const canSave = () => !this.disposed && (!pendingLookup || this.pendingLookup === pendingLookup);
+    this.toolbarPreferenceSave = this.toolbarPreferenceSave.then(async () => {
+      if (!canSave()) return;
+      const preferences = await AynAyn.loadPreferences();
+      if (!canSave()) return;
+      const previousPreferences = this.preferences;
+      const updates = getUpdates(preferences);
+      const changed = Object.entries(updates).some(([id, value]) => preferences[id] !== value);
+      const savedPreferences = changed
+        ? await AynAyn.savePreferences({ ...preferences, ...updates })
+        : preferences;
+      if (pendingLookup && canSave() && this.preferences === previousPreferences) {
+        this.applyPreferences(savedPreferences);
+      }
+      return savedPreferences;
+    }).catch(() => this.setStatus(errorMessage));
+    return this.toolbarPreferenceSave;
+  }
+
+  applyPreferences(nextPreferences) {
+    const previousPreferences = this.preferences;
+    const sourcesChanged = previousPreferences.translate !== nextPreferences.translate;
+    this.setPreferences(nextPreferences);
+    if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
+      const harakatChanged = tashkeelSettingsChanged(previousPreferences, nextPreferences);
+      this.translit.refreshTranslitPaneForDisplayMode(harakatChanged);
+    }
+    // A word lookup waiting on this setting builds its model from the latest preferences.
+    if (this.pendingLookup?.enablingOnlineSources) return;
+    if (sourcesChanged && !nextPreferences.translate && !this.pendingLookup) {
+      this.finishLookupProgress(this.lookupProgressRunId);
+    }
+    const needsSources = nextPreferences.translate ? !this.browser.hasOnlineResults() :
+      nextPreferences.showUnicode && !this.browser.getVisibleServices().length;
+    if (!preferencesRequireLookupRefresh(previousPreferences, nextPreferences) &&
+        !(sourcesChanged && (this.pendingLookup || needsSources))) {
+      if (!previousPreferences.keepPrimaryGoogleAiSelected && nextPreferences.keepPrimaryGoogleAiSelected) {
+        this.browser.selectPreferredGoogleAiService();
+      }
+      return;
+    }
+
+    if (this.pendingLookup) {
+      const { lookup, fallbackDescription, options } = this.pendingLookup;
+      this.applyLookupRecord(lookup, fallbackDescription, options).catch(() => null);
+    } else if (this.activeLookup?.input) {
+      this.applyLookupRecord(
+        { text: this.activeLookup.input, source: null },
+        this.activeSourceDescription,
+        {
+          remember: false,
+          preserveTranslitPane: this.activeLookupPreservesTranslitPane,
+          contextLanguageInfo: this.contextLanguageInfo,
+          wordContext: this.activeLookup.wordContext
+        }
+      ).catch(() => null);
+    }
+  }
+
+  refreshPreferencesAndHistory() {
+    const self = this;
+    const previousPreferences = self.preferences;
+    return Promise.all([
+      AynAyn.loadPreferences(),
+      AynAyn.loadLookupHistory()
+    ]).then(function (results) {
+      if (self.disposed) return;
+      if (self.preferences === previousPreferences) {
+        self.applyPreferences(results[0]);
+      }
+      self.historyEntries = results[1];
+      self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
+    });
+  }
+
+  isChromiumExtensionPage() {
+    const self = this;
+    return Boolean(self.window.location && self.window.location.protocol === "chrome-extension:");
+  }
+
+  async lockChromiumResultWindowZoom() {
+    const self = this;
+    if (!self.isChromiumExtensionPage()) {
+      return;
+    }
+    try {
+      const currentTab = await AynAyn.rawApi.tabs.getCurrent();
+      if (!currentTab || !Number.isInteger(currentTab.id)) {
+        return;
+      }
+      await AynAyn.rawApi.tabs.setZoomSettings(currentTab.id, { mode: "disabled" });
+    } catch (error) {
+      return;
+    }
+  }
+
+  preventChromiumZoomGesture(event) {
+    const self = this;
+    if (event.ctrlKey && event.cancelable) {
+      event.preventDefault();
+    }
+  }
+
+  lockChromiumZoomGesturesInFrame(frame) {
+    const self = this;
+    if (!frame || frame.aynaynZoomGestureLockBound) {
+      return;
+    }
+
+    function lockSameOriginFrame() {
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.addEventListener("wheel", self.preventChromiumZoomGesture, {
+            capture: true,
+            passive: false
+          });
+        }
+      } catch (error) {
+        return;
+      }
+    }
+
+    frame.addEventListener("load", lockSameOriginFrame);
+    frame.aynaynZoomGestureLockBound = true;
+    lockSameOriginFrame();
+  }
+
+  lockChromiumResultWindowZoomGestures() {
+    const self = this;
+    if (!self.isChromiumExtensionPage()) {
+      return;
+    }
+
+    self.listen(self.window, "wheel", self.preventChromiumZoomGesture, {
+      capture: true,
+      passive: false
+    });
+    for (const frame of self.document.querySelectorAll("iframe")) {
+      self.lockChromiumZoomGesturesInFrame(frame);
+    }
+  }
+
+  async initialize() {
+    const self = this;
+    let resultWindowAllowed = false;
+    try {
+      resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
+    } catch (error) {
+      resultWindowAllowed = false;
+    }
+
+    if (self.disposed) return;
+    if (!resultWindowAllowed) {
+      await self.closeCurrentView();
+      return;
+    }
+
+    if (self.disposed) return;
+    self.mountComponents();
+    await self.lockChromiumResultWindowZoom();
+    if (self.disposed) return;
+    self.lockChromiumResultWindowZoomGestures();
+
+    const preferences = await AynAyn.loadPreferences();
+    if (self.disposed) return;
+    self.setPreferences(preferences);
+    self.historyEntries = await AynAyn.loadLookupHistory();
+    if (self.disposed) return;
+
+    self.bindTabs();
+    bindManualLookup({
+      document: self.document,
+      normalizeText: AynAyn.normalizeText,
+      getLookupText: () => self.pendingLookup?.lookup?.text || self.activeLookup?.input ||
+        self.historyEntries[0]?.text || "",
+      onLookup: async function (text) {
+        self.activateTab("main", "lookup-panel");
+        await self.saveAndApplyLookup(text, "Manually entered text");
+      }
+    });
+    self.layout.bindPaneSplitter();
+    self.renderHistory("");
+    self.browser.resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
+    toggleHidden(self.notes, true);
+    toggleHidden(self.variantsPanel, true);
+    self.browser.syncBrowserButtons();
+
+    self.resultFrame.addEventListener("load", function () {
+      self.translit.setResultContent(self.translit.pendingMarkup);
+      self.layout.scheduleServiceStripLayout();
+    });
+
+    self.listen(self.window, "message", self.browser.handleEmbeddedServiceMessage);
+    self.listen(self.window, "message", self.browser.handleServiceFrameLocationMessage);
+    self.listen(self.window, "message", self.browser.handleServiceFrameLoadingMessage);
+    self.listen(self.window, "message", self.browser.handleEmbeddedSelectionMessage);
+
+    self.closeWindowButton.addEventListener("click", function () {
+      self.closeCurrentView();
+    });
+
+    self.openSelectedServiceButton.addEventListener("click", function () {
+      if (self.browser.selectedService) {
+        openServiceInBrowserTab(
+          self.browser.selectedService,
+          currentFrameUrl(self.browser.selectedService.frame),
+          {
+            createTab: self.browser.selectedService.cdslArticleHtml ? AynAyn.createTabInNormalWindow : AynAyn.createTab,
+            document: self.document
+          }
+        );
+      }
+    });
+
+    self.reloadSelectedPreviewButton.addEventListener("click", function () {
+      if (!self.browser.selectedService) {
+        return;
+      }
+
+      self.browser.clearBrowserStatusTimer();
+      self.setStatus("Reloading " + self.browser.selectedService.title + ".");
+      self.browser.openService(self.browser.selectedService, { forceReload: true });
+    });
+
+    self.browserBackButton.addEventListener("click", function () {
+      if (!self.browser.selectedService) {
+        return;
+      }
+
+      const frame = self.browser.selectedService.frame || self.browser.ensureServiceFrame(self.browser.selectedService);
+
+      if (self.browser.restoreServiceBackUrl(self.browser.selectedService, frame)) {
+        self.setStatus("Returned to " + self.browser.selectedService.title + ".");
+        return;
+      }
+
+      self.browser.setActiveServiceChrome();
+      frame.contentWindow.postMessage({
+        type: "aynayn-service-frame-back"
+      }, "*");
+      self.setStatus("Trying to navigate back in " + self.browser.selectedService.title + ".");
+    });
+
+    self.zoomInButton.addEventListener("click", function () {
+      if (!self.browser.selectedService) {
+        return;
+      }
+
+      self.browser.selectedService.browserZoom = Math.min(
+        MAX_BROWSER_ZOOM,
+        self.browser.serviceBrowserZoom(self.browser.selectedService) + BROWSER_ZOOM_STEP
+      );
+      self.browser.applyBrowserZoom();
+      self.setStatus("Browser zoom: " + String(Math.round(self.browser.selectedService.browserZoom * 100)) + "%.");
+    });
+
+    self.zoomOutButton.addEventListener("click", function () {
+      if (!self.browser.selectedService) {
+        return;
+      }
+
+      self.browser.selectedService.browserZoom = Math.max(
+        MIN_BROWSER_ZOOM,
+        self.browser.serviceBrowserZoom(self.browser.selectedService) - BROWSER_ZOOM_STEP
+      );
+      self.browser.applyBrowserZoom();
+      self.setStatus("Browser zoom: " + String(Math.round(self.browser.selectedService.browserZoom * 100)) + "%.");
+    });
+
+    if (self.onlineSourcesToggle) {
+      self.listen(self.onlineSourcesToggle, "click", self.toggleOnlineSources);
+    }
+
+    if (self.primaryGoogleAiToggle) {
+      self.listen(self.primaryGoogleAiToggle, "click", self.togglePrimaryGoogleAi);
+    }
+
+    if (self.tashkeelToggle) {
+      self.listen(self.tashkeelToggle, "click", self.toggleTashkeel);
+    }
+
+    if (self.translitZoomInButton) {
+      self.translitZoomInButton.addEventListener("click", function () {
+        self.updateTranslitFontSize(TRANSLIT_FONT_SIZE_STEP);
+      });
+    }
+
+    if (self.translitZoomOutButton) {
+      self.translitZoomOutButton.addEventListener("click", function () {
+        self.updateTranslitFontSize(-TRANSLIT_FONT_SIZE_STEP);
+      });
+    }
+
+    self.historySelect.addEventListener("change", function () {
+      const option = self.historySelect.selectedOptions[0];
+      if (!option || !option.value) {
+        return;
+      }
+
+      const entry = self.historyEntries.find(item => item.text === option.value);
+      self.saveAndApplyLookup(option.value, option.dataset.sourceDescription || "History", {
+        wordContext: entry && entry.wordContext
+      }).catch(function () {
+        return null;
+      });
+    });
+
+    self.listen(self.window, "focus", function () {
+      self.refreshPreferencesAndHistory().catch(function () {
+        return null;
+      });
+    });
+
+    self.listen(self.window, "resize", function () {
+      self.layout.scheduleServiceStripLayout();
+    });
+
+    self.listen(self.window, "load", function () {
+      self.layout.scheduleServiceStripLayout();
+    });
+
+    if (typeof ResizeObserver !== "undefined" && self.tabCaptionsBox) {
+      const captionsResizeObserver = new ResizeObserver(function () {
+        self.layout.scheduleServiceStripLayout();
+      });
+      self.cleanups.push(() => captionsResizeObserver.disconnect());
+      captionsResizeObserver.observe(self.tabCaptionsBox);
+      if (self.lookupPanel) {
+        captionsResizeObserver.observe(self.lookupPanel);
+      }
+      if (self.resultLayoutRoot) {
+        captionsResizeObserver.observe(self.resultLayoutRoot);
+      }
+      if (self.translitPane) {
+        captionsResizeObserver.observe(self.translitPane);
+      }
+      if (self.dictVBox) {
+        captionsResizeObserver.observe(self.dictVBox);
+      }
+      if (self.dictBrowserShell) {
+        captionsResizeObserver.observe(self.dictBrowserShell);
+      }
+      if (self.resultWindowShell) {
+        captionsResizeObserver.observe(self.resultWindowShell);
+      }
+    }
+
+    self.listen(self.window, "keydown", function (event) {
+      if (event.key === "Escape") {
+        if (event.defaultPrevented) {
+          return;
+        }
+        event.preventDefault();
+        self.closeCurrentView();
+      }
+    });
+
+    const onStorageChanged = function (changes, areaName) {
+      if (areaName === "sync" && changes.preferences) {
+        self.applyPreferences(AynAyn.normalizePreferences(changes.preferences.newValue));
+        return;
+      }
+
+      if (areaName !== "local") {
+        return;
+      }
+
+      if (changes.lookupHistory && changes.lookupHistory.newValue) {
+        self.historyEntries = changes.lookupHistory.newValue;
+        self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
+      }
+
+      if (!changes.currentLookup || !changes.currentLookup.newValue) {
+        return;
+      }
+
+      if (changes.currentLookup.newValue.updatedAt === self.currentLookupStamp) {
+        return;
+      }
+
+      self.activateTab("main", "lookup-panel");
+      self.currentLookupStamp = changes.currentLookup.newValue.updatedAt || "";
+      self.applyLookupRecord(changes.currentLookup.newValue, "", { remember: true }).catch(function () {
+        return null;
+      });
+    };
+    AynAyn.rawApi.storage.onChanged.addListener(onStorageChanged);
+    self.cleanups.push(() => AynAyn.rawApi.storage.onChanged.removeListener?.(onStorageChanged));
+
+    const lookup = await AynAyn.loadLookup();
+    if (self.disposed) return;
+    if (lookup && lookup.text) {
+      self.currentLookupStamp = lookup.updatedAt || "";
+      await self.applyLookupRecord(lookup, "Last captured lookup");
+      return;
+    }
+
+    self.clearLookupView("Select text in a page to begin, or use the search popup when nothing is selected.");
+  }
+  dispose() {
+    this.lookupProgressRunId += 1;
+    this.sandhi?.dispose();
+    this.morphology?.dispose();
+    this.translit?.dispose();
+    this.browser?.dispose();
+    this.layout?.dispose();
+    super.dispose();
+  }
+
+}

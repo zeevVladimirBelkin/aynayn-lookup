@@ -1,0 +1,265 @@
+<!--
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+-->
+
+<span>
+    Following online services are supported:
+    <ul style="margin-top:5px;margin-bottom:0px;">
+        <li>
+            Dictionaries and translators:<br/>
+            <ul>
+                <li>
+                    Multilingual:<br/>
+                    <ul>
+                        <li><span class="link" url="https://www.wiktionary.org/">Wiktionary</span></li>
+                        <li>
+                            <span class="link" url="https://translate.google.com/">Google Translate and Google AI translation</span>.
+                            For word lookups, Google AI can include etymology in the primary lookup language.
+                            The etymology checkbox in Lookup Sources → Lang is off by default.
+                            Enable “Pin primary-language response” in the same group to keep that Google AI tab selected as results arrive, until you select another tab.
+                            Turning on the sparkle toggle in the lookup toolbar also enables Google Search and Google (AI) translate.
+                        </li>
+                        <li><span class="link" url="https://translate.academic.ru/">Academic</span></li>
+                        <li>
+                            <span class="link" url="https://glosbe.com/">Glosbe</span> (enabled by default).
+                            Text in Arabic script is looked up as Arabic when its language cannot be reliably identified.
+                            This does not require forcing Arabic as the source language.
+                        </li>
+                        <li><span class="link" url="https://forvo.com/">Forvo</span> (pronunciation)</li>
+                    </ul>
+                </li>
+                <li>
+                    Arabic, Hebrew, and Aramaic:<br/>
+                    <ul>
+                        <li><span class="link" url="https://dictionary.alsharekh.org/">Qamoos</span> (Arabic/English)</li>
+                        <li><span class="link" url="https://www.aratools.com/">Aratools</span> (Arabic–English and experimental English–Arabic, enabled by default)</li>
+                        <li>
+                            <span class="link" url="https://arabiclexicon.hawramani.com/">Arabic Lexicon (Hawramani)</span>
+                            searches words and whole expressions. The master checkbox is in Lookup Sources → Lang.
+                            <ul>
+                                <li>All dictionaries (Arabic ↔ English search, disabled by default).</li>
+                                <li>Arabic → English:
+                                    <span class="link" url="https://arabiclexicon.hawramani.com/habib-anthony-salmone-an-advanced-learners-arabic-english-dictionary/">Salmone</span>
+                                    and <span class="link" url="https://arabiclexicon.hawramani.com/william-edward-lane-arabic-english-lexicon/">Lane’s Lexicon</span>
+                                    are selected by default.
+                                </li>
+                                <li>Arabic → French:
+                                    <span class="link" url="https://arabiclexicon.hawramani.com/supplement-aux-dictionnaires-arabes-by-reinhart-dozy/">Dozy</span>.
+                                </li>
+                                <li>
+                                    <details>
+                                        <summary>Arabic → Arabic dictionaries and references</summary>
+                                        <ul>
+                                        <li>Gharīb al-Qurʾān (Ibn ʿAbbās)</li>
+                                        <li>Kitāb al-ʿAyn</li>
+                                        <li>Ishtiqāq al-Asmāʾ</li>
+                                        <li>Al-Farq (Ibn Abī Thābit)</li>
+                                        <li>Gharīb al-Ḥadīth (Abū ʿUbayd)</li>
+                                        <li>Risālat al-Khaṭṭ wa-l-Qalam</li>
+                                        <li>Al-Mudhakkar wa-l-Muʾannath</li>
+                                        <li>Al-ʿAsharāt fī Gharīb al-Lugha</li>
+                                        <li>Al-Muḥīṭ fī l-Lugha</li>
+                                        <li>Al-Ṣiḥāḥ (al-Jawharī)</li>
+                                        <li>Maqāyīs al-Lugha</li>
+                                        <li>Al-Muḥkam wa-l-Muḥīṭ al-Aʿẓam</li>
+                                        <li>Al-Mufradāt (al-Rāghib)</li>
+                                        <li>Asās al-Balāgha</li>
+                                        <li>Al-Majmūʿ al-Mughīth</li>
+                                        <li>Al-Nihāya (Ibn al-Athīr)</li>
+                                        <li>Al-Mughrib (al-Muṭarrizī)</li>
+                                        <li>Muʿjam al-Buldān</li>
+                                        <li>Al-Shawārid</li>
+                                        <li>Al-ʿUbāb al-Zākhir</li>
+                                        <li>Mukhtār al-Ṣiḥāḥ</li>
+                                        <li>Al-Alfāẓ al-Mukhtalifa</li>
+                                        <li>Al-Iʿtimād fī Naẓāʾir al-Ẓāʾ wa-l-Ḍād</li>
+                                        <li>Lisān al-ʿArab</li>
+                                        <li>Tuḥfat al-Arīb</li>
+                                        <li>Al-Miṣbāḥ al-Munīr</li>
+                                        <li>Kitāb al-Taʿrīfāt (al-Jurjānī)</li>
+                                        <li>Al-Qāmūs al-Muḥīṭ</li>
+                                        <li>Maqālīd al-ʿUlūm</li>
+                                        <li>Al-Muhadhdhib (al-Suyūṭī)</li>
+                                        <li>Majmaʿ Biḥār al-Anwār</li>
+                                        <li>Al-Tawqīf (al-Munāwī)</li>
+                                        <li>Kashf al-Ẓunūn</li>
+                                        <li>Dastūr al-ʿUlamāʾ</li>
+                                        <li>Kashshāf Iṣṭilāḥāt al-Funūn</li>
+                                        <li>Tāj al-ʿArūs</li>
+                                        <li>Abjad al-ʿUlūm</li>
+                                        <li>Mufradāt al-Qurʾān (Farāhī)</li>
+                                        <li>Min Balāghat al-Qurʾān</li>
+                                        <li>Al-Taʿrīfāt al-Fiqhīya</li>
+                                        <li>Al-Muṣṭalaḥāt al-Arbaʿa</li>
+                                        <li>Sultan Qaboos Encyclopedia of Arab Names</li>
+                                        <li>Muʿjam al-Ṣawāb al-Lughawī</li>
+                                        <li>Muʿjam al-Lugha al-ʿArabīya al-Muʿāṣira</li>
+                                        <li>Al-Muʿjam al-Wasīṭ</li>
+                                        <li>Mā Waqaʿa fī l-Qurʾān (al-Hilālī)</li>
+                                        <li>Al-Iʿjāz al-Bayānī (ʿĀʾisha ʿAbd al-Raḥmān)</li>
+                                        <li>Muṣṭalaḥāt al-Qirāʾāt (al-Dawsarī)</li>
+                                        </ul>
+                                    </details>
+                                </li>
+                            </ul>
+                            Single Arabic words open a matching headword or a root entry that contains the word.
+                            Phrases and English searches open a highlighted match in the dictionary text.
+                        </li>
+                        <li><span class="link" url="https://livingarabic.com/">Living Arabic</span> (Classical and dialectal Arabic/English)</li>
+                        <li><span class="link" url="https://www.morfix.co.il/">Morfix</span> (Hebrew/English)</li>
+                        <li><span class="link" url="https://www.slovar.co.il/">Iris</span> (Hebrew/Russian)</li>
+                        <li><span class="link" url="https://marble.bible/dictionary">MARBLE</span> (Hebrew/English)</li>
+                        <li><span class="link" url="https://www.sefaria.org.il/BDB?tab=contents">BDB</span> (Biblical Hebrew/English, Sefaria)</li>
+                        <li><span class="link" url="https://www.2letterlookup.com/">Ancient Lexicons</span></li>
+                        <li><span class="link" url="http://www.ar-ru.ru/slovari">ar-ru</span> (Arabic/Russian)</li>
+                    </ul>
+                    For a single Arabic word, dictionary searches try the selected spelling first.
+                    Local inflection tables and morphological analysis supply dictionary forms for words
+                    such as <bdi lang="ar">كِتَابَهُمْ</bdi> and <bdi lang="ar">كُتُب</bdi>.
+                    With vowel marks, a search for <bdi lang="ar">قُلْ</bdi> can also try
+                    <bdi lang="ar">قَالَ</bdi> and <bdi lang="ar">قال</bdi>.
+                    Qur'anic spellings such as <bdi lang="ar">ٱلْكِتَٰبُ</bdi> can give the
+                    standard dictionary form <bdi lang="ar">كِتَاب</bdi>.
+                    For <bdi lang="ar">أَهْوَىٰ</bdi>, the lookup tries the verb <bdi lang="ar">أَهْوَى</bdi>
+                    before the alternative reading <bdi lang="ar">هَوِيَ</bdi>.
+                    For broken plurals with attached pronouns, a search for
+                    <bdi lang="ar">أَبْصَٰرِهِمْ</bdi> can also try the singular <bdi lang="ar">بَصَر</bdi>.
+                    Other examples include <bdi lang="ar">ملايين</bdi> → <bdi lang="ar">مليون</bdi>
+                    and <bdi lang="ar">أوصياء</bdi> → <bdi lang="ar">وصي</bdi>.
+                    The lookup also recognizes attached pronouns in <bdi lang="ar">بِهَا</bdi> → <bdi lang="ar">بِ</bdi>
+                    and <bdi lang="ar">إِنَّا</bdi> → <bdi lang="ar">إِنَّ</bdi>,
+                    and the accusative ending in <bdi lang="ar">جَمِيعًا</bdi> → <bdi lang="ar">جَمِيع</bdi>.
+                    A Qur'anic hamza spelling such as <bdi lang="ar">يَسْـَٔلُونَكَ</bdi> gives
+                    <bdi lang="ar">سَأَلَ</bdi>. Commands such as <bdi lang="ar">أَقِيمُوا</bdi>
+                    and <bdi lang="ar">اُكْتُبُوهَا</bdi> give <bdi lang="ar">أَقَامَ</bdi>
+                    and <bdi lang="ar">كَتَبَ</bdi>, respectively.
+                    <p>Single-word searches for Hebrew and Aramaic in Hebrew script also try the
+                    selected spelling first. Local lexicons can suggest forms such as
+                    <bdi lang="he">שומרת</bdi> → <bdi lang="he">שמר</bdi> and
+                    <bdi lang="arc">מַלְכִין</bdi> → <bdi lang="arc">מלך</bdi>.
+                    For pointed Hebrew words, the lookup can also try pointed lemmas such as
+                    <bdi lang="he">מְאֹדֶֽךָ</bdi> → <bdi lang="he">מְאֹד</bdi>.</p>
+                    <p>Hebrew lookup providers can also try a related Hebrew form for an Aramaic word.
+                    For short expressions, AynAyn can try the entire phrase with dictionary forms inside it.</p>
+                </li>
+                <li>
+                    Syriac and Aramaic:<br/>
+                    <ul>
+                        <li><span class="link" url="https://www.syriacdictionary.net/">SyriacDictionary</span></li>
+                        <li><span class="link" url="http://www.assyrianlanguages.org/sureth/">SyriacStudiesDic and Sureth</span></li>
+                        <li><span class="link" url="https://nashdidan.co.il/">Nashdidan</span></li>
+                        <li><span class="link" url="http://wikimedia.cet.ac.il/mediawiki/">Pshita</span></li>
+                    </ul>
+                    For a single word in Syriac script, local analysis can supply additional
+                    candidates in that script, such as <bdi lang="syr">ܕܡܠܟܐ</bdi> → <bdi lang="syr">ܡܠܟ</bdi>.
+                </li>
+                <li>
+                    Additional supported languages:<br/>
+                    <ul>
+                        <li><span class="link" url="https://dictionary.abyssinica.com/">Abyssinica</span> (Amharic and Ge’ez)</li>
+                        <li><span class="link" url="https://yiddishdictionary.net/">Yidict</span> (Yiddish/English)</li>
+                        <li>
+                            <span class="link" url="https://www.romajidesu.com/translator">RomajiDesu</span>
+                            offers Japanese sentence analysis, Romaji, and English for selections with kana or Han characters that could be kanji.
+                            Latin text and shared punctuation can accompany the Japanese text.
+                            Mixed selections containing Arabic or Hebrew qualify when kana or Han make up at least a quarter of the letters,
+                            with a minimum of three kana or Han letters.
+                        </li>
+                        <li>
+                            <span class="link" url="https://www.sanskrit-lexicon.uni-koeln.de/">Cologne Digital Sanskrit Dictionaries (CDSL)</span>
+                            searches Sanskrit words and phrases of up to three words in Devanagari. It also accepts Brahmi and Gupta text converted to Devanagari by AynAyn.
+                            <ul>
+                                <li>Monier-Williams (MW) and Apte (AP90) (Sanskrit/English).</li>
+                                <li>Śabdakalpadruma (SKD) and Vācaspatyam (VCP) (Sanskrit/Sanskrit).</li>
+                                <li>Edgerton's Buddhist Hybrid Sanskrit Dictionary (BHS) (Sanskrit/English).</li>
+                                <li>Personal and Geographical Names in the Gupta Inscriptions (PGN).</li>
+                            </ul>
+                            MW, AP90, and BHS can also find phrases inside entries via
+                            <span class="link" url="https://c-salt.uni-koeln.de/">C-SALT</span>.
+                            For MW entries with a print page reference, the browser button opens the corresponding scan.
+                            Apte, BHS, and PGN are enabled by default. Choose dictionaries in Options → Search → Lang.
+                        </li>
+                        <li><span class="link" url="https://pmp1.co.uk/subjects/latin/javascript/Vocabulary%20List%20PMP/Punic_sortable_list.html">Phoenician</span></li>
+                        <li><span class="link" url="https://starlingdb.org/cgi-bin/query.cgi?basename=morpho%2fvasmer%2fvasmer&amp;root=morpho&amp;morpho=0&amp;encoding=utf-rus">Vasmer</span> (Russian etymology)</li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li>
+            Search and reference:<br/>
+            <ul>
+                <li>
+                    General purpose:<br/>
+                    <ul>
+                        <li><span class="link" url="https://www.google.com/">Google Search</span></li>
+                        <li><span class="link" url="https://www.google.com/search?tbm=bks">Google Books</span></li>
+                        <li><span class="link" url="https://yandex.com/">Yandex Search</span></li>
+                        <li><span class="link" url="https://www.answers.com/">Answers.com</span></li>
+                        <li><span class="link" url="https://www.wolframalpha.com/">WolframAlpha</span></li>
+                    </ul>
+                </li>
+                <li>
+                    Language and etymology:<br/>
+                    <ul>
+                        <li><span class="link" url="https://freethesaurus.net/">Free Online Thesaurus</span></li>
+                        <li><span class="link" url="https://www.etymonline.com/">Etymonline</span></li>
+                        <li><span class="link" url="http://etymolog.ruslang.ru/">Etymolog</span></li>
+                        <li><span class="link" url="https://www.urbandictionary.com/">Urban Dictionary</span></li>
+                    </ul>
+                </li>
+                <li>
+                    Hebrew and Jewish resources:<br/>
+                    <ul>
+                        <li><span class="link" url="https://www.mima.co.il/">Mima</span> (Israeli song interpretation)</li>
+                        <li><span class="link" url="http://www.daat.ac.il/">Daat</span> (Jewish encyclopedia)</li>
+                        <li><span class="link" url="https://eleven.co.il/">ЭЕЭ</span> (Electronic Jewish Encyclopedia)</li>
+                        <li><span class="link" url="http://www.kizur.co.il/">Kitzur</span></li>
+                    </ul>
+                </li>
+            </ul>
+        </li>
+        <li>
+            Wikimedia projects and encyclopedias:<br/>
+            <ul>
+                <li>Wikimedia projects:
+                    <ul>
+                        <li><span class="link" url="https://www.wikipedia.org/">Wikipedia</span> (reference articles and cross-language lookup through linked articles)</li>
+                        <li><span class="link" url="https://www.wikisource.org/">Wikisource</span></li>
+                        <li><span class="link" url="https://www.wikiquote.org/">Wikiquote</span></li>
+                        <li><span class="link" url="https://www.wikivoyage.org/">Wikivoyage</span></li>
+                        <li><span class="link" url="https://species.wikimedia.org/">Wikispecies</span></li>
+                    </ul>
+                </li>
+                <li><span class="link" url="https://www.britannica.com/">Britannica</span></li>
+                <li><span class="link" url="https://www.wikiznanie.ru/wikipedia">ВикиЗнание</span></li>
+            </ul>
+        </li>
+        <li>
+            Culture and community:<br/>
+            <ul>
+                <li><span class="link" url="https://lyrics.wikia.com/">Lyrics Wikia</span></li>
+                <li><span class="link" url="https://lurkmore.media/">Lurkmore</span></li>
+                <li><span class="link" url="https://urbanculture.wiki/">Urbanculture</span></li>
+            </ul>
+        </li>
+    </ul>
+    <p>The Show unicode info option adds a local view with Unicode character details.</p>
+</span>

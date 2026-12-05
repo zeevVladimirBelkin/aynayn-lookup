@@ -1,0 +1,369 @@
+<!--
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+-->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AynAyn Changelog</title>
+    <link rel="stylesheet" href="../../app.css">
+    <link rel="stylesheet" href="aynayn.css" type="text/css">
+  </head>
+  <body class="doc-page">
+    <main class="doc-copy">
+      <a href="about.html">about &#x5E2;\&#x639; Lookup</a>
+      <hr>
+      <h1>The Changelog</h1>
+      <p>This changelog covers only the modern WebExtension, beginning with version 2.0.0. It does not include the release history of the legacy Mozilla XUL Add-On (versions 1.x).</p>
+      <ul>
+        <li>2026-08-04  ver 2.0.0 -- initial WebExtension release.</li>
+        <li>2026-08-16  ver 2.0.1 -- fixed Ancient Lexicons lookups for pointed Hebrew text.</li>
+        <li>2026-08-17  ver 2.0.2 -- updated the privacy policy.</li>
+        <li>2026-08-17  ver 2.0.3 -- increased lookup history size to 64 entries.</li>
+        <li>2026-08-24  ver 2.1.0 -- improved Cyrillic-language translation routing, added an option to force Cyrillic-to-Russian translation, and improved Google AI translation availability handling.</li>
+	      <li>2026-08-24  ver 2.2.0 :
+		      <ul>
+			      <li>added a Google AI Mode browser-tab action for Google Search results.</li>
+			      <li>added language-neutral word segmentation for unspaced scripts, preserving punctuation and choosing the appropriate Google AI or ordinary Google Translate route.</li>
+		      </ul>
+	      <li>
+		      2026-10-09  ver 3.0.0 :
+		      <ul>
+			      <li>added direct SyriacDictionary results between Syriac and configured English or Arabic sources, and made Translate to Aramaic independently enable English-to-Syriac results.</li>
+			      <li>added Forvo pronunciation lookups for any one-to-three-word query and improved their result positioning.</li>
+			      <li>refined Google AI and Google Translate routing for mixed-script and Cyrillic text, so unreliable non-Russian Cyrillic detection is not treated as Russian.</li>
+			      <li>added optional Google AI etymology requests and automatic Show More expansion, with fallback to ordinary Google Translate when Google AI is unavailable.</li>
+			      <li>added a circular progress indicator while enabled lookup sources are being checked.</li>
+			      <li>fixed Etymonline lookups for the provider's current search result pages.</li>
+			      <li>improved Arabic transliteration of hamza, shadda, and final-letter handling.</li>
+			      <li>fixed input dialogs to restore normal zoom after opening while preserving their classic 400x200 size.</li>
+			      <li>added persistent zoom controls for the transliteration pane.</li>
+			      <li style="display:none;">moved transliteration settings into a dedicated Translit Options tab.</li>
+			      <li style="display:none;">fixed Wikipedia and Wiktionary lookups to keep original Arabic input and respect enabled Syriac-to-Hebrew compatibility routes.</li>
+			      <li style="display:none;">made package builds print the current date.</li>
+			      <li>added selectable transliteration-only, original-only, and combined display modes that keep every word clickable.</li>
+			      <li style="display:none;">removed redundant Options headings and made Reset to Defaults available in the Other Options tab.</li>
+			      <li>added configurable Living Arabic lookups across Classical and eight dialect dictionaries, with selectable root, word, meaning, and example searches.</li>
+			      <li style="display:none;">refined Lookup Sources with two-column language options and a bordered Living Arabic group with a clickable title.</li>
+			      <li>added a transliteration option for whether Hamza sitting on Alif is rendered with Hataf Patah.</li>
+			      <li style="display:none;">improved one-word dictionary lookups by retrying same-script stem variants across lookup sources, while keeping multi-word text exact.</li>
+			      <li style="display:none;">refined Google translation routing: ordinary Google Translate retains automatic source detection alongside enabled source-language overrides, while word lookups can use their paragraph's language context and Syriac is sent in its original script.</li>
+			      <li>made lookup history show original input and script instead of transliterated labels.</li>
+			      <li style="display:none;">improved initial result positioning for Forvo and SyriacDictionary.</li>
+			      <li>added recovery controls for Google verification and rate limits, including retry, browser-tab, and skip actions.</li>
+			      <li>improved Arabic transliteration of hamza, Alef Madda, honorific ligatures, contextual prepositions, and vocalized definite articles.</li>
+			      <li>kept preview zoom independent for each lookup source, preserved direct preview refreshes, and prevented browser pinch zoom from changing result views.</li>
+			      <li>made the browser-tab action open a preview's current navigated page while preserving the original POST submission when it has not navigated.</li>
+			      <li>excluded pure dictionary sources from lookups longer than three words while keeping translation and combined sources available.</li>
+			      <li style="display:none;">made Google AI results retry temporary failures and finish expanding when Google's Show More control stalls.</li>
+			      <li>improved Arabic word analysis to distinguish final Ya from Alif Maksura and recover omitted Dagger Alif and article Shadda when the spelling supports them.</li>
+			      <li>corrected Arabic transliteration of definite articles, silent Waw, Tanwin, missing Fatha before Alif, and repeated long-vowel marks.</li>
+			      <li>added an option to render Hamza sitting on Waw with Hataf Qamatz, including in Hamza with Tanwin.</li>
+			      <li>raised Shadda in transliterated Hebrew text for clearer display.</li>
+			      <li style="display:none;">improved Hebrew-source routing for Syriac and Imperial Aramaic queries, including Daat and Hebrew Wikipedia.</li>
+			      <li style="display:none;">recognized more temporary Google AI Overview failure messages so retries and translation fallback can run.</li>
+			      <li>added the Use Shva for Hamza, WaW and Yud only option for Arabic transliteration while preserving reduced vowels and Shva produced by doubled consonants.</li>
+			      <li>added a link to Principles of the Transliteration from the Translit options tab.</li>
+			      <li>refined Hamza transliteration with Tanwin and following Waw or Yud, preserving long vowels and placing silent seat annotations before Hamza.</li>
+			      <li>kept accusative Tanwin's supporting Alif silent and ignored standalone Maddah marks without changing Alif Madda handling.</li>
+			      <li>corrected Alif and Yud vowel lengthening, including Dagger Alif on Waw and Shadda on Yud, and removed redundant long-vowel Alefs before vocalized Alefs.</li>
+			      <li>improved definite-article analysis for ambiguous unpointed Arabic nouns and prevented an extra Fatha before Ta Marbuta when a preceding vowel is already present.</li>
+			      <li>recovered lexical vowels for common Arabic particles, prepositions, and short nouns while preserving conflicting written vowel marks.</li>
+			      <li>added recovery of missing Arabic long vowels using Hamza, Shadda, Tanwin, and Maddah evidence across the full original text, while preserving written vowels and pronounced initial Alifs.</li>
+			      <li>recovered vowels on confirmed attached Arabic prepositions without guessing ambiguous word splits.</li>
+			      <li>preserved a clicked word's displayed transliteration and original text context through new lookups, history, and preference refreshes.</li>
+			      <li>kept each transliterated word together when text wraps onto another line.</li>
+			      <li>kept automatic Google AI translation prompts and source labels language-neutral unless a source language is explicitly forced.</li>
+			      <li>fixed Unicode information for supplementary characters, showing each character as one code point with correct hexadecimal references and secure character links.</li>
+			      <li>fixed Sureth POST searches to stay in the result preview without opening an extra browser tab.</li>
+			      <li>distinguished Syriac Marhetana and Mtalqana marks using written vowels and known word forms, showing reduced vowels or silent letters only when supported and leaving ambiguous pronunciation unresolved.</li>
+			      <li>corrected Syriac Hbasa vowels to avoid an extra Yud, preserved letters bearing musical marks, and marked pronounced final Syriac He with Mappiq.</li>
+			      <li>added optional Ancient Hejazi reading reconstruction, with research references and attribution in the Translit options tab.</li>
+			      <li>added the option to treat word-initial Alef as always consonantal, enabled by default.</li>
+			      <li  style="display:none;">disabled replacement of Arabic Shadda by default.</li>
+			      <li>improved Hamza and Alif Madda transliteration after consonantal Sukun and recovered missing pre-Hamza Sukun when supported by word analysis or spelling.</li>
+			      <li style="display:none;">disabled Hebrew-to-Syriac compatibility lookups by default while keeping the option available.</li>
+			      <li>fixed Iris previews to scroll to the requested article inside the provider's translation pane.</li>
+			      <li style="display:none;">excluded Pshita results when CET redirects to its inactive-site page, without treating the redirect as a missing word.</li>
+			      <li style="display:none;">clarified the lookup dialog with Enter a word or phrase and Look up wording.</li>
+			      <li style="display:none;">expanded Principles of the Transliteration with updated Hamza, Alif Maqsura, and word-initial Alef explanations.</li>
+			      <li style="display:none;">reduced spacing in the Translit options tab to accommodate its settings and research links.</li>
+			      <li>switched ordinary Google Translate previews to the live desktop site, preserving loaded translations and scrolling below Google's fixed header.</li>
+			      <li style="display:none;">made Syriac translation use the original Syriac text in Google AI at every text length, with automatic fallback to AI Mode when an AI answer is missing or disappears.</li>
+			      <li>improved Google AI answer detection and verification recovery, and retried AI Mode language-availability refusals after removing Google's restrictive URL flag.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-10  ver 3.0.1 :
+		      <ul>
+			      <li>fixed Arabic-script transliteration so word-initial Ya written without dots remains pronounced after a preceding word, including in Persian names.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-14  ver 3.1.0 :
+		      <ul>
+			      <li>skipped redundant Google translations to Arabic for Arabic-script text unless a non-Arabic source is explicitly forced, distinctive non-Arabic letters are present, or another Arabic-script language is reliably detected, including language context inherited by clicked words.</li>
+			      <li>corrected Arabic transliteration to omit silent Alif before Hamza on Ya or Waw when the written vowels support it, including in ordinary and Ancient Hejazi reading modes.</li>
+			      <li>recovered missing vowels in Arabic words for one hundred and its plurals, dual forms, and compound numerals, including attached prefixes and suffixes, while preserving written case endings and leaving ambiguous readings unresolved.</li>
+			      <li>improved Arabic word analysis to recognize attested broken plurals such as <span lang="ar" dir="rtl">رِجَال</span>, <span lang="ar" dir="rtl">كُتُب</span>, and <span lang="ar" dir="rtl">مَسَاجِد</span>, including their case forms, while retaining compatible alternative readings in unpointed text.</li>
+			      <li>preferred the numeral 200 reading for unpointed <span lang="ar" dir="rtl">مائتان</span> and <span lang="ar" dir="rtl">مائتين</span>, recovering its vowels and omitting the silent Alif while preserving conflicting written vowel marks.</li>
+			      <li>fixed the Use Shva for Hamza, WaW and Yud only option to respect its disabled state, while keeping Sukun on letters that serve only to lengthen a vowel suppressed independently of the option.</li>
+			      <li>restored the Suppress comments setting in the Translit options tab and moved the online translation setting to Other.</li>
+			      <li>added an option to ignore standalone Maddah, enabled by default; turning it off lets typed Alif plus Maddah be read as Alif Madda.</li>
+			      <li>made separately typed Hamza marks behave like precomposed Hamza letters in Arabic transliteration, including Ancient Hejazi reading.</li>
+			      <li>fixed Suppress comments to omit a silent Waw seat for Hamza without removing the Hamza or its vowel.</li>
+			      <li>kept Arabic Tanwin attached once to the final letter before trailing punctuation and invisible marks.</li>
+			      <li>read marked Quranic initials such as Alif Lam Mim by their letter names while leaving ambiguous unmarked spellings to ordinary Arabic transliteration.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-15  ver 3.1.1 :
+		      <ul>
+			      <li>added Yiddish translation routes for Hebrew-script text when the Yiddish source is enabled, including translation to Hebrew while retaining automatic routes.</li>
+			      <li>used reliable Yiddish language detection for ordinary Google Translate and Google AI fallback, while keeping automatic Google AI prompts language-neutral and avoiding duplicate results.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-16  ver 3.2 :
+		      <ul>
+			      <li style="display:none;">removed redundant plain Shva from word-initial Alef in Arabic transliteration while preserving Hataf vowels, including the Shva+Hiriq notation.</li>
+			      <li style="display:none;">clarified the Hamza options for short /a/, /u/, and /i/ vowels and added explanatory tooltips for Hataf Patah and Hataf Qamatz.</li>
+			      <li style="display:none;">disabled Hataf Qamatz for Hamza followed by short /u/ by default, using Qubuts unless the option is enabled.</li>
+			      <li>Refined Hamza Transliteration.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-17  ver 3.2.1 :
+		      <ul>
+			      <li>marked an unknown vowel after medial or final Hamza with an Arabic Hamza sign above Hebrew Alef (<span lang="he" dir="rtl">אٔ</span>), while retaining Shva for explicit Sukun and leaving word-initial Alef unmarked.</li>
+			      <li>preserved separate consecutive Hamza consonants when simplifying word-initial transliteration, including in Ancient Hejazi reading.</li>
+			      <li style="display:none;">updated Principles of the Transliteration with examples distinguishing unknown Hamza vowels from confirmed absence of a vowel.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-17  ver 3.2.2 :
+		      <ul>
+			      <li>added support for all Arabic Presentation Forms-A and Forms-B in transliteration, including contextual letter forms, compound ligatures, and vowel marks.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-19  ver 3.2.3 :
+		      <ul>
+			      <li>added a Force translation from Japanese option for Google AI and Google Translate, including kanji-only words, while retaining automatic source-language routes.</li>
+			      <li>restricted forced Japanese translation to text containing Han, Hiragana, or Katakana characters and prioritized default Google translations before additional forced-source requests.</li>
+			      <li>quoted Japanese and Chinese text in Google AI translation requests, including Russian etymology requests, except when translating to Hebrew.</li>
+			      <li>localized Google AI translation prompts and source-language names for Hebrew and Arabic, and used Russian prompts for ordinary Russian translation as well as etymology.</li>
+			      <li>placed an Arabic-language instruction at the start of Arabic Google AI prompts, requiring the introduction, translation, and dictionary explanation to be written entirely in Arabic.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-21  ver 3.2.4 :
+		      <ul>
+			      <li>added separate Exact matches only options for all Wiki-tab providers and Wiktionary, enabled by default; turning them off includes full-text search results without changing Wikipedia translation.</li>
+			      <li>added a button beside the transliteration zoom controls for entering new text in a modal dialog and updating transliteration and lookup results in the same window.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-21  ver 3.3.0 :
+		      <ul>
+			      <li>fixed the Ayn Ayn context-menu label to show selected text from the result window's transliteration pane.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-22  ver 3.3.1 :
+		      <ul>
+			      <li>improved Vasmer lookup to recognize Russian no-entry responses and continue checking query variants before excluding the result.</li>
+			      <li>displayed changelog records newest first while preserving their version order in the source document.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-24  ver 3.4 :
+		      <ul>
+			      <li>improved Vasmer lookups to find accented headwords from unaccented queries using case-insensitive substring matching, and corrected the dictionary's displayed name to Vasmer.</li>
+			      <li>increased the wait for Google AI translation answers from seven to ten seconds.</li>
+			      <li>changed Arabic ḍād (<span lang="ar" dir="rtl">ض</span>) transliteration to use the traditional Judeo-Arabic dot above Tsadi (<span lang="he" dir="rtl">צׄ</span>) instead of dagesh for clearer reading, and updated Principles of the Transliteration.</li>
+			      <li>added an optional omission of dagesh from ungeminated Arabic <span lang="he" dir="rtl">ד</span> and <span lang="he" dir="rtl">ת</span>, including Ta Marbuta, while retaining dagesh for Shadda and Syriac Qushshaya; the option is disabled by default.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-26  ver 3.5 :
+		      <ul>
+			      <li>added a Translit target selector, keeping Hebrew as the default and making Latin available by explicit selection.</li>
+			      <li>added direct Latin transliteration using ISO 259:1984 for Hebrew and ISO 233:1984 for Arabic, plus mappings for Syriac, Phoenician, Imperial Aramaic, and Ethiopic; unmapped Semitic characters are skipped.</li>
+			      <li>supported additional Arabic-based letters used in Persian, Urdu, Pashto, Sindhi, Kurdish, and Uyghur, including their presentation forms and written vowel marks.</li>
+			      <li>made the Ayn Ayn context-menu preview follow the Semitic target and individual script checkboxes, updating immediately when these preferences change.</li>
+			      <li>preserved the original word order in combined mode while keeping each Latin transliterated word left-to-right; Latin transliteration-only mode uses left-to-right word order.</li>
+			      <li>arranged compact Translit controls in two columns, with a single-column layout in narrow windows.</li>
+			      <li>added ISO 15919 Latin transliteration for Devanagari, Bengali and Assamese, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, and Sinhala, including inherent vowels, vowel signs, virama, conjuncts, and nasal marks.</li>
+			      <li>added Armenian ISO 9985:2026, Georgian ISO 9984:2026, and Greek ISO 843:1997 Type 1 Latin transliteration, with case handling and script-specific signs.</li>
+			      <li>added Thai transcription based on ISO 11940-2:2007, using an offline pronunciation dictionary and approximate spelling rules for unresolved words.</li>
+			      <li>added Semitic scripts and Other scripts subtabs below Translit mode; moved the target, Semitic options, and Principles link into Semitic scripts while keeping Suppress comments on the main Translit tab.</li>
+			      <li>limited Translit target to Semitic scripts and added default-on Latin transliteration checkboxes for each supported Indic script, Armenian, Georgian, Greek, and Thai; disabling a script preserves its original text.</li>
+			      <li>displayed each script's romanization standard and edition beside its checkbox, and ISO 259:1984 / ISO 233:1984 beneath Translit target.</li>
+			      <li>added a separate Ethiopic → Latin checkbox on Semitic scripts, disabled by default and independent of Translit target; Ge'ez numeral conversion remains always enabled independently of the letter and vowel checkboxes.</li>
+			      <li>updated Ethiopic transliteration to the ALA-LC Amharic and Tigrinya tables (2011), with a nested Approximate sixth-order vowels checkbox enabled by default; unchecking it retains every sixth-order vowel.</li>
+			      <li>fixed Ge'ez numeral sequences being converted symbol by symbol: for example, ፪፻፱ now converts to 209 instead of 21009. Mixed letter-and-numeral words remain assembled and clickable as whole words, and large values use exact arithmetic. Combined mode displays each original Ge'ez numeral followed by its converted number, such as ፪፻፱ (209).</li>
+			      <li>added a default-on Pronunciation-oriented vowels subcontrol for Ethiopic → Latin: first-order vowels use e or a according to the consonant row, and retained sixth-order vowels use ɨ. The existing sixth-order omission rules and always-on Ge'ez numeral conversion are unchanged; unchecking the new control restores ALA-LC vowel spelling.</li>
+			      <li>recognized digit-by-digit Ethiopic unit numeral sequences, so በ፩፰፰፪ converts to be1882 instead of be19, while preserving traditional numeral notation and conversion independently of the letter options.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-29  ver 3.6 :
+		      <ul>
+			      <li>fixed Ancient Lexicons lookups to use only Hebrew consonants, excluding vowel points, shin and sin dots, cantillation marks, and other non-consonants.</li>
+			      <li>added Hebrew transliteration of Arabic letter Ng (<span lang="ar" dir="rtl">ڭ</span>, U+06AD) as <span lang="he" dir="rtl">נ׳</span>.</li>
+			      <li>added default-on Smart mode beside the Latin target, sharing Arabic/Syriac reading analysis with Hebrew. Smart Latin uses long vowels, annotated hamza seats, and the Suppress comments option; unchecking Smart mode restores pure ISO transliteration.</li>
+			      <li>enabled Ancient Hejazi reading reconstruction in Smart Latin, preserving reconstructed sounds when comments are suppressed.</li>
+			      <li>added Omit silent wasla and article letters, off by default, to apply the same optional omission of silent wasla alif and assimilated article lam in uncommented Hebrew and Smart Latin.</li>
+			      <li>omitted Arabic sukun marks from commented and uncommented Smart Latin output while preserving their use in reading analysis, pure ISO notation, Hebrew shewa, and literal degree symbols.</li>
+			      <li>fixed reversed ornate parentheses around verse numbers in Latin transliteration-only output; kept each number together with its brackets while preserving source text and word-click context.</li>
+			      <li>changed Omit silent wasla and article letters to be checked by default in uncommented Hebrew and Smart Latin.</li>
+			      <li>moved Suppress comments and its Omit silent wasla and article letters suboption into the Semitic scripts subtab.</li>
+			      <li>grayed out and disabled transliteration controls that do not apply to the selected Hebrew, Smart Latin, or pure ISO Latin mode, retaining their saved values.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-29  ver 3.6.1 :
+		      <ul>
+			      <li>fixed Smart Latin comments and reading preference changes not updating the full-text pane after looking up a word in context.</li>
+			      <li>preserved the selected word occurrence's highlight when redrawing the transliteration or reloading its frame.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-30  ver 3.7 :
+		      <ul>
+			      <li>added RomajiDesu for Japanese input, including kanji-only words and long texts, with Japanese sentence analysis, Romaji/Kana readings, and English translation; opened its live page at the Original Japanese sentence heading.</li>
+			      <li>kept the RomajiDesu tab available while its live page loads, including lookups opened by clicking Japanese words in context.</li>
+			      <li>added a large rotating loading indicator over provider panes during source checks, page loads, and reloads, with reduced-motion support; for RomajiDesu, waited for visible Japanese and Romaji/Kana results before clearing it.</li>
+			      <li style="display:none;">kept the embedded RomajiDesu translator responsive by restricting its advertising scripts while preserving the live page.</li>
+			      <li>added default-on Japanese-to-Latin transliteration using bundled kuromoji-es dictionaries and WanaKana, with library links beside its Other scripts checkbox and the library licenses and dictionary notices included in every browser package.</li>
+			      <li>improved Japanese transliteration by analyzing sentences before mapping readings to clickable words, preserving contextual suffix and verb readings, doubled consonants, and word-lookup context; handled long unpunctuated selections without overflowing the kana converter.</li>
+			      <li>added spaces between Japanese romanized words and combined word pairs while keeping suffixes and inflected forms together, and displayed contextual hiragana before romanization for kanji-bearing words in combined mode.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-10-31  ver 3.7.1 :
+		      <ul>
+			      <li>packaged Japanese transliteration dictionaries as uncompressed files for browser-store compatibility.</li>
+			      <li>kept Japanese context-menu previews lightweight by romanizing kana and preserving kanji without loading dictionaries; full Japanese readings remain available in the result window.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-07  ver 3.7.2 :
+		      <ul>
+			      <li>added Sefaria's BDB Hebrew/English lexicon, resolving Hebrew words and stem variants to the live dictionary entry.</li>
+			      <li>fixed missing Hebrew headword results in Sefaria BDB and Ancient Lexicons, including pointed words such as פּוּשׁ.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-16  ver 3.8 :
+		      <ul>
+			      <li>used Japanese dictionary pronunciations for は read as wa inside words such as または and こんにちは, and annotated written particle syllables as [ha]wa, [he]e and [wo]o; Suppress comments keeps only the spoken reading.</li>
+			      <li>moved Suppress comments to the common part of the Translit tab above the script subtabs, keeping it available for Japanese annotations with every Semitic target.</li>
+			      <li style="display:none;">fixed Suppress comments not refreshing the preserved Japanese full-text pane after a word lookup with the Hebrew or pure ISO Latin target, retaining the selected occurrence.</li>
+			      <li style="display:none;">removed the gap between the common Translit controls and the script subtabs.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-21  ver 4 :
+		      <ul>
+			      <li>moved the Principles of the Transliteration link to the top of the common Translit options above the script subtabs.</li>
+			      <li>added a Hindi/Sanskrit selector and independent ISO/Reading checkboxes for Devanagari, with ISO-only output by default and optional ISO:reading pairs. Hindi uses a local JavaScript adaptation of MIT-licensed Gomanize with bundled CC BY-SA 4.0 data; Sanskrit retains its vowels and offers jñ, gy, gñ, and custom gg readings of ज्ञ. Added source and license links beside the reading option and in README.</li>
+			      <li>added default-on Hide equivalent readings for paired Devanagari output: show only ISO when Reading differs only in diacritics or vowel length. Preserve distinct consonant spellings and vowel deletion; unchecking the option restores all pairs.</li>
+			      <li>added expandable Sanskrit reading parameters for ज्ञ, vocalic r/l, sibilants, व, anusvara, visarga, palatal spelling, retroflex stops, vowel length and chandrabindu. Neutral defaults retain reference ISO; settings preserve source words and encoded accents. Added a data-only exact-word exception API for future documented mantra profiles, pronunciation references and notes distinguishing Newar and Tibetan Buddhist traditions.</li>
+			      <li>added Brahmi and Brahmi-encoded Gupta transliteration using the Devanagari checkbox, Hindi/Sanskrit selection, ISO/Reading outputs and Sanskrit reading parameters, while preserving original text and clickable words. Added a default-on Translation option to send Devanagari spellings to all lookup providers. Moved Indic controls into the Indic scripts subtab.</li>
+			      <li>added the optional Read ज्ञ as gg checkbox for Hindi Reading, with paired output such as yajña:yagga.</li>
+			      <li>improved Arabic dictionary searches using local morphological analysis for articles, attached pronouns, inflected verbs and known broken plurals.</li>
+			      <li>added local Hindi and Sanskrit dictionary forms for Devanagari lookups and added the Cologne Sanskrit dictionaries as a lookup source.</li>
+			      <li>added clickable Sanskrit sandhi splits recorded in the corpus, even when a dictionary finds the whole form. When the corpus has no matching split and dictionary lookup finds no entry, AynAyn can suggest up to three splits ranked using local Vedic or classical data.</li>
+			      <li>added Sanskrit reading presets and a Custom mode for setting individual pronunciation preferences.</li>
+			      <li>improved Hebrew, Aramaic, and Syriac dictionary lookups with local lemma and root data. Short Hebrew-script expressions can also be searched with dictionary forms substituted inside the phrase.</li>
+			      <li>preserved the original Syriac spelling in Sureth lookups and recognized an additional no-results message from Nashdidan.</li>
+			      <li>added a Morphology panel with clickable Sanskrit compound parts and lookup by dictionary form or root where available. When morphology and sandhi give the same split, Sanskrit sandhi displays links to any distinct dictionary forms or roots next to their components.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-23  ver 4.1 :
+		      <ul>
+			      <li>improved dictionary lookups for Hebrew words with vowel points using biblical and modern Hebrew data. For example, looking up <bdi lang="he">מְאֹדֶֽךָ</bdi> now also tries the pointed headword <bdi lang="he">מְאֹד</bdi>.</li>
+			      <li>improved Arabic dictionary lookups for weak verbs and Qur'anic spellings. Vocalized words now yield vocalized headwords such as <bdi lang="ar">قُلْ</bdi> → <bdi lang="ar">قَالَ</bdi> and <bdi lang="ar">ٱلْكِتَٰبُ</bdi> → <bdi lang="ar">كِتَاب</bdi>, followed by their unvocalized spellings.</li>
+			      <li>restored Arabic dictionary forms for additional broken plurals, imperatives and words with attached pronouns, including <bdi lang="ar">أَبْصَٰرِهِمْ</bdi> → <bdi lang="ar">بَصَر</bdi>.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-24  ver 4.2 :
+		      <ul>
+			      <li>improved Arabic dictionary lookups for weak form IV verbs such as <bdi lang="ar">أَهْوَى</bdi> and restored the sukūn on a nūn marked for iqlāb in Qur'anic spelling.</li>
+			      <li>restored the live RomajiDesu preview for Japanese lookups and updated it to scroll to the results and clear the loading indicator on the redesigned translator page.</li>
+			      <li>improved Arabic dictionary searches for particles and prepositions with attached pronouns, accusative endings and weak form II verbs. Broken plurals such as <bdi lang="ar">ملايين</bdi> and <bdi lang="ar">أوصياء</bdi> now lead to their singulars.</li>
+			      <li>improved Arabic headword suggestions for commands with attached pronouns and Qur'anic spellings of hamza, including <bdi lang="ar">ٱتَّقُوا۟</bdi> → <bdi lang="ar">اِتَّقَى</bdi> and <bdi lang="ar">يَسْـَٔلُونَكَ</bdi> → <bdi lang="ar">سَأَلَ</bdi>.</li>
+			      <li>added live Arabic–English and English–Arabic Aratools lookups, enabled by default under Lookup Sources → Lang.</li>
+			      <li>added Arabic Lexicon (Hawramani) for words and idioms, including expressions longer than three words. Lookup Sources → Lang lists the individual books by direction. Salmone and Lane’s Lexicon are selected by default. The combined Arabic ↔ English search is off by default.</li>
+			      <li>fixed Hawramani book tabs to require a match within the selected book's definition and scroll to the highlighted text.</li>
+			      <li>made single Arabic word lookups across Hawramani prefer the matching headword or an attested root entry. For example, <bdi lang="ar">الرَّحْمَٰنِ</bdi> opens <bdi lang="ar">رحم</bdi> in Lane’s Lexicon.</li>
+			      <li>fixed Hawramani previews scrolling past the matching entry when the definition is inside a clipped article pane.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-27  ver 4.3 :
+		      <ul>
+			      <li>highlighted recovered Arabic vowels in the transliteration with a distinct color, including Hebrew and Latin output.</li>
+			      <li>added the optional Arabic — Restore Harakat (Tashkeel) setting to show recovered vowel marks in original Arabic text, with the added marks highlighted.</li>
+			      <li>added a toolbar button to show or hide online results and applied online-search setting changes to the current lookup, preserving loaded previews when hidden and giving the transliteration pane the available space.</li>
+			      <li  style="display:none;">made clicked words open online results even when online searches were disabled, while preserving the full-text pane and keeping the selected word visible.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-11-29  ver 5 :
+		      <ul>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-12-01  ver 5.1 :
+		      <ul>
+			      <li>added separate Han and kana counts to script detection and used them to limit RomajiDesu to Japanese and possible kanji input, including mixed Arabic or Hebrew selections with substantial kana or Han text.</li>
+			      <li>recovered missing vowels on attached Arabic Lam prepositions when the word analysis confirms that reading. Restored missing endings in supported phrases, such as <bdi lang="ar">إِلَى الْبَيْتِ</bdi> and <bdi lang="ar">لَنْ يكتبَ</bdi>, while preserving written vowels.</li>
+			      <li>kept recovered vowel marks highlighted by color while using the same weight as the surrounding text.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-12-01  ver 5.1.1 :
+		      <ul>
+			      <li>enabled Arabic Harakat (Tashkeel) restoration by default in Balanced mode.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-12-01  ver 5.2 :
+		      <ul>
+			      <li>added a Primary lookup language setting to Lookup Sources. It lists the checked Translate to languages and falls back to English when none are checked.</li>
+			      <li>replaced the separate Google AI etymology language selector with an optional checkbox that uses the primary lookup language.</li>
+			      <li>added a Pin primary-language response option and a sparkle button in the lookup toolbar. Pinning brings the matching Google AI tab to the foreground and keeps it selected as results arrive, until you select another tab. Clicking the button preserves open tabs when Google (AI) translate is already enabled.</li>
+			      <li>kept the last result tab you clicked active while the current lookup finishes. New results open in the background after your first click. Automatic tab selection applies until you click a tab in each lookup.</li>
+			      <li>fixed RomajiDesu previews to scroll to dictionary results when a Japanese word is selected.</li>
+		      </ul>
+	      </li>
+	    </ul>
+    </main>
+    <script src="changes.js"></script>
+  </body>
+</html>

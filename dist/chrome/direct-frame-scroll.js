@@ -1,0 +1,579 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+(function () {
+  const rawApi = typeof browser !== "undefined" ? browser : chrome;
+  const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
+  let activeRunId = 0;
+  let activePresenceRunId = 0;
+  let frameLocationIntervalId = 0;
+  let lastReportedFrameLocation = String(window.location && window.location.href || "");
+  let latestFrameOptions = null;
+  const frameOptionSubscribers = new Set();
+
+  function normalizeFrameOptions(options) {
+    const normalized = Object.create(null);
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+      return Object.freeze(normalized);
+    }
+
+    for (const key of Object.keys(options)) {
+      const value = options[key];
+      if (
+        /^[A-Za-z][A-Za-z0-9]*$/.test(key) &&
+        ["boolean", "number", "string"].indexOf(typeof value) >= 0
+      ) {
+        normalized[key] = value;
+      } else if (
+        /^[A-Za-z][A-Za-z0-9]*$/.test(key) && Array.isArray(value) &&
+        value.every(function (entry) { return typeof entry === "string"; })
+      ) {
+        normalized[key] = Object.freeze(value.slice());
+      }
+    }
+    return Object.freeze(normalized);
+  }
+
+  function publishFrameOptions(options) {
+    latestFrameOptions = normalizeFrameOptions(options);
+    for (const subscriber of frameOptionSubscribers) {
+      subscriber(latestFrameOptions);
+    }
+  }
+
+  const bridgeApi = Object.freeze({
+    extensionOrigin: extensionOrigin,
+    subscribeFrameOptions: function (subscriber) {
+      if (typeof subscriber !== "function") {
+        return function () {};
+      }
+      frameOptionSubscribers.add(subscriber);
+      if (latestFrameOptions !== null) {
+        subscriber(latestFrameOptions);
+      }
+      return function () {
+        frameOptionSubscribers.delete(subscriber);
+      };
+    }
+  });
+  Object.defineProperty(window, "AynAynDirectFrameBridge", {
+    configurable: false,
+    enumerable: false,
+    value: bridgeApi,
+    writable: false
+  });
+
+  function finiteNumber(value, fallback) {
+    const number = Number(value);
+    return isFinite(number) ? number : fallback;
+  }
+
+  function arabicWords(text) {
+    return String(text || "").normalize("NFKC")
+      .replace(/[\p{M}\u0640\u200C-\u200F]/gu, "")
+      .replace(/\u0671/gu, "ا")
+      .match(/\p{Script=Arabic}+/gu) || [];
+  }
+
+  function arabicHeadword(text) {
+    return arabicWords(text).join("");
+  }
+
+  function findDictionaryTarget(entries, match) {
+    const forms = new Set(match.forms.map(arabicHeadword).filter(Boolean));
+    const roots = new Set(match.roots.map(arabicHeadword).filter(Boolean));
+    const matchesForm = word => forms.has(word) || (word.startsWith("ال") && forms.has(word.slice(2)));
+    const focus = definition => Array.from(definition.querySelectorAll(match.highlightSelector))
+      .find(element => matchesForm(arabicHeadword(element.textContent))) || definition;
+    let matchingRoot = null;
+
+    for (const entry of entries) {
+      const heading = arabicHeadword(entry.querySelector(match.headingSelector)?.textContent);
+      for (const definition of entry.querySelectorAll(match.definitionSelector)) {
+        if (!definition.textContent?.trim()) continue;
+        const subheading = Array.from(definition.querySelectorAll(match.subheadingSelector))
+          .find(element => matchesForm(arabicHeadword(element.textContent)));
+        if (subheading) return subheading;
+        if (matchesForm(heading)) return focus(definition);
+        if (!matchingRoot && roots.has(heading) &&
+            arabicWords(definition.innerText || definition.textContent).some(matchesForm)) {
+          matchingRoot = definition;
+        }
+      }
+    }
+    return matchingRoot && focus(matchingRoot);
+  }
+
+  function findSelectorTarget(selector, entryMatch) {
+    if (!selector) return null;
+    try {
+      return entryMatch ? findDictionaryTarget(document.querySelectorAll(selector), entryMatch)
+        : document.querySelector(selector);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function scrollTarget(rule) {
+    const selector = rule.toSelector || rule.scrollToSelector;
+    if (selector) {
+      return findSelectorTarget(selector, rule.entryMatch);
+    }
+
+    const elementId = rule.toElementId || rule.scrollToElement;
+    if (elementId) {
+      return document.getElementById(elementId);
+    }
+
+    const className = rule.toClassName || rule.scrollToClass;
+    if (className) {
+      const matches = document.getElementsByClassName(className);
+      return matches && matches.length ? matches[0] : null;
+    }
+
+    const tagName = rule.toTagName || rule.scrolltoTag;
+    if (tagName) {
+      const matches = document.getElementsByTagName(tagName);
+      return matches && matches.length ? matches[0] : null;
+    }
+
+    return document.documentElement || document.body;
+  }
+
+  function applyZoom(rule) {
+    if (!rule.zoom) {
+      return;
+    }
+
+    const zoom = Math.max(0.5, 1 + finiteNumber(rule.zoom, 0));
+    const root = document.documentElement || document.body;
+    if (root && root.style) {
+      root.style.zoom = String(zoom);
+    }
+    if (document.body && document.body.style) {
+      document.body.style.zoom = String(zoom);
+    }
+  }
+
+  function maximumScrollX() {
+    const root = document.documentElement || document.body;
+    const body = document.body;
+    const viewportWidth = window.innerWidth || (root ? root.clientWidth : 0) || 0;
+    const scrollWidth = Math.max(root ? root.scrollWidth || 0 : 0, body ? body.scrollWidth || 0 : 0);
+    return Math.max(0, scrollWidth - viewportWidth);
+  }
+
+  function targetPageY(target, rule) {
+    const rect = target.getBoundingClientRect();
+    const pageY = window.pageYOffset ||
+      (document.documentElement ? document.documentElement.scrollTop || 0 : 0) ||
+      (document.body ? document.body.scrollTop || 0 : 0);
+    const topMargin = Math.max(0, finiteNumber(rule.targetTopMargin, 0));
+    return Math.max(0, rect.top + pageY - topMargin);
+  }
+
+  function scrollTargetText(target) {
+    return target
+      ? String(target.textContent || "").replace(/\s+/g, " ").trim()
+      : "";
+  }
+
+  function scrollTargetIsReady(target, rule) {
+    return Boolean(target) && (
+      !rule.targetTextRequired ||
+      Boolean(scrollTargetText(target))
+    );
+  }
+
+  function pollForScrollTarget(rule) {
+    const runId = ++activeRunId;
+    const startedAt = Date.now();
+    const retryIntervalMs = Math.max(10, finiteNumber(rule.targetRetryIntervalMs, 200));
+    const targetTextStableMs = Math.max(0, finiteNumber(rule.targetTextStableMs, 0));
+    const waitMs = Math.max(0, finiteNumber(rule.targetWaitMs, 2000));
+    let lastTargetText = "";
+    let targetTextStableSince = 0;
+
+    function poll() {
+      if (runId !== activeRunId) {
+        return;
+      }
+
+      const target = scrollTarget(rule);
+      if (scrollTargetIsReady(target, rule)) {
+        const elapsedMs = Date.now() - startedAt;
+        if (rule.targetTextRequired && targetTextStableMs > 0) {
+          const currentTargetText = scrollTargetText(target);
+          if (currentTargetText !== lastTargetText) {
+            lastTargetText = currentTargetText;
+            targetTextStableSince = Date.now();
+          }
+
+          if (Date.now() - targetTextStableSince < targetTextStableMs && elapsedMs < waitMs) {
+            setTimeout(poll, Math.min(retryIntervalMs, waitMs - elapsedMs));
+            return;
+          }
+        }
+
+        applyZoom(rule);
+        if (rule.scrollNested) {
+          const topMargin = Math.max(0, finiteNumber(rule.targetTopMargin, 0));
+          if (topMargin && target.style) {
+            target.style.scrollMarginTop = String(topMargin) + "px";
+          }
+          target.scrollIntoView({ behavior: "instant", block: "start", inline: "nearest" });
+        }
+        const maximumX = rule.right || rule.scrollRight || rule.scrollCenter ? maximumScrollX() : 0;
+        const x = rule.scrollCenter ? maximumX / 2 : maximumX;
+        window.scrollTo(x, targetPageY(target, rule));
+        return;
+      }
+
+      lastTargetText = "";
+      targetTextStableSince = 0;
+
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs < waitMs) {
+        setTimeout(poll, Math.min(retryIntervalMs, waitMs - elapsedMs));
+      }
+    }
+
+    poll();
+  }
+
+  function matchesSelector(selector) {
+    return Boolean(findSelectorTarget(selector));
+  }
+
+  function matchesText(text, expected) {
+    const candidates = Array.isArray(expected) ? expected : [expected];
+
+    for (const candidate of candidates) {
+      if (candidate && text.indexOf(String(candidate)) >= 0) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  function renderedPresenceStatus(rule) {
+    const root = document.documentElement || document.body;
+    const text = String((document.body && document.body.textContent) || (root && root.textContent) || "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (matchesSelector(rule.failureSelector) || matchesText(text, rule.failureString)) {
+      return "probe_failed";
+    }
+    if (matchesSelector(rule.notFoundSelector) || matchesText(text, rule.notFoundString)) {
+      return "not_found";
+    }
+    const ready = matchesSelector(rule.readySelector);
+    if (rule.entryMatch && rule.readySelector && !ready) {
+      // Finish receiving the entries before choosing between an exact headword and a root.
+      return "";
+    }
+    if (findSelectorTarget(rule.foundSelector, rule.entryMatch) || matchesText(text, rule.foundString)) {
+      return "found";
+    }
+    if (ready) {
+      return "not_found";
+    }
+
+    return "";
+  }
+
+  function verificationRequired(rule) {
+    if (!rule) return false;
+    const url = String(window.location.href || "");
+    return (rule.urlPrefixes || []).some(prefix => url.indexOf(prefix) === 0) ||
+      matchesSelector(rule.selector);
+  }
+
+  function reportPresence(requestId, status) {
+    window.parent.postMessage({
+      requestId: requestId,
+      status: status,
+      url: window.location.href,
+      type: "aynayn-direct-frame-presence-result"
+    }, extensionOrigin);
+  }
+
+  function hasExtensionParent() {
+    const ancestorOrigins = window.location && window.location.ancestorOrigins;
+    if (ancestorOrigins && ancestorOrigins.length) {
+      return String(ancestorOrigins[0]) === extensionOrigin;
+    }
+
+    const referrer = String(document.referrer || "");
+    return referrer === extensionOrigin || referrer.indexOf(extensionOrigin + "/") === 0;
+  }
+
+  function hasExtensionAncestor() {
+    const ancestorOrigins = window.location && window.location.ancestorOrigins;
+    if (ancestorOrigins && ancestorOrigins.length) {
+      for (let index = 0; index < ancestorOrigins.length; index += 1) {
+        if (String(ancestorOrigins[index]) === extensionOrigin) {
+          return true;
+        }
+      }
+    }
+
+    return hasExtensionParent();
+  }
+
+  function preventResultWindowZoomGesture(event) {
+    if (event.ctrlKey && event.cancelable) {
+      event.preventDefault();
+    }
+  }
+
+  if (extensionOrigin.indexOf("chrome-extension://") === 0 && hasExtensionAncestor()) {
+    window.addEventListener("wheel", preventResultWindowZoomGesture, {
+      capture: true,
+      passive: false
+    });
+  }
+
+  function reportBridgeReady() {
+    if (
+      window.parent === window ||
+      !window.parent ||
+      typeof window.parent.postMessage !== "function" ||
+      !hasExtensionParent()
+    ) {
+      return;
+    }
+
+    window.parent.postMessage({
+      url: window.location.href,
+      type: "aynayn-direct-frame-ready"
+    }, extensionOrigin);
+  }
+
+  function reportFrameLocation(force) {
+    if (
+      window.parent === window ||
+      !window.parent ||
+      typeof window.parent.postMessage !== "function"
+    ) {
+      return;
+    }
+
+    const url = String(window.location && window.location.href || "");
+    if (!url || (force !== true && url === lastReportedFrameLocation)) {
+      return;
+    }
+    lastReportedFrameLocation = url;
+
+    window.parent.postMessage({
+      type: "aynayn-service-frame-location",
+      url: url
+    }, extensionOrigin);
+  }
+
+  function startFrameLocationTracking() {
+    if (frameLocationIntervalId) {
+      return;
+    }
+    frameLocationIntervalId = setInterval(reportFrameLocation, 250);
+  }
+
+  function pollForRenderedPresence(rule, requestId, verificationRule) {
+    const runId = ++activePresenceRunId;
+    let startedAt = Date.now();
+    let challenged = false;
+    const retryIntervalMs = Math.max(10, finiteNumber(rule.retryIntervalMs, 100));
+    const waitMs = Math.max(0, finiteNumber(rule.waitMs, 7000));
+
+    function poll() {
+      if (runId !== activePresenceRunId) {
+        return;
+      }
+
+      if (verificationRequired(verificationRule)) {
+        if (!challenged) reportPresence(requestId, "verification_required");
+        challenged = true;
+        startedAt = Date.now();
+        setTimeout(poll, 500);
+        return;
+      }
+      if (challenged) {
+        challenged = false;
+        startedAt = Date.now();
+        reportPresence(requestId, "verification_cleared");
+      }
+      const status = renderedPresenceStatus(rule);
+      if (status) {
+        reportPresence(requestId, status);
+        return;
+      }
+
+      const elapsedMs = Date.now() - startedAt;
+      if (elapsedMs < waitMs) {
+        setTimeout(poll, Math.min(retryIntervalMs, waitMs - elapsedMs));
+        return;
+      }
+
+      reportPresence(requestId, rule.notFoundOnTimeout ? "not_found" : "probe_failed");
+    }
+
+    poll();
+  }
+
+  window.addEventListener("message", function (event) {
+    const message = event.data;
+    if (
+      event.source !== window.parent ||
+      event.origin !== extensionOrigin ||
+      !message
+    ) {
+      return;
+    }
+
+    if (message.type === "aynayn-direct-frame-scroll") {
+      publishFrameOptions(message.frameOptions);
+      if (message.scrollRule) {
+        pollForScrollTarget(message.scrollRule);
+      }
+      return;
+    }
+
+    if (message.type === "aynayn-service-frame-clean-url") {
+      try {
+        const url = new URL(String(message.url || ""));
+        const current = new URL(window.location.href);
+        if (url.origin !== current.origin || url.pathname !== current.pathname) return;
+        window.history.replaceState(window.history.state, "", url.href);
+        reportFrameLocation(true);
+      } catch (error) { /* Ignore invalid or cross-origin cleanup requests. */ }
+      return;
+    }
+
+    if (message.type === "aynayn-service-frame-back") {
+      window.history.back();
+      return;
+    }
+
+    if (message.type === "aynayn-service-frame-location-request") {
+      reportFrameLocation(true);
+      startFrameLocationTracking();
+      return;
+    }
+
+    if (
+      message.type === "aynayn-direct-frame-presence" &&
+      message.presenceRule &&
+      message.requestId
+    ) {
+      publishFrameOptions(message.frameOptions);
+      if (
+        message.frameOptions && Array.isArray(message.frameOptions.removeUrlParameters) &&
+        message.frameOptions.removeUrlParameters.length
+      ) {
+        reportFrameLocation(true);
+        startFrameLocationTracking();
+      }
+      pollForRenderedPresence(message.presenceRule, message.requestId, message.verificationRule);
+    }
+  }, false);
+
+  let documentContentReady = document.readyState === "interactive" || document.readyState === "complete";
+  let contentReadinessRunId = 0;
+  let reportedContentKey = null;
+
+  function loadingResultIsVisible(selector) {
+    try {
+      return Array.from(document.querySelectorAll(selector)).some(function (target) {
+        if (!String(target.textContent || "").trim() || !target.getClientRects().length) return false;
+        const rect = target.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        for (let node = target; node && node.nodeType === 1; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.display === "none" || style.visibility === "hidden" ||
+              style.visibility === "collapse" || Number(style.opacity) === 0) return false;
+        }
+        return true;
+      });
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function reportFrameContentReady(renderedReady, readinessTimedOut) {
+    if (window.parent === window || !window.parent ||
+        typeof window.parent.postMessage !== "function" || !hasExtensionParent()) {
+      return;
+    }
+    window.parent.postMessage({
+      type: "aynayn-service-frame-content-ready",
+      url: window.location.href,
+      renderedReady: Boolean(renderedReady),
+      readinessTimedOut: Boolean(readinessTimedOut)
+    }, extensionOrigin);
+  }
+
+  function checkFrameContentReady() {
+    if (!documentContentReady) return;
+    const selectors = latestFrameOptions && Array.isArray(latestFrameOptions.loadingReadySelectors)
+      ? latestFrameOptions.loadingReadySelectors : [];
+    const key = JSON.stringify(selectors);
+    if (reportedContentKey === key) return;
+    const runId = ++contentReadinessRunId;
+    if (!selectors.length) {
+      reportedContentKey = key;
+      reportFrameContentReady(false, false);
+      return;
+    }
+    const startedAt = Date.now();
+    const waitMs = Math.max(0, finiteNumber(latestFrameOptions.loadingReadyWaitMs, 45000));
+    let visibleSince = null;
+    function poll() {
+      if (runId !== contentReadinessRunId) return;
+      const visible = selectors.every(loadingResultIsVisible);
+      if (!visible) visibleSince = null;
+      else if (visibleSince === null) visibleSince = Date.now();
+      const ready = visible && Date.now() - visibleSince >= 200;
+      const timedOut = Date.now() - startedAt >= waitMs;
+      if (ready || timedOut) {
+        reportedContentKey = key;
+        reportFrameContentReady(ready, !ready && timedOut);
+        return;
+      }
+      setTimeout(poll, 100);
+    }
+    poll();
+  }
+
+  frameOptionSubscribers.add(checkFrameContentReady);
+  reportBridgeReady();
+  if (documentContentReady) {
+    checkFrameContentReady();
+  } else {
+    window.addEventListener("DOMContentLoaded", function () {
+      documentContentReady = true;
+      checkFrameContentReady();
+    }, { once: true });
+  }
+  window.addEventListener("hashchange", reportFrameLocation);
+  window.addEventListener("popstate", reportFrameLocation);
+})();

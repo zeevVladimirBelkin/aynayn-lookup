@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <metadata>
+    SPDX-License-Identifier: CPAL-1.0
+
+    The contents of this file are subject to the Common Public Attribution
+    License Version 1.0 (the “License”); you may not use this file except in
+    compliance with the License. You may obtain a copy of the License at
+    https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+    Public License Version 1.1 but Sections 14 and 15 have been added to cover
+    use of software over a computer network and provide for limited attribution
+    for the Original Developer.
+    In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+    Software distributed under the License is distributed on an “AS IS” basis,
+    WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+    the specific language governing rights and limitations under the License.
+
+    The Original Code is AynAyn Lookup.
+    The Initial Developer of the Original Code is Zeev Belkin. All portions of
+    the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+    Zeev Belkin. All Rights Reserved.
+  </metadata>
+  <path d="M2.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#8292a8"/>
+  <path d="M8.5 1.5v3h3M4 7h4M4 9h2" fill="none" stroke="#b4becb"/>
+  <path d="m7 12 1-3 4.5-4.5 2 2L10 11z" fill="#5576e6" stroke="#344eaa" stroke-linejoin="round"/>
+  <path d="m7 12 1-3 2 2z" fill="#ead8b8"/>
+  <path d="m7 12 1.5-.5-1-1z" fill="#39465b"/>
+</svg>

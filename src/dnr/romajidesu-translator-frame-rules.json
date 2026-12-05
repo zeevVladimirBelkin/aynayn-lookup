@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "priority": 2,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "content-security-policy",
+          "operation": "set",
+          "value": "frame-ancestors chrome-extension: moz-extension:; base-uri 'self'; object-src 'none'"
+        }
+      ]
+    },
+    "condition": {
+      "regexFilter": "^https://www[.]romajidesu[.]com/translator/.*$",
+      "resourceTypes": [
+        "sub_frame"
+      ]
+    }
+  }
+]
