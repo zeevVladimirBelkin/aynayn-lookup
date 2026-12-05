@@ -89,8 +89,7 @@ These settings affect Reading only. They do not select a regional, Vedic or
 Buddhist tradition automatically and do not infer cross-word sandhi or chanting
 intonation. Some settings are explicit approximations. For example, combining
 `ri`, merged `sh`, plain retroflexes and visarga echo reads कृष्णः as `krishnaha`.
-Encoded vowel accents are retained. See the [pronunciation sources and Buddhist
-tradition notes](docs/sanskrit-reading-traditions.md).
+Encoded vowel accents are retained.
 
 The pure [Sanskrit reading module](src/lex/lat/sanskrit-reading.js) also accepts
 exact whole-word exceptions in a profile's `wordReadings` data object, for future
@@ -122,8 +121,7 @@ plus a limited recent lookup history locally. A record can include entered or
 selected text and the originating page's title and URL; it is used for
 extension features and is not sent to the developer. Text used for a lookup is
 sent to the enabled third-party reference services needed to show their
-results. See the in-extension Privacy page and the store-listing documentation
-for the detailed permission explanations.
+results. See the in-extension Privacy page for the detailed permission explanations.
 
 ## Repository layout
 
@@ -132,8 +130,6 @@ for the detailed permission explanations.
 | `src/` | Canonical extension source and Chrome/Firefox manifest templates. |
 | `dist/chrome/` | Built Chrome-family extension directory. |
 | `dist/firefox/` | Built Firefox extension directory. |
-| `test/` | PowerShell regression tests. |
-| `docs/store-listing/` | Store listing copy and submission guidance. |
 | `build.ps1` | Rebuilds browser directories and creates release packages. |
 | `LICENSE` | Common Public Attribution License 1.0 (CPAL-1.0). |
 
@@ -156,9 +152,9 @@ a nonstandard location, supply it explicitly:
 .\build.ps1 -ChromeExecutable 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 ```
 
-The script rebuilds `dist/chrome/` and `dist/firefox/`, then creates the
-following unversioned and versioned release artifacts (for example,
-`aynayn_2.2.0.xpi`):
+The script rebuilds `dist/chrome/` and `dist/firefox/`, then writes all release
+artifacts to `dist/`. Each artifact also has a copy with the version in its
+filename, such as `aynayn_2.2.0.xpi`.
 
 | Artifact | Intended use |
 | --- | --- |
@@ -198,25 +194,6 @@ Build first, then load the matching directory.
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Choose **Load Temporary Add-on**.
 3. Select `dist/firefox/manifest.json`.
-
-## Run tests
-
-From the repository root, run the PowerShell test suite:
-
-```powershell
-$ErrorActionPreference = 'Stop'
-$tests = Get-ChildItem -Path .\test -Filter '*.test.ps1' | Sort-Object Name
-foreach ($test in $tests) {
-  powershell -NoProfile -ExecutionPolicy Bypass -File $test.FullName
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
-```
-
-For a documentation-only change, check whitespace before committing:
-
-```powershell
-git diff --check
-```
 
 ## Third-party libraries and data
 

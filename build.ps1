@@ -26,10 +26,10 @@ param(
   [string]$ChromeKeyPath
 )
 
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root "src"
 $dist = Join-Path $root "dist"
-$websiteRoot = "C:\Users\zeev\SitesUnderConstruction\aynay.in"
 
 if (-not $ChromeKeyPath) {
   $ChromeKeyPath = Join-Path $dist "aynayn.pem"
@@ -110,6 +110,7 @@ function Import-LocalLibraryBuild {
 
 function Publish-BrowserBuild {
   param(
+    [ValidateSet("chrome", "firefox")]
     [string]$BrowserName
   )
 
@@ -117,7 +118,15 @@ function Publish-BrowserBuild {
   $manifestTemplate = Join-Path $src ("manifest." + $BrowserName + ".json")
 
   New-Item -ItemType Directory -Path $dist -Force | Out-Null
-  Remove-Item -Path $target -Recurse -Force -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $target) {
+    $distDirectory = Get-Item -LiteralPath $dist -Force
+    $buildDirectory = Get-Item -LiteralPath $target -Force
+    if ($buildDirectory.Parent.FullName -ne $distDirectory.FullName -or
+        (($distDirectory.Attributes -bor $buildDirectory.Attributes) -band [IO.FileAttributes]::ReparsePoint)) {
+      throw "Unexpected browser build directory '$target'."
+    }
+    Remove-Item -LiteralPath $buildDirectory.FullName -Recurse -Force
+  }
   New-Item -ItemType Directory -Path $target -Force | Out-Null
 
   Get-ChildItem -Path $src -Force |
@@ -362,8 +371,4 @@ Write-Host "Created Edge package at $edgePackage"
 Write-Host "Created Opera package at $operaPackage"
 Write-Host "Created Firefox package at $firefoxPackage"
 
-$principlesSource = Join-Path $root "docs\principles.html"
-$principlesDestination = Join-Path $websiteRoot "principles.html"
-Copy-Item -LiteralPath $principlesSource -Destination $principlesDestination -Force
-Write-Host "Copied principles document to $principlesDestination"
 date
