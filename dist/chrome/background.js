@@ -624,19 +624,16 @@ async function requestSearchTerms(sourceTab) {
   await openPopupPage(pageName, SEARCH_WINDOW_FEATURES, null, resetSearchTermTabZoom);
 }
 
-async function closeRestoredResultWindows() {
-  const tabs = await AynAyn.queryTabs({
-    url: pageUrl(RESULT_PAGE)
+async function closeRestoredResultTabs(tabs) {
+  const resultUrl = pageUrl(RESULT_PAGE);
+  const resultTabs = (tabs || []).filter(function (tab) {
+    return Number.isInteger(tab?.id) && (tab.pendingUrl || tab.url) === resultUrl;
   });
-  const resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
-
-  if (resultWindowAllowed) {
+  if (!resultTabs.length || await AynAyn.isResultWindowAllowedForSession()) {
     return;
   }
 
-  await Promise.all((tabs || []).filter(function (tab) {
-    return typeof tab.id !== "undefined";
-  }).map(function (tab) {
+  await Promise.all(resultTabs.map(function (tab) {
     return AynAyn.removeTab(tab.id);
   }));
 }
@@ -709,7 +706,8 @@ AynAyn.rawApi.runtime.onInstalled.addListener(function () {
   createMenus();
 });
 AynAyn.rawApi.runtime.onStartup.addListener(function () {
-  closeRestoredResultWindows().catch(function () {
+  // Query all tabs because the URL filter only checks committed navigations.
+  AynAyn.queryTabs({}).then(closeRestoredResultTabs).catch(function () {
     return null;
   });
   initializePreferences();
@@ -802,6 +800,12 @@ AynAyn.rawApi.tabs.onRemoved.addListener(function (tabId) {
 });
 
 AynAyn.rawApi.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
+  // Session restore can reveal a result tab's URL after onStartup.
+  if (changeInfo.url || changeInfo.status) {
+    closeRestoredResultTabs([tab]).catch(function () {
+      return null;
+    });
+  }
   if (changeInfo.status === "loading") {
     forgetSelectionsForTab(tabId);
     if (tab && tab.active) {
