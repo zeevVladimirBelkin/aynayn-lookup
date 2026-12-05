@@ -1,0 +1,172 @@
+<!--
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+-->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn</title>
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body class="result-page">
+    <main class="result-window-shell">
+      <div class="tab-frame result-tab-frame">
+        <div class="tab-strip classic-main-tabs" role="tablist" aria-label="Main sections">
+          <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="main" data-tab-target="lookup-panel">Translit &amp; Translation</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="help-panel">Help</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
+          <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
+          <div class="translit-font-controls" role="group" aria-label="Lookup controls">
+            <button id="toggle-primary-google-ai" class="browser-toolbar-button browser-toolbar-button--icon browser-toolbar-button--toggle browser-toolbar-button--google-ai-mode" type="button" title="Pin primary-language response" aria-label="Pin primary-language response" aria-pressed="false" aria-controls="dict-vbox" disabled></button>
+            <button id="toggle-tashkeel" class="browser-toolbar-button browser-toolbar-button--toggle" type="button" aria-label="Restore Arabic vowel marks (Tashkeel)" aria-pressed="false" aria-controls="result-frame" hidden disabled>
+              <span lang="ar" dir="ltr" aria-hidden="true"><bdi>عَ</bdi>/<bdi>ع</bdi></span>
+            </button>
+            <button id="new-lookup" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Enter new text" aria-label="Enter new text" aria-haspopup="dialog" aria-controls="manual-lookup-dialog"></button>
+            <button id="toggle-online-sources" class="browser-toolbar-button browser-toolbar-button--icon browser-toolbar-button--toggle" type="button" title="Hide online results" aria-label="Hide online results" aria-pressed="false" aria-controls="dict-vbox" disabled></button>
+            <button id="translit-zoom-in" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Increase transliteration font size" aria-label="Increase transliteration font size"></button>
+            <button id="translit-zoom-out" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Decrease transliteration font size" aria-label="Decrease transliteration font size"></button>
+          </div>
+          <div class="lookup-progress-slot">
+            <div id="lookup-progress" class="lookup-progress" role="status" aria-label="Lookup in progress" hidden>
+              <span class="lookup-progress-spinner" aria-hidden="true"></span>
+            </div>
+          </div>
+	        </div>
+
+        <section id="lookup-panel" class="tab-panel result-tab-panel is-active" data-panel-group="main" role="tabpanel">
+          <div class="result-layout">
+            <section id="translit-pane" class="translit-pane">
+              <iframe id="result-frame" class="translit-frame" src="translitFrame.html" title="Transliteration result"></iframe>
+            </section>
+
+            <div id="pane-splitter" class="splitter-bar" role="separator" aria-label="Resize transliteration and browser panes" aria-controls="translit-pane dict-vbox" aria-orientation="horizontal" aria-valuemin="96" aria-valuenow="158" tabindex="0">
+              <div class="grippy"></div>
+            </div>
+
+            <section id="dict-vbox" class="dict-vbox">
+              <div id="tabCaptionsBox" class="tab-captions-box">
+                <section id="sanskrit-sandhi" class="sanskrit-sandhi" aria-labelledby="sanskrit-sandhi-label" hidden>
+                  <span id="sanskrit-sandhi-label">Sanskrit sandhi</span>
+                  <ul id="sanskrit-sandhi-splits"></ul>
+                </section>
+                <section id="sanskrit-morphology" class="sanskrit-sandhi" aria-labelledby="sanskrit-morphology-label" hidden>
+                  <span id="sanskrit-morphology-label">Morphology</span>
+                  <ul id="sanskrit-morphology-splits"></ul>
+                </section>
+                <div id="service-strip" class="service-strip" aria-label="Source services"></div>
+              </div>
+
+              <div id="dictHBox" class="dict-hbox">
+                <section class="dict-browser-shell">
+                  <section id="preview-empty" class="preview-empty classic-browser-empty">
+                    Run a lookup to populate the source strip and browser pane.
+                  </section>
+                  <div id="dict-pane-stack" class="dict-pane-stack hidden" aria-live="polite"></div>
+                  <div id="browser-loading" class="browser-loading" role="status" aria-label="Loading source" hidden>
+                    <span class="browser-loading-spinner" aria-hidden="true"></span>
+                  </div>
+                </section>
+
+                <div id="browserControlToolbar" class="browser-toolbar">
+                  <button id="zoom-in" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Zoom in" aria-label="Zoom in"></button>
+                  <button id="zoom-out" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Zoom out" aria-label="Zoom out"></button>
+                  <button id="open-selected-service" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Open the current source in a browser tab" aria-label="Open the current source in a browser tab"></button>
+                  <button id="browser-back" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Go back to the previous selected source" aria-label="Go back to the previous selected source"></button>
+                  <button id="reload-selected-preview" class="browser-toolbar-button browser-toolbar-button--icon" type="button" title="Reload the current source" aria-label="Reload the current source"></button>
+                </div>
+              </div>
+            </section>
+
+          </div>
+          <footer class="window-footer result-footer">
+            <div class="history-group">
+              <label class="footer-label" for="history-select">History</label>
+              <select id="history-select" class="history-select">
+                <option value="">No history yet</option>
+              </select>
+            </div>
+            <div class="button-row">
+              <button id="close-window" class="secondary-button" type="button">Close</button>
+            </div>
+          </footer>
+        </section>
+
+        <section id="help-panel" class="tab-panel tab-panel--iframe" data-panel-group="main" role="tabpanel">
+          <iframe class="doc-frame result-doc-frame" src="assets/doc-tabs/help.html" title="Help"></iframe>
+        </section>
+
+        <section id="options-panel" class="tab-panel tab-panel--iframe" data-panel-group="main" role="tabpanel">
+          <iframe id="options-frame" class="doc-frame result-doc-frame" src="options.html" title="Options"></iframe>
+        </section>
+
+        <section id="about-panel" class="tab-panel result-tab-panel" data-panel-group="main" role="tabpanel">
+          <div class="tab-strip tab-strip--nested" role="tablist" aria-label="About information">
+            <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="about" data-tab-target="about-page">About</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="support-page">Support</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="privacy-page">Privacy</button>
+            <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="license-page">License</button>
+            <button id="third-party-notices-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="third-party-notices-page">Third-party notices</button>
+          </div>
+
+          <section id="about-page" class="tab-panel tab-panel--nested tab-panel--iframe is-active" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/about.html" title="About Ayn Ayn"></iframe>
+          </section>
+
+          <section id="support-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/support.html" title="Support AynAyn"></iframe>
+          </section>
+
+          <section id="privacy-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/privacy.html" title="Privacy"></iframe>
+          </section>
+
+          <section id="license-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/license_frame.html" title="License"></iframe>
+          </section>
+
+          <section id="third-party-notices-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel" aria-labelledby="third-party-notices-tab">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" src="assets/doc-tabs/third-party-notices.html" title="Third-party notices"></iframe>
+          </section>
+
+        </section>
+      </div>
+
+    </main>
+
+    <dialog id="manual-lookup-dialog" class="manual-lookup-dialog" aria-labelledby="manual-lookup-label">
+      <form id="manual-lookup-form" class="search-dialog-form">
+        <label id="manual-lookup-label" class="search-dialog-label" for="manual-lookup-text">Enter a word or phrase</label>
+        <textarea id="manual-lookup-text" class="search-dialog-textarea" dir="auto" spellcheck="false" aria-describedby="manual-lookup-shortcut" required autofocus></textarea>
+        <p id="manual-lookup-shortcut" class="manual-lookup-hint">Ctrl+Enter to look up; Enter for a new line.</p>
+        <p id="manual-lookup-error" class="manual-lookup-error" role="alert" hidden>The lookup could not be completed. Please try again.</p>
+        <div class="search-dialog-actions">
+          <button id="manual-lookup-clear" class="secondary-button" type="button" disabled>Clear</button>
+          <button id="manual-lookup-cancel" class="secondary-button" type="button">Cancel</button>
+          <button id="manual-lookup-submit" class="secondary-button" type="submit" disabled>Look up</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="result.js"></script>
+  </body>
+</html>

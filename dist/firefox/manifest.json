@@ -1,0 +1,232 @@
+{
+  "manifest_version": 3,
+  "name": "ע\\ع (Ayn\\Ayn) Lookup",
+  "version": "5.2",
+  "description": "__MSG_extension_description__",
+  "default_locale": "en",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';"
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": [
+    "activeTab",
+    "contextMenus",
+    "declarativeNetRequest",
+    "scripting",
+    "storage",
+    "tabs",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "providers/injectable/abyssinica-frame-main.js",
+        "legacy/utils.js",
+        "scroll-rule-script.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "google_verification_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-verification-frame-rules.json"
+      },
+      {
+        "id": "google_search_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-search-frame-rules.json"
+      },
+      {
+        "id": "google_translate_frame_headers",
+        "enabled": true,
+        "path": "dnr/google-translate-frame-rules.json"
+      },
+      {
+        "id": "yandex_search_frame_headers",
+        "enabled": true,
+        "path": "dnr/yandex-search-frame-rules.json"
+      },
+      {
+        "id": "answers_frame_headers",
+        "enabled": true,
+        "path": "dnr/answers-frame-rules.json"
+      },
+      {
+        "id": "marble_dictionary_frame_headers",
+        "enabled": true,
+        "path": "dnr/marble-dictionary-frame-rules.json"
+      },
+      {
+        "id": "morfix_frame_headers",
+        "enabled": true,
+        "path": "dnr/morfix-frame-rules.json"
+      },
+      {
+        "id": "iris_frame_headers",
+        "enabled": true,
+        "path": "dnr/iris-frame-rules.json"
+      },
+      {
+        "id": "britannica_frame_headers",
+        "enabled": true,
+        "path": "dnr/britannica-frame-rules.json"
+      },
+      {
+        "id": "wolfram_alpha_frame_headers",
+        "enabled": true,
+        "path": "dnr/wolfram-alpha-frame-rules.json"
+      },
+      {
+        "id": "glosbe_frame_headers",
+        "enabled": true,
+        "path": "dnr/glosbe-frame-rules.json"
+      },
+      {
+        "id": "forvo_frame_headers",
+        "enabled": true,
+        "path": "dnr/forvo-frame-rules.json"
+      },
+      {
+        "id": "livingarabic_frame_headers",
+        "enabled": true,
+        "path": "dnr/livingarabic-frame-rules.json"
+      },
+      {
+        "id": "etymolog_frame_charset",
+        "enabled": true,
+        "path": "dnr/etymolog-frame-rules.json"
+      },
+      {
+        "id": "romajidesu_frame_scripts",
+        "enabled": true,
+        "path": "dnr/romajidesu-frame-rules.json"
+      },
+      {
+        "id": "romajidesu_translator_frame",
+        "enabled": true,
+        "path": "dnr/romajidesu-translator-frame-rules.json"
+      }
+    ]
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ],
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Ayn Ayn",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    },
+    "theme_icons": [
+      {
+        "light": "icons/icon-light-16.png",
+        "dark": "icons/icon-dark-16.png",
+        "size": 16
+      },
+      {
+        "light": "icons/icon-light-32.png",
+        "dark": "icons/icon-dark-32.png",
+        "size": 32
+      }
+    ]
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://dictionary.abyssinica.com/*"
+      ],
+      "js": [
+        "providers/injectable/abyssinica-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.aratools.com/"
+      ],
+      "js": [
+        "providers/injectable/aratools-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://pmp1.co.uk/subjects/latin/javascript/Vocabulary%20List%20PMP/Punic_sortable_list.html*"
+      ],
+      "js": [
+        "providers/injectable/phoe-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "https://www.google.com/*"
+      ],
+      "js": [
+        "providers/injectable/google-ai-overview-frame.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "direct-frame-scroll.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "pref_defaults.js",
+        "common.js",
+        "selection-tracker.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "commands": {
+    "lookup-selection": {
+      "description": "Look up the current selection",
+      "suggested_key": {
+        "default": "Alt+Shift+0"
+      }
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "aynayn@zeevbelkin.com"
+    }
+  }
+}

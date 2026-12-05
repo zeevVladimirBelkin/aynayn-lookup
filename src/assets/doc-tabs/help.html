@@ -1,0 +1,72 @@
+<!--
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+-->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn Help</title>
+    <link rel="stylesheet" href="../../app.css">
+    <link rel="stylesheet" href="aynayn.css" type="text/css">
+  </head>
+  <body class="doc-page">
+    <main class="doc-copy">
+      <h1>Help for ע\ع (Ayn\Ayn) Lookup</h1>
+      <p>ע\ع (Ayn\Ayn) Lookup is a multilingual text-research tool with advanced support for Semitic languages. It looks up text that you enter, paste, or select using enabled dictionaries, translation services, encyclopedias, search engines, and other research resources.</p>
+
+      <p>The Add-On transliterates Arabic, Syriac, Phoenician, and Imperial Aramaic scripts into Hebrew writing. It can also generate relevant word forms to improve dictionary and reference searches.</p>
+
+      <p>When “Use Wikipedia as a dictionary” is enabled in Options, AynAyn looks up the Wikipedia article for a term in the source language and, when Wikipedia provides a language link, opens the corresponding article about the same subject in an enabled target language.</p>
+
+      <h2>How to use it</h2>
+      <ol>
+        <li>Enter or paste text into the Add-On’s input pane, or select text on a webpage and use the context menu or keyboard shortcut.</li>
+        <li>Examine the complete text and its individual word chips in the dedicated research window.</li>
+        <li>Select a word chip to run another lookup recursively for that word.</li>
+        <li>Select an available source to view its result in the browser pane. Results labeled <code>Wiki(source&gt;target)</code> open the corresponding Wikipedia article in another language.</li>
+        <li>Use lookup history to return to earlier research, and use Options to choose the participating dictionary, translation, search, and Wikimedia resources.</li>
+      </ol>
+
+      <p><strong>Sanskrit sandhi</strong> can show a split recorded in the corpus even when a dictionary finds the whole form. If the corpus has no matching split and none of the enabled dictionaries finds an entry, AynAyn can suggest up to three closely ranked splits using local Vedic or classical data. Select a component to look it up.</p>
+      <p><strong>Morphology</strong> can show the documented or inferred parts of a Sanskrit compound. Select a component to look it up using its dictionary form or root when available. When both analyses give the same split, any distinct dictionary form or root appears as a link next to its component in <strong>Sanskrit sandhi</strong>. For example, the split for <span lang="sa">देवपुत्रेण</span> links <span lang="sa">पुत्रेण</span> to <span lang="sa">पुत्र</span>.</p>
+
+      <p><a href="https://aynay.in/#principles" target="_blank" rel="noreferrer">Principles of the transliteration</a></p>
+
+      <h2>Character Mapping</h2>
+      <table class="mapping-table">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Hebrew transliteration</th>
+            <th>Notes</th>
+            <th>Class</th>
+          </tr>
+        </thead>
+        <tbody id="mapping-body"></tbody>
+      </table>
+    </main>
+
+    <script src="redirector.js" type="text/javascript"></script>
+    <script type="module" src="help.js"></script>
+  </body>
+</html>

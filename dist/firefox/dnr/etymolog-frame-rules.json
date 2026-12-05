@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "content-type",
+          "operation": "set",
+          "value": "text/html; charset=windows-1251"
+        }
+      ]
+    },
+    "condition": {
+      "regexFilter": "^https?://etymolog\\.ruslang\\.ru/index\\.php\\?.*",
+      "resourceTypes": [
+        "sub_frame"
+      ]
+    }
+  }
+]

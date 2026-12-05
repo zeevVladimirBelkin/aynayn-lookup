@@ -1,0 +1,55 @@
+<!--
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+-->
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ayn Ayn Options</title>
+    <link rel="stylesheet" href="app.css">
+  </head>
+  <body class="classic-shell options-shell">
+    <main class="window-shell compact-window">
+      <header class="window-header">
+        <p class="window-kicker">Ayn Ayn</p>
+        <h1 class="window-title">Options</h1>
+      </header>
+
+      <form id="options-form" class="tab-frame">
+        <div class="tab-strip" id="options-tablist" role="tablist" aria-label="Options sections"></div>
+        <div id="options-panels"></div>
+      </form>
+
+      <footer class="window-footer">
+        <div class="status-block">
+          <p id="save-status" class="status-line"></p>
+        </div>
+        <div class="button-row">
+          <button id="reset-button" class="secondary-button" type="button">Reset to Defaults</button>
+        </div>
+      </footer>
+    </main>
+
+    <script type="module" src="options/options.js"></script>
+  </body>
+</html>
