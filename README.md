@@ -135,7 +135,7 @@ for the detailed permission explanations.
 | `test/` | PowerShell regression tests. |
 | `docs/store-listing/` | Store listing copy and submission guidance. |
 | `build.ps1` | Rebuilds browser directories and creates release packages. |
-| `LICENSE` | AynAyn Source-Available License v3.0. |
+| `LICENSE` | Common Public Attribution License 1.0 (CPAL-1.0). |
 
 `dist/` is generated from `src/`. When changing extension code, keep the
 matching source and browser-package copies in sync, then verify the build and
@@ -254,11 +254,13 @@ upstream revisions, sources, and local adaptations. The Thai dictionary
 payload is separately licensed from its AynAyn-authored JavaScript wrapper
 and converter.
 
-## License and contributions
+## Licensing and funding
 
-AynAyn-authored code and other project-owned material are source-available under the
-[AynAyn Source-Available License v3.0](LICENSE), not an open-source license.
-It permits free use, source inspection, and private modifications, but public
-modified releases, competing products or services, and unauthorized browser
-store submissions require permission. Read the full license before using,
-redistributing, or contributing to the project.
+AynAyn Lookup's original code, documentation, and artwork are licensed under the
+[Common Public Attribution License 1.0 (CPAL-1.0)](LICENSE). Exhibit B specifies
+the attribution for AynAyn, including when it is incorporated into a Larger Work.
+Third-party components and data retain the licenses listed above.
+
+The project welcomes institutional funding, sponsorship, and research partnerships.
+Zeev Belkin is willing to consider relicensing AynAyn under the Mozilla Public
+License 2.0 (MPL-2.0) as part of a mutually agreed funding or sponsorship arrangement.

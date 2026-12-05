@@ -1,17 +1,25 @@
 /*
- &#x5E2;\&#x639; (Ayn\Ayn) Lookup -- a tools for transliteration of Arabic/Syriac text <br>to Hebrew writing system
-and a convenience interface to on-line translation services/search engines.
-<p>
-Developed by Zeev Belkin ( https://zeevbelk.in ).<br>
-© 2009, 2010, 2011, 2026 Ze'ev (Zeev, Vladimir) Belkin. All rights reserved.
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
 
- This file is a part of  &#x5E2;\&#x639; (Ayn\Ayn) Lookup and should  be used
- under the terms of the &#x5E2;\&#x639; (Ayn\Ayn) Lookup Source-Available License v3.0. See LICENSE.
- **/
-// LICENSE EXCEPTION: The dictionary payload below is independently licensed
-// CC-BY-SA 3.0 by Wiktionary contributors/PyThaiNLP; it is not under the
-// AynAyn Source-Available License. See THAI-DATA-LICENSE.txt for attribution,
-// source, transformations, license terms and limitations. Wrapper code alone
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is the AynAyn Lookup wrapper in this file.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+// The embedded pronunciation data is CC-BY-SA 3.0 by Wiktionary
+// contributors and PyThaiNLP. See THAI-DATA-LICENSE.txt for attribution,
+// source, transformations, and license terms.
 // uses the project license above.
 // Generated from upstream Git blob 83a52c51fe24959a7b742eb87c2806988fc71908.
 export const thaiPronunciationData = `ก	ko

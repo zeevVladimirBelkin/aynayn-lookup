@@ -16,9 +16,8 @@ Upstream license declaration:
 https://github.com/PyThaiNLP/thai-g2p-wiktionary-corpus/blob/main/README.md
 
 The repository's Apache-2.0 code license does not replace the corpus's
-explicit CC-BY-SA 3.0 license. This derived dictionary remains CC-BY-SA 3.0;
-it is not restricted to the AynAyn Source-Available License. The surrounding
-JavaScript wrapper and converter are separately identified project code.
+explicit CC-BY-SA 3.0 license. This derived dictionary remains CC-BY-SA 3.0.
+The AynAyn-authored JavaScript wrapper and converter use CPAL-1.0.
 No endorsement by Wiktionary, PyThaiNLP, WikiPron, or ISO is implied.
 
 Changes made for AynAyn in 2026:
