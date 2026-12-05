@@ -2036,6 +2036,14 @@ textarea:focus,
   word-break: break-word;
 }
 
+/* Firefox expands the mark mask even with a fractional dilation radius. */
+@supports (-moz-appearance: none) {
+  .translit-result {
+    --recovered-point-filter: url("#aynayn-harakat-red-native");
+    --recovered-point-active-filter: url("#aynayn-harakat-blue-native");
+  }
+}
+
 .translit-word {
   cursor: pointer;
 }
@@ -2077,7 +2085,7 @@ textarea:focus,
   inset: -0.4em;
   pointer-events: none;
   isolation: isolate;
-  filter: url("#aynayn-harakat-red");
+  filter: var(--recovered-point-filter, url("#aynayn-harakat-red"));
 }
 
 :is(.translit-source-recovered-point, .translit-recovered-vowel--point)::before,
@@ -2102,7 +2110,7 @@ textarea:focus,
 .translit-word:hover :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
 .translit-word.is-active :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
 .translit-pair:hover .translit-word :is(.translit-source-recovered-point, .translit-recovered-vowel--point) {
-  filter: url("#aynayn-harakat-blue");
+  filter: var(--recovered-point-active-filter, url("#aynayn-harakat-blue"));
 }
 
 .translit-pair-separator {

@@ -41,7 +41,9 @@ import { AynAyn } from "../common-module.js";
           loadingReadySelectors: [".tr-line", "[x-ref='romaji'], [x-ref='kana']"],
           loadingReadyWaitMs: 45000
         },
-        scrollRule: { toSelector: "section[data-track-view='translate_japanese']" }
+        scrollRule: {
+          toSelector: "section[data-track-view='translate_japanese'], section[data-track-view='translate_dict_japanese']"
+        }
       }
     ];
   }
