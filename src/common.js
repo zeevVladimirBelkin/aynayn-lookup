@@ -139,6 +139,11 @@ Zeev Belkin. All Rights Reserved.
   }
 
   let wordSegmenter;
+  let japaneseWordSegmenter;
+
+  function setJapaneseWordSegmenter(segmenter) {
+    japaneseWordSegmenter = segmenter;
+  }
 
   function segmentText(text, fallbackSegmenter = undefined) {
     const input = String(text || "");
@@ -163,12 +168,13 @@ Zeev Belkin. All Rights Reserved.
       return null;
     }
 
-    const segments = wordSegmenter ? Array.from(wordSegmenter.segment(input), function (segment) {
+    const originalSegments = wordSegmenter ? Array.from(wordSegmenter.segment(input), function (segment) {
       return {
         text: segment.segment,
         isword: Boolean(segment.isWordLike)
       };
     }) : fallbackSegmenter(input);
+    const segments = japaneseWordSegmenter ? japaneseWordSegmenter(input, originalSegments) : originalSegments;
     const joined = [];
     const numeral = /^[\u1369-\u137c]+$/u;
     // A fallback tokenizer can group spaces/punctuation with a numeral.
@@ -431,6 +437,7 @@ Zeev Belkin. All Rights Reserved.
     cloneDefaults: cloneDefaults,
     normalizeText: normalizeText,
     setInputPreprocessor: setInputPreprocessor,
+    setJapaneseWordSegmenter: setJapaneseWordSegmenter,
     segmentText: segmentText,
     uniqueStrings: uniqueStrings,
     escapeHtml: escapeHtml,

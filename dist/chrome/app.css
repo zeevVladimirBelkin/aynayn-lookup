@@ -1911,7 +1911,7 @@ textarea:focus,
 }
 
 .result-footer {
-  padding: 6px 8px;
+  padding: 6px 0 6px 8px;
   border-top: 1px solid #bcc4cf;
   background: linear-gradient(180deg, #f5f6f8 0%, #e6eaef 100%);
 }

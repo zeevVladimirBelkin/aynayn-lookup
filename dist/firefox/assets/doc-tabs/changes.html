@@ -353,13 +353,24 @@ Zeev Belkin. All Rights Reserved.
 		      </ul>
 	      </li>
 	      <li>
-		      2026-12-01  ver 5.2 :
+		      2026-12-05  ver 5.2 :
 		      <ul>
 			      <li>added a Primary lookup language setting to Lookup Sources. It lists the checked Translate to languages and falls back to English when none are checked.</li>
 			      <li>replaced the separate Google AI etymology language selector with an optional checkbox that uses the primary lookup language.</li>
 			      <li>added a Pin primary-language response option and a sparkle button in the lookup toolbar. Pinning brings the matching Google AI tab to the foreground and keeps it selected as results arrive, until you select another tab. Clicking the button preserves open tabs when Google (AI) translate is already enabled.</li>
 			      <li>kept the last result tab you clicked active while the current lookup finishes. New results open in the background after your first click. Automatic tab selection applies until you click a tab in each lookup.</li>
 			      <li>fixed RomajiDesu previews to scroll to dictionary results when a Japanese word is selected.</li>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-12-05  ver 5.2.1 :
+		      <ul>
+		      </ul>
+	      </li>
+	      <li>
+		      2026-12-05  ver 5.3 :
+		      <ul>
+			      <li>fixed Japanese word breakdowns to use kuromoji boundaries with complete compounds and inflected forms, while preserving segmentation for other languages. Prepared the dictionary before building lookup words, including original-only mode; corrected readings such as <bdi lang="ja">日本</bdi> (nihon) and <bdi lang="ja">最北</bdi> (saihoku), retaining sentence context when a word is clicked.</li>
 		      </ul>
 	      </li>
 	    </ul>
