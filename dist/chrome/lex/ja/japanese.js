@@ -23,6 +23,8 @@ import { TokenizerBuilder } from "./vendor/kuromoji/src/TokenizerBuilder.js";
 import { toRomaji, toHiragana, toRomajiWithOffsets } from "./vendor/wanakana/wanakana.js";
 
 const JAPANESE_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const KANA_TEXT = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const SEGMENT_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+/gu;
 const JAPANESE_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+/gu;
 const JAPANESE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]/u;
 const HAN_CHARACTER = /[\p{Script=Han}\u3005\u3006]/u;
@@ -30,6 +32,7 @@ const JAPANESE_WORD = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{
 const PARTICLE_READINGS = { "は": "わ", "へ": "え", "を": "お" };
 let tokenizer = null;
 let tokenizerPromise = null;
+let cachedAnalysis = null;
 
 // Only dictionary data is loaded lazily. Static local imports also work in
 // Chromium's module service worker, which does not support dynamic import().
@@ -57,6 +60,77 @@ export async function prepareJapaneseTransliteration(text, preferences = {}) {
 
 export function transliterateJapanese(text, preferences = {}) {
   return transliterateJapaneseParts([{ src: text, trans: text }], preferences)[0].trans;
+}
+
+// Word boundaries are needed even in original-only mode or with romaji off.
+// Han-only input is ambiguous; leave Chinese segmentation on its existing path.
+export async function prepareJapaneseSegmentation(text) {
+  return !KANA_TEXT.test(text) || prepareJapaneseTransliteration(text);
+}
+
+function sentenceTokens(text) {
+  if (!tokenizer) return [{ surface_form: text }];
+  const tokens = tokenizer.tokenize(text), result = [];
+  for (let index = 0; index < tokens.length; index++) {
+    let token = tokens[index];
+    // Prefer the ordinary country-name reading without changing compounds
+    // such as 日本橋, or an explicitly written ニッポン.
+    if (token.surface_form === "日本" && token.reading === "ニッポン") {
+      token = { ...token, reading: "ニホン", pronunciation: "ニホン" };
+    }
+    // IPADIC lacks 最北/最南/最東/最西 and otherwise reads the direction
+    // as an isolated noun (さいきた, etc.). Correct these lexical compounds
+    // before deriving either clickable boundaries or readings.
+    const direction = tokens[index + 1]?.surface_form.match(/^([北南東西])(端)?$/u);
+    if (token.surface_form === "最" && token.pos === "接頭詞" && direction) {
+      const surface = "最" + direction[0];
+      const reading = "サイ" + ({ 北: "ホク", 南: "ナン", 東: "トウ", 西: "セイ" })[direction[1]] +
+        (direction[2] ? "タン" : "");
+      token = { ...token, surface_form: surface, basic_form: surface, pos: "名詞", pos_detail_1: "一般",
+        reading, pronunciation: reading };
+      index++;
+    }
+    result.push(token);
+  }
+  return result;
+}
+
+export function segmentJapaneseText(source, originalSegments) {
+  if (!tokenizer || !KANA_TEXT.test(source)) return originalSegments;
+  // The legacy fallback can omit annotation marks or invisible separators.
+  // Its offsets no longer refer to this source; retain that fallback intact.
+  if (originalSegments.map(part => part.text).join("") !== source) return originalSegments;
+  // Replace only contiguous runs that contain kana. Unrelated script runs,
+  // including Chinese mixed into the same selection, keep their boundaries.
+  const runs = Array.from(source.matchAll(SEGMENT_RUNS)).filter(match => KANA_TEXT.test(match[0]));
+  const boundaries = Array.from(analyzeSource(source).spaces);
+  const result = [];
+  let cursor = 0, originalIndex = 0, originalStart = 0, boundaryIndex = 0;
+  function advanceOriginal(end, emit) {
+    while (cursor < end) {
+      const part = originalSegments[originalIndex];
+      const partEnd = originalStart + part.text.length;
+      const next = Math.min(end, partEnd);
+      if (emit) result.push({ text: source.slice(cursor, next), isword: part.isword });
+      cursor = next;
+      if (cursor === partEnd) { originalStart = partEnd; originalIndex++; }
+    }
+  }
+  for (const match of runs) {
+    advanceOriginal(match.index, true);
+    const end = match.index + match[0].length;
+    let start = match.index;
+    while (boundaryIndex < boundaries.length && boundaries[boundaryIndex] <= start) boundaryIndex++;
+    while (boundaryIndex < boundaries.length && boundaries[boundaryIndex] < end) {
+      const boundary = boundaries[boundaryIndex++];
+      result.push({ text: source.slice(start, boundary), isword: true });
+      start = boundary;
+    }
+    result.push({ text: source.slice(start, end), isword: true });
+    advanceOriginal(end, false);
+  }
+  advanceOriginal(source.length, true);
+  return result;
 }
 
 function tokenReadings(token) {
@@ -226,18 +300,17 @@ function joinsJapaneseWord(previous, current) {
     /^(て|で|ば|たり|だり)$/u.test(current.surface_form) && predicate;
 }
 
-function sourceOutput(parts, preferences) {
-  const source = parts.map(part => part.src).join("");
+function analyzeSource(source) {
+  if (cachedAnalysis?.source === source && cachedAnalysis.tokenizer === tokenizer) return cachedAnalysis;
   const normalized = normalizeSource(source);
-  const owners = parts.flatMap((part, index) => Array(part.src.length).fill(index));
-  const tokens = tokenizer ? tokenizer.tokenize(normalized.text) : [{ surface_form: normalized.text }];
-  const atoms = [], words = [], candidates = new Map(), spaces = new Set();
+  const tokens = [], words = [], spaces = new Set();
   let offset = 0;
   let previousWord = null;
-  for (const token of tokens) {
+  for (const token of sentenceTokens(normalized.text)) {
     const start = normalized.text.indexOf(token.surface_form, offset);
     if (start < 0) continue;
     offset = start + token.surface_form.length;
+    tokens.push({ token, start });
     if (/[\p{L}\p{N}]/u.test(token.surface_form)) {
       const word = { token, start: normalized.starts[start], end: normalized.ends[offset - 1],
         normalStart: start, normalEnd: offset, japanese: JAPANESE_TEXT.test(token.surface_form) };
@@ -249,7 +322,6 @@ function sourceOutput(parts, preferences) {
     } else {
       previousWord = null;
     }
-    atoms.push(...readingAtoms(token, start, normalized, owners, candidates));
   }
   // Kana-only words can be misread as a series of one-character stems and
   // particles (ひらがな becomes ひ / ら / が / な). Keep such uncertain runs
@@ -274,6 +346,16 @@ function sourceOutput(parts, preferences) {
       for (let i = normalized.starts[match.index] + 1; i < normalized.ends[end - 1]; i++) spaces.delete(i);
     }
   }
+  cachedAnalysis = { source, tokenizer, normalized, tokens, spaces };
+  return cachedAnalysis;
+}
+
+function sourceOutput(parts, preferences) {
+  const source = parts.map(part => part.src).join("");
+  const { normalized, tokens, spaces } = analyzeSource(source);
+  const owners = parts.flatMap((part, index) => Array(part.src.length).fill(index));
+  const candidates = new Map();
+  const atoms = tokens.flatMap(({ token, start }) => readingAtoms(token, start, normalized, owners, candidates));
   const output = source.split(""), kanaOutput = source.split("");
   for (const atom of atoms) {
     if (atom.japanese) for (let i = atom.start; i < atom.end; i++) { output[i] = ""; kanaOutput[i] = ""; }

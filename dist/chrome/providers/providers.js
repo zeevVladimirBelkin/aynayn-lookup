@@ -43,6 +43,7 @@ import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/devanagari/devanagari-lookup.js";
+import { prepareJapaneseSegmentation } from "../lex/ja/japanese.js";
 import {
   hebrewLookupVariants, prepareSemiticLookup, squareScriptDictionaryVariants, syriacDictionaryVariants
 } from "../lex/semitic/lookup-variants.js";
@@ -1295,6 +1296,7 @@ import {
     const lookupInput = lookupInputFor(normalizedInput, preferences);
     const dictionaryPreparation = Promise.all([
       prepareDevanagariLookup(lookupInput),
+      prepareJapaneseSegmentation(lookupInput + "\n" + (typeof wordContext?.text === "string" ? wordContext.text : "")),
       prepareSemiticLookup(lookupInput, preferences.translateSyriacAsHebrew, PURE_DICTIONARY_MAX_WORDS)
     ]);
     let languageDetection = null;
