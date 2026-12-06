@@ -48,7 +48,6 @@ export class LookupController extends ResultComponent {
     self.lookupPanel = self.document.getElementById("lookup-panel");
     self.lookupProgress = self.document.getElementById("lookup-progress");
     self.resultWindowShell = self.document.querySelector(".result-window-shell");
-    self.closeWindowButton = self.document.getElementById("close-window");
     self.lookupStatus = self.document.getElementById("lookup-status");
     self.historySelect = self.document.getElementById("history-select");
     self.notes = self.document.getElementById("notes");
@@ -790,10 +789,6 @@ export class LookupController extends ResultComponent {
     self.listen(self.window, "message", self.browser.handleServiceFrameLocationMessage);
     self.listen(self.window, "message", self.browser.handleServiceFrameLoadingMessage);
     self.listen(self.window, "message", self.browser.handleEmbeddedSelectionMessage);
-
-    self.closeWindowButton.addEventListener("click", function () {
-      self.closeCurrentView();
-    });
 
     self.openSelectedServiceButton.addEventListener("click", function () {
       if (self.browser.selectedService) {
