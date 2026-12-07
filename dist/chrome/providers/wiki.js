@@ -245,9 +245,13 @@ import * as providerNetwork from "./provider-network.js";
     const sources = [];
 
     if (model.script === "west") {
-      const forcedCodes = WIKIPEDIA_WESTERN_SOURCES
+      const enabledEditions = new Set(WIKIPEDIA_LANGS
+        .filter((wiki) => preferences[wiki.pref])
+        .map((wiki) => wiki.code));
+      // The language-link probe verifies the title in each enabled edition.
+      const configuredCodes = WIKIPEDIA_WESTERN_SOURCES
         .filter(function (source) {
-          return preferences[source.pref];
+          return preferences[source.pref] || enabledEditions.has(source.code);
         })
         .map(function (source) {
           return source.code;
@@ -257,7 +261,7 @@ import * as providerNetwork from "./provider-network.js";
         WIKIPEDIA_WESTERN_SOURCES.map(function (source) {
           return source.code;
         }),
-        forcedCodes
+        configuredCodes
       );
       for (const sourceCode of sourceCodes) {
         const source = WIKIPEDIA_WESTERN_SOURCES.find(function (candidate) {
