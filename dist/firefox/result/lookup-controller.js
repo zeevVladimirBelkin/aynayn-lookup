@@ -223,6 +223,7 @@ export class LookupController extends ResultComponent {
       enableOnlineSources: !self.preferences.translate,
       contextLanguageInfo: self.contextLanguageInfo,
       sourceUrl: self.activeLookupRecord?.source?.url,
+      sourceTitle: self.activeLookupRecord?.source?.title,
       ...options,
       wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
         ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
@@ -243,6 +244,12 @@ export class LookupController extends ResultComponent {
     }
   }
 
+  historySourceTooltip(url, title) {
+    if (!url) return "";
+    const name = typeof title === "string" ? title.replace(/\s+/g, " ").trim() : "";
+    return name ? name + "\n" + url : url;
+  }
+
   renderHistory() {
     const self = this;
     const current = self.activeLookupRecord;
@@ -257,7 +264,7 @@ export class LookupController extends ResultComponent {
     self.historyCurrent.textContent = self.truncateHistoryText(activeText) || placeholder;
     self.historyToggle.title = activeText || placeholder;
     self.historyToggle.disabled = !self.historyEntries.length;
-    self.historyCurrentSource.title = currentSourceUrl;
+    self.historyCurrentSource.title = self.historySourceTooltip(currentSourceUrl, current?.source?.title);
     self.historyCurrentSource.hidden = !currentSourceUrl;
     if (self.historyList.contains(self.document.activeElement)) self.setHistoryOpen(false, true);
     if (self.historyToggle.disabled) self.setHistoryOpen(false);
@@ -283,7 +290,8 @@ export class LookupController extends ResultComponent {
         self.setHistoryOpen(false, true);
         self.saveAndApplyLookup(entry.text, entry.sourceDescription || "History", {
           wordContext: entry.wordContext,
-          sourceUrl: entry.sourceUrl
+          sourceUrl: entry.sourceUrl,
+          sourceTitle: entry.sourceTitle
         }).catch(() => null);
       });
       row.appendChild(replay);
@@ -293,7 +301,7 @@ export class LookupController extends ResultComponent {
         source.type = "button";
         source.className = "history-source";
         source.textContent = "→";
-        source.title = entry.sourceUrl;
+        source.title = self.historySourceTooltip(entry.sourceUrl, entry.sourceTitle);
         source.setAttribute("aria-label", "Open source page: " + entry.sourceUrl);
         source.addEventListener("click", function () {
           self.setHistoryOpen(false, true);
@@ -315,6 +323,7 @@ export class LookupController extends ResultComponent {
       sourceDescription: sourceDescription || "",
       wordContext: lookup.wordContext,
       sourceUrl: lookup.source?.url,
+      sourceTitle: lookup.source?.title,
       updatedAt: new Date().toISOString()
     });
 
@@ -570,7 +579,7 @@ export class LookupController extends ResultComponent {
     const sourceUrl = AynAyn.normalizeLookupSourceUrl(options?.sourceUrl);
     const lookup = await AynAyn.saveLookup({
       text: normalized,
-      source: sourceUrl ? { url: sourceUrl } : null,
+      source: sourceUrl ? { url: sourceUrl, title: options?.sourceTitle } : null,
       sourceDescription,
       wordContext: options?.wordContext,
       updatedAt: lookupStamp
