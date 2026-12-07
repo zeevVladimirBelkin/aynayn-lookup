@@ -449,7 +449,7 @@ async function reopenLastLookup(sourceWindowId) {
 
   await openResultWindow({
     text: latest.text,
-    source: latest.sourceUrl ? { url: latest.sourceUrl } : null,
+    source: latest.sourceUrl ? { url: latest.sourceUrl, title: latest.sourceTitle } : null,
     sourceDescription: latest.sourceDescription,
     wordContext: latest.wordContext
   }, sourceWindowId);

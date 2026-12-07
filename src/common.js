@@ -299,7 +299,11 @@ Zeev Belkin. All Rights Reserved.
       const wordContext = sanitizeWordContext(entry && entry.wordContext);
       if (wordContext) record.wordContext = wordContext;
       const sourceUrl = normalizeLookupSourceUrl(entry?.sourceUrl);
-      if (sourceUrl) record.sourceUrl = sourceUrl;
+      if (sourceUrl) {
+        record.sourceUrl = sourceUrl;
+        const sourceTitle = typeof entry.sourceTitle === "string" ? entry.sourceTitle.replace(/\s+/g, " ").trim() : "";
+        if (sourceTitle) record.sourceTitle = sourceTitle;
+      }
 
       const key = lookupHistoryKey(record);
       if (seen.has(key)) continue;
