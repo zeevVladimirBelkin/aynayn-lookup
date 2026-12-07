@@ -412,7 +412,9 @@ function buildTransliterationSequence(text, options, context = undefined) {
                 tokens[0] = { ...base, attributes: { ...base.attributes, geminationFirstHalf: true } };
                 tokens.push(mark(ar.sukoon, { h: heb.shva, vowel: true, sukoon: true, geminationShva: true }), base);
             } else if (!replaceShadda) {
-                tokens.push(...vowels, mark(ar.shadda, { h: ar.shadda, shadda: true }));
+                const recoveredVowel = attrs.modifiers.some(modifier =>
+                    modifier.character === ar.shadda && modifier.attributes?.recoveredVowel);
+                tokens.push(...vowels, mark(ar.shadda, { h: ar.shadda, shadda: true, recoveredVowel }));
                 vowels = [];
             }
         }
@@ -827,7 +829,7 @@ function renderHebrewSequence(readingSequence, onRecoveredVowel) {
                 recoveredVowels: []
             };
             if (part.recoveredVowel && onRecoveredVowel) {
-                for (const match of child.text.matchAll(/[\u05B0-\u05BC\u05C7]/gu)) {
+                for (const match of child.text.matchAll(/[\u05B0-\u05BC\u05C7\u0651]/gu)) {
                     if (match.index >= (part.from ?? 0)) child.recoveredVowels.push(match.index);
                 }
             }
