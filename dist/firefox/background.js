@@ -414,7 +414,7 @@ async function extractSelectionFromTab(tabId) {
   }
 }
 
-async function openLookup(text, sourceTab, sourceWindowId) {
+async function openLookup(text, sourceTab, sourceWindowId, sourceUrl = sourceTab?.url) {
   const normalizedText = AynAyn.normalizeText(text);
   if (!normalizedText) {
     await requestSearchTerms(sourceTab);
@@ -426,10 +426,10 @@ async function openLookup(text, sourceTab, sourceWindowId) {
     : sourceTab && sourceTab.windowId;
   await openResultWindow({
     text: normalizedText,
-    source: sourceTab
+    source: sourceTab || sourceUrl
       ? {
-          title: sourceTab.title || "",
-          url: sourceTab.url || ""
+          title: sourceTab?.title || "",
+          url: AynAyn.normalizeLookupSourceUrl(sourceUrl)
         }
       : null
   }, parentWindowId);
@@ -447,10 +447,9 @@ async function reopenLastLookup(sourceWindowId) {
     return false;
   }
 
-  const current = await AynAyn.loadLookup();
   await openResultWindow({
     text: latest.text,
-    source: current?.text === latest.text ? current.source : null,
+    source: latest.sourceUrl ? { url: latest.sourceUrl } : null,
     sourceDescription: latest.sourceDescription,
     wordContext: latest.wordContext
   }, sourceWindowId);
@@ -638,10 +637,11 @@ async function closeRestoredResultTabs(tabs) {
   }));
 }
 
-async function lookupFromSelection(selectionText, fallbackTab) {
+async function lookupFromSelection(selectionText, fallbackTab, pageUrl) {
   const normalizedSelection = AynAyn.normalizeText(selectionText);
   if (normalizedSelection) {
-    await openLookup(normalizedSelection, fallbackTab);
+    await openLookup(normalizedSelection, fallbackTab, undefined,
+      AynAyn.normalizeLookupSourceUrl(pageUrl) || fallbackTab?.url);
     return;
   }
   await requestSearchTerms(fallbackTab);
@@ -720,7 +720,8 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
   requestRequiredHostAccess().then(function () {
     return lookupFromSelection(
       info.selectionText || (tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : ""),
-      tab
+      tab,
+      info.pageUrl
     );
   }).catch(function () {
     return null;

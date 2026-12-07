@@ -77,7 +77,7 @@ export class TranslitPane extends ResultComponent {
     }
   }
 
-  markActivePart(partId) {
+  markActivePart(partId, revealContext = false) {
     const self = this;
     self.clearActivePartState();
     self.activePartId = partId;
@@ -87,21 +87,27 @@ export class TranslitPane extends ResultComponent {
       return;
     }
 
-    for (const activeNode of container.querySelectorAll(
+    const activeNodes = container.querySelectorAll(
       "[data-part-id=\"" + String(partId) + "\"]"
-    )) {
+    );
+    for (const activeNode of activeNodes) {
       activeNode.classList.add("is-active");
     }
+    if (revealContext && activeNodes[0]) self.keepWordVisible(activeNodes[0], true);
   }
 
-  keepWordVisible(word) {
+  keepWordVisible(word, revealContext = false) {
     if (!word.isConnected || !word.classList.contains("is-active")) return;
     const scroller = this.frameDocument()?.scrollingElement;
     const viewportHeight = this.resultFrame?.clientHeight;
     if (!scroller || !viewportHeight) return;
 
-    const { top, bottom } = word.getBoundingClientRect();
-    if (top < 0 && bottom <= viewportHeight) {
+    const target = revealContext ? word.closest(".translit-pair") || word : word;
+    const { top, bottom } = target.getBoundingClientRect();
+    if (revealContext && (top < 0 || bottom > viewportHeight)) {
+      const spaceAroundWord = Math.max(0, viewportHeight - (bottom - top));
+      scroller.scrollTop += Math.round(top - spaceAroundWord / 2);
+    } else if (top < 0 && bottom <= viewportHeight) {
       scroller.scrollTop += Math.floor(top);
     } else if (top > 0 && bottom > viewportHeight) {
       scroller.scrollTop += Math.ceil(Math.min(top, bottom - viewportHeight));
@@ -147,7 +153,7 @@ export class TranslitPane extends ResultComponent {
     self.applyTranslitFontSize();
     self.attachPartHandlers();
     if (self.activePartId !== null) {
-      self.markActivePart(self.activePartId);
+      self.markActivePart(self.activePartId, true);
     }
   }
 

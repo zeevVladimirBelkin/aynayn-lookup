@@ -100,10 +100,14 @@ Zeev Belkin. All Rights Reserved.
           </div>
           <footer class="window-footer result-footer">
             <div class="history-group">
-              <label class="footer-label" for="history-select">History</label>
-              <select id="history-select" class="history-select">
-                <option value="">No history yet</option>
-              </select>
+              <span id="history-label" class="footer-label">History</span>
+              <div class="history-picker">
+                <button id="history-select" class="history-select" type="button" aria-labelledby="history-label history-current" aria-expanded="false" aria-controls="history-list" disabled>
+                  <bdi id="history-current">No history yet</bdi>
+                </button>
+                <ul id="history-list" class="history-list" aria-labelledby="history-label" hidden></ul>
+                <button id="history-current-source" class="history-current-source" type="button" aria-label="Open current source page" hidden>→</button>
+              </div>
             </div>
           </footer>
         </section>

@@ -267,17 +267,28 @@ Zeev Belkin. All Rights Reserved.
     return sanitized;
   }
 
+  function normalizeLookupSourceUrl(value) {
+    if (typeof value !== "string" || !value) return "";
+    try {
+      const url = new URL(value);
+      return ["http:", "https:", "file:"].includes(url.protocol) ? url.href : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function lookupHistoryKey({ text, wordContext, sourceUrl }) {
+    return JSON.stringify([text, wordContext?.text, wordContext?.partIndex, sourceUrl || ""]);
+  }
+
   function sanitizeHistoryEntries(entries) {
     const seen = new Set();
     const result = [];
 
-    for (const entry of entries || []) {
-      const text = normalizeText(entry && entry.text);
-      if (!text || seen.has(text)) {
-        continue;
-      }
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      const text = normalizeText(typeof entry === "string" ? entry : entry?.text);
+      if (!text) continue;
 
-      seen.add(text);
       const record = {
         text: text,
         label: normalizeText(entry && entry.label) || text,
@@ -287,6 +298,12 @@ Zeev Belkin. All Rights Reserved.
       };
       const wordContext = sanitizeWordContext(entry && entry.wordContext);
       if (wordContext) record.wordContext = wordContext;
+      const sourceUrl = normalizeLookupSourceUrl(entry?.sourceUrl);
+      if (sourceUrl) record.sourceUrl = sourceUrl;
+
+      const key = lookupHistoryKey(record);
+      if (seen.has(key)) continue;
+      seen.add(key);
       result.push(record);
 
       if (result.length >= LOOKUP_HISTORY_LIMIT) {
@@ -306,6 +323,12 @@ Zeev Belkin. All Rights Reserved.
     const sanitized = sanitizeHistoryEntries(entries);
     await storageSet("local", { lookupHistory: sanitized });
     return sanitized;
+  }
+
+  async function rememberLookupHistoryEntry(entry) {
+    const save = async () => saveLookupHistory([entry, ...await loadLookupHistory()]);
+    const locks = global.navigator?.locks;
+    return locks ? locks.request("aynayn-lookup-history", save) : save();
   }
 
   function createTab(details) {
@@ -360,6 +383,22 @@ Zeev Belkin. All Rights Reserved.
       return rawApi.tabs.update(tabId, details);
     }
     return chromeCall(rawApi.tabs, "update", [tabId, details]);
+  }
+
+  async function openLookupSource(value) {
+    const url = normalizeLookupSourceUrl(value);
+    if (!url) return;
+
+    const tabs = await queryTabs({});
+    const existing = tabs.find(tab => Number.isInteger(tab.id) && (tab.pendingUrl || tab.url) === url);
+    if (existing) {
+      const activated = await updateTab(existing.id, { active: true }).catch(() => null);
+      if (activated) {
+        await updateWindow(activated.windowId, { focused: true });
+        return;
+      }
+    }
+    await createTabInNormalWindow({ url, active: true });
   }
 
   function setTabZoom(tabId, zoomFactor) {
@@ -445,12 +484,17 @@ Zeev Belkin. All Rights Reserved.
     savePreferences: savePreferences,
     loadLookup: loadLookup,
     saveLookup: saveLookup,
+    normalizeLookupSourceUrl: normalizeLookupSourceUrl,
+    lookupHistoryKey: lookupHistoryKey,
+    sanitizeHistoryEntries: sanitizeHistoryEntries,
     loadLookupHistory: loadLookupHistory,
     saveLookupHistory: saveLookupHistory,
+    rememberLookupHistoryEntry: rememberLookupHistoryEntry,
     allowResultWindowForSession: allowResultWindowForSession,
     isResultWindowAllowedForSession: isResultWindowAllowedForSession,
     createTab: createTab,
     createTabInNormalWindow: createTabInNormalWindow,
+    openLookupSource: openLookupSource,
     queryTabs: queryTabs,
     getTab: getTab,
     removeTab: removeTab,

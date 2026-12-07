@@ -49,7 +49,10 @@ export class LookupController extends ResultComponent {
     self.lookupProgress = self.document.getElementById("lookup-progress");
     self.resultWindowShell = self.document.querySelector(".result-window-shell");
     self.lookupStatus = self.document.getElementById("lookup-status");
-    self.historySelect = self.document.getElementById("history-select");
+    self.historyToggle = self.document.getElementById("history-select");
+    self.historyCurrent = self.document.getElementById("history-current");
+    self.historyList = self.document.getElementById("history-list");
+    self.historyCurrentSource = self.document.getElementById("history-current-source");
     self.notes = self.document.getElementById("notes");
     self.tabCaptionsBox = self.document.getElementById("tabCaptionsBox");
     self.dictVBox = self.document.getElementById("dict-vbox");
@@ -74,6 +77,7 @@ export class LookupController extends ResultComponent {
     self.toolbarPreferenceSave = Promise.resolve();
     self.historyEntries = [];
     self.activeLookup = null;
+    self.activeLookupRecord = null;
     self.pendingLookup = null;
     self.activeSourceDescription = "";
     self.activeLookupPreservesTranslitPane = false;
@@ -218,59 +222,103 @@ export class LookupController extends ResultComponent {
       preserveTranslitPane: true,
       enableOnlineSources: !self.preferences.translate,
       contextLanguageInfo: self.contextLanguageInfo,
+      sourceUrl: self.activeLookupRecord?.source?.url,
       ...options,
       wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
         ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
     }).catch(() => null);
   }
 
-  buildHistoryLabel(entry) {
-    const self = this;
-    return self.truncateHistoryText(entry && entry.text);
+  setHistoryOpen(open, restoreFocus = false) {
+    this.historyList.hidden = !open;
+    this.historyToggle.setAttribute("aria-expanded", String(open));
+    if (restoreFocus) this.historyToggle.focus();
   }
 
-  renderHistory(selectedText) {
-    const self = this;
-    const normalizedSelectedText = AynAyn.normalizeText(selectedText);
-    self.historySelect.innerHTML = "";
+  async openHistorySource(sourceUrl) {
+    try {
+      await AynAyn.openLookupSource(sourceUrl);
+    } catch {
+      this.setStatus("Unable to open the source page.");
+    }
+  }
 
-    const placeholder = self.document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
-    placeholder.selected = !normalizedSelectedText;
-    self.historySelect.appendChild(placeholder);
+  renderHistory() {
+    const self = this;
+    const current = self.activeLookupRecord;
+    const currentSourceUrl = AynAyn.normalizeLookupSourceUrl(current?.source?.url);
+    const activeKey = current && AynAyn.lookupHistoryKey({
+      text: self.activeLookup.input,
+      wordContext: current.wordContext,
+      sourceUrl: currentSourceUrl
+    });
+    const activeText = self.activeLookup?.input || "";
+    const placeholder = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
+    self.historyCurrent.textContent = self.truncateHistoryText(activeText) || placeholder;
+    self.historyToggle.title = activeText || placeholder;
+    self.historyToggle.disabled = !self.historyEntries.length;
+    self.historyCurrentSource.title = currentSourceUrl;
+    self.historyCurrentSource.hidden = !currentSourceUrl;
+    if (self.historyList.contains(self.document.activeElement)) self.setHistoryOpen(false, true);
+    if (self.historyToggle.disabled) self.setHistoryOpen(false);
+    self.historyList.innerHTML = "";
 
     for (const entry of self.historyEntries) {
-      const option = self.document.createElement("option");
-      option.value = entry.text;
-      option.textContent = self.buildHistoryLabel(entry);
-      option.title = AynAyn.normalizeText(entry && entry.text);
-      option.dataset.sourceDescription = entry.sourceDescription || "";
-      option.selected = entry.text === normalizedSelectedText;
-      self.historySelect.appendChild(option);
-    }
+      const row = self.document.createElement("li");
+      const replay = self.document.createElement("button");
+      replay.type = "button";
+      replay.className = "history-entry";
+      replay.title = entry.text;
+      if (AynAyn.lookupHistoryKey(entry) === activeKey) replay.setAttribute("aria-current", "true");
+      const label = self.document.createElement("bdi");
+      label.textContent = self.truncateHistoryText(entry.text);
+      replay.appendChild(label);
+      if (entry.wordContext && entry.wordContext.text !== entry.text) {
+        const context = self.document.createElement("bdi");
+        context.className = "history-context";
+        context.textContent = self.truncateHistoryText(entry.wordContext.text);
+        replay.appendChild(context);
+      }
+      replay.addEventListener("click", function () {
+        self.setHistoryOpen(false, true);
+        self.saveAndApplyLookup(entry.text, entry.sourceDescription || "History", {
+          wordContext: entry.wordContext,
+          sourceUrl: entry.sourceUrl
+        }).catch(() => null);
+      });
+      row.appendChild(replay);
 
-    const selectedOption = self.historySelect.selectedOptions && self.historySelect.selectedOptions[0]
-      ? self.historySelect.selectedOptions[0]
-      : null;
-    self.historySelect.title = selectedOption ? selectedOption.title || selectedOption.textContent : "";
+      if (entry.sourceUrl) {
+        const source = self.document.createElement("button");
+        source.type = "button";
+        source.className = "history-source";
+        source.textContent = "→";
+        source.title = entry.sourceUrl;
+        source.setAttribute("aria-label", "Open source page: " + entry.sourceUrl);
+        source.addEventListener("click", function () {
+          self.setHistoryOpen(false, true);
+          void self.openHistorySource(entry.sourceUrl);
+        });
+        row.appendChild(source);
+      }
+      self.historyList.appendChild(row);
+    }
   }
 
-  async rememberHistory(model, sourceDescription) {
+  async rememberHistory(model, sourceDescription, lookup) {
     const self = this;
-    self.historyEntries = await AynAyn.saveLookupHistory([
-      {
-        text: model.input,
-        label: joinTransliteratedParts(transliteratePartsForTarget(
-          model.parts, self.preferences?.translitTarget, self.preferences, model.wordContext)),
-        scriptLabel: model.scriptLabel,
-        sourceDescription: sourceDescription || "",
-        wordContext: model.wordContext,
-        updatedAt: new Date().toISOString()
-      }
-    ].concat(self.historyEntries));
+    self.historyEntries = await AynAyn.rememberLookupHistoryEntry({
+      text: model.input,
+      label: joinTransliteratedParts(transliteratePartsForTarget(
+        model.parts, self.preferences?.translitTarget, self.preferences, model.wordContext)),
+      scriptLabel: model.scriptLabel,
+      sourceDescription: sourceDescription || "",
+      wordContext: lookup.wordContext,
+      sourceUrl: lookup.source?.url,
+      updatedAt: new Date().toISOString()
+    });
 
-    self.renderHistory(model.input);
+    if (!self.disposed) self.renderHistory();
   }
 
   appendNote(text) {
@@ -344,6 +392,7 @@ export class LookupController extends ResultComponent {
     self.sandhi.clearSandhiSuggestions();
     self.morphology.clearSandhiSuggestions();
     self.activeLookup = null;
+    self.activeLookupRecord = null;
     self.translit.model = null;
     self.translit.clearActivePartState();
     self.activeSourceDescription = "";
@@ -361,11 +410,11 @@ export class LookupController extends ResultComponent {
     self.translit.setResultContent("");
     self.updateTashkeelToggleVisibility();
     self.browser.resetBrowserPane(message);
-    self.renderHistory("");
+    self.renderHistory();
     self.setStatus(message || "");
   }
 
-  renderModel(model, sourceDescription, options) {
+  renderModel(model, sourceDescription, options, lookup, contextModel) {
     const self = this;
     const preserveTranslitPane = Boolean(
       options && options.preserveTranslitPane && self.translit.model
@@ -373,21 +422,27 @@ export class LookupController extends ResultComponent {
     self.contextLanguageInfo =
       model.contextLanguageInfo || model.languageInfo || null;
     self.activeLookup = model;
+    self.activeLookupRecord = lookup;
     self.activeSourceDescription = sourceDescription || "";
-    self.activeLookupPreservesTranslitPane = preserveTranslitPane;
+    self.activeLookupPreservesTranslitPane = preserveTranslitPane || Boolean(contextModel);
     self.updateWindowTitle(model.input);
     self.renderNotes(model, self.activeSourceDescription);
     self.renderVariants(model);
     if (!preserveTranslitPane) {
       self.translit.clearActivePartState();
-      self.translit.model = model;
-      self.translit.setResultContent(prepareTransliteratedContent(model, true, self.preferences));
+      const displayModel = contextModel || model;
+      self.translit.model = displayModel;
+      self.translit.setResultContent(prepareTransliteratedContent(displayModel, true, self.preferences));
+      const part = contextModel?.parts[lookup.wordContext?.partIndex];
+      if (part?.isword && AynAyn.normalizeText(part.src) === model.input) {
+        self.translit.markActivePart(part.id, true);
+      }
       self.updateTashkeelToggleVisibility();
-      if (self.preferences.restoreArabicSourceHarakat === true && /[ء-غف-يٱ]/u.test(model.input)) {
+      if (self.preferences.restoreArabicSourceHarakat === true && /[ء-غف-يٱ]/u.test(displayModel.input)) {
         void self.translit.refreshTranslitPaneForDisplayMode();
       }
     }
-    self.renderHistory(model.input);
+    self.renderHistory();
 
     let onDictionaryMiss = null;
     if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
@@ -453,9 +508,14 @@ export class LookupController extends ResultComponent {
         if (self.preferences.translate) onOnlineSourcesOpened?.();
       }
 
-      const inheritedContextLanguageInfo =
-        options.contextLanguageInfo || null;
-      const wordContext = options.wordContext || lookup?.wordContext;
+      const wordContext = lookup.wordContext;
+      const restoreContext = !(options.preserveTranslitPane && self.translit.model) &&
+        wordContext?.text && AynAyn.normalizeText(wordContext.text) !== normalized;
+      const contextModel = restoreContext
+        ? await AynAynProviders.buildModelWithLanguageDetection(wordContext.text, self.preferences)
+        : null;
+      if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
+      const inheritedContextLanguageInfo = options.contextLanguageInfo || contextModel?.languageInfo || null;
       const model =
         await AynAynProviders.buildModelWithLanguageDetection(
           normalized,
@@ -466,8 +526,8 @@ export class LookupController extends ResultComponent {
       if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
       if (normalizeTranslitDisplayMode(self.preferences?.translitDisplayMode) !== "original") {
         await Promise.all([
-          prepareJapaneseTransliteration(model.input, self.preferences),
-          prepareHindiTransliteration(model.input, self.preferences)
+          prepareJapaneseTransliteration(contextModel?.input || model.input, self.preferences),
+          prepareHindiTransliteration(contextModel?.input || model.input, self.preferences)
         ]);
       }
       if (progressRunId !== self.lookupProgressRunId) {
@@ -478,12 +538,14 @@ export class LookupController extends ResultComponent {
       self.renderModel(
         model,
         sourceDescription,
-        { ...options, lookupProgressRunId: progressRunId }
+        { ...options, lookupProgressRunId: progressRunId },
+        lookup,
+        contextModel
       );
       progressIsManagedBySourceChecks = true;
 
       if (options.remember !== false) {
-        await self.rememberHistory(model, sourceDescription);
+        await self.rememberHistory(model, sourceDescription, lookup);
       }
     } finally {
       if (self.pendingLookup === pendingLookup) {
@@ -505,10 +567,12 @@ export class LookupController extends ResultComponent {
 
     const lookupStamp = new Date().toISOString();
     self.currentLookupStamp = lookupStamp;
+    const sourceUrl = AynAyn.normalizeLookupSourceUrl(options?.sourceUrl);
     const lookup = await AynAyn.saveLookup({
       text: normalized,
-      source: null,
-      wordContext: options && options.wordContext,
+      source: sourceUrl ? { url: sourceUrl } : null,
+      sourceDescription,
+      wordContext: options?.wordContext,
       updatedAt: lookupStamp
     });
     if (self.disposed) return;
@@ -640,13 +704,12 @@ export class LookupController extends ResultComponent {
       this.applyLookupRecord(lookup, fallbackDescription, options).catch(() => null);
     } else if (this.activeLookup?.input) {
       this.applyLookupRecord(
-        { text: this.activeLookup.input, source: null },
+        this.activeLookupRecord,
         this.activeSourceDescription,
         {
           remember: false,
           preserveTranslitPane: this.activeLookupPreservesTranslitPane,
-          contextLanguageInfo: this.contextLanguageInfo,
-          wordContext: this.activeLookup.wordContext
+          contextLanguageInfo: this.contextLanguageInfo
         }
       ).catch(() => null);
     }
@@ -664,7 +727,7 @@ export class LookupController extends ResultComponent {
         self.applyPreferences(results[0]);
       }
       self.historyEntries = results[1];
-      self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
+      self.renderHistory();
     });
   }
 
@@ -774,7 +837,7 @@ export class LookupController extends ResultComponent {
       }
     });
     self.layout.bindPaneSplitter();
-    self.renderHistory("");
+    self.renderHistory();
     self.browser.resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
     toggleHidden(self.notes, true);
     toggleHidden(self.variantsPanel, true);
@@ -882,19 +945,21 @@ export class LookupController extends ResultComponent {
       });
     }
 
-    self.historySelect.addEventListener("change", function () {
-      const option = self.historySelect.selectedOptions[0];
-      if (!option || !option.value) {
-        return;
-      }
-
-      const entry = self.historyEntries.find(item => item.text === option.value);
-      self.saveAndApplyLookup(option.value, option.dataset.sourceDescription || "History", {
-        wordContext: entry && entry.wordContext
-      }).catch(function () {
-        return null;
-      });
+    self.listen(self.historyToggle, "click", function () {
+      self.setHistoryOpen(self.historyList.hidden);
     });
+    self.listen(self.historyCurrentSource, "click", function () {
+      self.setHistoryOpen(false);
+      void self.openHistorySource(self.activeLookupRecord?.source?.url);
+    });
+    const dismissHistory = function (event) {
+      if (!self.historyList.hidden && !self.historyToggle.contains(event.target) &&
+          !self.historyList.contains(event.target) && !self.historyCurrentSource.contains(event.target)) {
+        self.setHistoryOpen(false);
+      }
+    };
+    self.listen(self.document, "pointerdown", dismissHistory);
+    self.listen(self.document, "focusin", dismissHistory);
 
     self.listen(self.window, "focus", function () {
       self.refreshPreferencesAndHistory().catch(function () {
@@ -942,6 +1007,10 @@ export class LookupController extends ResultComponent {
           return;
         }
         event.preventDefault();
+        if (!self.historyList.hidden) {
+          self.setHistoryOpen(false, true);
+          return;
+        }
         self.closeCurrentView();
       }
     });
@@ -956,9 +1025,9 @@ export class LookupController extends ResultComponent {
         return;
       }
 
-      if (changes.lookupHistory && changes.lookupHistory.newValue) {
-        self.historyEntries = changes.lookupHistory.newValue;
-        self.renderHistory(self.activeLookup ? self.activeLookup.input : "");
+      if (changes.lookupHistory) {
+        self.historyEntries = AynAyn.sanitizeHistoryEntries(changes.lookupHistory.newValue);
+        self.renderHistory();
       }
 
       if (!changes.currentLookup || !changes.currentLookup.newValue) {
