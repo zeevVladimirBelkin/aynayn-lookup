@@ -264,7 +264,6 @@ textarea {
 }
 
 textarea:focus,
-.history-select:focus,
 .option-item input:focus,
 .option-item select:focus {
   outline: 2px solid rgba(66, 70, 234, 0.2);
@@ -706,18 +705,133 @@ textarea:focus,
   min-width: 0;
 }
 
-.history-select {
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
+.history-picker {
+  position: relative;
+  display: flex;
   flex: 1 1 0;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-width: 0;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: #fff;
+}
+
+.history-select,
+.history-current-source {
+  border: 0;
+  background: transparent;
+  font: inherit;
+}
+
+.history-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: var(--text);
+}
+
+.history-picker:has(> .history-current-source:not([hidden])) > .history-select {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.history-current-source {
+  flex: 0 0 36px;
+  padding: 0;
+  border-inline-start: 1px solid var(--line);
+  border-start-end-radius: 7px;
+  border-end-end-radius: 7px;
+  color: var(--link);
+}
+
+.history-picker > button:enabled {
+  cursor: pointer;
+}
+
+.history-select::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin: -3px 2px 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.history-list {
+  position: absolute;
+  z-index: 4;
+  inset: auto 0 calc(100% + 4px);
+  max-height: min(22rem, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-bg-strong);
+  box-shadow: var(--shadow);
+}
+
+.history-list li {
+  display: flex;
+}
+
+.history-list button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: var(--text);
   font: inherit;
+  cursor: pointer;
+}
+
+.history-picker > button:enabled:hover,
+.history-list button:hover {
+  background: var(--tab-bg);
+}
+
+.history-picker > button:focus-visible,
+.history-list button:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: -2px;
+}
+
+.history-entry {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  text-align: left;
+}
+
+.history-list .history-entry[aria-current="true"] {
+  font-weight: 600;
+}
+
+.history-select bdi,
+.history-entry bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-context {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.history-list .history-source {
+  flex: 0 0 36px;
+  min-height: 30px;
+  color: var(--link);
 }
 
 .status-block {
@@ -2172,11 +2286,6 @@ textarea:focus,
 
   .options-shell .status-block {
     flex-basis: auto;
-  }
-
-  .history-select {
-    min-width: 0;
-    width: 100%;
   }
 
   .dict-hbox {
