@@ -90,13 +90,19 @@ function renderWordText(text, liftShadda, recoveredVowels) {
     const withoutShadda = cluster.replace(/\u0651/g, '');
     const source = cluster.replace(/./gus, (character, offset) =>
       character === '\u0651' || points.has(index + offset) ? '' : character);
-    if (source === withoutShadda) return escapeText(cluster);
+    const renderShadda = offset => points.has(index + offset)
+      ? '<span class="lift-shadda translit-recovered-vowel">\u0651</span>'
+      : '<span class="lift-shadda">\u0651</span>';
+    if (source === withoutShadda) {
+      return Array.from(cluster.matchAll(/[^ّ]+|ّ/gu), ({ 0: part, index: offset }) =>
+        part === '\u0651' ? renderShadda(offset) : escapeText(part)).join('');
+    }
 
     // Shape the vowel together with its Hebrew letter. Keep the separately
     // lifted shadda outside that cluster so it cannot change the vowel anchor.
     return '<span class="translit-pointed-letter" dir="rtl">' + escapeText(withoutShadda) +
       recoveredPointOverlay(withoutShadda, source, 'translit-recovered-vowel--point') +
-      '</span>' + escapeText(cluster.replace(/[^\u0651]/g, ''));
+      '</span>' + Array.from(cluster.matchAll(/\u0651/g), match => renderShadda(match.index)).join('');
   }).join("");
 }
 
