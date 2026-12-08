@@ -828,7 +828,7 @@ textarea:focus,
   font-size: 0.85em;
 }
 
-.history-word-tooltip {
+.history-tooltip {
   position: fixed;
   z-index: 6;
   width: max-content;
@@ -846,7 +846,11 @@ textarea:focus,
   overflow-wrap: anywhere;
 }
 
-.history-word-tooltip mark {
+.history-tooltip-title {
+  font-weight: 600;
+}
+
+.history-tooltip mark {
   color: #d53131;
   background: transparent;
   font-weight: 700;

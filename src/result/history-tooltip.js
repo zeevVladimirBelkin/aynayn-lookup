@@ -24,10 +24,10 @@ import { segmentSourceParts } from "../lex/alifAlef.js";
 import { prepareJapaneseSegmentation } from "../lex/ja/japanese.js";
 import { ResultComponent } from "./component.js";
 
-export class HistoryWordTooltip extends ResultComponent {
+export class HistoryTooltip extends ResultComponent {
   constructor(document, historyList) {
     super(document);
-    this.element = document.getElementById("history-word-tooltip");
+    this.element = document.getElementById("history-tooltip");
     this.historyList = historyList;
     this.entries = new WeakMap();
     this.request = null;
@@ -49,10 +49,18 @@ export class HistoryWordTooltip extends ResultComponent {
     this.listen(this.window, "blur", this.dismiss);
   }
 
-  register(trigger, text, wordContext) {
+  registerWord(trigger, text, wordContext) {
     if (wordContext?.text && wordContext.text !== text) {
       this.entries.set(trigger, { text, wordContext });
       trigger.title = "";
+    } else {
+      this.entries.delete(trigger);
+    }
+  }
+
+  registerSource(trigger, url, title) {
+    if (url) {
+      this.entries.set(trigger, { url, title });
     } else {
       this.entries.delete(trigger);
     }
@@ -95,30 +103,45 @@ export class HistoryWordTooltip extends ResultComponent {
     }, delay);
   }
 
-  async show(request) {
-    const { trigger, text, wordContext } = request;
-    const passage = AynAyn.normalizeText(wordContext.text);
-    await prepareJapaneseSegmentation(passage);
-    if (this.request !== request || !trigger.isConnected) return;
+  sourceContent(url, title) {
+    const name = typeof title === "string" ? title.replace(/\s+/g, " ").trim() : "";
+    const address = this.document.createElement("bdi");
+    address.dir = "ltr";
+    address.textContent = url;
+    if (!name) return [address];
+    const heading = this.document.createElement("span");
+    heading.className = "history-tooltip-title";
+    heading.textContent = name;
+    return [heading, this.document.createElement("br"), address];
+  }
 
+  wordContent(text, wordContext) {
+    const passage = AynAyn.normalizeText(wordContext.text);
     const { partIndex } = wordContext;
     const parts = segmentSourceParts(passage);
     const selected = parts[partIndex];
-    let highlight;
     if (selected?.isword && AynAyn.normalizeText(selected.src) === text) {
-      highlight = this.document.createElement("mark");
+      const highlight = this.document.createElement("mark");
       highlight.textContent = selected.src;
       const before = parts.slice(0, partIndex).map(part => part.src).join("");
       const after = parts.slice(partIndex + 1).map(part => part.src).join("");
-      this.element.replaceChildren(before, highlight, after);
-    } else {
-      this.element.textContent = passage;
+      return [before, highlight, after];
     }
+    return [passage];
+  }
 
+  async show(request) {
+    const { trigger, text, wordContext, url, title } = request;
+    if (wordContext) await prepareJapaneseSegmentation(wordContext.text);
+    if (this.request !== request || !trigger.isConnected) return;
+
+    const content = url ? this.sourceContent(url, title) : this.wordContent(text, wordContext);
+    this.element.replaceChildren(...content);
     this.element.hidden = false;
     trigger.setAttribute("aria-describedby", this.element.id);
     this.position();
     this.element.scrollTop = 0;
+    const highlight = this.element.querySelector("mark");
     if (highlight && !this.element.hidden) {
       // Scroll the preview itself so the word is visible even in a long passage.
       const { top, height } = highlight.getBoundingClientRect();

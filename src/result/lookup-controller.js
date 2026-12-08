@@ -39,7 +39,7 @@ import { SandhiPanel } from "./sandhi-panel.js";
 import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
-import { HistoryWordTooltip } from "./history-word-tooltip.js";
+import { HistoryTooltip } from "./history-tooltip.js";
 
 export class LookupController extends ResultComponent {
   constructor({ document = globalThis.document } = {}) {
@@ -91,7 +91,7 @@ export class LookupController extends ResultComponent {
   mountComponents() {
     const self = this;
     const document = self.document;
-    self.historyTooltip = new HistoryWordTooltip(document, self.historyList);
+    self.historyTooltip = new HistoryTooltip(document, self.historyList);
     self.translit = new TranslitPane({ document, getPreferences: () => self.preferences,
       onWordLookup: self.lookupTranslitPart,
       onDisplayRefreshed: self.renderSanskritAnalyses });
@@ -247,12 +247,6 @@ export class LookupController extends ResultComponent {
     }
   }
 
-  historySourceTooltip(url, title) {
-    if (!url) return "";
-    const name = typeof title === "string" ? title.replace(/\s+/g, " ").trim() : "";
-    return name ? name + "\n" + url : url;
-  }
-
   renderHistory() {
     const self = this;
     self.historyTooltip.dismiss();
@@ -267,9 +261,9 @@ export class LookupController extends ResultComponent {
     const placeholder = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
     self.historyCurrent.textContent = self.truncateHistoryText(activeText) || placeholder;
     self.historyToggle.title = activeText || placeholder;
-    self.historyTooltip.register(self.historyToggle, activeText, current?.wordContext);
+    self.historyTooltip.registerWord(self.historyToggle, activeText, current?.wordContext);
     self.historyToggle.disabled = !self.historyEntries.length;
-    self.historyCurrentSource.title = self.historySourceTooltip(currentSourceUrl, current?.source?.title);
+    self.historyTooltip.registerSource(self.historyCurrentSource, currentSourceUrl, current?.source?.title);
     self.historyCurrentSource.hidden = !currentSourceUrl;
     if (self.historyList.contains(self.document.activeElement)) self.setHistoryOpen(false, true);
     if (self.historyToggle.disabled) self.setHistoryOpen(false);
@@ -281,7 +275,7 @@ export class LookupController extends ResultComponent {
       replay.type = "button";
       replay.className = "history-entry";
       replay.title = entry.text;
-      self.historyTooltip.register(replay, entry.text, entry.wordContext);
+      self.historyTooltip.registerWord(replay, entry.text, entry.wordContext);
       if (AynAyn.lookupHistoryKey(entry) === activeKey) replay.setAttribute("aria-current", "true");
       const label = self.document.createElement("bdi");
       label.textContent = self.truncateHistoryText(entry.text);
@@ -307,7 +301,7 @@ export class LookupController extends ResultComponent {
         source.type = "button";
         source.className = "history-source";
         source.textContent = "→";
-        source.title = self.historySourceTooltip(entry.sourceUrl, entry.sourceTitle);
+        self.historyTooltip.registerSource(source, entry.sourceUrl, entry.sourceTitle);
         source.setAttribute("aria-label", "Open source page: " + entry.sourceUrl);
         source.addEventListener("click", function () {
           self.setHistoryOpen(false, true);
