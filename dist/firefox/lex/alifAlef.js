@@ -256,16 +256,12 @@ function sheepsAndGoatsNG(
 }
 
 
-function prepareTextParts(text, options, wordContext, wordRenderer) {
-    options=options||{};
-    const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
-    const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
-    var rv={textParts:[],nwords:0};
-    var prevWord = false;
+function segmentSourceParts(sourceText, withTransliteration = false) {
+    const parts = [];
     sheepsAndGoatsNG(
         sourceText,
         function(s) { // sheep
-            rv.textParts.push(
+            parts.push(
                 {
                     isword:true,
                     src:s
@@ -273,11 +269,11 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
             );
         },
         function(s) { // goats
-            rv.textParts.push(
+            parts.push(
                 {
                     isword:false,
                     src:s,
-                    ...(wordRenderer ? { trans: transliterate_none_word(s) } : {})
+                    ...(withTransliteration ? { trans: transliterate_none_word(s) } : {})
                 }
             );
         },
@@ -293,8 +289,9 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
     // concatenate -- handle Hebrew abbreviations
     var concatenated=[];
     var a=[];
+    let next = 0;
     do {
-        while ((rv.textParts.length)&&a.length<3)  a.push(rv.textParts.shift());
+        while (next < parts.length && a.length < 3) a.push(parts[next++]);
         if ((a.length==3)&&a[0].isword&&a[2].isword&&!a[1].isword) {
             var apo=isApostrophe(a[1].src.charAt(0));
             if (a[1].src=='"') {
@@ -309,9 +306,17 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
             }
         }
         while (a.length>2) concatenated.push(a.shift());
-    } while (rv.textParts.length);
+    } while (next < parts.length);
     while (a.length) concatenated.push(a.shift());
-    rv.textParts=concatenated;
+    return concatenated;
+}
+
+function prepareTextParts(text, options, wordContext, wordRenderer) {
+    options=options||{};
+    const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
+    const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
+    var rv={textParts:segmentSourceParts(sourceText, Boolean(wordRenderer)),nwords:0};
+    var prevWord = false;
     let selectedPartIndex = null;
     if (contextualWord) {
         const selected = rv.textParts[wordContext.partIndex];
@@ -428,5 +433,5 @@ function transliterate_none_word(text) {
 export {
     expandLigatures, filterOutOpts, firstArabicWord, getAttribute,
     heb2lat, heb2phoe, heb2phoe_dup, heb2syr, heb2syr_dup,
-    parseWord, recoverSourceParts, transliterate, transliterate2, transliterateWord2, isArabPreposition
+    parseWord, recoverSourceParts, segmentSourceParts, transliterate, transliterate2, transliterateWord2, isArabPreposition
 };

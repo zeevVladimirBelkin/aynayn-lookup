@@ -26,6 +26,9 @@ Zeev Belkin. All Rights Reserved.
     // Enable diagnostic behavior intended for development and troubleshooting.
     debug: false,
 
+    // Close the history list when the user clicks outside it.
+    closeHistoryOnOutsideClick: true,
+
     // Replace Arabic shadda according to the legacy transliteration behavior.
     replaceShadda: false,
     // Omit automatic Arabic Dalet/Tav plosive dagesh while preserving gemination.
