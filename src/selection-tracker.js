@@ -46,13 +46,17 @@ Zeev Belkin. All Rights Reserved.
       return AynAyn.normalizeText(fromActiveElement);
     }
 
-    const selection = window.getSelection ? window.getSelection().toString() : "";
-    return AynAyn.normalizeText(selection);
+    const selection = AynAyn.normalizeText(window.getSelection?.()?.toString() || "");
+    // The built-in PDF viewer owns the selection when the host has no readable text.
+    if (document.contentType === "application/pdf" && !selection && !document.body?.innerText?.trim()) {
+      return null;
+    }
+    return selection;
   }
 
   function postSelection(force) {
     const selection = readSelection();
-    if (!force && selection === lastSelection) {
+    if (selection === null || (!force && selection === lastSelection)) {
       return;
     }
 
