@@ -27,6 +27,8 @@ import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
 const BASE_MENU_TITLE = "Ayn Ayn ...";
+const SELECTION_TITLE_PREFIX = "Ayn Ayn: ";
+const NATIVE_SELECTION_MENU_TITLE = SELECTION_TITLE_PREFIX + "%s";
 const RESULT_PAGE = "result.html";
 const SEARCH_TERMS_PAGE = "searchTerm.html";
 const RESULT_WINDOW_FEATURES = {
@@ -43,6 +45,8 @@ let currentPreferences = AynAyn.cloneDefaults();
 let menuOperation = Promise.resolve();
 let currentMenuTitle = BASE_MENU_TITLE;
 let menuTitleRevision = 0;
+let menuWindowId = null;
+let menuTabId = null;
 let selectionSequence = 0;
 const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
@@ -165,11 +169,12 @@ function registerShownMenuTitleUpdates() {
     }
 
     const hasSelection = Boolean(info && Array.isArray(info.contexts) && info.contexts.indexOf("selection") >= 0);
-    const selectedText = hasSelection && info.selectionText
+    const useNativeSelection = hasSelection && !info.selectionText;
+    const selectedText = hasSelection && !useNativeSelection
       ? rememberSelectionForFrame(tab && tab.id, info.frameId, info.selectionText)
       : "";
     // Firefox needs the currently shown selection synchronously.
-    const title = buildMenuTitle(selectedText);
+    const title = useNativeSelection ? NATIVE_SELECTION_MENU_TITLE : buildMenuTitle(selectedText);
     menuTitleRevision += 1;
     currentMenuTitle = title;
     try {
@@ -297,16 +302,13 @@ function buildMenuPreview(selectionText) {
 
 function buildMenuTitle(selectionText) {
   const preview = buildMenuPreview(selectionText);
-  return preview ? "Ayn Ayn: " + preview : BASE_MENU_TITLE;
+  return preview ? SELECTION_TITLE_PREFIX + preview : BASE_MENU_TITLE;
 }
 
-async function updateMenuTitle(selectionText) {
-  const title = buildMenuTitle(selectionText);
+function updateMenuTitle(title) {
   menuTitleRevision += 1;
   currentMenuTitle = title;
-  return queueMenuOperation(function () {
-    return ensureMenu(title);
-  });
+  return createMenus();
 }
 
 async function createMenus() {
@@ -315,9 +317,15 @@ async function createMenus() {
   });
 }
 
-async function getActiveTab() {
-  const tabs = await AynAyn.queryTabs({ active: true, currentWindow: true });
+async function getActiveTab(windowQuery = { currentWindow: true }) {
+  const tabs = await AynAyn.queryTabs({ active: true, ...windowQuery });
   return tabs && tabs.length ? tabs[0] : null;
+}
+
+function isActiveMenuTab(tab) {
+  return tab?.active &&
+    (menuWindowId === null || tab.windowId === menuWindowId) &&
+    (menuTabId === null || tab.id === menuTabId);
 }
 
 function frameCacheForTab(tabId) {
@@ -372,7 +380,7 @@ function forgetSelectionsForTab(tabId) {
 
 async function extractSelectionFromTab(tabId) {
   if (!tabId) {
-    return "";
+    return null;
   }
   try {
     const results = await AynAyn.executeScript({
@@ -399,18 +407,19 @@ async function extractSelectionFromTab(tabId) {
           return activeElementSelection;
         }
 
-        const selection = window.getSelection ? window.getSelection().toString() : "";
-        return selection || "";
+        const selection = window.getSelection?.()?.toString() || "";
+        // A built-in PDF viewer can leave an empty host document that accepts scripts.
+        if (document.contentType === "application/pdf" && !selection.trim() && !document.body?.innerText?.trim()) {
+          return null;
+        }
+        return selection;
       }
     });
 
-    if (!results || !results.length) {
-      return "";
-    }
-
-    return AynAyn.normalizeText(results[0].result);
+    const selection = results?.[0]?.result;
+    return typeof selection === "string" ? AynAyn.normalizeText(selection) : null;
   } catch (error) {
-    return "";
+    return null;
   }
 }
 
@@ -658,27 +667,40 @@ async function initializePreferences() {
   currentPreferences = await AynAyn.loadPreferences();
 }
 
-async function syncTitleForActiveTab() {
+async function syncTitleForActiveTab(tabId) {
   const revision = ++menuTitleRevision;
-  const tab = await getActiveTab();
-  if (revision !== menuTitleRevision) {
-    return;
-  }
-  let cachedSelection = tab && selectionCache.has(tab.id) ? selectionCache.get(tab.id) : "";
-
-  if (tab && !cachedSelection) {
-    cachedSelection = await extractSelectionFromTab(tab.id);
+  try {
+    if (!Number.isInteger(tabId)) {
+      const tab = await getActiveTab(menuWindowId === null
+        ? { lastFocusedWindow: true }
+        : { windowId: menuWindowId });
+      if (!tab || revision !== menuTitleRevision) {
+        return;
+      }
+      tabId = tab.id;
+      menuWindowId = tab.windowId ?? null;
+    }
+    if (menuTabId !== null && menuTabId !== tabId) {
+      currentMenuTitle = NATIVE_SELECTION_MENU_TITLE;
+      createMenus().catch(function () { return null; });
+    }
+    menuTabId = tabId;
+    const selection = await extractSelectionFromTab(tabId);
     // Selection messages and newer tab activations supersede this pending read.
     if (revision !== menuTitleRevision) {
       return;
     }
-    if (cachedSelection) {
-      selectionCache.set(tab.id, cachedSelection);
+    if (selection === null) {
+      forgetSelectionsForTab(tabId);
+      await updateMenuTitle(NATIVE_SELECTION_MENU_TITLE);
+      return;
     }
-  }
 
-  try {
-    await updateMenuTitle(cachedSelection);
+    const menuSelection = selectionCache.get(tabId) || selection;
+    if (menuSelection) {
+      selectionCache.set(tabId, menuSelection);
+    }
+    await updateMenuTitle(buildMenuTitle(menuSelection));
   } catch (error) {
     return;
   }
@@ -766,8 +788,8 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
   }
 
   const selectedText = rememberSelectionForFrame(sender.tab.id, sender.frameId, message.selection);
-  if (sender.tab.active) {
-    updateMenuTitle(selectedText).catch(function () {
+  if (isActiveMenuTab(sender.tab)) {
+    updateMenuTitle(buildMenuTitle(selectedText)).catch(function () {
       return null;
     });
   }
@@ -792,12 +814,32 @@ AynAyn.rawApi.commands.onCommand.addListener(function (command) {
   }
 });
 
-AynAyn.rawApi.tabs.onActivated.addListener(function () {
+AynAyn.rawApi.tabs.onActivated.addListener(function ({ tabId, windowId }) {
+  if (menuWindowId === null) {
+    syncTitleForActiveTab();
+  } else if (windowId === menuWindowId) {
+    syncTitleForActiveTab(tabId);
+  }
+});
+
+AynAyn.rawApi.windows.onFocusChanged?.addListener(function (windowId) {
+  if (windowId === AynAyn.rawApi.windows.WINDOW_ID_NONE) {
+    return;
+  }
+  if (windowId !== menuWindowId) {
+    menuWindowId = windowId;
+    menuTabId = null;
+    updateMenuTitle(NATIVE_SELECTION_MENU_TITLE).catch(function () { return null; });
+  }
   syncTitleForActiveTab();
 });
 
 AynAyn.rawApi.tabs.onRemoved.addListener(function (tabId) {
   forgetSelectionsForTab(tabId);
+  if (tabId === menuTabId) {
+    menuTabId = null;
+    menuTitleRevision += 1;
+  }
 });
 
 AynAyn.rawApi.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
@@ -809,9 +851,11 @@ AynAyn.rawApi.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
   }
   if (changeInfo.status === "loading") {
     forgetSelectionsForTab(tabId);
-    if (tab && tab.active) {
-      syncTitleForActiveTab();
+    if (isActiveMenuTab(tab)) {
+      updateMenuTitle(NATIVE_SELECTION_MENU_TITLE).catch(function () { return null; });
     }
+  } else if (changeInfo.status === "complete" && isActiveMenuTab(tab)) {
+    syncTitleForActiveTab(tabId);
   }
 });
 
