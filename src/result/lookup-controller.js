@@ -39,6 +39,7 @@ import { SandhiPanel } from "./sandhi-panel.js";
 import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
+import { HistoryWordTooltip } from "./history-word-tooltip.js";
 
 export class LookupController extends ResultComponent {
   constructor({ document = globalThis.document } = {}) {
@@ -90,6 +91,7 @@ export class LookupController extends ResultComponent {
   mountComponents() {
     const self = this;
     const document = self.document;
+    self.historyTooltip = new HistoryWordTooltip(document, self.historyList);
     self.translit = new TranslitPane({ document, getPreferences: () => self.preferences,
       onWordLookup: self.lookupTranslitPart,
       onDisplayRefreshed: self.renderSanskritAnalyses });
@@ -231,6 +233,7 @@ export class LookupController extends ResultComponent {
   }
 
   setHistoryOpen(open, restoreFocus = false) {
+    this.historyTooltip.dismiss();
     this.historyList.hidden = !open;
     this.historyToggle.setAttribute("aria-expanded", String(open));
     if (restoreFocus) this.historyToggle.focus();
@@ -252,6 +255,7 @@ export class LookupController extends ResultComponent {
 
   renderHistory() {
     const self = this;
+    self.historyTooltip.dismiss();
     const current = self.activeLookupRecord;
     const currentSourceUrl = AynAyn.normalizeLookupSourceUrl(current?.source?.url);
     const activeKey = current && AynAyn.lookupHistoryKey({
@@ -263,6 +267,7 @@ export class LookupController extends ResultComponent {
     const placeholder = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
     self.historyCurrent.textContent = self.truncateHistoryText(activeText) || placeholder;
     self.historyToggle.title = activeText || placeholder;
+    self.historyTooltip.register(self.historyToggle, activeText, current?.wordContext);
     self.historyToggle.disabled = !self.historyEntries.length;
     self.historyCurrentSource.title = self.historySourceTooltip(currentSourceUrl, current?.source?.title);
     self.historyCurrentSource.hidden = !currentSourceUrl;
@@ -276,6 +281,7 @@ export class LookupController extends ResultComponent {
       replay.type = "button";
       replay.className = "history-entry";
       replay.title = entry.text;
+      self.historyTooltip.register(replay, entry.text, entry.wordContext);
       if (AynAyn.lookupHistoryKey(entry) === activeKey) replay.setAttribute("aria-current", "true");
       const label = self.document.createElement("bdi");
       label.textContent = self.truncateHistoryText(entry.text);
@@ -852,7 +858,27 @@ export class LookupController extends ResultComponent {
     toggleHidden(self.variantsPanel, true);
     self.browser.syncBrowserButtons();
 
+    const dismissHistory = function (event) {
+      if (!self.disposed && self.preferences.closeHistoryOnOutsideClick !== false &&
+          !self.historyList.hidden && !self.historyToggle.contains(event.target) &&
+          !self.historyList.contains(event.target) && !self.historyCurrentSource.contains(event.target) &&
+          !self.historyTooltip.element.contains(event.target)) {
+        self.setHistoryOpen(false);
+      }
+    };
+    self.listen(self.document, "pointerdown", dismissHistory);
+    self.listen(self.document, "focusin", dismissHistory);
+    // Focus can enter a provider frame without a pointer event reaching this document.
+    self.listen(self.window, "blur", function () {
+      if (self.historyList.hidden || self.preferences.closeHistoryOnOutsideClick === false) return;
+      self.window.requestAnimationFrame(() => {
+        const target = self.document.activeElement;
+        if (target?.tagName === "IFRAME" && self.lookupPanel.contains(target)) dismissHistory({ target });
+      });
+    });
+    self.translit.frameDocument()?.addEventListener("pointerdown", dismissHistory, true);
     self.resultFrame.addEventListener("load", function () {
+      self.translit.frameDocument()?.addEventListener("pointerdown", dismissHistory, true);
       self.translit.setResultContent(self.translit.pendingMarkup);
       self.layout.scheduleServiceStripLayout();
     });
@@ -961,15 +987,6 @@ export class LookupController extends ResultComponent {
       self.setHistoryOpen(false);
       void self.openHistorySource(self.activeLookupRecord?.source?.url);
     });
-    const dismissHistory = function (event) {
-      if (!self.historyList.hidden && !self.historyToggle.contains(event.target) &&
-          !self.historyList.contains(event.target) && !self.historyCurrentSource.contains(event.target)) {
-        self.setHistoryOpen(false);
-      }
-    };
-    self.listen(self.document, "pointerdown", dismissHistory);
-    self.listen(self.document, "focusin", dismissHistory);
-
     self.listen(self.window, "focus", function () {
       self.refreshPreferencesAndHistory().catch(function () {
         return null;
@@ -1016,6 +1033,7 @@ export class LookupController extends ResultComponent {
           return;
         }
         event.preventDefault();
+        if (self.historyTooltip.dismiss()) return;
         if (!self.historyList.hidden) {
           self.setHistoryOpen(false, true);
           return;
@@ -1068,6 +1086,7 @@ export class LookupController extends ResultComponent {
   }
   dispose() {
     this.lookupProgressRunId += 1;
+    this.historyTooltip?.dispose();
     this.sandhi?.dispose();
     this.morphology?.dispose();
     this.translit?.dispose();

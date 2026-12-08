@@ -515,6 +515,10 @@ export const TABS = [
             id: "showUnicode",
             label: "Show unicode info (debug)",
             description: "Adds the legacy Unicode result tab."
+          },
+          {
+            id: "closeHistoryOnOutsideClick",
+            label: "Click out of the history closes it"
           }
         ]
       }

@@ -70,6 +70,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
     for (const key of keys) {
       if (
         key !== "translate" &&
+        key !== "closeHistoryOnOutsideClick" &&
         key !== "translitFontSize" &&
         key !== "translitDisplayMode" &&
         key !== "restoreArabicSourceHarakat" &&

@@ -828,6 +828,30 @@ textarea:focus,
   font-size: 0.85em;
 }
 
+.history-word-tooltip {
+  position: fixed;
+  z-index: 6;
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 16px));
+  padding: 8px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel-bg-strong);
+  box-shadow: var(--shadow);
+  line-height: 1.45;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history-word-tooltip mark {
+  color: #d53131;
+  background: transparent;
+  font-weight: 700;
+}
+
 .history-list .history-source {
   flex: 0 0 36px;
   min-height: 30px;
