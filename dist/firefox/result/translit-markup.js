@@ -154,7 +154,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
       parts.map(part => part.sourceVocalization ? { ...part, sourceVocalization: undefined } : part);
     const verseBoundaries = verseNumberBoundaries(displayParts, displayMode);
     let displayOffset = 0;
-    for (const part of displayParts) {
+    for (const [index, part] of displayParts.entries()) {
       if (displayMode !== "original" && part.spaceBefore) {
         markup += " ";
         displayOffset += 1;
@@ -196,6 +196,11 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
             "<span class=\"translit-pair-separator\">, </span>" : "") +
           buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "", "", part.recoveredVowels) +
           ")</span>";
+        const nextPart = displayParts[index + 1];
+        if (nextPart?.isword && !nextPart.spaceBefore && /^[\p{L}\p{N}]/u.test(nextPart.src) &&
+            /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(part.src)) {
+          markup += " ";
+        }
         continue;
       }
 
