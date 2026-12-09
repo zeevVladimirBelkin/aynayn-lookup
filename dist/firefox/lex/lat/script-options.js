@@ -99,6 +99,31 @@ export const INDIAN_SCRIPT_OPTIONS = [
   { id: "translitSinhala", label: "Sinhala", standard: "ISO 15919:2001" }
 ];
 export const INDIAN_SCRIPT_PREFERENCE_IDS = INDIAN_SCRIPT_OPTIONS.map(option => option.id);
+export const KOREAN_SCRIPT_OPTION = {
+  id: "translitKorean",
+  label: "Korean (Hangul)",
+  suboptionsLabel: "Output and pronunciation",
+  suboptions: [
+    {
+      id: "koreanTransliterationMode", kind: "select", label: "Output",
+      options: [
+        { value: "yale", label: "Letter-by-letter (Yale)" },
+        { value: "phonetic", label: "Phonetic" },
+        { value: "both", label: "Yale + phonetic" }
+      ]
+    },
+    {
+      id: "koreanPhoneticSystem", kind: "select", label: "Phonetic system",
+      options: [
+        { value: "mr", label: "McCune–Reischauer (MR)" },
+        { value: "rr", label: "Revised Romanization (RR)" },
+        { value: "kontsevich", label: "Kontsevich (Cyrillic)" }
+      ]
+    },
+    { id: "koreanUseBarredI", label: "Use ɨ for ㅡ in Latin output", description: "Replace Yale u, MR ŭ or RR eu." }
+  ]
+};
+
 export const OTHER_SCRIPT_OPTIONS = [
   { id: "translitArmenian", label: "Armenian", standard: "ISO 9985:2026" },
   { id: "translitGeorgian", label: "Georgian", standard: "ISO 9984:2026" },
@@ -112,7 +137,8 @@ export const OTHER_SCRIPT_OPTIONS = [
       { title: "kuromoji-es", url: "https://github.com/code4fukui/kuromoji-es" },
       { title: "WanaKana", url: "https://github.com/WaniKani/WanaKana" }
     ]
-  }
+  },
+  KOREAN_SCRIPT_OPTION
 ];
 export const OTHER_SCRIPT_PREFERENCE_IDS = OTHER_SCRIPT_OPTIONS.map(option => option.id);
 export const ETHIOPIC_SCRIPT_OPTION = {
@@ -136,6 +162,7 @@ export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
   ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
   ...INDIAN_SCRIPT_PREFERENCE_IDS,
   ...OTHER_SCRIPT_PREFERENCE_IDS,
+  ...KOREAN_SCRIPT_OPTION.suboptions.map(option => option.id),
   ...DEVANAGARI_READING_OPTIONS.filter(option => option.kind !== 'details').map(option => option.id),
   ...SANSKRIT_READING_PREFERENCE_IDS
 ];

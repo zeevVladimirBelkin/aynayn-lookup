@@ -375,7 +375,7 @@ export const TABS = [
           {
             id: "other",
             label: "Other scripts",
-            note: "Transliterate the checked scripts to Latin.",
+            note: "Transliterate the checked scripts. Korean also offers Cyrillic output.",
             items: OTHER_SCRIPT_OPTIONS
           }
         ]

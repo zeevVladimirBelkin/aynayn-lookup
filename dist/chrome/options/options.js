@@ -21,7 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "../common-module.js";
 import { normalizeTashkeelMode } from "../lex/tashkeel/modes.js";
-import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
+import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION, KOREAN_SCRIPT_OPTION } from "../lex/lat/script-options.js";
 import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "../lex/lat/sanskrit-reading.js";
 import {
   TABS, LEGACY_SEARCH_SUBTABS, LEGACY_TRANSLATION_SOURCE_ITEMS, LEGACY_TRANSLATION_TARGET_ITEMS, LEGACY_TRANSLATION_COMPATIBILITY_ITEMS,
@@ -810,6 +810,7 @@ import {
     syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);
     syncWiktionaryControls();
     syncEthiopicControls();
+    syncKoreanControls();
     syncDevanagariControls();
     syncLatinControls();
     syncArabicTashkeelControls();
@@ -909,6 +910,20 @@ import {
       if (!control) continue;
       control.disabled = !master.checked;
       if (control.parentNode) control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
+  }
+
+  function syncKoreanControls() {
+    const master = form.elements.namedItem(KOREAN_SCRIPT_OPTION.id);
+    const mode = form.elements.namedItem("koreanTransliterationMode");
+    const system = form.elements.namedItem("koreanPhoneticSystem");
+    const cyrillicOnly = mode.value === "phonetic" && system.value === "kontsevich";
+    for (const { id } of KOREAN_SCRIPT_OPTION.suboptions) {
+      const control = form.elements.namedItem(id);
+      if (!control) continue;
+      control.disabled = !master.checked || (control === system && mode.value === "yale") ||
+        (id === "koreanUseBarredI" && cyrillicOnly);
+      control.parentNode.classList.toggle("option-item--disabled", control.disabled);
     }
   }
 
@@ -1050,6 +1065,7 @@ import {
       syncSearchSuboptions("hawramaniEnabled", HAWRAMANI_SUBOPTION_IDS);
       syncWiktionaryControls();
       syncEthiopicControls();
+      syncKoreanControls();
       syncDevanagariControls();
       syncLatinControls();
       syncArabicTashkeelControls();

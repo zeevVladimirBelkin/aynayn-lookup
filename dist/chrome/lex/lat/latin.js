@@ -24,6 +24,7 @@ import { transliterateIndic, indicNumeralValue, isIndicNumeralText } from "./ind
 import { transliterateEuropean, greekNumeralValue, isGreekNumeralText } from "./european-latin.js";
 import { transliterateThai } from "./thai-latin.js";
 import { transliterateJapanese, transliterateJapaneseParts } from "../ja/japanese.js";
+import { transliterateKorean } from "./korean-latin.js";
 import { transliterateEthiopic } from "./ethiopic-latin.js";
 import { convertGeezNumber, convertGeezNumerals, isGeezNumeralText } from "../geez-numerals.js";
 
@@ -38,7 +39,8 @@ export function joinTransliteratedParts(parts) {
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
   const japanese = transliterateJapanese(thai, preferences);
-  return transliterateEuropean(transliterateIndic(japanese, preferences), preferences);
+  const korean = transliterateKorean(japanese, preferences);
+  return transliterateEuropean(transliterateIndic(korean, preferences), preferences);
 }
 
 function transliterateIndependentScripts(text, preferences) {

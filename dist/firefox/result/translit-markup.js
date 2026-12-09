@@ -23,6 +23,8 @@ import { AynAyn } from "../common-module.js";
 import { transliteratePartsForTarget } from "../lex/lat/latin.js";
 import { isGeezNumeralText } from "../lex/geez-numerals.js";
 
+const HANGUL_WORD = /^(?=\p{Script=Hangul})[\p{Script=Hangul}\p{M}]+$/u;
+
 export function normalizeTranslitDisplayMode(value) {
     return value === "original" || value === "combined" ? value : "translit";
   }
@@ -115,8 +117,22 @@ function wrapWordMarkup(tag, clickablePart, content, modifierClass, direction, l
 }
 
 export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredVowels) {
-  const tag = recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
+  const tag = HANGUL_WORD.test(text) || recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
   return wrapWordMarkup(tag, clickablePart, renderWordText(text, liftShadda, recoveredVowels), modifierClass, direction, language);
+}
+
+function buildKoreanReadingMarkup(clickablePart, text, combined) {
+  const colon = text.indexOf(":");
+  const first = colon < 0 ? text : text.slice(0, colon + 1);
+  const classes = combined ? "translit-word--transliterated" : "";
+  const open = combined ? '<span class="translit-pair-separator" aria-hidden="true">(</span>' : "";
+  const close = combined ? '<span aria-hidden="true">)</span>' : "";
+  const firstMarkup = wrapWordMarkup("span", clickablePart, AynAyn.escapeHtml(first), classes);
+  // Attach each parenthesis to its reading. Only a complete reading can move to the next line.
+  const content = colon < 0 ? "<nobr>" + open + firstMarkup + close + "</nobr>" :
+    "<nobr>" + open + firstMarkup + "</nobr><wbr><nobr>" +
+    wrapWordMarkup("span", clickablePart, AynAyn.escapeHtml(text.slice(colon + 1)), classes) + close + "</nobr>";
+  return '<span class="translit-reading" dir="ltr">' + content + "</span>";
 }
 
 function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) {
@@ -178,6 +194,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
       }
 
       const clickablePart = hasMultipleWords ? part : null;
+      const koreanReading = trans !== part.src && HANGUL_WORD.test(part.src);
       if (displayMode === "original") {
         markup += buildOriginalWordMarkup(clickablePart, part);
         continue;
@@ -186,6 +203,13 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
       if (displayMode === "combined") {
         if (trans === part.src) {
           markup += buildOriginalWordMarkup(clickablePart, part, "translit-word--original", latin ? "auto" : "");
+          continue;
+        }
+
+        if (koreanReading) {
+          markup += '<span class="translit-pair">' +
+            buildOriginalWordMarkup(clickablePart, part, "translit-word--original", "auto") + " <wbr>" +
+            buildKoreanReadingMarkup(clickablePart, trans, true) + "<wbr></span>";
           continue;
         }
 
@@ -204,7 +228,8 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
         continue;
       }
 
-      markup += buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "", "", part.recoveredVowels);
+      markup += koreanReading ? buildKoreanReadingMarkup(clickablePart, trans, false) :
+        buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "", "", part.recoveredVowels);
     }
 
     markup += "</div>";
