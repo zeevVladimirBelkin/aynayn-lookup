@@ -136,6 +136,14 @@ Zeev Belkin. All Rights Reserved.
     translitThai: true,
     // Read Japanese kanji and kana as Latin using the bundled dictionaries.
     translitJapanese: true,
+    // Transliterate Hangul independently of the Semitic target.
+    translitKorean: true,
+    // Show Yale spelling, a phonetic reading, or both.
+    koreanTransliterationMode: "both",
+    // Choose McCune–Reischauer, Revised Romanization, or Kontsevich for the reading.
+    koreanPhoneticSystem: "mr",
+    // Use ɨ for the Hangul vowel ㅡ in Latin output.
+    koreanUseBarredI: false,
 
     // Enable the lower pane of online dictionary and research services.
     translate: true,

@@ -2302,9 +2302,8 @@ textarea:focus,
   }
 
   .action-row--spaced,
-  .window-footer,
+  .window-footer:not(.result-footer),
   .legacy-panel-header,
-  .history-group,
   .preview-toolbar,
   .reading-meta-row,
   .reading-original-row {
