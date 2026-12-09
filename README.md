@@ -5,9 +5,16 @@ Hebrew, Ge'ez/Ethiopic, and related material. Enter text in the extension, or
 select it on a webpage, to open a dedicated research window with
 transliteration and configurable lookup sources.
 
-It is a modern WebExtension port of the original AynAyn Mozilla XUL add-on.
-The familiar research workflow is retained while the implementation and
-providers are maintained for current browsers.
+The project dates back to 2009, when it began as a Mozilla XUL add-on.
+The current version is a modern WebExtension port that retains the familiar
+research workflow while updating the implementation and providers for current
+browsers.
+
+## Availability
+
+- [Chrome Web Store](https://chromewebstore.google.com/detail/hoadinodgndhloefejgifbimjdnkcgcb)
+- [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/dlnofpgjhnfpafjpojneomadmijlfhkf)
+- [Official website and Firefox installation instructions](https://aynay.in/)
 
 ## What it does
 
