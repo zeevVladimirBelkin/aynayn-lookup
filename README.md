@@ -5,14 +5,22 @@ Hebrew, Ge'ez/Ethiopic, and related material. Enter text in the extension, or
 select it on a webpage, to open a dedicated research window with
 transliteration and configurable lookup sources.
 
-It is a modern WebExtension port of the original AynAyn Mozilla XUL add-on.
-The familiar research workflow is retained while the implementation and
-providers are maintained for current browsers.
+The project dates back to 2009, when it began as a Mozilla XUL add-on.
+The current version is a modern WebExtension port that retains the familiar
+research workflow while updating the implementation and providers for current
+browsers.
+
+## Availability
+
+- [Chrome Web Store](https://chromewebstore.google.com/detail/hoadinodgndhloefejgifbimjdnkcgcb)
+- [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/dlnofpgjhnfpafjpojneomadmijlfhkf)
+- [Official website and Firefox installation instructions](https://aynay.in/)
 
 ## What it does
 
 - Transliterates Arabic, Syriac, Phoenician, and Imperial Aramaic into Hebrew
   writing, preserving vocalization where applicable.
+- Transliterates Korean Hangul offline in Latin or Cyrillic script.
 - Generates useful word forms and lets you drill into individual words from a
   multiword lookup.
 - Opens enabled dictionaries, translation services, encyclopedias,
@@ -113,6 +121,17 @@ The reading dictionary and models total 472,254 uncompressed bytes and load only
 when Hindi Reading is requested in a result window. Context-menu previews use
 the available ISO fallback. Readings are approximate; names, dialects and unknown
 words can differ. See the [full attribution and adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md).
+
+### Korean (Hangul)
+
+Korean transliteration is enabled by default under **Options → Translit → Other
+scripts → Korean (Hangul)**. Choose **Letter-by-letter (Yale)**, **Phonetic**, or
+**Yale + phonetic**. The default shows both forms for each word using
+McCune–Reischauer (MR) for the reading, as in 같이 → `kath.i:kach'i`.
+The **Phonetic system** list also offers Revised Romanization (RR) and
+Kontsevich (Cyrillic).
+
+**Use ɨ for ㅡ in Latin output** is off by default. Kontsevich writes `ㅡ` as `ы`.
 
 ## Privacy
 
