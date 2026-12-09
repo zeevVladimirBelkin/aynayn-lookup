@@ -20,6 +20,7 @@ browsers.
 
 - Transliterates Arabic, Syriac, Phoenician, and Imperial Aramaic into Hebrew
   writing, preserving vocalization where applicable.
+- Transliterates Korean Hangul offline in Latin or Cyrillic script.
 - Generates useful word forms and lets you drill into individual words from a
   multiword lookup.
 - Opens enabled dictionaries, translation services, encyclopedias,
@@ -120,6 +121,17 @@ The reading dictionary and models total 472,254 uncompressed bytes and load only
 when Hindi Reading is requested in a result window. Context-menu previews use
 the available ISO fallback. Readings are approximate; names, dialects and unknown
 words can differ. See the [full attribution and adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md).
+
+### Korean (Hangul)
+
+Korean transliteration is enabled by default under **Options → Translit → Other
+scripts → Korean (Hangul)**. Choose **Letter-by-letter (Yale)**, **Phonetic**, or
+**Yale + phonetic**. The default shows both forms for each word using
+McCune–Reischauer (MR) for the reading, as in 같이 → `kath.i:kach'i`.
+The **Phonetic system** list also offers Revised Romanization (RR) and
+Kontsevich (Cyrillic).
+
+**Use ɨ for ㅡ in Latin output** is off by default. Kontsevich writes `ㅡ` as `ы`.
 
 ## Privacy
 
