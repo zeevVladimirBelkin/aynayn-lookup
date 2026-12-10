@@ -1,0 +1,257 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+
+const MAX_CHART_TOKENS = 32;
+const MAX_CANDIDATES_PER_KIND = 12;
+const MAX_TREES = 8;
+const tokenPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,٫٬]\p{Nd}+)*|[^\s]/gu;
+const sentenceEnd = /^[.!?…。]$/u;
+const closingPunctuation = /^[»”’)\]}]$/u;
+
+function* sentences(text, grammar) {
+    let tokens = [], ended = false, end = 0;
+    for (const { 0: value, index: start } of text.matchAll(tokenPattern)) {
+        const lineBreak = /[\r\n\u2028\u2029]/u.test(text.slice(end, start));
+        const terminal = sentenceEnd.test(value) || grammar.endsSentence?.(value);
+        if (tokens.length && (lineBreak || ended && !closingPunctuation.test(value) && !terminal)) {
+            yield tokens;
+            tokens = [];
+            ended = false;
+        }
+        end = start + value.length;
+        tokens.push({ text: value, start, end, punctuation: !/^[\p{L}\p{Nd}]/u.test(value) });
+        ended ||= terminal;
+    }
+    if (tokens.length) yield tokens;
+}
+
+export function leaf(token, partOfSpeech) {
+    return { text: token.text, start: token.start, end: token.end, partOfSpeech, dependents: [] };
+}
+
+export function attach(head, role, node) {
+    const dependents = [...head.dependents, { role, node }];
+    dependents.sort((a, b) => a.node.start - b.node.start);
+    return { ...head, dependents };
+}
+
+function byScore(a, b) {
+    return (b.score ?? 0) - (a.score ?? 0);
+}
+
+function updateFloor(group) {
+    group.floor = Infinity;
+    for (const [key, candidate] of group.readings) {
+        const score = candidate.score ?? 0;
+        if (score < group.floor) {
+            group.floor = score;
+            group.lowest = key;
+        }
+    }
+}
+
+function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
+    const chart = tokens.map(() => []);
+    const unknown = [0];
+    const nodeIds = new WeakMap();
+    const structures = new Map();
+    let limited = false;
+    function nodeId(node) {
+        const cached = nodeIds.get(node);
+        if (cached !== undefined) return cached;
+        const { dependents, ...fields } = node;
+        const key = JSON.stringify([fields, dependents.map(edge => [edge.role, nodeId(edge.node)])]);
+        let id = structures.get(key);
+        if (id === undefined) {
+            id = structures.size;
+            structures.set(key, id);
+        }
+        nodeIds.set(node, id);
+        return id;
+    }
+    function trees(entries) {
+        const unique = new Map();
+        const ranked = [...entries].sort(byScore);
+        for (const { node } of ranked) unique.set(nodeId(node), node);
+        limited ||= unique.size > MAX_TREES;
+        return [...unique.values()].slice(0, MAX_TREES);
+    }
+    // Each chart cell holds distinct readings of one span. Subtrees can be
+    // referenced by multiple candidates without repeating their construction.
+    for (let length = 1; length <= tokens.length; length++) {
+        for (let start = 0; start + length <= tokens.length; start++) {
+            if (length > 1 && unknown[start + length] !== unknown[start]) {
+                chart[start][length] = [];
+                continue;
+            }
+            const groups = new Map();
+            function add(candidate) {
+                if (!groups.has(candidate.kind)) groups.set(candidate.kind, { readings: new Map(), floor: -Infinity });
+                const group = groups.get(candidate.kind);
+                const score = candidate.score ?? 0;
+                const atCapacity = group.readings.size === MAX_CANDIDATES_PER_KIND;
+                // Once pruning is known, a candidate below the floor cannot
+                // affect the retained readings, even if it is a duplicate.
+                if (atCapacity && limited && score <= group.floor) return;
+                const { node, score: _score, ...state } = candidate;
+                const key = JSON.stringify([state, nodeId(node)]);
+                const previous = group.readings.get(key);
+                if (previous && score <= (previous.score ?? 0)) return;
+                if (!previous && atCapacity) {
+                    limited = true;
+                    if (score <= group.floor) return;
+                    group.readings.delete(group.lowest);
+                }
+                group.readings.set(key, candidate);
+                if (group.readings.size === MAX_CANDIDATES_PER_KIND) updateFloor(group);
+            }
+            if (length === 1) {
+                for (const candidate of grammar.lexical(tokens[start])) add(candidate);
+                unknown.push(unknown[start] + Number(groups.size === 0));
+            } else {
+                for (let leftLength = 1; leftLength < length; leftLength++) {
+                    for (const left of chart[start][leftLength]) {
+                        for (const right of chart[start + leftLength][length - leftLength]) {
+                            const score = (left.score ?? 0) + (right.score ?? 0);
+                            grammar.combine(left, right, (candidate, adjustment = 0) =>
+                                add({ ...candidate, score: score + adjustment }));
+                        }
+                    }
+                }
+            }
+            chart[start][length] = [...groups.values()].flatMap(group => [...group.readings.values()]);
+        }
+    }
+    const entire = chart[0][tokens.length];
+    const complete = entire.filter(grammar.isSentence);
+    const boundaryCandidates = keepBoundaryCandidates
+        ? entire.filter(item => grammar.isSentence(item) || grammar.isBoundaryFragment?.(item)).sort(byScore)
+        : [];
+    limited ||= boundaryCandidates.length > MAX_CANDIDATES_PER_KIND;
+    boundaryCandidates.length = Math.min(boundaryCandidates.length, MAX_CANDIDATES_PER_KIND);
+    if (complete.length) {
+        const result = trees(complete);
+        return { trees: result, fragments: [], unresolved: [], limited, boundaryCandidates };
+    }
+
+    // Prefer more connected words, then fewer fragments and stronger readings.
+    const best = new Array(tokens.length + 1);
+    best[tokens.length] = { covered: 0, count: 0, score: 0 };
+    for (let start = tokens.length - 1; start >= 0; start--) {
+        const skipped = best[start + 1];
+        best[start] = { covered: skipped.covered, count: skipped.count, score: skipped.score, length: 1 };
+        for (let length = 1; start + length <= tokens.length; length++) {
+            const connected = chart[start][length].filter(candidate => candidate.node.dependents.length);
+            if (!connected.length) continue;
+            const rest = best[start + length];
+            const covered = length + rest.covered, count = 1 + rest.count;
+            const old = best[start];
+            if (covered < old.covered || covered === old.covered && count > old.count) continue;
+            const score = rest.score + Math.max(...connected.map(candidate => candidate.score ?? 0));
+            if (covered > old.covered || count < old.count || score > old.score) {
+                best[start] = { covered, count, score, length, connected };
+            }
+        }
+    }
+    const fragments = [], unresolved = [];
+    for (let start = 0; start < tokens.length;) {
+        const { length, connected } = best[start];
+        if (connected) {
+            const from = tokens[start].start, to = tokens[start + length - 1].end;
+            fragments.push({ text: text.slice(from, to), start: from, end: to, trees: trees(connected) });
+        } else {
+            unresolved.push(tokens[start]);
+        }
+        start += length;
+    }
+    return { trees: [], fragments, unresolved, limited, boundaryCandidates };
+}
+
+function analyzeSentence(text, tokens, grammar) {
+    const spans = [], punctuation = [];
+    let span = [];
+    for (const token of tokens) {
+        if (token.punctuation) {
+            punctuation.push(token);
+            if (span.length) spans.push(span);
+            span = [];
+        } else {
+            span.push(token);
+        }
+    }
+    if (span.length) spans.push(span);
+    const start = tokens[0].start, end = tokens.at(-1).end;
+    const fragments = [], unresolved = [];
+    const boundarySpans = [];
+    let trees = [], limited = false;
+    for (const words of spans) {
+        for (let offset = 0; offset < words.length; offset += MAX_CHART_TOKENS) {
+            const chunk = words.slice(offset, offset + MAX_CHART_TOKENS);
+            const keepBoundaryCandidates = grammar.joinSeparated && spans.length > 1 && chunk.length === words.length;
+            const parsed = parseSpan(text, chunk, grammar, keepBoundaryCandidates);
+            limited ||= parsed.limited || chunk.length < words.length;
+            const from = chunk[0].start, to = chunk.at(-1).end;
+            if (parsed.boundaryCandidates.length) {
+                boundarySpans.push({ from, to, candidates: parsed.boundaryCandidates });
+            }
+            if (parsed.trees.length) {
+                if (spans.length === 1 && chunk.length === words.length) {
+                    trees = parsed.trees;
+                } else {
+                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees });
+                }
+            }
+            fragments.push(...parsed.fragments);
+            unresolved.push(...parsed.unresolved);
+        }
+    }
+    if (boundarySpans.length > 1 && boundarySpans.length === spans.length) {
+        let joined = boundarySpans[0].candidates;
+        for (let i = 1; i < boundarySpans.length && joined.length; i++) {
+            const left = boundarySpans[i - 1], right = boundarySpans[i];
+            const separator = text.slice(left.to, right.from).trim();
+            const combinations = [];
+            for (const head of joined) {
+                for (const dependent of right.candidates) {
+                    const candidate = grammar.joinSeparated(head, dependent, separator);
+                    if (candidate) combinations.push({ ...candidate, score: (head.score ?? 0) + (dependent.score ?? 0) });
+                }
+            }
+            limited ||= combinations.length > MAX_CANDIDATES_PER_KIND;
+            joined = combinations.sort(byScore).slice(0, MAX_CANDIDATES_PER_KIND);
+        }
+        const complete = joined.filter(grammar.isSentence);
+        if (complete.length) {
+            const distinct = new Map(complete.map(({ node }) => [JSON.stringify(node), node]));
+            limited ||= distinct.size > MAX_TREES;
+            trees = [...distinct.values()].slice(0, MAX_TREES);
+            fragments.length = 0;
+            unresolved.length = 0;
+        }
+    }
+    const status = trees.length ? "complete" : fragments.length ? "partial" : "unparsed";
+    return { text: text.slice(start, end), start, end, status, trees, fragments, unresolved, punctuation, limited };
+}
+
+export function analyzeSyntax(text, grammar) {
+    return Array.from(sentences(text, grammar), tokens => analyzeSentence(text, tokens, grammar));
+}

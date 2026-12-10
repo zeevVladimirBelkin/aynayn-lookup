@@ -213,7 +213,7 @@ mode controls how the result window adds marks to the first-stage reading.
 
 | Mode | How it fills gaps |
 | --- | --- |
-| Balanced (filtered Rawi) | The default. Checks Rawi proposals against context or word-form counts. |
+| Balanced (filtered Rawi) | The default. Checks Rawi proposals against corpus counts, morphology and syntactic evidence. |
 | Higher coverage (Rawi) | Adds compatible Rawi proposals directly, with a higher risk of errors. |
 | Statistical only (AynAyn) | Uses the statistical AynAyn reading from the local tables. |
 
@@ -225,6 +225,14 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    AynAyn reading while neural inference runs. For the hybrid reading,
    ordinary AynAyn recovery supplies the fixed marks together with any marks
    written in the source. A clicked word uses its saved passage for context.
+   All three modes also use the rule-based Arabic parser on source
+   spellings. The trees can supply an ending when they agree on the
+   mark and a separate grammatical cue establishes it. Cues include a
+   governing preposition, an explicitly marked إِنَّ or أَنَّ, and
+   أَنْ with a regular imperfect verb. An agreeing adjective can inherit
+   a case established in the same tree when the analysis is unpruned.
+   The morphology must support the written form of the ending.
+   Written marks take precedence.
 2. **Generate proposals locally.** On the first eligible request in a result
    window, a worker loads the shared `onnxruntime/` directory, the Rawi
    Ensemble INT8 model and its vocabulary. It reuses a single-threaded WASM
@@ -235,7 +243,8 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    including spaces. The worker maps the predicted classes to marks at the
    original letter positions. [Model attribution](rawi/vendor/rawi/NOTICE.md)
 3. **Choose the evidence for each word.** The bundled table supplies readings
-   of the same spelling that agree with the fixed marks. The filter looks at
+   of the same spelling that agree with the source and ordinary recovery.
+   The filter looks at
    neighboring spellings and stems, including extended contexts around
    prepositions. The previous word can contribute its first-stage marks.
    Stored contexts have at least eight observations before filtering for
@@ -255,6 +264,12 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    positions. After a governing preposition, omit a newly proposed
    ending that makes the reading exclusively verbal and retain compatible
    internal marks. New sukun is added only on waw (`و`) or ya (`ي`).
+
+   Balanced can use the 0.84 threshold for a proposed short case vowel
+   when every complete tree in an unpruned analysis of the source
+   gives the same ending. Corpus evidence still has to reach that
+   threshold for the proposal. A syntactically determined ending
+   added in step 1 takes precedence over a conflicting proposal.
 
    A governing preposition or confirmed attached preposition can
    confirm Rawi's proposed final kasra on a simple declinable form with

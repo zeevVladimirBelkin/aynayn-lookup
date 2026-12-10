@@ -23,6 +23,7 @@ import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } fr
 import { model } from "../model-data.js";
 import { isInflectingNominal, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
+import { addCertainSyntaxEnding, passageSyntaxEndings, startsCompoundOrdinal } from "../syntax-evidence.js";
 import {
     balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
     confidenceFromSupport, endingConfidenceThreshold
@@ -33,11 +34,6 @@ const demonstrativeMarks = {
     ذلك: [[fatha, "\u0670"], [kasra], [fatha, kasra, sukun]],
     تلك: [[kasra], [sukun], [fatha, kasra, sukun]]
 };
-const compoundOrdinalStems = new Set([
-    "حادي", "ثاني", "ثالث", "رابع", "خامس", "سادس", "سابع", "ثامن", "تاسع",
-    "حادية", "ثانية", "ثالثة", "رابعة", "خامسة", "سادسة", "سابعة", "ثامنة", "تاسعة"
-]);
-
 function optionalSukun(mark, letter) {
     return mark === sukun && letter !== "و" && letter !== "ي";
 }
@@ -92,9 +88,7 @@ function confirmNominalEnding(reading, fixedWord, proposedEnding, followsPreposi
         ((followsPreposition && candidate.prefix === "ال") ||
             candidate.prefixSegments?.some(segment => segment.kind === "preposition" && segment.confirmed)))) return reading;
 
-    const ordinalTail = current.bare.endsWith("ة") ? "عشرة" : "عشر";
-    if (next?.bare === ordinalTail && analyses.some(candidate =>
-        compoundOrdinalStems.has(current.bare.slice(candidate.prefix.length)))) return reading;
+    if (startsCompoundOrdinal(current, next, analyses)) return reading;
 
     const marks = current.marks.slice();
     marks[marks.length - 1] = [...marks.at(-1), kasra];
@@ -141,7 +135,7 @@ function confirmVerbPatterns(word, previous, lexicalFeatures) {
     return patterns.length ? { patterns, ending, futurePrefix } : null;
 }
 
-function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, verb) {
+function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, verb, syntaxConfirms) {
     const observations = context?.observations ?? candidates?.map(candidate => candidate.observations);
     const total = context?.observedTotal ?? observations?.reduce((sum, count) => sum + count, 0);
     const ending = endingPosition({ bare: word.bare, marks: proposed });
@@ -162,9 +156,13 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
             if (verb && !matchesVerb && !agrees) return false;
             const support = candidates.reduce((sum, candidate, index) =>
                 sum + (candidate.word.marks[position].includes(mark) ? observations[index] : 0), 0);
-            const threshold = position === ending && vowel ? endingConfidenceThreshold :
-                matchesVerb && agrees ? balancedVerbMarkConfidenceThreshold : balancedMarkConfidenceThreshold;
-            return confidenceFromSupport(support, total) >= threshold;
+            const confidence = confidenceFromSupport(support, total);
+            if (position === ending && vowel) {
+                return confidence >= endingConfidenceThreshold || position === word.bare.length - 1 &&
+                    confidence >= balancedMarkConfidenceThreshold && syntaxConfirms(mark);
+            }
+            return confidence >= (matchesVerb && agrees
+                ? balancedVerbMarkConfidenceThreshold : balancedMarkConfidenceThreshold);
         });
         added ||= accepted.length > 0;
         return [...fixed, ...accepted];
@@ -174,29 +172,37 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
 
 export function filterRawiReadings(passages, parts, predictions, requireConfirmation = true) {
     const readings = new Map();
-    const lexicalFeatures = requireConfirmation ? cacheLexicalFeatures() : null;
+    const lexicalFeatures = cacheLexicalFeatures();
     for (const [passageIndex, passage] of passages.entries()) {
+        let endings = passageSyntaxEndings(passage, lexicalFeatures);
         const fixed = passage.map(({ index, word }) => {
             const firstStage = tashkeelWord(parts[index].sourceVocalization?.text ?? word.pointed);
             return firstStage?.bare === word.bare ? firstStage : word;
         });
         for (const [position, { index, word }] of passage.entries()) {
+            const syntaxEnding = endings?.get(index);
+            const fixedWord = addCertainSyntaxEnding(fixed[position], syntaxEnding);
+            if (fixedWord !== fixed[position]) readings.set(index, fixedWord);
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
             const previous = fixed[position - 1];
             const next = passage[position + 1]?.word;
-            const fixedWord = fixed[position];
             const followsPreposition = requireConfirmation && followsGoverningPreposition(previous, lexicalFeatures);
             const candidates = requireConfirmation
-                ? compatibleReadings(word, fixedWord.marks, followsPreposition, lexicalFeatures) : null;
+                ? compatibleReadings(word, fixed[position].marks, followsPreposition, lexicalFeatures) : null;
             const verb = requireConfirmation && !followsPreposition
                 ? confirmVerbPatterns(fixedWord, previous, lexicalFeatures) : null;
             const context = candidates?.length > 1 ? contextEvidence(candidates, {
                 previous, beforePrevious: fixed[position - 2],
                 next, afterNext: passage[position + 2]?.word
             }, lexicalFeatures, balancedMarkConfidenceThreshold) : null;
+            const syntaxConfirms = mark => {
+                // Evaluate syntax only when corpus support falls between the two thresholds.
+                endings ??= passageSyntaxEndings(passage, lexicalFeatures, true) ?? new Map();
+                return endings.get(index)?.mark === mark;
+            };
             const reading = candidates?.length === 0 && !verb
-                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb);
+                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb, syntaxConfirms);
             const accepted = reading && followsPreposition
                 ? afterPreposition(reading, fixedWord, lexicalFeatures) : reading;
             const confirmed = requireConfirmation

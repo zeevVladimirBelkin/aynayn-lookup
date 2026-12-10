@@ -25,6 +25,7 @@ import {
 } from "./model.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "./clitics.js";
 import { confidenceFromSupport, endingConfidenceThreshold, markConfidenceThreshold } from "./confidence.js";
+import { addCertainSyntaxEnding, findSyntaxEndings } from "./syntax-evidence.js";
 import * as modelData from "./model-data.js";
 
 const { model, stemReadings, tracksObservations, contextKeys, contextArrays } = modelData;
@@ -159,6 +160,7 @@ function findReading(word, neighbors, lexicalFeatures) {
 export function findTashkeelReadings(parts) {
     const readings = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
+    const endings = findSyntaxEndings(parts, lexicalFeatures);
     for (const passage of arabicPassages(parts)) {
         let previous, beforePrevious;
         for (const [position, { index, word }] of passage.entries()) {
@@ -168,7 +170,8 @@ export function findTashkeelReadings(parts) {
                 afterNext: passage[position + 2]?.word
             };
             const reading = findReading(word, neighbors, lexicalFeatures);
-            if (reading && reading.pointed !== word.pointed) readings.set(index, reading);
+            const restored = addCertainSyntaxEnding(word, endings.get(index), reading ?? word);
+            if (restored.pointed !== word.pointed) readings.set(index, restored);
             beforePrevious = previous;
             previous = reading ?? word;
         }
