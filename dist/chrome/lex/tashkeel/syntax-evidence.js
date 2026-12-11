@@ -1,0 +1,351 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+import { analyzeArabicSyntax } from "../syntax/arabic.js";
+import { isInflectingNominal, spellingWithMarks } from "./clitics.js";
+import { arabicPassages, prepositionSpelling, tashkeelWord, vowelMark } from "./model.js";
+import { model } from "./model-data.js";
+
+const fatha = "\u064e", damma = "\u064f", kasra = "\u0650", shadda = "\u0651", sukun = "\u0652";
+const caseMarks = { nominative: damma, genitive: kasra, accusative: fatha };
+const shortCaseMarks = new Set(Object.values(caseMarks));
+const ordinalStems = new Set([
+    "حادي", "ثاني", "ثالث", "رابع", "خامس", "سادس", "سابع", "ثامن", "تاسع",
+    "حادية", "ثانية", "ثالثة", "رابعة", "خامسة", "سادسة", "سابعة", "ثامنة", "تاسعة"
+]);
+const article = /^(?:ال|ٱل)/u;
+const articleWithPrefix = /^(?:[وف])?(?:[بك]?(?:ال|ٱل)|لل)/u;
+const markedBoundPreposition = /^(?:[وف]\p{M}*)?(?:[بل]\u0650|ك\u064e)/u;
+const personalSubject = /^(?:[وف])?(?:أنا|نحن|أنت(?:ما|م|ن)?|هو|هي|هما|هم|هن)$/u;
+const possessiveSuffix = /(?:ه(?:ا|م|ما|ن)?|نا|ك(?:م|ما|ن)?)$/u;
+const writtenEndingOnly = /[اآويىٱ]$/u;
+const nominalPositions = new Set(["noun", "nominal", "adjective", "participle"]);
+
+export function startsCompoundOrdinal(word, next, analyses) {
+    const tail = word.bare.endsWith("ة") ? "عشرة" : "عشر";
+    return next?.bare === tail && analyses.some(reading => ordinalStems.has(word.bare.slice(reading.prefix.length)));
+}
+
+function attestedCaseEnding(word, mark) {
+    if (word.bare.endsWith("ات")) return null;
+    const endings = new Set();
+    for (const [pointed] of model[word.bare] ?? []) {
+        const reading = tashkeelWord(pointed);
+        const ending = reading?.marks.at(-1).find(value => vowelMark.test(value));
+        if (reading?.bare !== word.bare || !shortCaseMarks.has(ending)) continue;
+        if (word.marks.every((marks, index) => marks.every(value =>
+            index === word.bare.length - 1 && vowelMark.test(value) ||
+            value === sukun && !"وي".includes(word.bare[index]) || reading.marks[index].includes(value)))) {
+            endings.add(ending);
+        }
+    }
+    return endings.size > 1 && endings.has(mark) ? mark : null;
+}
+
+function caseEnding(word, next, expectedCase, lexicalFeatures, construct) {
+    const mark = caseMarks[expectedCase];
+    if (!mark || (!construct && !article.test(word.bare)) || writtenEndingOnly.test(word.bare)) return null;
+    const { analyses, hasArticle } = lexicalFeatures(word.pointed).analysis;
+    if (construct ? hasArticle === true : hasArticle !== true) return null;
+    if (startsCompoundOrdinal(word, next, analyses)) return null;
+    if (!analyses.length) return construct ? null : attestedCaseEnding(word, mark);
+
+    let ending;
+    for (const reading of analyses) {
+        const { grammar, prefix, pronoun, suffix } = reading;
+        const expectedPrefix = construct ? !prefix && !reading.article :
+            reading.article && article.test(prefix) && prefix.length === 2;
+        if (!expectedPrefix || pronoun ||
+            !isInflectingNominal(reading) || !["", "ة", "ات"].includes(suffix) ||
+            (grammar.cases?.length && !grammar.cases.includes(expectedCase))) return null;
+        const realized = suffix === "ات" && expectedCase === "accusative" ? kasra : mark;
+        if (ending && ending !== realized) return null;
+        ending = realized;
+    }
+    return ending;
+}
+
+function writtenConstructHead(word, lexicalFeatures) {
+    if (!shortCaseMarks.has(word.marks.at(-1).find(mark => vowelMark.test(mark)))) return false;
+    const { analyses } = lexicalFeatures(word.pointed).analysis;
+    return analyses.length > 0 && analyses.every(reading => !reading.prefix && !reading.pronoun &&
+        !reading.article && isInflectingNominal(reading));
+}
+
+function governingPreposition(word, lexicalFeatures) {
+    return prepositionSpelling(word, lexicalFeatures) &&
+        lexicalFeatures(word.pointed).analysis.analyses.every(reading => !reading.pronoun);
+}
+
+function establishedRelator(word) {
+    return word?.bare === "مع" || word?.marks.at(-1).includes(fatha);
+}
+
+function confirmsSubjunctive(word, lexicalFeatures) {
+    const { analyses } = lexicalFeatures(word.pointed).analysis;
+    return !writtenEndingOnly.test(word.bare) && analyses.length > 0 &&
+        analyses.every(reading => reading.grammar.aspect === "imperfect" && reading.prefix.length === 1 &&
+            !reading.pronoun && !reading.suffix && reading.root?.length === 3 &&
+            !/[اويى]/u.test(reading.root));
+}
+
+function isMarkedSubjunctive(word) {
+    return word?.bare === "أن" && word.marks[1].includes(sukun);
+}
+
+function isMarkedAccusativeParticle(word) {
+    return (word?.bare === "أن" || word?.bare === "إن") && word.marks[1].includes(shadda);
+}
+
+function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) {
+    const evidence = new Map();
+    function asSlot(node) {
+        let slot = byEnd.get(node.end);
+        let suffix;
+        if (!slot) {
+            const suffixNode = node.dependents.find(edge => (edge.role === "possessor" || edge.role === "object") &&
+                edge.node.partOfSpeech === "pronoun" && edge.node.start === node.end)?.node;
+            if (!suffixNode) return undefined;
+            slot = byEnd.get(suffixNode.end);
+            suffix = tashkeelWord(suffixNode.text);
+            if (!suffix) return undefined;
+        }
+        if (!slot || node.start < slot.start) return undefined;
+        const letter = slot.word.bare.length - (suffix?.bare.length ?? 0) - 1;
+        if (node.start === slot.start && !suffix) return { slot, word: slot.word, letter };
+        let offset = slot.start;
+        let boundPreposition = false;
+        for (const { role, node: prefix } of node.dependents) {
+            if (prefix.start !== offset || prefix.end > node.start) continue;
+            const word = tashkeelWord(prefix.text);
+            if (!word) continue;
+            if (role === "preposition" && /^(?:[بل]ِ|كَ)$/u.test(word.pointed)) {
+                boundPreposition = true;
+            } else if (role !== "coordinator" || !/^[وف]َ?$/u.test(word.pointed)) {
+                continue;
+            }
+            offset = prefix.end;
+        }
+        const word = offset === node.start && tashkeelWord(node.text);
+        return word ? { slot, word, letter, boundPreposition, suffix: suffix?.bare } : undefined;
+    }
+    function adjacentGovernor(node, role, position) {
+        return node?.dependents.filter(edge => edge.role === role)
+            .map(edge => asSlot(edge.node)).find(item => item?.slot.position === position - 1)?.word;
+    }
+    function prepositionFor(node, position) {
+        const demonstrative = adjacentGovernor(node, "demonstrative", position);
+        const complement = demonstrative ? position - 1 : position;
+        return node.dependents.some(({ role, node: prep }) => {
+            if (role !== "preposition") return false;
+            const item = asSlot(prep);
+            const word = item?.slot.position === complement - 1 ? item.word : adjacentGovernor(prep, "fixed", complement);
+            return governingPreposition(word, lexicalFeatures);
+        });
+    }
+    function hasWrittenCase(node, expected) {
+        const target = node && asSlot(node);
+        if (!target || node.features?.expectedCase !== expected) return false;
+        const { word, slot } = target;
+        const ending = caseEnding(word, slots[slot.position + 1]?.word, expected, lexicalFeatures,
+            node.features?.state === "construct");
+        return Boolean(ending && word.marks.at(-1).includes(ending));
+    }
+    function verbConstraint(node, position) {
+        const { root, aspect, voice, form, person, number, gender, expectedMood, writtenVoice } = node.features ?? {};
+        if (!aspect || !person) return undefined;
+        const subject = node.dependents.find(edge => edge.role === "subject")?.node;
+        const object = node.dependents.find(edge => edge.role === "object")?.node;
+        const completeShape = { root, aspect, voice, form, person, number, gender, mood: expectedMood };
+        if (root && form && voice && hasWrittenCase(subject, "nominative") && hasWrittenCase(object, "accusative")) {
+            return { shape: completeShape, anchored: true };
+        }
+        const negation = adjacentGovernor(node, "negation", position);
+        const governedMood = expectedMood === "subjunctive" &&
+            (isMarkedSubjunctive(adjacentGovernor(node, "marker", position)) || negation?.bare === "لن") ||
+            expectedMood === "jussive" && negation?.bare === "لم" && negation.marks[1].includes(sukun);
+        const pronominalSubject = subject?.partOfSpeech === "pronoun" &&
+            subject.features?.person && asSlot(subject);
+        if (!governedMood && !pronominalSubject && !writtenVoice) {
+            const definiteArguments = [subject, object].every(argument => argument?.features?.definite === true &&
+                nominalPositions.has(argument.partOfSpeech) && asSlot(argument));
+            return definiteArguments && root && form && voice ? { shape: completeShape, anchored: false } : undefined;
+        }
+        return {
+            shape: {
+                ...(pronominalSubject ? { person, number, gender } : {}),
+                ...(governedMood ? { aspect, mood: expectedMood } : {}),
+                ...(writtenVoice ? { voice: writtenVoice } : {})
+            },
+            anchored: true
+        };
+    }
+    function visit(node, parent, role, head) {
+        const item = asSlot(node);
+        let facts;
+        if (item) {
+            const { slot, word, letter, boundPreposition, suffix } = item;
+            const { position } = slot;
+            const entry = {};
+            const expected = nominalPositions.has(node.partOfSpeech) ? node.features?.expectedCase : undefined;
+            const construct = node.features?.state === "construct";
+            const ending = suffix === "ي" ? null :
+                caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct);
+            const written = word.marks.at(-1).find(mark => vowelMark.test(mark));
+            const preposition = expected === "genitive" && (boundPreposition || prepositionFor(node, position));
+            const marker = role === "subject" && expected === "accusative" &&
+                isMarkedAccusativeParticle(adjacentGovernor(parent, "marker", position));
+            const possessor = role === "possessor" && expected === "genitive" && head?.position === position - 1 &&
+                (head.relator || !limited && head.construct);
+            const agreement = expected && !limited && (role === "adjective" || role === "conjunct") && head?.case === expected;
+            const certain = Boolean(preposition || marker || possessor || agreement);
+            facts = {
+                position,
+                case: (preposition && (!written || written === kasra || written === "\u064d") ||
+                    ending && (written ? written === ending : certain)) ? expected : undefined,
+                construct: construct && (preposition || possessor || writtenConstructHead(word, lexicalFeatures)),
+                relator: node.features?.governsCase === "genitive" && establishedRelator(word)
+            };
+            if (ending) {
+                if (!written && (certain || parent?.partOfSpeech === "verb" &&
+                    (role === "subject" || role === "object"))) {
+                    entry.ending = { mark: ending, letter, certain };
+                }
+            } else if (!written && node.partOfSpeech === "verb" && node.features?.expectedMood === "subjunctive" &&
+                isMarkedSubjunctive(adjacentGovernor(node, "marker", position)) &&
+                confirmsSubjunctive(word, lexicalFeatures)) {
+                entry.ending = { mark: fatha, letter, certain: true };
+            }
+            if (checkVerbs && node.partOfSpeech === "verb") entry.verb = verbConstraint(node, position);
+            if (entry.ending || entry.verb) evidence.set(slot.index, entry);
+        }
+        for (const edge of node.dependents) visit(edge.node, node, edge.role, facts);
+    }
+    visit(tree);
+    return evidence;
+}
+
+function canUseSyntax(passage, lexicalFeatures, allowCorpusConfirmation) {
+    let precedingNominalWithCase = false;
+    for (const [position, { word }] of passage.entries()) {
+        const previous = passage[position - 1]?.word;
+        const written = word.marks.at(-1).find(mark => vowelMark.test(mark));
+        const nominal = articleWithPrefix.test(word.bare) && !writtenEndingOnly.test(word.bare);
+        const hasSuffix = !nominal && possessiveSuffix.test(word.bare);
+        const previousPreposition = (nominal && !written || hasSuffix) && governingPreposition(previous, lexicalFeatures);
+        if (!written && (isMarkedSubjunctive(previous) || nominal &&
+            (allowCorpusConfirmation || precedingNominalWithCase ||
+                isMarkedAccusativeParticle(previous) || previousPreposition ||
+                previous?.bare === "مع" || markedBoundPreposition.test(word.pointed) ||
+                governingPreposition(passage[position - 2]?.word, lexicalFeatures)))) return true;
+        if (previousPreposition && hasSuffix && lexicalFeatures(word.pointed).analysis.analyses.some(reading =>
+            reading.pronoun && reading.pronoun !== "ي" && isInflectingNominal(reading) &&
+            !word.marks[word.bare.length - reading.pronoun.length - 1]?.some(mark => vowelMark.test(mark)))) return true;
+        precedingNominalWithCase ||= shortCaseMarks.has(written) && (nominal || writtenConstructHead(word, lexicalFeatures));
+    }
+    return false;
+}
+
+function mayHaveVerbEvidence({ word }) {
+    return personalSubject.test(word.bare) || word.bare === "لن" || isMarkedSubjunctive(word) ||
+        word.bare === "لم" && word.marks[1].includes(sukun) ||
+        articleWithPrefix.test(word.bare) && word.marks.at(-1).some(mark => shortCaseMarks.has(mark));
+}
+
+export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal = false, checkVerbs = false } = {}) {
+    if (passage.length < 2) return undefined;
+    const hasEndingCue = canUseSyntax(passage, lexicalFeatures, false);
+    const needVerbAnalysis = checkVerbs && (checkProposal || passage.some(mayHaveVerbEvidence));
+    if (!hasEndingCue && !needVerbAnalysis && !(checkProposal && canUseSyntax(passage, lexicalFeatures, true))) {
+        return undefined;
+    }
+
+    // Offsets refer only to source spellings, never to a model proposal.
+    let offset = 0;
+    const slots = passage.map((slot, position) => {
+        const start = offset, end = start + slot.word.pointed.length;
+        offset = end + 1;
+        return { ...slot, position, start, end };
+    });
+    const byEnd = new Map(slots.map(slot => [slot.end, slot]));
+    const text = slots.map(({ word }) => word.pointed).join(" ");
+    const evidence = new Map();
+    for (const sentence of analyzeArabicSyntax(text, { analyzeWord: word => lexicalFeatures(word).analysis })) {
+        const groups = sentence.trees.length ? [sentence.trees] : sentence.fragments.map(fragment => fragment.trees);
+        for (const trees of groups) {
+            const complete = sentence.status === "complete" && !sentence.limited;
+            const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, sentence.limited,
+                !sentence.limited && checkVerbs));
+            for (const [index, first] of possibilities[0]) {
+                const entry = {};
+                if (first.ending && possibilities.every(entries => {
+                    const ending = entries.get(index)?.ending;
+                    return ending?.mark === first.ending.mark && ending.letter === first.ending.letter;
+                })) {
+                    // Candidate-driven analysis must not change the independent reading.
+                    const certain = hasEndingCue && possibilities.every(entries => entries.get(index).ending.certain);
+                    if (certain || complete) entry.ending = { ...first.ending, certain };
+                }
+                if (first.verb) {
+                    const constraints = possibilities.map(entries => entries.get(index)?.verb);
+                    const anchored = constraints.every(item => item?.anchored);
+                    if (anchored || complete && constraints.every(Boolean)) {
+                        entry.verb = {
+                            shapes: constraints.map(item => item.shape),
+                            anchored
+                        };
+                    }
+                }
+                if (entry.ending || entry.verb) evidence.set(index, entry);
+            }
+        }
+    }
+    return evidence;
+}
+
+export function findSyntaxEndings(parts, lexicalFeatures) {
+    const endings = new Map();
+    for (const passage of arabicPassages(parts)) {
+        for (const [index, { ending }] of passageSyntaxEvidence(passage, lexicalFeatures) ?? []) {
+            if (ending?.certain) endings.set(index, ending);
+        }
+    }
+    return endings;
+}
+
+export function syntaxVerbReadings(candidates, shapes, lexicalFeatures) {
+    if (!candidates?.length || !shapes?.length) return null;
+    const requirements = shapes.map(shape => Object.entries(shape).filter(([, value]) => value != null));
+    const compatible = candidates.filter(({ word }) => lexicalFeatures(word.pointed).analysis.analyses.some(reading =>
+        reading.grammar.pos === "verb" && requirements.some(shape => shape.every(([field, expected]) => {
+            const actual = field === "root" ? reading.root : reading.grammar[field];
+            return actual === expected || actual == null && (field === "gender" || field === "mood");
+        }))));
+    return compatible.length ? compatible : null;
+}
+
+export function addCertainSyntaxEnding(word, ending, reading = word) {
+    if (!ending?.certain || word.marks[ending.letter].some(mark => vowelMark.test(mark)) ||
+        reading.marks[ending.letter].includes(ending.mark)) return reading;
+    const marks = reading.marks.slice();
+    marks[ending.letter] = [...marks[ending.letter].filter(mark => !vowelMark.test(mark)), ending.mark];
+    return tashkeelWord(spellingWithMarks(word.bare, marks));
+}

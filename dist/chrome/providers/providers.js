@@ -1152,29 +1152,36 @@ import {
       : providerUtils.classifyCyrillicLanguage(normalizedInput, script);
     const queryContext = typeof wordContext?.word === 'string' && AynAyn.normalizeText(wordContext.word) !== normalizedInput
       ? null : wordContext;
-    // Keep the original sentence in history so later lookups use the current Tashkeel setting.
-    const restoreTashkeel = preferences.restoreArabicSourceHarakat === true && legacy.anyHejazi(normalizedInput);
-    const displayedWord = !restoreTashkeel && queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&
+    // Read Arabic from its saved source context with the current Tashkeel setting.
+    const arabic = legacy.anyHejazi(normalizedInput);
+    const restoreTashkeel = preferences.restoreArabicSourceHarakat === true && arabic;
+    const savedWord = !restoreTashkeel && queryContext && typeof queryContext.text === 'string' && queryContext.text.trim() &&
       Number.isInteger(queryContext.partIndex) && queryContext.partIndex >= 0 &&
       typeof queryContext.word === 'string' && AynAyn.normalizeText(queryContext.word) === normalizedInput &&
       typeof queryContext.transliteration === 'string'
       ? { text: queryContext.text, partIndex: queryContext.partIndex,
           word: normalizedInput, transliteration: queryContext.transliteration,
           ...(queryContext.recoveredVowels?.length ? { recoveredVowels: queryContext.recoveredVowels } : {}) } : null;
-    // Reuse the saved transliteration and recover the source's pointing from its occurrence.
-    const sourcePart = displayedWord && legacy.anyHejazi(normalizedInput)
-      ? legacy.recoverSourceParts(normalizedInput, preferences, displayedWord)[0] : null;
+    const sourcePart = arabic && savedWord ? legacy.recoverSourceParts(normalizedInput, {
+      ...preferences, useSyntaxEndings: preferences.useSyntaxEndings !== false
+    }, savedWord)[0] : null;
+    const refreshSavedWord = sourcePart?.hasSyntaxRecovery === true;
+    const displayedWord = refreshSavedWord ? null : savedWord;
+    const displayContext = refreshSavedWord ? { ...queryContext, standaloneWord: false } : queryContext;
     const transliterated = displayedWord
       ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration,
           recoveredVowels: displayedWord.recoveredVowels,
           sourceVocalization: sourcePart?.src === normalizedInput ? sourcePart.sourceVocalization : undefined }],
           wordContext: displayedWord }
-      : legacy.transliterate2(normalizedInput, preferences, queryContext);
+      : legacy.transliterate2(normalizedInput, preferences, displayContext);
     const parts = buildTextParts(transliterated);
     const transliteration = displayedWord ? displayedWord.transliteration : legacy.anyTransliterable(normalizedInput)
       ? transliterated.textParts.map(part => part.trans).join('') : normalizedInput;
-    const useSourceReading = restoreTashkeel || (displayedWord && legacy.anyHejazi(normalizedInput));
-    const lookupPreferences = useSourceReading ? { ...preferences, restoreArabicSourceHarakat: false } : preferences;
+    const useSourceReading = restoreTashkeel || (arabic && savedWord) ||
+      transliterated.textParts.some(part => part.hasSyntaxRecovery);
+    const lookupPreferences = useSourceReading
+      ? { ...preferences, restoreArabicSourceHarakat: false, useSyntaxEndings: false }
+      : preferences;
     const lookupTransliteration = useSourceReading
       ? legacy.transliterate(normalizedInput, lookupPreferences, queryContext)
       : transliteration;

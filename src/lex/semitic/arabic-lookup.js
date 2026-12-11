@@ -150,6 +150,23 @@ function compatible(letters, reading) {
     });
 }
 
+export function arabicInflectionReadings(input) {
+    const form = standardArabicWord(input);
+    if (!form) return [];
+    const key = bare(form);
+    const letters = form.match(letterWithMarks);
+    const readings = new Map();
+    for (const entry of [...(reviewedReadings.get(key) ?? []), ...findLemmas(inflections.rows, key)]) {
+        const verb = entry.startsWith("V:");
+        const reading = (verb ? entry.slice(2) : entry).split("|")[0];
+        if (bare(reading) === key && (!harakat.test(form) || compatible(letters, reading))) {
+            const category = verb ? "verb" : "nominal";
+            readings.set(category + reading, { category, form: reading });
+        }
+    }
+    return [...readings.values()];
+}
+
 function matchingLemmas(form, category, closedOnly = false) {
     const key = bare(form);
     const other = otherReadings.get(key) || [];
