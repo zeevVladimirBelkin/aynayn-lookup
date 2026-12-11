@@ -16,7 +16,7 @@
       ]
     },
     "condition": {
-      "regexFilter": "^https://forvo\\.com/search/.*",
+      "regexFilter": "^https://forvo\\.com/search(-translations)?/.*",
       "resourceTypes": [
         "sub_frame"
       ]

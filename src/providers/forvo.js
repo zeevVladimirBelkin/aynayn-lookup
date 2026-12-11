@@ -23,7 +23,7 @@ import { AynAyn } from "../common-module.js";
 import * as providerUtils from "./provider-utils.js";
 const FORVO_FRAME_HEADER_SUPPORT = {
   id: "forvo_frame_headers",
-  regexFilter: "^https://forvo\\.com/search/.*",
+  regexFilter: "^https://forvo\\.com/search(-translations)?/.*",
   requestFilter: "https://forvo.com/*"
 };
 
