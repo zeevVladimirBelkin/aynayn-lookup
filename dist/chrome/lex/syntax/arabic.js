@@ -792,6 +792,27 @@ const grammar = {
 
 export { prepareArabicLookup as prepareArabicSyntax };
 
+// Try omitted hamza only when the original spelling has no lexical candidates.
+function* lexicalWithHamzaFallback(token, analyze, lookup) {
+    const original = [...lexical(token, analyze, lookup)];
+    yield* original;
+    if (original.length) return;
+    const match = /^([\u0648\u0641]?)\u0627/u.exec(token.text);
+    if (!match) return;
+    function restore(node) {
+        return { ...node,
+            text: token.text.slice(node.start - token.start, node.end - token.start),
+            dependents: node.dependents.map(edge => ({ ...edge, node: restore(edge.node) }))
+        };
+    }
+    for (const hamza of ["\u0623", "\u0625"]) {
+        const variant = match[1] + hamza + token.text.slice(match[0].length);
+        for (const item of lexical({ ...token, text: variant }, analyze, lookup)) {
+            yield { ...item, score: (item.score ?? 0) - 1, node: restore(item.node) };
+        }
+    }
+}
+
 export function analyzeArabicSyntax(text, { analyzeWord = analyzeArabicWord } = {}) {
     const words = new Map();
     const inflections = new Map();
@@ -803,5 +824,5 @@ export function analyzeArabicSyntax(text, { analyzeWord = analyzeArabicWord } = 
         if (!inflections.has(word)) inflections.set(word, arabicInflectionReadings(word));
         return inflections.get(word);
     }
-    return analyzeSyntax(text, { ...grammar, lexical: token => lexical(token, analyze, lookup) });
+    return analyzeSyntax(text, { ...grammar, lexical: token => lexicalWithHamzaFallback(token, analyze, lookup) });
 }
