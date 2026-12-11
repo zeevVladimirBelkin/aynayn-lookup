@@ -240,6 +240,11 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    or governed head. Clitic boundaries locate an ending on the stem
    before an attached pronoun. Morphology or attested inflection must
    support the written form. Source marks take precedence.
+   Agreement among unpruned trees can also establish the accusative on
+   day expressions such as يَوْمَ الجُمُعَةِ. An explicitly pointed
+   copula and a written nominative subject can establish accusative
+   nunation on a compatible feminine singular participial predicate
+   ending in tāʾ marbūṭa.
 2. **Generate proposals locally.** On the first eligible request in a result
    window, a worker loads the shared `onnxruntime/` directory, the Rawi
    Ensemble INT8 model and its vocabulary. It reuses a single-threaded WASM
@@ -266,6 +271,10 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    mood marker can corroborate verbal features in every available tree.
    Balanced and Statistical only use these features to check whole-word
    readings before comparing corpus support.
+   In an agreed adjectival attachment with a grounded head case, the
+   expected singular or dual number and known gender can rule out
+   contradictory corpus readings. The original counts remain available
+   when no compatible reading confirms the agreement.
 4. **Check each proposed mark.** Divide the observations supporting that
    mark by the total observations for the chosen evidence plus one. Accept
    a mark at 0.84 confidence, or at 0.94 for final vowels, including
@@ -275,6 +284,12 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    positions. After a governing preposition, omit a newly proposed
    ending that makes the reading exclusively verbal and retain compatible
    internal marks. New sukun is added only on waw (`و`) or ya (`ي`).
+
+   For a definite form absent from the word-form table, Balanced can use
+   the stem table to confirm internal marks proposed by Rawi. The
+   compatible stem observations must reach 0.94 confidence. A proposal
+   that conflicts with a fixed vowel is ineligible for this fallback.
+   Independent case rules continue to determine the final vowel.
 
    Balanced can use the 0.84 threshold for a proposed short case vowel
    when every complete tree in an unpruned analysis of the source

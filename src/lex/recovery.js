@@ -172,8 +172,11 @@ function recoverMissingLongVowels(parsedWord, context = undefined, sourceWord = 
 // Closed lexical readings; these marks are not inferred from a hamza seat.
 const lexicalVowels = new Map([
     ['أو', 'أَوْ'], ['في', 'فِي'], ['إلى', 'إِلَى'], ['على', 'عَلَى'],
+    ['وإلى', 'وَإِلَى'], ['فإلى', 'فَإِلَى'], ['وعلى', 'وَعَلَى'], ['فعلى', 'فَعَلَى'],
+    ['ومنذ', 'وَمُنْذُ', null, true], ['فمنذ', 'فَمُنْذُ', null, true],
     ['حتى', 'حَتَّى'], ['منذ', 'مُنْذُ'], ['مذ', 'مُذْ'], ['لدى', 'لَدَى'],
     ['ما', 'مَا'], ['لا', 'لَا'], ['ذا', 'ذَا'], ['ذو', 'ذُو'], ['يا', 'يَا'],
+    ['حيث', 'حَيْث', null, true],
     ['أب', 'أَب'], ['أخ', 'أَخ'], ['أم', 'أُمّ', [[1, 'shadda']]],
     // Prefer the nominal stem kull; preserve, but never infer, its case vowel.
     ['كل', 'كُلّ', null, true],
