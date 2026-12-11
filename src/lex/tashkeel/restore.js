@@ -25,7 +25,7 @@ import {
 } from "./model.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "./clitics.js";
 import { confidenceFromSupport, endingConfidenceThreshold, markConfidenceThreshold } from "./confidence.js";
-import { addCertainSyntaxEnding, findSyntaxEndings } from "./syntax-evidence.js";
+import { addCertainSyntaxEnding, findSyntaxEndings, passageSyntaxEvidence, syntaxVerbReadings } from "./syntax-evidence.js";
 import * as modelData from "./model-data.js";
 
 const { model, stemReadings, tracksObservations, contextKeys, contextArrays } = modelData;
@@ -123,21 +123,22 @@ function agreedReading(word, candidates, followsPreposition, lexicalFeatures) {
     return withConfidentMarks(word, supported, compatible, null);
 }
 
-function findReading(word, neighbors, lexicalFeatures) {
+function findReading(word, neighbors, lexicalFeatures, verbs) {
     const followsPreposition = prepositionSpelling(neighbors.previous, lexicalFeatures);
-    const candidates = [];
+    const readings = [];
     for (const [pointed, count, contexts, observations] of model[word.bare] ?? []) {
         const candidate = tashkeelWord(pointed);
         if (candidate?.bare === word.bare && word.marks.every((marks, index) =>
             marks.every(mark => candidate.marks[index].includes(mark))) &&
             !(followsPreposition && lexicalFeatures(pointed).pos === "verb")) {
-            candidates.push({ word: candidate, count, contexts,
+            readings.push({ word: candidate, count, contexts,
                 observations: observations ?? Math.ceil(count / legacyMaximumSourceWeight) });
         }
     }
-    if (!candidates.length) {
+    if (!readings.length) {
         return stemReadings && restoreCliticVowels(word, lexicalFeatures(word.pointed).analysis, stemReadings);
     }
+    const candidates = syntaxVerbReadings(readings, verbs, lexicalFeatures) ?? readings;
     const context = candidates.length > 1 ? contextEvidence(candidates, neighbors, lexicalFeatures) : null;
     if (!context) {
         return agreedReading(word, candidates, followsPreposition, lexicalFeatures);
@@ -157,11 +158,18 @@ function findReading(word, neighbors, lexicalFeatures) {
     return withConfidentMarks(word, supported, candidates, context);
 }
 
-export function findTashkeelReadings(parts) {
+export function findTashkeelReadings(parts, { useStatistics = true } = {}) {
     const readings = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
-    const endings = findSyntaxEndings(parts, lexicalFeatures);
+    if (!useStatistics) {
+        for (const [index, ending] of findSyntaxEndings(parts, lexicalFeatures)) {
+            const word = tashkeelWord(parts[index].src);
+            if (word) readings.set(index, addCertainSyntaxEnding(word, ending));
+        }
+        return readings;
+    }
     for (const passage of arabicPassages(parts)) {
+        const syntax = passageSyntaxEvidence(passage, lexicalFeatures, { checkVerbs: true });
         let previous, beforePrevious;
         for (const [position, { index, word }] of passage.entries()) {
             const neighbors = {
@@ -169,8 +177,10 @@ export function findTashkeelReadings(parts) {
                 next: passage[position + 1]?.word,
                 afterNext: passage[position + 2]?.word
             };
-            const reading = findReading(word, neighbors, lexicalFeatures);
-            const restored = addCertainSyntaxEnding(word, endings.get(index), reading ?? word);
+            const evidence = syntax?.get(index);
+            const verbs = evidence?.verb?.anchored ? evidence.verb.shapes : undefined;
+            const reading = findReading(word, neighbors, lexicalFeatures, verbs);
+            const restored = addCertainSyntaxEnding(word, evidence?.ending, reading ?? word);
             if (restored.pointed !== word.pointed) readings.set(index, restored);
             beforePrevious = previous;
             previous = reading ?? word;

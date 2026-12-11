@@ -49,7 +49,9 @@ export function prepareWordReading(word, options, context) {
     recoverLexicalVowels(parsedWord);
     recoverMissingDaggerAlif(parsedWord);
     recoverGovernedEnding(parsedWord, context);
-    if (options?.restoreArabicSourceHarakat === true && applyTashkeelReading(parsedWord, context?.tashkeelReading)) {
+    const tashkeelReading = options?.restoreArabicSourceHarakat === true
+        ? context?.tashkeelReading : context?.certainSyntaxReading;
+    if (applyTashkeelReading(parsedWord, tashkeelReading)) {
         parsedWord.analysis = analyzeArabicWord(parsedWord, context);
     }
     recoverFinalYud(parsedWord, context?.finalYudEvidence);

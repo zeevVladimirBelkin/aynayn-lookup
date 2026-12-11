@@ -23,7 +23,7 @@ import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } fr
 import { model } from "../model-data.js";
 import { isInflectingNominal, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
-import { addCertainSyntaxEnding, passageSyntaxEndings, startsCompoundOrdinal } from "../syntax-evidence.js";
+import { addCertainSyntaxEnding, passageSyntaxEvidence, startsCompoundOrdinal, syntaxVerbReadings } from "../syntax-evidence.js";
 import {
     balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
     confidenceFromSupport, endingConfidenceThreshold
@@ -135,7 +135,7 @@ function confirmVerbPatterns(word, previous, lexicalFeatures) {
     return patterns.length ? { patterns, ending, futurePrefix } : null;
 }
 
-function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, verb, syntaxConfirms) {
+function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, verb, syntaxChecks, checkedVerb) {
     const observations = context?.observations ?? candidates?.map(candidate => candidate.observations);
     const total = context?.observedTotal ?? observations?.reduce((sum, count) => sum + count, 0);
     const ending = endingPosition({ bare: word.bare, marks: proposed });
@@ -145,6 +145,10 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
             !(fixedVowel && vowelMark.test(mark)) && !optionalSukun(mark, word.bare[position]));
     });
     const matchesVerb = verb?.patterns.some(pattern => matchesPattern(pattern, additions));
+    const matchesInternalMarks = ({ word: candidate }) => additions.every((marks, position) => marks.every(mark =>
+        position === ending && vowelMark.test(mark) || candidate.marks[position].includes(mark)));
+    const matchesSyntax = !checkedVerb || candidates.some(matchesInternalMarks);
+    let corroboratingForms;
     let added = false;
     const marks = fixedMarks.map((fixed, position) => {
         const accepted = additions[position].filter(mark => {
@@ -154,15 +158,26 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
             if (agrees && ((position === word.bare.length - 1 && mark === verb.ending) ||
                 (verb.futurePrefix && position === 0 && mark === fatha))) return true;
             if (verb && !matchesVerb && !agrees) return false;
+            if (!matchesSyntax && !candidates.every(candidate => candidate.word.marks[position].includes(mark))) {
+                return false;
+            }
             const support = candidates.reduce((sum, candidate, index) =>
                 sum + (candidate.word.marks[position].includes(mark) ? observations[index] : 0), 0);
             const confidence = confidenceFromSupport(support, total);
             if (position === ending && vowel) {
                 return confidence >= endingConfidenceThreshold || position === word.bare.length - 1 &&
-                    confidence >= balancedMarkConfidenceThreshold && syntaxConfirms(mark);
+                    confidence >= balancedMarkConfidenceThreshold && syntaxChecks.ending(position, mark);
             }
-            return confidence >= (matchesVerb && agrees
-                ? balancedVerbMarkConfidenceThreshold : balancedMarkConfidenceThreshold);
+            const threshold = matchesVerb && agrees
+                ? balancedVerbMarkConfidenceThreshold : balancedMarkConfidenceThreshold;
+            if (confidence >= threshold) return true;
+            if (verb || confidence < balancedVerbMarkConfidenceThreshold) return false;
+            if (!corroboratingForms) {
+                const forms = syntaxChecks.verb();
+                corroboratingForms = forms?.some(matchesInternalMarks) ? forms : [];
+            }
+            return corroboratingForms.length > 0 &&
+                corroboratingForms.every(candidate => candidate.word.marks[position].includes(mark));
         });
         added ||= accepted.length > 0;
         return [...fixed, ...accepted];
@@ -174,35 +189,52 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
     const readings = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
     for (const [passageIndex, passage] of passages.entries()) {
-        let endings = passageSyntaxEndings(passage, lexicalFeatures);
+        let syntax = passageSyntaxEvidence(passage, lexicalFeatures, { checkVerbs: requireConfirmation });
         const fixed = passage.map(({ index, word }) => {
             const firstStage = tashkeelWord(parts[index].sourceVocalization?.text ?? word.pointed);
             return firstStage?.bare === word.bare ? firstStage : word;
         });
         for (const [position, { index, word }] of passage.entries()) {
-            const syntaxEnding = endings?.get(index);
-            const fixedWord = addCertainSyntaxEnding(fixed[position], syntaxEnding);
+            const evidence = syntax?.get(index);
+            const fixedWord = addCertainSyntaxEnding(fixed[position], evidence?.ending);
             if (fixedWord !== fixed[position]) readings.set(index, fixedWord);
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
             const previous = fixed[position - 1];
             const next = passage[position + 1]?.word;
             const followsPreposition = requireConfirmation && followsGoverningPreposition(previous, lexicalFeatures);
-            const candidates = requireConfirmation
+            const corpusReadings = requireConfirmation
                 ? compatibleReadings(word, fixed[position].marks, followsPreposition, lexicalFeatures) : null;
+            const compatible = syntaxVerbReadings(corpusReadings,
+                evidence?.verb?.anchored ? evidence.verb.shapes : undefined, lexicalFeatures);
+            const candidates = compatible ?? corpusReadings;
             const verb = requireConfirmation && !followsPreposition
                 ? confirmVerbPatterns(fixedWord, previous, lexicalFeatures) : null;
             const context = candidates?.length > 1 ? contextEvidence(candidates, {
                 previous, beforePrevious: fixed[position - 2],
                 next, afterNext: passage[position + 2]?.word
             }, lexicalFeatures, balancedMarkConfidenceThreshold) : null;
-            const syntaxConfirms = mark => {
-                // Evaluate syntax only when corpus support falls between the two thresholds.
-                endings ??= passageSyntaxEndings(passage, lexicalFeatures, true) ?? new Map();
-                return endings.get(index)?.mark === mark;
+            const syntaxForWord = () => {
+                // Run the chart on demand when the corpus score is close to a threshold.
+                syntax ??= passageSyntaxEvidence(passage, lexicalFeatures, {
+                    checkProposal: true, checkVerbs: true
+                }) ?? new Map();
+                return syntax.get(index);
+            };
+            const syntaxChecks = {
+                ending(position, mark) {
+                    const ending = syntaxForWord()?.ending;
+                    return ending?.letter === position && ending.mark === mark;
+                },
+                verb() {
+                    if (!candidates.some(({ word }) => lexicalFeatures(word.pointed).analysis.analyses.some(reading =>
+                        reading.grammar.pos === "verb"))) return null;
+                    return syntaxVerbReadings(candidates, syntaxForWord()?.verb?.shapes, lexicalFeatures);
+                }
             };
             const reading = candidates?.length === 0 && !verb
-                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb, syntaxConfirms);
+                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb, syntaxChecks,
+                    compatible !== null);
             const accepted = reading && followsPreposition
                 ? afterPreposition(reading, fixedWord, lexicalFeatures) : reading;
             const confirmed = requireConfirmation

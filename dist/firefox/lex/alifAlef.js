@@ -330,8 +330,12 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
         ? buildFinalYudEvidence(rv.textParts.filter(part => part.isword).map(part => part.src))
         : undefined;
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
-    const tashkeelReadings = options.restoreArabicSourceHarakat === true
+    const restoreSourceHarakat = options.restoreArabicSourceHarakat === true;
+    const tashkeelReadings = restoreSourceHarakat
         ? options.tashkeelReadings ?? findTashkeelReadings(rv.textParts) : null;
+    const syntaxReadings = !restoreSourceHarakat && (options.useSyntaxEndings ?? Boolean(wordRenderer)) &&
+        /[ء-غف-يٱ]/u.test(sourceText)
+        ? findTashkeelReadings(rv.textParts, { useStatistics: false }) : null;
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         const part = rv.textParts[i];
@@ -351,11 +355,13 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
             }
             const context = { text: sourceText, textParts: rv.textParts, partIndex: i,
                 prevWord, finalYudEvidence, missingVowelEvidence, tashkeelReading: tashkeelReadings?.get(i),
-                standaloneWord: selectedPartIndex !== null };
+                certainSyntaxReading: syntaxReadings?.get(i),
+                standaloneWord: selectedPartIndex !== null && wordContext?.standaloneWord !== false };
 
             if (arabic) {
                 // Source pointing is available even when no transliteration is requested.
                 context.wordReading = prepareWordReading(part.src, options, context);
+                if (context.certainSyntaxReading) part.hasSyntaxRecovery = true;
                 const vocalized = sourceVocalization(context.wordReading);
                 if (vocalized) part.sourceVocalization = vocalized;
             }

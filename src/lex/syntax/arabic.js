@@ -120,9 +120,9 @@ function annotate(node, additions) {
 }
 
 function wordNode(token, grammar) {
-    const { gender, number, person, aspect, mood, voice, form, cases, inflectable } = grammar;
+    const { gender, number, person, aspect, mood, voice, form, cases, definite, state, declension, inflectable } = grammar;
     return annotate(leaf(token, grammar.pos), {
-        gender, number, person, aspect, mood, voice, form,
+        gender, number, person, aspect, mood, voice, form, definite, state, declension,
         cases: cases?.length ? cases : undefined,
         inflectable: grammar.pos === "pronoun" ? false : inflectable
     });
@@ -143,16 +143,17 @@ function withCase(node, expectedCase) {
 
 function nominal(token, reading) {
     const grammar = reading.grammar;
+    const definite = grammar.definite ?? Boolean(reading.article);
     return {
         kind: "nominal",
         cases: grammar.cases ?? [],
         number: grammar.number ?? null,
         gender: grammar.gender ?? null,
         person: grammar.person ?? 3,
-        definite: grammar.definite ?? Boolean(reading.article),
+        definite,
         adjective: grammar.pos === "adjective" || grammar.pos === "participle",
         canConstruct: !reading.article && !reading.pronoun && !/[\u064b-\u064d]/u.test(token.text),
-        node: wordNode(token, grammar)
+        node: wordNode(token, { ...grammar, definite })
     };
 }
 
@@ -199,7 +200,8 @@ function possessed(head, suffix, reading, score) {
     const item = nominal(head, reading.pronoun === "ي"
         ? { ...reading, grammar: { ...reading.grammar, cases: [] } } : reading);
     const pronoun = pronounNode(suffix, reading.pronoun, "genitive");
-    return { ...item, definite: true, score, node: attach(item.node, "possessor", pronoun) };
+    const headNode = annotate(item.node, { state: "construct", definite: true });
+    return { ...item, definite: true, score, node: attach(headNode, "possessor", pronoun) };
 }
 
 function* dictionaryPossessives(token, bare, lookup) {
@@ -340,14 +342,17 @@ function* wordCandidates(token, bare, analysis, analyze, lookup, markers = match
             }
         }
     }
+    const pointed = /[\u064b-\u0652]/u.test(token.text);
+    const voices = pointed ? new Set(analyses.filter(reading => reading.grammar.pos === "verb" && reading.grammar.aspect)
+        .map(reading => reading.grammar.voice)) : null;
+    const writtenVoice = voices?.size === 1 ? voices.values().next().value : undefined;
     let hasNominal = false, hasVerb = false;
     for (const reading of analyses) {
         if (reading.prefixSegments?.some(segment => segment.index === 0 &&
             (segment.kind === "conjunction" || segment.kind === "interrogative"))) continue;
         const { grammar } = reading;
         const category = grammar.pos === "verb" ? "verb" : "nominal";
-        const unattestedPast = category === "verb" && grammar.aspect === "perfect" && grammar.form <= 3 &&
-            !/[\u064b-\u0652]/u.test(token.text);
+        const unattestedPast = category === "verb" && grammar.aspect === "perfect" && grammar.form <= 3 && !pointed;
         const lexicalScore = reading.evidence.includes("lexicon") ? 3 :
             categories.has(category) ? 2 : categories.size || unattestedPast ? -1 : 0;
         const score = category === "verb" && attestedVerbs.size
@@ -384,7 +389,7 @@ function* wordCandidates(token, bare, analysis, analyze, lookup, markers = match
                 gender: grammar.gender ?? null,
                 number: grammar.number ?? null,
                 introducesSpeech: grammar.voice !== "passive" && speechRoots.get(root) === grammar.form,
-                node
+                node: annotate(node, { root: reading.root, writtenVoice })
             };
         } else if (nominalPositions.has(grammar.pos)) {
             const bound = reading.prefixSegments?.find(segment => segment.kind === "preposition");
@@ -562,9 +567,10 @@ function nominalModifiers(left, right, add) {
         }
     }
     if (left.canConstruct && !left.definite && !right.numeral && hasCase(right, "genitive")) {
+        const head = annotate(left.node, { state: "construct", definite: right.definite });
         add({ ...left, definite: right.definite, canConstruct: false,
             time: left.time === "day-unit" && right.time === "weekday" ? "day" : left.time,
-            node: attach(left.node, "possessor", withCase(right.node, "genitive")) });
+            node: attach(head, "possessor", withCase(right.node, "genitive")) });
     }
 }
 
@@ -652,9 +658,14 @@ function combine(left, right, emit) {
             add({ kind: left.embedded ? "subordinate" : "clause", reportable: left.reportable, node });
         }
     }
-    if (left.kind === "verb" && !left.object && (left.introducesSpeech && right.reportable && isSentence(right) ||
-        left.mayTakeObject && (right.kind === "subordinate" || right.kind === "verb" && right.embedded && !right.copular))) {
-        add({ ...left, object: true, node: attach(left.node, "clausal-complement", right.node) });
+    if (left.kind === "verb" && !left.object) {
+        const subordinate = right.kind === "subordinate" || right.kind === "verb" && right.embedded && !right.copular;
+        if (left.mayTakeObject && subordinate || left.introducesSpeech && right.reportable && isSentence(right)) {
+            add({ ...left, object: true, node: attach(left.node, "clausal-complement", right.node) });
+        } else if (subordinate && !left.subject && left.node.features?.voice === "passive") {
+            add({ ...left, subject: true, node: attach(left.node, "clausal-subject", right.node) },
+                left.node.features.writtenVoice === "passive" ? 0 : -1);
+        }
     }
     if (left.kind === "relativeMarker" && isSentence(right)) {
         // In a dependency tree the relative pronoun can fill the verb's
@@ -668,7 +679,8 @@ function combine(left, right, emit) {
         add({ ...left, canConstruct: false, node: attach(left.node, "relative-clause", right.node) });
     }
     if (left.kind === "relator" && right.kind === "nominal" && hasCase(right, "genitive")) {
-        add({ kind: "prepositional", node: attach(left.node, "possessor", withCase(right.node, "genitive")) }, 1);
+        const head = annotate(left.node, { governsCase: "genitive" });
+        add({ kind: "prepositional", node: attach(head, "possessor", withCase(right.node, "genitive")) }, 1);
     }
     if (left.kind === "preposition" && right.kind === "nominal" && hasCase(right, "genitive")) {
         add(prepositional(left.node, right), 1);

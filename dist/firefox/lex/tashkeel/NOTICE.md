@@ -208,6 +208,10 @@ packages.
 
 ## Rawi inference in the extension
 
+Transliteration uses certain syntax-derived endings even when Arabic
+source restoration is disabled. Provider queries use the source-based
+reading and lookup variants.
+
 When **Arabic — Restore Harakat (Tashkeel)** is enabled, the restoration
 mode controls how the result window adds marks to the first-stage reading.
 
@@ -229,10 +233,13 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    spellings. The trees can supply an ending when they agree on the
    mark and a separate grammatical cue establishes it. Cues include a
    governing preposition, an explicitly marked إِنَّ or أَنَّ, and
-   أَنْ with a regular imperfect verb. An agreeing adjective can inherit
-   a case established in the same tree when the analysis is unpruned.
-   The morphology must support the written form of the ending.
-   Written marks take precedence.
+   أَنْ with a regular imperfect verb. The parser follows government
+   through compound prepositions and demonstratives. An agreeing adjective
+   or conjunct can inherit a case established in the same unpruned tree.
+   Construct complements can receive a genitive supported by the written
+   or governed head. Clitic boundaries locate an ending on the stem
+   before an attached pronoun. Morphology or attested inflection must
+   support the written form. Source marks take precedence.
 2. **Generate proposals locally.** On the first eligible request in a result
    window, a worker loads the shared `onnxruntime/` directory, the Rawi
    Ensemble INT8 model and its vocabulary. It reuses a single-threaded WASM
@@ -244,9 +251,9 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    original letter positions. [Model attribution](rawi/vendor/rawi/NOTICE.md)
 3. **Choose the evidence for each word.** The bundled table supplies readings
    of the same spelling that agree with the source and ordinary recovery.
-   The filter looks at
-   neighboring spellings and stems, including extended contexts around
-   prepositions. The previous word can contribute its first-stage marks.
+   The filter looks at neighboring spellings and stems, including extended
+   contexts around prepositions. The previous word can contribute its
+   first-stage marks.
    Stored contexts have at least eight observations before filtering for
    compatibility. The first usable context distinguishes the compatible
    readings and meets the internal-mark confidence threshold for their
@@ -255,6 +262,10 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    After a governing preposition, prefer table readings that allow a
    nonverbal interpretation. A preposition with an attached object
    pronoun already has its complement.
+   Written argument cases, a personal subject pronoun, or a recognized
+   mood marker can corroborate verbal features in every available tree.
+   Balanced and Statistical only use these features to check whole-word
+   readings before comparing corpus support.
 4. **Check each proposed mark.** Divide the observations supporting that
    mark by the total observations for the chosen evidence plus one. Accept
    a mark at 0.84 confidence, or at 0.94 for final vowels, including
@@ -270,6 +281,11 @@ statistical reading prepared in step 1 and keeps Rawi idle.
    gives the same ending. Corpus evidence still has to reach that
    threshold for the proposal. A syntactically determined ending
    added in step 1 takes precedence over a conflicting proposal.
+   For an internal verb mark, an unpruned whole-verb analysis can
+   corroborate a proposal at 0.80 when all compatible corpus readings
+   support that mark and at least one matches the proposal's internal
+   marks. A compatible shape is a complete combination of features
+   from a single tree.
 
    A governing preposition or confirmed attached preposition can
    confirm Rawi's proposed final kasra on a simple declinable form with
