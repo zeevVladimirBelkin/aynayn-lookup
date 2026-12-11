@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-const MAX_CHART_TOKENS = 32;
+const MAX_CHART_TOKENS = 96;
 const MAX_CANDIDATES_PER_KIND = 12;
 const MAX_TREES = 8;
 const tokenPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,٫٬]\p{Nd}+)*|[^\s]/gu;
