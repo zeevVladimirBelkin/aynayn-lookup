@@ -87,7 +87,8 @@ for (const [form, kind, features] of [
     ["أَوْ", "coordinator", {}], ["بَلْ", "coordinator", {}],
     ["لَكِنْ", "coordinator", {}], ["لَكِنَّ", "nominalMarker", {}],
     ["الْآنَ", "adverb", { prepositionalComplement: true }],
-    ...["أَمْسِ", "غَدًا", "دَائِمًا", "أَيْضًا", "جِدًّا", "تَقْرِيبًا", "كَيْفَ", "أَيْنَ", "مَتَى", "هَلْ", "كَمَا"]
+    ["أَمْسِ", "adverb", { prepositionalComplement: true }],
+    ...["غَدًا", "دَائِمًا", "أَيْضًا", "جِدًّا", "تَقْرِيبًا", "كَيْفَ", "أَيْنَ", "مَتَى", "هَلْ", "كَمَا"]
         .map(form => [form, "adverb", {}]),
     ...[
         ["كَانَ", 3, "singular", "masculine"], ["كَانَتْ", 3, "singular", "feminine"],
@@ -343,6 +344,9 @@ function* wordCandidates(token, bare, analysis, analyze, lookup, markers = match
         }
     }
     const pointed = /[\u064b-\u0652]/u.test(token.text);
+    const sourceMarks = pointed && markers.some(marker => marker.kind === "copula") && tashkeelWord(token.text)?.marks;
+    const markedCopular = sourceMarks && markers.some(marker => marker.kind === "copula" &&
+        marker.marks.every((marks, index) => marks.every(mark => sourceMarks[index].includes(mark))));
     const voices = pointed ? new Set(analyses.filter(reading => reading.grammar.pos === "verb" && reading.grammar.aspect)
         .map(reading => reading.grammar.voice)) : null;
     const writtenVoice = voices?.size === 1 ? voices.values().next().value : undefined;
@@ -381,7 +385,8 @@ function* wordCandidates(token, bare, analysis, analyze, lookup, markers = match
                 score,
                 subject: false,
                 object: Boolean(reading.pronoun),
-                mayTakeObject: grammar.voice !== "passive" && grammar.form !== 7 && grammar.form !== 9 &&
+                mayTakeObject: !markedCopular &&
+                    grammar.voice !== "passive" && grammar.form !== 7 && grammar.form !== 9 &&
                     !intransitiveRoots.get(grammar.form)?.has(root),
                 aspect: grammar.aspect,
                 mood: grammar.mood ?? null,
@@ -449,7 +454,8 @@ function bareForm(text) {
 
 function* componentCandidates(token, bare, analysis, analyze, lookup) {
     const markers = matchingClosed(token, bare);
-    const time = dayUnits.has(bare) ? "day-unit" : weekdays.has(bare) ? "weekday" : null;
+    const time = dayUnits.has(bare) ? "day-unit" :
+        weekdays.has(bare) || ["أمس", "اليوم", "الغد"].includes(bare) ? "day-name" : null;
     for (const candidate of wordCandidates(token, bare, analysis, analyze, lookup, markers)) {
         yield time && candidate.kind === "nominal" ? { ...candidate, time } : candidate;
     }
@@ -558,8 +564,8 @@ function nominalModifiers(left, right, add) {
             const gender = left.gender ?? (singleOrDual && left.number === right.number ? right.gender : null);
             const head = annotate(left.node, { expectedGender: left.gender ? undefined : gender });
             const adjective = annotate(right.node, {
-                expectedGender: singleOrDual && !right.gender ? gender : undefined,
-                expectedNumber: singleOrDual && !right.number ? left.number : undefined
+                    expectedGender: singleOrDual ? left.gender : undefined,
+                    expectedNumber: singleOrDual ? left.number : undefined
             });
             const node = attach(head, "adjective", adjective);
             add({ ...left, gender, cases, node: cases.length === 1 ? withCase(node, cases[0]) : node },
@@ -569,7 +575,7 @@ function nominalModifiers(left, right, add) {
     if (left.canConstruct && !left.definite && !right.numeral && hasCase(right, "genitive")) {
         const head = annotate(left.node, { state: "construct", definite: right.definite });
         add({ ...left, definite: right.definite, canConstruct: false,
-            time: left.time === "day-unit" && right.time === "weekday" ? "day" : left.time,
+            time: left.time === "day-unit" && right.time === "day-name" ? "day" : left.time,
             node: attach(head, "possessor", withCase(right.node, "genitive")) });
     }
 }
@@ -597,7 +603,8 @@ function fixedPreposition(left, right) {
 function temporalOblique(verb, time) {
     if (!verb.copular && (time.time === "day" || time.calendar === "date" || time.calendar === "day-month") &&
         hasCase(time, "accusative")) {
-        return { ...verb, node: attach(verb.node, "oblique", withCase(time.node, "accusative")) };
+        const node = time.time === "day" ? annotate(time.node, { temporalUnit: "day" }) : time.node;
+        return { ...verb, node: attach(verb.node, "oblique", withCase(node, "accusative")) };
     }
     return null;
 }

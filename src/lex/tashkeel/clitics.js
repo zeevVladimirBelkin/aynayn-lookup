@@ -82,7 +82,7 @@ export function learnNominalStem(word, analysis) {
     return [structure.stem, spellingWithMarks(structure.stem, internalMarks(word.marks, structure))];
 }
 
-export function restoreCliticVowels(word, analysis, stems) {
+export function restoreCliticVowels(word, analysis, stems, threshold = markConfidenceThreshold) {
     const structure = nominalStructure(word, analysis);
     if (!structure || (structure.start === 0 && !structure.pronoun)) return undefined;
     const written = internalMarks(word.marks, structure);
@@ -97,7 +97,7 @@ export function restoreCliticVowels(word, analysis, stems) {
             total += observations;
         }
     }
-    if (confidenceFromSupport(total, total) < markConfidenceThreshold) return undefined;
+    if (confidenceFromSupport(total, total) < threshold) return undefined;
 
     const marks = word.marks.map(attached => [...attached]);
     function add(position, mark) {

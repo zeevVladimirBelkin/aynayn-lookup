@@ -20,10 +20,11 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
-import { model } from "../model-data.js";
-import { isInflectingNominal, spellingWithMarks } from "../clitics.js";
+import { model, stemReadings } from "../model-data.js";
+import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
-import { addCertainSyntaxEnding, passageSyntaxEvidence, startsCompoundOrdinal, syntaxVerbReadings } from "../syntax-evidence.js";
+import { addCertainSyntaxEnding, passageSyntaxEvidence, startsCompoundOrdinal, syntaxNominalReadings,
+    syntaxVerbReadings } from "../syntax-evidence.js";
 import {
     balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
     confidenceFromSupport, endingConfidenceThreshold
@@ -185,6 +186,26 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
     return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
 }
 
+function confirmUnlistedStem(word, proposed, lexicalFeatures) {
+    if (!stemReadings || model[word.bare]?.length || !/^(?:[وف])?(?:[بك]?ال|لل)/u.test(word.bare)) return null;
+    if (word.marks.some((fixed, position) => fixed.some(mark => vowelMark.test(mark) &&
+        proposed[position].some(value => vowelMark.test(value) && value !== mark &&
+            !optionalSukun(value, word.bare[position]))))) return null;
+    const analysis = lexicalFeatures(word.pointed).analysis;
+    if (analysis.hasArticle !== true) return null;
+    const reading = restoreCliticVowels(word, analysis, stemReadings, endingConfidenceThreshold);
+    if (!reading) return null;
+    let added = false;
+    const marks = word.marks.map((fixed, position) => {
+        if (position === word.bare.length - 1) return fixed;
+        const additions = reading.marks[position].filter(mark => !fixed.includes(mark) &&
+            proposed[position].includes(mark) && !optionalSukun(mark, word.bare[position]));
+        added ||= additions.length > 0;
+        return [...fixed, ...additions];
+    });
+    return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
+}
+
 export function filterRawiReadings(passages, parts, predictions, requireConfirmation = true) {
     const readings = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
@@ -207,7 +228,8 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
                 ? compatibleReadings(word, fixed[position].marks, followsPreposition, lexicalFeatures) : null;
             const compatible = syntaxVerbReadings(corpusReadings,
                 evidence?.verb?.anchored ? evidence.verb.shapes : undefined, lexicalFeatures);
-            const candidates = compatible ?? corpusReadings;
+            const candidates = compatible ?? syntaxNominalReadings(corpusReadings, evidence?.nominal, lexicalFeatures) ??
+                corpusReadings;
             const verb = requireConfirmation && !followsPreposition
                 ? confirmVerbPatterns(fixedWord, previous, lexicalFeatures) : null;
             const context = candidates?.length > 1 ? contextEvidence(candidates, {
@@ -233,7 +255,8 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
                 }
             };
             const reading = candidates?.length === 0 && !verb
-                ? null : mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb, syntaxChecks,
+                ? confirmUnlistedStem(fixedWord, proposed, lexicalFeatures) :
+                    mergeProposedMarks(word, proposed, fixedWord.marks, candidates, context, verb, syntaxChecks,
                     compatible !== null);
             const accepted = reading && followsPreposition
                 ? afterPreposition(reading, fixedWord, lexicalFeatures) : reading;

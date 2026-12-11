@@ -38,6 +38,8 @@ const personalSubject = /^(?:[وف])?(?:أنا|نحن|أنت(?:ما|م|ن)?|هو
 const possessiveSuffix = /(?:ه(?:ا|م|ما|ن)?|نا|ك(?:م|ما|ن)?)$/u;
 const writtenEndingOnly = /[اآويىٱ]$/u;
 const nominalPositions = new Set(["noun", "nominal", "adjective", "participle"]);
+const temporalConstructions = /^(?:يوم|صباح|مساء|ليلة) (?:السبت|الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|أمس|اليوم|الغد)$/u;
+const markedCopula = /^(?:كَانَ(?:تْ|وا)?|لَيْسَ(?:تْ)?)$/u;
 
 export function startsCompoundOrdinal(word, next, analyses) {
     const tail = word.bare.endsWith("ة") ? "عشرة" : "عشر";
@@ -88,6 +90,17 @@ function writtenConstructHead(word, lexicalFeatures) {
     const { analyses } = lexicalFeatures(word.pointed).analysis;
     return analyses.length > 0 && analyses.every(reading => !reading.prefix && !reading.pronoun &&
         !reading.article && isInflectingNominal(reading));
+}
+
+function predicateEnding(word, lexicalFeatures) {
+    // Tāʾ marbūṭa takes accusative nunation without a spelling change.
+    if (!word.bare.endsWith("ة") || article.test(word.bare) || !word.hasMarks) return null;
+    const { analyses } = lexicalFeatures(word.pointed).analysis;
+    return analyses.length && analyses.every(reading =>
+        reading.grammar.pos === "participle" && reading.grammar.form > 1 &&
+        isInflectingNominal(reading) && reading.grammar.number === "singular" &&
+        !reading.grammar.declension && !reading.article && !reading.prefix && !reading.pronoun &&
+        ["", "ة"].includes(reading.suffix)) ? "\u064b" : null;
 }
 
 function governingPreposition(word, lexicalFeatures) {
@@ -170,7 +183,8 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
         return Boolean(ending && word.marks.at(-1).includes(ending));
     }
     function verbConstraint(node, position) {
-        const { root, aspect, voice, form, person, number, gender, expectedMood, writtenVoice } = node.features ?? {};
+        const { root, aspect, voice, form, person, number = node.features?.expectedNumber,
+            gender = node.features?.expectedGender, expectedMood, writtenVoice } = node.features ?? {};
         if (!aspect || !person) return undefined;
         const subject = node.dependents.find(edge => edge.role === "subject")?.node;
         const object = node.dependents.find(edge => edge.role === "object")?.node;
@@ -207,16 +221,32 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
             const entry = {};
             const expected = nominalPositions.has(node.partOfSpeech) ? node.features?.expectedCase : undefined;
             const construct = node.features?.state === "construct";
-            const ending = suffix === "ي" ? null :
-                caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct);
             const written = word.marks.at(-1).find(mark => vowelMark.test(mark));
+            let temporal = false, predicate = false;
+            if (expected === "accusative" && !limited) {
+                if (role === "oblique" && node.features?.temporalUnit === "day") {
+                    const complement = node.dependents.find(edge => edge.role === "possessor");
+                    const day = complement && asSlot(complement.node);
+                    temporal = day?.slot.position === position + 1 &&
+                        temporalConstructions.test(word.bare + " " + day.word.bare);
+                }
+                if (!suffix && !construct && markedCopula.test(slots[position - 2]?.word.pointed ?? "")) {
+                    const copula = node.dependents.find(edge => edge.role === "copula");
+                    const subject = node.dependents.find(edge => edge.role === "subject")?.node;
+                    predicate = Boolean(copula && asSlot(copula.node)?.slot.position === position - 2 &&
+                        hasWrittenCase(subject, "nominative") && asSlot(subject)?.slot.position === position - 1);
+                }
+            }
+            const ending = suffix === "ي" ? null :
+                caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct) ||
+                (predicate ? predicateEnding(word, lexicalFeatures) : null);
             const preposition = expected === "genitive" && (boundPreposition || prepositionFor(node, position));
             const marker = role === "subject" && expected === "accusative" &&
                 isMarkedAccusativeParticle(adjacentGovernor(parent, "marker", position));
             const possessor = role === "possessor" && expected === "genitive" && head?.position === position - 1 &&
                 (head.relator || !limited && head.construct);
             const agreement = expected && !limited && (role === "adjective" || role === "conjunct") && head?.case === expected;
-            const certain = Boolean(preposition || marker || possessor || agreement);
+            const certain = Boolean(preposition || marker || possessor || agreement || temporal || predicate);
             facts = {
                 position,
                 case: (preposition && (!written || written === kasra || written === "\u064d") ||
@@ -235,7 +265,11 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
                 entry.ending = { mark: fatha, letter, certain: true };
             }
             if (checkVerbs && node.partOfSpeech === "verb") entry.verb = verbConstraint(node, position);
-            if (entry.ending || entry.verb) evidence.set(slot.index, entry);
+            if (checkVerbs && agreement && role === "adjective") {
+                const { expectedGender, expectedNumber } = node.features;
+                if (expectedGender || expectedNumber) entry.nominal = { gender: expectedGender, number: expectedNumber };
+            }
+            if (entry.ending || entry.verb || entry.nominal) evidence.set(slot.index, entry);
         }
         for (const edge of node.dependents) visit(edge.node, node, edge.role, facts);
     }
@@ -249,6 +283,8 @@ function canUseSyntax(passage, lexicalFeatures, allowCorpusConfirmation) {
         const previous = passage[position - 1]?.word;
         const written = word.marks.at(-1).find(mark => vowelMark.test(mark));
         const nominal = articleWithPrefix.test(word.bare) && !writtenEndingOnly.test(word.bare);
+        if (!written && (temporalConstructions.test(word.bare + " " + passage[position + 1]?.word.bare) ||
+            word.bare.endsWith("ة") && markedCopula.test(passage[position - 2]?.word.pointed ?? ""))) return true;
         const hasSuffix = !nominal && possessiveSuffix.test(word.bare);
         const previousPreposition = (nominal && !written || hasSuffix) && governingPreposition(previous, lexicalFeatures);
         if (!written && (isMarkedSubjunctive(previous) || nominal &&
@@ -314,7 +350,11 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
                         };
                     }
                 }
-                if (entry.ending || entry.verb) evidence.set(index, entry);
+                if (first.nominal) {
+                    const shapes = possibilities.map(entries => entries.get(index)?.nominal);
+                    if (shapes.every(Boolean)) entry.nominal = shapes;
+                }
+                if (entry.ending || entry.verb || entry.nominal) evidence.set(index, entry);
             }
         }
     }
@@ -340,6 +380,22 @@ export function syntaxVerbReadings(candidates, shapes, lexicalFeatures) {
             return actual === expected || actual == null && (field === "gender" || field === "mood");
         }))));
     return compatible.length ? compatible : null;
+}
+
+export function syntaxNominalReadings(candidates, shapes, lexicalFeatures) {
+    if (!candidates?.length || !shapes?.length) return null;
+    let confirmed = false;
+    const compatible = candidates.filter(({ word }) => {
+        const { analyses } = lexicalFeatures(word.pointed).analysis;
+        if (!analyses.length) return true;
+        return analyses.some(({ grammar }) => isInflectingNominal({ grammar }) && shapes.some(shape => {
+            const fields = Object.entries(shape).filter(([, expected]) => expected != null);
+            if (!fields.every(([field, expected]) => grammar[field] == null || grammar[field] === expected)) return false;
+            confirmed ||= fields.every(([field, expected]) => grammar[field] === expected);
+            return true;
+        }));
+    });
+    return confirmed && compatible.length ? compatible : null;
 }
 
 export function addCertainSyntaxEnding(word, ending, reading = word) {

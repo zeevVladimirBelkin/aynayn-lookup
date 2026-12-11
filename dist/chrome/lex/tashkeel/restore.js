@@ -25,7 +25,8 @@ import {
 } from "./model.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "./clitics.js";
 import { confidenceFromSupport, endingConfidenceThreshold, markConfidenceThreshold } from "./confidence.js";
-import { addCertainSyntaxEnding, findSyntaxEndings, passageSyntaxEvidence, syntaxVerbReadings } from "./syntax-evidence.js";
+import { addCertainSyntaxEnding, findSyntaxEndings, passageSyntaxEvidence, syntaxNominalReadings,
+    syntaxVerbReadings } from "./syntax-evidence.js";
 import * as modelData from "./model-data.js";
 
 const { model, stemReadings, tracksObservations, contextKeys, contextArrays } = modelData;
@@ -123,7 +124,7 @@ function agreedReading(word, candidates, followsPreposition, lexicalFeatures) {
     return withConfidentMarks(word, supported, compatible, null);
 }
 
-function findReading(word, neighbors, lexicalFeatures, verbs) {
+function findReading(word, neighbors, lexicalFeatures, evidence) {
     const followsPreposition = prepositionSpelling(neighbors.previous, lexicalFeatures);
     const readings = [];
     for (const [pointed, count, contexts, observations] of model[word.bare] ?? []) {
@@ -138,7 +139,9 @@ function findReading(word, neighbors, lexicalFeatures, verbs) {
     if (!readings.length) {
         return stemReadings && restoreCliticVowels(word, lexicalFeatures(word.pointed).analysis, stemReadings);
     }
-    const candidates = syntaxVerbReadings(readings, verbs, lexicalFeatures) ?? readings;
+    const verbs = evidence?.verb?.anchored ? evidence.verb.shapes : undefined;
+    const candidates = syntaxVerbReadings(readings, verbs, lexicalFeatures) ??
+        syntaxNominalReadings(readings, evidence?.nominal, lexicalFeatures) ?? readings;
     const context = candidates.length > 1 ? contextEvidence(candidates, neighbors, lexicalFeatures) : null;
     if (!context) {
         return agreedReading(word, candidates, followsPreposition, lexicalFeatures);
@@ -178,8 +181,7 @@ export function findTashkeelReadings(parts, { useStatistics = true } = {}) {
                 afterNext: passage[position + 2]?.word
             };
             const evidence = syntax?.get(index);
-            const verbs = evidence?.verb?.anchored ? evidence.verb.shapes : undefined;
-            const reading = findReading(word, neighbors, lexicalFeatures, verbs);
+            const reading = findReading(word, neighbors, lexicalFeatures, evidence);
             const restored = addCertainSyntaxEnding(word, evidence?.ending, reading ?? word);
             if (restored.pointed !== word.pointed) readings.set(index, restored);
             beforePrevious = previous;
