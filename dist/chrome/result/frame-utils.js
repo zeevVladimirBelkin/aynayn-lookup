@@ -82,7 +82,8 @@ export function requestServiceFrameLocation(frame) {
     try {
       if (frame && frame.contentWindow) {
         frame.contentWindow.postMessage({
-          type: "aynayn-service-frame-location-request"
+          type: "aynayn-service-frame-location-request",
+          frameName: frame.name
         }, "*");
       }
     } catch (error) {

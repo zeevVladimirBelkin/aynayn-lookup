@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-const MAX_CHART_TOKENS = 32;
+const MAX_CHART_TOKENS = 96;
 const MAX_CANDIDATES_PER_KIND = 12;
 const MAX_TREES = 8;
 const tokenPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,٫٬]\p{Nd}+)*|[^\s]/gu;
@@ -72,6 +72,7 @@ function updateFloor(group) {
 function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
     const chart = tokens.map(() => []);
     const unknown = [0];
+    const truncated = tokens.map(() => []);
     const nodeIds = new WeakMap();
     const structures = new Map();
     let limited = false;
@@ -88,11 +89,12 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
         nodeIds.set(node, id);
         return id;
     }
-    function trees(entries) {
+    function trees(entries, bounds) {
         const unique = new Map();
         const ranked = [...entries].sort(byScore);
         for (const { node } of ranked) unique.set(nodeId(node), node);
-        limited ||= unique.size > MAX_TREES;
+        bounds.limited ||= unique.size > MAX_TREES;
+        limited ||= bounds.limited;
         return [...unique.values()].slice(0, MAX_TREES);
     }
     // Each chart cell holds distinct readings of one span. Subtrees can be
@@ -104,6 +106,10 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
                 continue;
             }
             const groups = new Map();
+            let cellLimited = false;
+            for (let split = 1; split < length; split++) {
+                cellLimited ||= Boolean(truncated[start][split] || truncated[start + split][length - split]);
+            }
             function add(candidate) {
                 if (!groups.has(candidate.kind)) groups.set(candidate.kind, { readings: new Map(), floor: -Infinity });
                 const group = groups.get(candidate.kind);
@@ -111,13 +117,13 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
                 const atCapacity = group.readings.size === MAX_CANDIDATES_PER_KIND;
                 // Once pruning is known, a candidate below the floor cannot
                 // affect the retained readings, even if it is a duplicate.
-                if (atCapacity && limited && score <= group.floor) return;
+                if (atCapacity && cellLimited && score <= group.floor) return;
                 const { node, score: _score, ...state } = candidate;
                 const key = JSON.stringify([state, nodeId(node)]);
                 const previous = group.readings.get(key);
                 if (previous && score <= (previous.score ?? 0)) return;
                 if (!previous && atCapacity) {
-                    limited = true;
+                    limited = cellLimited = true;
                     if (score <= group.floor) return;
                     group.readings.delete(group.lowest);
                 }
@@ -138,6 +144,7 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
                     }
                 }
             }
+            truncated[start][length] = cellLimited;
             chart[start][length] = [...groups.values()].flatMap(group => [...group.readings.values()]);
         }
     }
@@ -149,8 +156,9 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
     limited ||= boundaryCandidates.length > MAX_CANDIDATES_PER_KIND;
     boundaryCandidates.length = Math.min(boundaryCandidates.length, MAX_CANDIDATES_PER_KIND);
     if (complete.length) {
-        const result = trees(complete);
-        return { trees: result, fragments: [], unresolved: [], limited, boundaryCandidates };
+        const bounds = { limited: Boolean(truncated[0][tokens.length]) };
+        const result = trees(complete, bounds);
+        return { trees: result, fragments: [], unresolved: [], limited, treeLimited: bounds.limited, boundaryCandidates };
     }
 
     // Prefer more connected words, then fewer fragments and stronger readings.
@@ -177,7 +185,9 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
         const { length, connected } = best[start];
         if (connected) {
             const from = tokens[start].start, to = tokens[start + length - 1].end;
-            fragments.push({ text: text.slice(from, to), start: from, end: to, trees: trees(connected) });
+            const bounds = { limited: Boolean(truncated[start][length]) };
+            const result = trees(connected, bounds);
+            fragments.push({ text: text.slice(from, to), start: from, end: to, trees: result, limited: bounds.limited });
         } else {
             unresolved.push(tokens[start]);
         }
@@ -217,7 +227,7 @@ function analyzeSentence(text, tokens, grammar) {
                 if (spans.length === 1 && chunk.length === words.length) {
                     trees = parsed.trees;
                 } else {
-                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees });
+                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees, limited: parsed.treeLimited });
                 }
             }
             fragments.push(...parsed.fragments);

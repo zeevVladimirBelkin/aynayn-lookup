@@ -26,6 +26,7 @@ Zeev Belkin. All Rights Reserved.
   let activePresenceRunId = 0;
   let frameLocationIntervalId = 0;
   let lastReportedFrameLocation = String(window.location && window.location.href || "");
+  let serviceFrameName = "";
   let latestFrameOptions = null;
   const frameOptionSubscribers = new Set();
 
@@ -398,6 +399,31 @@ Zeev Belkin. All Rights Reserved.
     frameLocationIntervalId = setInterval(reportFrameLocation, 250);
   }
 
+  async function reportServiceLinkClick(event) {
+    if (!event.isTrusted || event.defaultPrevented || event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+
+    const link = event.composedPath().find(node => node.matches?.("a[href], area[href]"));
+    if (!link || link.hasAttribute("download")) return;
+    const target = link.getAttribute("target") ?? document.querySelector("base[target]")?.target;
+    if (target && target.toLowerCase() !== "_self" && target !== window.name) return;
+
+    try {
+      const url = new URL(link.getAttribute("href"), link.baseURI);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
+      await rawApi.runtime.sendMessage({
+        type: "aynayn-service-link-click",
+        url: url.href,
+        sourceUrl: window.location.href,
+        frameName: serviceFrameName
+      });
+    } catch {
+      // The lookup window or extension may have closed.
+    }
+  }
+
   function pollForRenderedPresence(rule, requestId, verificationRule) {
     const runId = ++activePresenceRunId;
     let startedAt = Date.now();
@@ -475,8 +501,10 @@ Zeev Belkin. All Rights Reserved.
     }
 
     if (message.type === "aynayn-service-frame-location-request") {
+      serviceFrameName = message.frameName || "";
       reportFrameLocation(true);
       startFrameLocationTracking();
+      window.addEventListener("click", reportServiceLinkClick, true);
       return;
     }
 

@@ -206,6 +206,6 @@ export function applyTashkeelReading(parsedWord, reading) {
             if (!existing.includes(mark)) pending.push([attrs, mark]);
         }
     }
-    for (const [attrs, mark] of pending) attrs.addRecoveredVowel(mark);
+    for (const [attrs, mark] of pending) attrs.addRecoveredModifier(mark);
     return pending.length > 0;
 }

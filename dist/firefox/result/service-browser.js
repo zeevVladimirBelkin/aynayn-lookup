@@ -727,6 +727,17 @@ export class ServiceBrowser extends ResultComponent {
     return true;
   }
 
+  async restoreBlockedLinkSource(frameName, sourceUrl) {
+    if (!frameName || !sourceUrl) return;
+    const service = this.services.find(entry => entry.frame?.name === frameName);
+    const frame = service?.frame;
+    if (!frame?.isConnected) return;
+
+    service.currentUrl = sourceUrl;
+    frame.aynaynCurrentUrl = sourceUrl;
+    await this.loadServiceFrame(service, frame, { forceReload: true, restorePreviousPage: true });
+  }
+
   discardServiceFrame(service) {
     const self = this;
     if (!service || !service.frame) {
@@ -894,6 +905,7 @@ export class ServiceBrowser extends ResultComponent {
   async loadServiceFrame(service, frame, options) {
     const self = this;
     const forceReload = Boolean(options && options.forceReload);
+    const restorePreviousPage = Boolean(options?.restorePreviousPage);
     if (service.cdslArticleHtml) {
       if (!forceReload && service.loaded) return;
       service.loading = true;
@@ -925,12 +937,21 @@ export class ServiceBrowser extends ResultComponent {
     const contentType = String(request && request.contentType || "").toLowerCase();
     if (
       method === "POST" &&
-      contentType.indexOf("application/x-www-form-urlencoded") === 0
+      contentType.indexOf("application/x-www-form-urlencoded") === 0 &&
+      (!restorePreviousPage || request.url === nextUrl)
     ) {
       self.submitFormEncodedPostToFrame(request, frame);
       return;
     }
 
+    if (restorePreviousPage) {
+      try {
+        frame.contentWindow.location.replace(nextUrl);
+        return;
+      } catch {
+        // The browser error document may no longer expose a window.
+      }
+    }
     frame.src = nextUrl;
   }
 

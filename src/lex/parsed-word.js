@@ -100,19 +100,19 @@ class CharacterAttributes {
     get modifiers() {
         return this.#modifierCharacters.filter(record => record.appendTail).map(record => ({
             character: record.character,
-            attributes: record.recoveredVowel ? { ...record.tableEntry, recoveredVowel: true }
+            attributes: record.recoveredModifier ? { ...record.tableEntry, recoveredModifier: true }
                 : record.tableEntry ? { ...record.tableEntry } : null
         }));
     }
 
-    hasRecoveredVowel(character) {
-        return this.#modifierCharacters.some(record => record.recoveredVowel &&
+    hasRecoveredModifier(character) {
+        return this.#modifierCharacters.some(record => record.recoveredModifier &&
             (character === undefined || record.character === character));
     }
 
-    copyRecoveredVowels(source) {
+    copyRecoveredModifiers(source) {
         for (const record of this.#modifierCharacters) {
-            if (record.appendTail && source.hasRecoveredVowel(record.character)) record.recoveredVowel = true;
+            if (record.appendTail && source.hasRecoveredModifier(record.character)) record.recoveredModifier = true;
         }
     }
 
@@ -206,11 +206,11 @@ class CharacterAttributes {
         return this;
     }
 
-    addRecoveredVowel(character) {
+    addRecoveredModifier(character) {
         return this.addModifierCharacter(character, true, true);
     }
 
-    addModifierCharacter(modifierCharacter, appendTail = true, recoveredVowel = false) {
+    addModifierCharacter(modifierCharacter, appendTail = true, recoveredModifier = false) {
         if (this.#modifierCharacters.length === 0) {
             this.#baseAttributes = { ...this };
         }
@@ -227,7 +227,7 @@ class CharacterAttributes {
             tableEntry: modifierCharacter?.attributes?.t ??
                 transTable[charcode(character)],
             appendTail,
-            recoveredVowel
+            recoveredModifier
         };
         this.#modifierCharacters.push(record);
         this.#applyModifierCharacter(record);

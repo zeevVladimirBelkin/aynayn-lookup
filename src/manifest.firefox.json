@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ע\\ع (Ayn\\Ayn) Lookup",
-  "version": "5.5",
+  "version": "5.5.1",
   "description": "__MSG_extension_description__",
   "default_locale": "en",
   "content_security_policy": {
@@ -20,6 +20,7 @@
     "scripting",
     "storage",
     "tabs",
+    "webNavigation",
     "webRequest",
     "webRequestBlocking"
   ],

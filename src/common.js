@@ -258,10 +258,11 @@ Zeev Belkin. All Rights Reserved.
     if (typeof context.word === "string" && normalizeText(context.word) && typeof context.transliteration === "string") {
       sanitized.word = normalizeText(context.word);
       sanitized.transliteration = context.transliteration;
-      if (Array.isArray(context.recoveredVowels)) {
-        const positions = context.recoveredVowels.filter(index => Number.isInteger(index) &&
+      const recoveredModifiers = context.recoveredModifiers ?? context.recoveredVowels;
+      if (Array.isArray(recoveredModifiers)) {
+        const positions = recoveredModifiers.filter(index => Number.isInteger(index) &&
           index >= 0 && index < sanitized.transliteration.length);
-        if (positions.length) sanitized.recoveredVowels = positions;
+        if (positions.length) sanitized.recoveredModifiers = positions;
       }
     }
     return sanitized;

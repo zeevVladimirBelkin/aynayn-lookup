@@ -106,7 +106,7 @@ function smartLatinParts(source, preferences, wordContext = undefined) {
     const runs = word.match(/[\p{Script=Arabic}\p{M}\u0640\u200C\u200D]+|[\p{Script=Syriac}\p{M}\u200C\u200D]+|[^\p{Script=Arabic}\p{Script=Syriac}\p{M}\u0640\u200C\u200D]+/gu) || [];
     return runs.reduce((text, run) => text + (/[\p{Script=Arabic}\p{Script=Syriac}]/u.test(run)
       ? transliterateSmartLatinWord(run, options, runs.length === 1 ? context : undefined,
-        index => context.onRecoveredVowel(text.length + index))
+        index => context.onRecoveredModifier(text.length + index))
       : transliterateLatin(withoutArabicSukun(run), options)), "");
   });
   return result.textParts.map(part => part.isword && /[\p{Script=Arabic}\p{Script=Syriac}]/u.test(part.src) ? part :
@@ -155,14 +155,14 @@ export function transliteratePartsForTarget(parts, target, preferences = {}, wor
     const useSmartPart = smart && smartPart?.src === part.src;
     const trans = useSmartPart ? smartPart.trans :
       transliterateForTarget(part.src, part.trans, target, scriptPreferences);
-    const recoveredVowels = useSmartPart ? smartPart.recoveredVowels :
-      target !== "latin" && trans === part.trans ? part.recoveredVowels : undefined;
-    if (trans === part.trans && recoveredVowels === part.recoveredVowels) {
+    const recoveredModifiers = useSmartPart ? smartPart.recoveredModifiers :
+      target !== "latin" && trans === part.trans ? part.recoveredModifiers : undefined;
+    if (trans === part.trans && recoveredModifiers === part.recoveredModifiers) {
       display.push(part);
     } else {
       const displayPart = { ...part, trans };
-      if (recoveredVowels?.length) displayPart.recoveredVowels = recoveredVowels;
-      else delete displayPart.recoveredVowels;
+      if (recoveredModifiers?.length) displayPart.recoveredModifiers = recoveredModifiers;
+      else delete displayPart.recoveredModifiers;
       display.push(displayPart);
       changed = true;
     }

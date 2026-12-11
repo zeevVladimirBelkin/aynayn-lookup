@@ -40,6 +40,7 @@ import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
 import { HistoryTooltip } from "./history-tooltip.js";
+import { watchBlockedProviderLinks } from "./provider-link-fallback.js";
 
 export class LookupController extends ResultComponent {
   constructor({ document = globalThis.document } = {}) {
@@ -228,7 +229,7 @@ export class LookupController extends ResultComponent {
       sourceTitle: self.activeLookupRecord?.source?.title,
       ...options,
       wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
-        ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
+        ...(part.recoveredModifiers?.length ? { recoveredModifiers: part.recoveredModifiers } : {}) } : null
     }).catch(() => null);
   }
 
@@ -761,6 +762,22 @@ export class LookupController extends ResultComponent {
     }
   }
 
+  async bindProviderLinkFallback() {
+    try {
+      const stopWatching = await watchBlockedProviderLinks(AynAyn.rawApi, async ({ url, sourceUrl, frameName }) => {
+        await Promise.all([
+          AynAyn.createTabInNormalWindow({ url, active: true }),
+          this.browser.restoreBlockedLinkSource(frameName, sourceUrl)
+        ]);
+        this.setStatus("Opened the link in a browser tab.");
+      });
+      if (this.disposed) stopWatching();
+      else this.cleanups.push(stopWatching);
+    } catch {
+      // A navigation API or ruleset that is unavailable must not stop the lookup window.
+    }
+  }
+
   preventChromiumZoomGesture(event) {
     const self = this;
     if (event.ctrlKey && event.cancelable) {
@@ -824,7 +841,7 @@ export class LookupController extends ResultComponent {
 
     if (self.disposed) return;
     self.mountComponents();
-    await self.lockChromiumResultWindowZoom();
+    await Promise.all([self.lockChromiumResultWindowZoom(), self.bindProviderLinkFallback()]);
     if (self.disposed) return;
     self.lockChromiumResultWindowZoomGestures();
 

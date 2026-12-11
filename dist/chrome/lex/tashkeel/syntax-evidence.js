@@ -325,11 +325,11 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
     const text = slots.map(({ word }) => word.pointed).join(" ");
     const evidence = new Map();
     for (const sentence of analyzeArabicSyntax(text, { analyzeWord: word => lexicalFeatures(word).analysis })) {
-        const groups = sentence.trees.length ? [sentence.trees] : sentence.fragments.map(fragment => fragment.trees);
-        for (const trees of groups) {
+        const groups = sentence.trees.length ? [sentence] : sentence.fragments;
+        for (const { trees, limited = sentence.limited } of groups) {
             const complete = sentence.status === "complete" && !sentence.limited;
-            const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, sentence.limited,
-                !sentence.limited && checkVerbs));
+            const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, limited,
+                !limited && checkVerbs));
             for (const [index, first] of possibilities[0]) {
                 const entry = {};
                 if (first.ending && possibilities.every(entries => {
