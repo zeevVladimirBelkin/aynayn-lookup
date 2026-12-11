@@ -67,7 +67,7 @@ export function sourceVocalization({ word, parsedWord }) {
     const arabicLetter = /^\p{Script=Arabic}$/u;
     const letters = Array.from(parsedWord).filter(character => arabicLetter.test(String(character)) &&
         /^\p{L}$/u.test(String(character)));
-    if (!letters.some(({ attributes }) => attributes.hasRecoveredVowel())) return undefined;
+    if (!letters.some(({ attributes }) => attributes.hasRecoveredModifier())) return undefined;
 
     // Match the source's base letters by position so composed hamza and final
     // yud recovery can inform the reading while the source keeps its spelling.
@@ -76,18 +76,18 @@ export function sourceVocalization({ word, parsedWord }) {
     if (clusters.length !== letters.length) return undefined;
 
     let text = '', start = 0;
-    const recoveredVowels = [];
+    const recoveredModifiers = [];
     for (const [index, { 0: cluster, index: offset }] of clusters.entries()) {
         const end = offset + cluster.length;
         text += word.slice(start, end);
         const added = new Set(letters[index].attributes.modifiers.filter(({ character, attributes }) =>
-            attributes?.recoveredVowel && /^\p{M}$/u.test(character) && !cluster.includes(character))
+            attributes?.recoveredModifier && /^\p{M}$/u.test(character) && !cluster.includes(character))
             .map(({ character }) => character));
         for (const vowel of added) {
-            recoveredVowels.push(text.length);
+            recoveredModifiers.push(text.length);
             text += vowel;
         }
         start = end;
     }
-    return recoveredVowels.length ? { text: text + word.slice(start), recoveredVowels } : undefined;
+    return recoveredModifiers.length ? { text: text + word.slice(start), recoveredModifiers } : undefined;
 }

@@ -74,15 +74,15 @@ function recoveredPointOverlay(pointed, source, className) {
     AynAyn.escapeHtml(pointed) + '" data-source="' + AynAyn.escapeHtml(source) + '"></span>';
 }
 
-function renderWordText(text, liftShadda, recoveredVowels) {
+function renderWordText(text, liftShadda, recoveredModifiers) {
   const escapeText = value => {
     const escaped = AynAyn.escapeHtml(value);
     // The lifted shadda is specific to the Hebrew transliteration.
     return liftShadda ? escaped.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escaped;
   };
-  if (!recoveredVowels?.length) return escapeText(text);
+  if (!recoveredModifiers?.length) return escapeText(text);
 
-  const points = new Set(recoveredVowels);
+  const points = new Set(recoveredModifiers);
   return Array.from(text.matchAll(/\P{M}\p{M}*|\p{M}+/gu), ({ 0: cluster, index }) => {
     if (!liftShadda) {
       return points.has(index) ? '<span class="translit-recovered-vowel">' + escapeText(cluster) + '</span>'
@@ -116,9 +116,9 @@ function wrapWordMarkup(tag, clickablePart, content, modifierClass, direction, l
     content + "</" + tag + ">";
 }
 
-export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredVowels) {
-  const tag = HANGUL_WORD.test(text) || recoveredVowels?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
-  return wrapWordMarkup(tag, clickablePart, renderWordText(text, liftShadda, recoveredVowels), modifierClass, direction, language);
+export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredModifiers) {
+  const tag = HANGUL_WORD.test(text) || recoveredModifiers?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
+  return wrapWordMarkup(tag, clickablePart, renderWordText(text, liftShadda, recoveredModifiers), modifierClass, direction, language);
 }
 
 function buildKoreanReadingMarkup(clickablePart, text, combined) {
@@ -137,7 +137,7 @@ function buildKoreanReadingMarkup(clickablePart, text, combined) {
 
 function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) {
   const vocalized = part.sourceVocalization;
-  if (!vocalized?.recoveredVowels.length) {
+  if (!vocalized?.recoveredModifiers.length) {
     return buildTranslitWordMarkup(clickablePart, part.src, modifierClass, false, direction);
   }
 
@@ -218,7 +218,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
           (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +
-          buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "", "", part.recoveredVowels) +
+          buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "", "", part.recoveredModifiers) +
           ")</span>";
         const nextPart = displayParts[index + 1];
         if (nextPart?.isword && !nextPart.spaceBefore && /^[\p{L}\p{N}]/u.test(nextPart.src) &&
@@ -229,7 +229,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
       }
 
       markup += koreanReading ? buildKoreanReadingMarkup(clickablePart, trans, false) :
-        buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "", "", part.recoveredVowels);
+        buildTranslitWordMarkup(clickablePart, trans, "", !latin, latin ? "ltr" : "", "", part.recoveredModifiers);
     }
 
     markup += "</div>";

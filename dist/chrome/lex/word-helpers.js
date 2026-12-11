@@ -146,7 +146,7 @@ function concat(a, b) {
 // Filter completed Hebrew spelling, after hamza/hataf substitutions. Keep
 // combining marks with their letter; annotations do not participate in adjacency.
 // Preserved positions identify consonant-doubling shvas and source sukun before hamza.
-function restrictShvaToAlef(text, preservedShvas = new Set(), readingAnnotations = false, recoveredVowels) {
+function restrictShvaToAlef(text, preservedShvas = new Set(), readingAnnotations = false, recoveredModifiers) {
   const characters = Array.from(text), letters = [], removed = new Set();
   const reducedVowels = new Set([heb.hataf_patah, heb.hataf_segol, heb.hataf_qamats]);
   let current = null, annotationDepth = 0;
@@ -184,13 +184,13 @@ function restrictShvaToAlef(text, preservedShvas = new Set(), readingAnnotations
       if (!preservedShvas.has(position)) removed.add(position);
     }
   }
-  if (!recoveredVowels?.length) return characters.filter((character, index) => !removed.has(index)).join('');
-  const positions = new Set(recoveredVowels.splice(0));
+  if (!recoveredModifiers?.length) return characters.filter((character, index) => !removed.has(index)).join('');
+  const positions = new Set(recoveredModifiers.splice(0));
   let offset = 0, kept = 0;
   return characters.filter((character, index) => {
     const keep = !removed.has(index);
     if (keep) {
-      if (positions.has(offset)) recoveredVowels.push(kept);
+      if (positions.has(offset)) recoveredModifiers.push(kept);
       kept += character.length;
     }
     offset += character.length;

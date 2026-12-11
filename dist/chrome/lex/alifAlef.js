@@ -366,10 +366,10 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
                 if (vocalized) part.sourceVocalization = vocalized;
             }
             if (wordRenderer) {
-                const recoveredVowels = [];
-                context.onRecoveredVowel = index => recoveredVowels.push(index);
+                const recoveredModifiers = [];
+                context.onRecoveredModifier = index => recoveredModifiers.push(index);
                 part.trans = wordRenderer(s, options, context);
-                if (recoveredVowels.length) part.recoveredVowels = recoveredVowels;
+                if (recoveredModifiers.length) part.recoveredModifiers = recoveredModifiers;
             }
 
             prevWord = {

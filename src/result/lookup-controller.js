@@ -228,7 +228,7 @@ export class LookupController extends ResultComponent {
       sourceTitle: self.activeLookupRecord?.source?.title,
       ...options,
       wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
-        ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}) } : null
+        ...(part.recoveredModifiers?.length ? { recoveredModifiers: part.recoveredModifiers } : {}) } : null
     }).catch(() => null);
   }
 

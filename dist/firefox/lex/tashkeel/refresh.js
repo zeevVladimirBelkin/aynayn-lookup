@@ -32,8 +32,8 @@ export function refreshTashkeelParts(model, preferences, tashkeelReadings) {
         ...model,
         tashkeelReadings,
         parts: model.parts.map((part, index) => {
-            const { trans, recoveredVowels, sourceVocalization } = textParts[index];
-            return { ...part, trans: trans || part.src, recoveredVowels, sourceVocalization };
+            const { trans, recoveredModifiers, sourceVocalization } = textParts[index];
+            return { ...part, trans: trans || part.src, recoveredModifiers, sourceVocalization };
         })
     };
 }

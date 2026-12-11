@@ -1130,7 +1130,7 @@ import {
           isword: part.isword,
           src: part.src,
           trans: part.trans || part.src,
-          ...(part.recoveredVowels?.length ? { recoveredVowels: part.recoveredVowels } : {}),
+          ...(part.recoveredModifiers?.length ? { recoveredModifiers: part.recoveredModifiers } : {}),
           ...(part.sourceVocalization ? { sourceVocalization: part.sourceVocalization } : {})
         };
       });
@@ -1161,7 +1161,7 @@ import {
       typeof queryContext.transliteration === 'string'
       ? { text: queryContext.text, partIndex: queryContext.partIndex,
           word: normalizedInput, transliteration: queryContext.transliteration,
-          ...(queryContext.recoveredVowels?.length ? { recoveredVowels: queryContext.recoveredVowels } : {}) } : null;
+          ...(queryContext.recoveredModifiers?.length ? { recoveredModifiers: queryContext.recoveredModifiers } : {}) } : null;
     const sourcePart = arabic && savedWord ? legacy.recoverSourceParts(normalizedInput, {
       ...preferences, useSyntaxEndings: preferences.useSyntaxEndings !== false
     }, savedWord)[0] : null;
@@ -1170,7 +1170,7 @@ import {
     const displayContext = refreshSavedWord ? { ...queryContext, standaloneWord: false } : queryContext;
     const transliterated = displayedWord
       ? { textParts: [{ isword: true, src: normalizedInput, trans: displayedWord.transliteration,
-          recoveredVowels: displayedWord.recoveredVowels,
+          recoveredModifiers: displayedWord.recoveredModifiers,
           sourceVocalization: sourcePart?.src === normalizedInput ? sourcePart.sourceVocalization : undefined }],
           wordContext: displayedWord }
       : legacy.transliterate2(normalizedInput, preferences, displayContext);

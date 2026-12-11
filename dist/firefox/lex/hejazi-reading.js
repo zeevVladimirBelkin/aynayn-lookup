@@ -97,21 +97,21 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
                 !keepVowels && m.attributes?.vowel) continue;
             replacement.attributes.addModifierCharacter(m.character);
         }
-        replacement.attributes.copyRecoveredVowels(a);
+        replacement.attributes.copyRecoveredModifiers(a);
         characters[index] = replacement;
         return replacement.attributes;
     };
     const hasRecoveredSoundingVowel = owner => owner.modifiers.some(({ attributes }) =>
-            attributes?.recoveredVowel && !attributes.sukoon);
+            attributes?.recoveredModifier && attributes.vowel && !attributes.sukoon);
     const vowel = (index, quality, long = false, owner = source[index].attributes) => {
         const a = characters[index].attributes;
-        const recoveredVowel = hasRecoveredSoundingVowel(owner);
+        const recoveredModifier = hasRecoveredSoundingVowel(owner);
         a.removeModifierByAttribute('vowel');
         const spelling = shortMarks[quality] || longSpellings[quality];
-        if (recoveredVowel) a.addRecoveredVowel(spelling);
+        if (recoveredModifier) a.addRecoveredModifier(spelling);
         else a.addModifierCharacter(spelling);
         update(index, { vowelSpelling: long ? longSpellings[quality] : null,
-            vowelQuality: quality, longVowel: long, recoveredVowel });
+            vowelQuality: quality, longVowel: long, recoveredModifier });
     };
     const lengthen = (before, index, quality, followingMater = false, owner = source[before].attributes) => {
         const seat = seatOf(source[index].attributes);
