@@ -75,7 +75,7 @@ for (const [form, kind, features] of [
     ["أَنَّ", "nominalMarker", { embedded: true }],
     ["إِنَّ", "nominalMarker", { reportable: true }],
     ["لَعَلَّ", "nominalMarker", {}], ["كَأَنَّ", "nominalMarker", {}], ["لَيْتَ", "nominalMarker", {}],
-    ...["إِذَا", "إِذْ", "لَوْ", "حَيْثُ"].map(form => [form, "clauseMarker", {}]),
+    ...["إِذَا", "إِذْ", "لَوْ", "حَيْثُ", "بَيْنَمَا", "عِنْدَمَا", "حَسَبَمَا"].map(form => [form, "clauseMarker", {}]),
     ...[
         ["الَّذِي", "singular", "masculine"], ["الَّتِي", "singular", "feminine"],
         ["اللَّذَانِ", "dual", "masculine"], ["اللَّذَيْنِ", "dual", "masculine"],
@@ -86,6 +86,7 @@ for (const [form, kind, features] of [
     ["وَ", "coordinator", {}], ["فَ", "coordinator", {}], ["ثُمَّ", "coordinator", {}],
     ["أَوْ", "coordinator", {}], ["بَلْ", "coordinator", {}],
     ["لَكِنْ", "coordinator", {}], ["لَكِنَّ", "nominalMarker", {}],
+    ...["هُنَا", "هُنَاكَ"].map(form => [form, "adverb", { prepositionalComplement: true }]),
     ["الْآنَ", "adverb", { prepositionalComplement: true }],
     ["أَمْسِ", "adverb", { prepositionalComplement: true }],
     ...["غَدًا", "دَائِمًا", "أَيْضًا", "جِدًّا", "تَقْرِيبًا", "كَيْفَ", "أَيْنَ", "مَتَى", "هَلْ", "كَمَا"]
@@ -792,11 +793,34 @@ const grammar = {
 
 export { prepareArabicLookup as prepareArabicSyntax };
 
-// Try omitted hamza only when the original spelling has no lexical candidates.
+// Reviewed cardinal spellings for otherwise unrecognized words.
+const countForms = new Map([
+    "ثَلَاث", "ثَلَاثَة", "أَرْبَع", "أَرْبَعَة", "خَمْس", "خَمْسَة", "سِتّ",
+    "سِتَّة", "سَبْع", "سَبْعَة", "ثَمَانِيَة", "تِسْع", "تِسْعَة", "عَشْر", "عَشَرَة",
+    "مِئَة", "مِائَة", "أَلْف", "مِلْيُون", "مِلْيَار"
+].map((form, i) => [bareForm(form), { form, countClass: i < 15 ? "small" : "magnitude" }]));
+
+function* countCandidates(token) {
+    const word = tashkeelWord(token.text);
+    if (!word) return;
+    const bare = bareForm(token.text);
+    const reading = countForms.get(bare);
+    if (!reading) return;
+    const expected = tashkeelWord(reading.form);
+    if (word.marks.some((marks, i) => i < word.marks.length - 1 &&
+        marks.some(mark => !expected.marks[i]?.includes(mark)))) return;
+    const item = nominal(token, { grammar: { pos: "numeral", cases: writtenCases(token, bare) } });
+    yield { ...item, countClass: reading.countClass, score: 2 };
+}
+
+// Try reviewed cardinals, then omitted hamza, only when the original spelling has no lexical candidates.
 function* lexicalWithHamzaFallback(token, analyze, lookup) {
     const original = [...lexical(token, analyze, lookup)];
     yield* original;
     if (original.length) return;
+    const counts = [...countCandidates(token)];
+    yield* counts;
+    if (counts.length) return;
     const match = /^([\u0648\u0641]?)\u0627/u.exec(token.text);
     if (!match) return;
     function restore(node) {
@@ -807,7 +831,8 @@ function* lexicalWithHamzaFallback(token, analyze, lookup) {
     }
     for (const hamza of ["\u0623", "\u0625"]) {
         const variant = match[1] + hamza + token.text.slice(match[0].length);
-        for (const item of lexical({ ...token, text: variant }, analyze, lookup)) {
+        const normalized = { ...token, text: variant };
+        for (const item of [...lexical(normalized, analyze, lookup), ...countCandidates(normalized)]) {
             yield { ...item, score: (item.score ?? 0) - 1, node: restore(item.node) };
         }
     }
