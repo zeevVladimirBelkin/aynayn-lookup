@@ -85,6 +85,34 @@ function caseEnding(word, next, expectedCase, lexicalFeatures, construct) {
     return ending;
 }
 
+// Counted nouns need a supported realization as well as a syntactic case.
+function countedNounEnding(word, expected, quantity, lexicalFeatures) {
+    if (word.marks.at(-1).some(mark => vowelMark.test(mark))) return null;
+    const accusative = expected === "accusative";
+    if (!accusative && expected !== "genitive") return null;
+    const alif = accusative && word.bare.endsWith("\u0627");
+    if (!alif && writtenEndingOnly.test(word.bare)) return null;
+    const letter = word.bare.length - (alif ? 2 : 1);
+    if (letter < 0 || word.marks[letter].some(mark => vowelMark.test(mark))) return null;
+    const stem = alif ? word.pointed.slice(0, word.pointed.lastIndexOf("\u0627")) : word.pointed;
+    const { analyses } = lexicalFeatures(stem).analysis;
+    const number = quantity === "small" ? "plural" : "singular";
+    if (!analyses.length || !analyses.every(reading =>
+        reading.grammar.pos === "noun" && isInflectingNominal(reading) &&
+        reading.grammar.number === number && !reading.grammar.declension &&
+        !reading.prefix && !reading.article && !reading.pronoun &&
+        ["", "\u0629", "\u0627\u062a"].includes(reading.suffix))) return null;
+    // Never change the source spelling or guess hamza exceptions.
+    if (accusative && !alif && !word.bare.endsWith("\u0629")) return null;
+    const mark = accusative ? "\u064b" : "\u064d";
+    const attested = (model[word.bare] ?? []).some(([pointed]) => {
+        const reading = tashkeelWord(pointed);
+        return reading?.bare === word.bare && reading.marks[letter].includes(mark) &&
+            word.marks.every((marks, i) => marks.every(value => reading.marks[i].includes(value)));
+    });
+    return attested ? { mark, letter } : null;
+}
+
 function writtenConstructHead(word, lexicalFeatures) {
     if (!shortCaseMarks.has(word.marks.at(-1).find(mark => vowelMark.test(mark)))) return false;
     const { analyses } = lexicalFeatures(word.pointed).analysis;
@@ -141,7 +169,7 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
             suffix = tashkeelWord(suffixNode.text);
             if (!suffix) return undefined;
         }
-        if (!slot || node.start < slot.start) return undefined;
+        if (!slot?.word || node.start < slot.start) return undefined;
         const letter = slot.word.bare.length - (suffix?.bare.length ?? 0) - 1;
         if (node.start === slot.start && !suffix) return { slot, word: slot.word, letter };
         let offset = slot.start;
@@ -215,6 +243,10 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
     function visit(node, parent, role, head) {
         const item = asSlot(node);
         let facts;
+        const numericSlot = byEnd.get(node.end);
+        if (numericSlot?.number && node.start === numericSlot.start) {
+            facts = { position: numericSlot.position, quantity: node.features?.quantity };
+        }
         if (item) {
             const { slot, word, letter, boundPreposition, suffix } = item;
             const { position } = slot;
@@ -230,13 +262,19 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
                     temporal = day?.slot.position === position + 1 &&
                         temporalConstructions.test(word.bare + " " + day.word.bare);
                 }
-                if (!suffix && !construct && markedCopula.test(slots[position - 2]?.word.pointed ?? "")) {
+                if (!suffix && !construct && markedCopula.test(slots[position - 2]?.word?.pointed ?? "")) {
                     const copula = node.dependents.find(edge => edge.role === "copula");
                     const subject = node.dependents.find(edge => edge.role === "subject")?.node;
                     predicate = Boolean(copula && asSlot(copula.node)?.slot.position === position - 2 &&
                         hasWrittenCase(subject, "nominative") && asSlot(subject)?.slot.position === position - 1);
                 }
             }
+            // A following word may be an unparsed construct complement.
+            const counted = !limited && !suffix && !construct && position === slots.length - 1 && head?.quantity &&
+                head.position === position - 1 && parent?.partOfSpeech === "numeral" &&
+                (role === "possessor" && expected === "genitive" && head.quantity !== "tamyiz" ||
+                    role === "counted-noun" && expected === "accusative" && head.quantity === "tamyiz")
+                ? countedNounEnding(word, expected, head.quantity, lexicalFeatures) : null;
             const ending = suffix === "ي" ? null :
                 caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct) ||
                 (predicate ? predicateEnding(word, lexicalFeatures) : null);
@@ -254,7 +292,9 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
                 construct: construct && (preposition || possessor || writtenConstructHead(word, lexicalFeatures)),
                 relator: node.features?.governsCase === "genitive" && establishedRelator(word)
             };
-            if (ending) {
+            if (counted) {
+                entry.ending = { ...counted, certain: true, numeric: true };
+            } else if (ending) {
                 if (!written && (certain || parent?.partOfSpeech === "verb" &&
                     (role === "subject" || role === "object"))) {
                     entry.ending = { mark: ending, letter, certain };
@@ -280,11 +320,12 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
 function canUseSyntax(passage, lexicalFeatures, allowCorpusConfirmation) {
     let precedingNominalWithCase = false;
     for (const [position, { word }] of passage.entries()) {
+        if (!word) continue;
         const previous = passage[position - 1]?.word;
         const written = word.marks.at(-1).find(mark => vowelMark.test(mark));
         const nominal = articleWithPrefix.test(word.bare) && !writtenEndingOnly.test(word.bare);
-        if (!written && (temporalConstructions.test(word.bare + " " + passage[position + 1]?.word.bare) ||
-            word.bare.endsWith("ة") && markedCopula.test(passage[position - 2]?.word.pointed ?? ""))) return true;
+        if (!written && (temporalConstructions.test(word.bare + " " + passage[position + 1]?.word?.bare) ||
+            word.bare.endsWith("ة") && markedCopula.test(passage[position - 2]?.word?.pointed ?? ""))) return true;
         const hasSuffix = !nominal && possessiveSuffix.test(word.bare);
         const previousPreposition = (nominal && !written || hasSuffix) && governingPreposition(previous, lexicalFeatures);
         if (!written && (isMarkedSubjunctive(previous) || nominal &&
@@ -301,28 +342,29 @@ function canUseSyntax(passage, lexicalFeatures, allowCorpusConfirmation) {
 }
 
 function mayHaveVerbEvidence({ word }) {
-    return personalSubject.test(word.bare) || word.bare === "لن" || isMarkedSubjunctive(word) ||
+    return Boolean(word) && (personalSubject.test(word.bare) || word.bare === "لن" || isMarkedSubjunctive(word) ||
         word.bare === "لم" && word.marks[1].includes(sukun) ||
-        articleWithPrefix.test(word.bare) && word.marks.at(-1).some(mark => shortCaseMarks.has(mark));
+        articleWithPrefix.test(word.bare) && word.marks.at(-1).some(mark => shortCaseMarks.has(mark)));
 }
 
 export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal = false, checkVerbs = false } = {}) {
     if (passage.length < 2) return undefined;
     const hasEndingCue = canUseSyntax(passage, lexicalFeatures, false);
     const needVerbAnalysis = checkVerbs && (checkProposal || passage.some(mayHaveVerbEvidence));
-    if (!hasEndingCue && !needVerbAnalysis && !(checkProposal && canUseSyntax(passage, lexicalFeatures, true))) {
+    const hasNumbers = passage.some(slot => slot.number);
+    if (!hasNumbers && !hasEndingCue && !needVerbAnalysis && !(checkProposal && canUseSyntax(passage, lexicalFeatures, true))) {
         return undefined;
     }
 
     // Offsets refer only to source spellings, never to a model proposal.
     let offset = 0;
     const slots = passage.map((slot, position) => {
-        const start = offset, end = start + slot.word.pointed.length;
+        const start = offset, end = start + (slot.word?.pointed ?? slot.number).length;
         offset = end + 1;
         return { ...slot, position, start, end };
     });
     const byEnd = new Map(slots.map(slot => [slot.end, slot]));
-    const text = slots.map(({ word }) => word.pointed).join(" ");
+    const text = slots.map(({ word, number }) => word?.pointed ?? number).join(" ");
     const evidence = new Map();
     for (const sentence of analyzeArabicSyntax(text, { analyzeWord: word => lexicalFeatures(word).analysis })) {
         const groups = sentence.trees.length ? [sentence] : sentence.fragments;
@@ -337,7 +379,10 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
                     return ending?.mark === first.ending.mark && ending.letter === first.ending.letter;
                 })) {
                     // Candidate-driven analysis must not change the independent reading.
-                    const certain = hasEndingCue && possibilities.every(entries => entries.get(index).ending.certain);
+                    const certain = possibilities.every(entries => {
+                        const ending = entries.get(index).ending;
+                        return ending.certain && (hasEndingCue || ending.numeric);
+                    });
                     if (certain || complete) entry.ending = { ...first.ending, certain };
                 }
                 if (first.verb) {
@@ -358,12 +403,34 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
             }
         }
     }
-    return evidence;
+    // A number alone is not evidence for accepting a proposed mark. Preserve
+    // the lazy proposal-driven retry when the initial chart yields no evidence.
+    return hasNumbers && !hasEndingCue && !needVerbAnalysis && !checkProposal && !evidence.size ? undefined : evidence;
+}
+
+// Keep the original word-only passages for Rawi and corpus contexts, while
+// sharing the wider syntax analysis across passages separated by numbers.
+export function cachePassageSyntaxEvidence(parts, lexicalFeatures) {
+    const byIndex = new Map();
+    for (const passage of arabicPassages(parts, { includeNumbers: true })) {
+        if (passage.some(slot => slot.number)) {
+            for (const { index, word } of passage) if (word) byIndex.set(index, passage);
+        }
+    }
+    const cache = new WeakMap();
+    return function syntaxForPassage(passage, options = {}) {
+        const extended = byIndex.get(passage[0]?.index) ?? passage;
+        const key = Number(Boolean(options.checkProposal)) + 2 * Number(Boolean(options.checkVerbs));
+        let results = cache.get(extended);
+        if (!results) cache.set(extended, results = new Map());
+        if (!results.has(key)) results.set(key, passageSyntaxEvidence(extended, lexicalFeatures, options));
+        return results.get(key);
+    };
 }
 
 export function findSyntaxEndings(parts, lexicalFeatures) {
     const endings = new Map();
-    for (const passage of arabicPassages(parts)) {
+    for (const passage of arabicPassages(parts, { includeNumbers: true })) {
         for (const [index, { ending }] of passageSyntaxEvidence(passage, lexicalFeatures) ?? []) {
             if (ending?.certain) endings.set(index, ending);
         }

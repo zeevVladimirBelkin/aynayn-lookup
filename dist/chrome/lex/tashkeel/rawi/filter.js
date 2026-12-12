@@ -23,7 +23,7 @@ import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } fr
 import { model, stemReadings } from "../model-data.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
-import { addCertainSyntaxEnding, passageSyntaxEvidence, startsCompoundOrdinal, syntaxNominalReadings,
+import { addCertainSyntaxEnding, cachePassageSyntaxEvidence, startsCompoundOrdinal, syntaxNominalReadings,
     syntaxVerbReadings } from "../syntax-evidence.js";
 import {
     balancedMarkConfidenceThreshold, balancedVerbMarkConfidenceThreshold,
@@ -209,8 +209,9 @@ function confirmUnlistedStem(word, proposed, lexicalFeatures) {
 export function filterRawiReadings(passages, parts, predictions, requireConfirmation = true) {
     const readings = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
+    const syntaxForPassage = cachePassageSyntaxEvidence(parts, lexicalFeatures);
     for (const [passageIndex, passage] of passages.entries()) {
-        let syntax = passageSyntaxEvidence(passage, lexicalFeatures, { checkVerbs: requireConfirmation });
+        let syntax = syntaxForPassage(passage, { checkVerbs: requireConfirmation });
         const fixed = passage.map(({ index, word }) => {
             const firstStage = tashkeelWord(parts[index].sourceVocalization?.text ?? word.pointed);
             return firstStage?.bare === word.bare ? firstStage : word;
@@ -238,7 +239,7 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
             }, lexicalFeatures, balancedMarkConfidenceThreshold) : null;
             const syntaxForWord = () => {
                 // Run the chart on demand when the corpus score is close to a threshold.
-                syntax ??= passageSyntaxEvidence(passage, lexicalFeatures, {
+                syntax ??= syntaxForPassage(passage, {
                     checkProposal: true, checkVerbs: true
                 }) ?? new Map();
                 return syntax.get(index);

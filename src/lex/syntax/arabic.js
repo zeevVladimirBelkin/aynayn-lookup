@@ -75,7 +75,7 @@ for (const [form, kind, features] of [
     ["أَنَّ", "nominalMarker", { embedded: true }],
     ["إِنَّ", "nominalMarker", { reportable: true }],
     ["لَعَلَّ", "nominalMarker", {}], ["كَأَنَّ", "nominalMarker", {}], ["لَيْتَ", "nominalMarker", {}],
-    ...["إِذَا", "إِذْ", "لَوْ", "حَيْثُ"].map(form => [form, "clauseMarker", {}]),
+    ...["إِذَا", "إِذْ", "لَوْ", "حَيْثُ", "بَيْنَمَا", "عِنْدَمَا", "حَسَبَمَا"].map(form => [form, "clauseMarker", {}]),
     ...[
         ["الَّذِي", "singular", "masculine"], ["الَّتِي", "singular", "feminine"],
         ["اللَّذَانِ", "dual", "masculine"], ["اللَّذَيْنِ", "dual", "masculine"],
@@ -86,6 +86,7 @@ for (const [form, kind, features] of [
     ["وَ", "coordinator", {}], ["فَ", "coordinator", {}], ["ثُمَّ", "coordinator", {}],
     ["أَوْ", "coordinator", {}], ["بَلْ", "coordinator", {}],
     ["لَكِنْ", "coordinator", {}], ["لَكِنَّ", "nominalMarker", {}],
+    ...["هُنَا", "هُنَاكَ"].map(form => [form, "adverb", { prepositionalComplement: true }]),
     ["الْآنَ", "adverb", { prepositionalComplement: true }],
     ["أَمْسِ", "adverb", { prepositionalComplement: true }],
     ...["غَدًا", "دَائِمًا", "أَيْضًا", "جِدًّا", "تَقْرِيبًا", "كَيْفَ", "أَيْنَ", "مَتَى", "هَلْ", "كَمَا"]
@@ -467,8 +468,14 @@ function* lexical(token, analyze, lookup = arabicInflectionReadings) {
         const plain = token.text.replace(/[٠-٩۰-۹]/gu, digit => String(digit.charCodeAt(0) & 15));
         const numeral = /^(?:0?[1-9]|[12][0-9]|3[01])$/u.test(plain) ? "day" :
             /^[1-2][0-9]{3}$/u.test(plain) ? "year" : "other";
+
+        // Only integer quantities with unambiguous final two digits.
+        const value = /^\d+$/u.test(plain) ? Number(plain) : NaN;
+        const tail = value % 100;
+        const quantity = Number.isSafeInteger(value) && value > 2 ?
+            tail === 0 ? "magnitude" : tail >= 3 && tail <= 10 ? "small" : tail >= 11 ? "tamyiz" : null : null;
         yield { ...nominal(token, { grammar: { pos: "numeral", inflectable: false } }),
-            numeral, canConstruct: false };
+            numeral, quantity, canConstruct: false };
         return;
     }
     if (!/^(?:\p{Script=Arabic}|\p{M}|\u200c|\u200d)+$/u.test(token.text)) return;
@@ -549,6 +556,21 @@ function sharedCases(left, right) {
 }
 
 function nominalModifiers(left, right, add) {
+    if (left.kind === "nominal" && left.quantity && !left.counted && right.kind === "nominal" &&
+        !right.definite && !right.adjective && !right.demonstrative && !right.numeral &&
+        right.calendar !== "month" && right.node.partOfSpeech !== "pronoun") {
+        const expected = left.quantity === "tamyiz" ? "accusative" : "genitive";
+        const number = left.quantity === "small" ? "plural" : "singular";
+        if (hasCase(right, expected)) {
+            const known = right.number;
+            const adjustment = known === number ? 2 : !known ? 1 : -1;
+            const head = annotate(left.node, { quantity: left.quantity });
+            add({ ...left, counted: true, canConstruct: false,
+                node: attach(head, expected === "genitive" ? "possessor" : "counted-noun", withCase(right.node, expected)) },
+                adjustment);
+        }
+    }
+
     if (left.kind === "nominal" && left.numeral === "day" && right.calendar === "month") {
         const node = attach(right.node, "numeral", left.node);
         add({ ...right, calendar: "day-month", canConstruct: false, node });
@@ -792,6 +814,51 @@ const grammar = {
 
 export { prepareArabicLookup as prepareArabicSyntax };
 
+// Reviewed cardinal spellings for otherwise unrecognized words.
+const countForms = new Map([
+    "ثَلَاث", "ثَلَاثَة", "أَرْبَع", "أَرْبَعَة", "خَمْس", "خَمْسَة", "سِتّ",
+    "سِتَّة", "سَبْع", "سَبْعَة", "ثَمَانِيَة", "تِسْع", "تِسْعَة", "عَشْر", "عَشَرَة",
+    "مِئَة", "مِائَة", "أَلْف", "مِلْيُون", "مِلْيَار"
+].map((form, i) => [bareForm(form), { form, countClass: i < 15 ? "small" : "magnitude" }]));
+
+function* countCandidates(token) {
+    const word = tashkeelWord(token.text);
+    if (!word) return;
+    const bare = bareForm(token.text);
+    const reading = countForms.get(bare);
+    if (!reading) return;
+    const expected = tashkeelWord(reading.form);
+    if (word.marks.some((marks, i) => i < word.marks.length - 1 &&
+        marks.some(mark => !expected.marks[i]?.includes(mark)))) return;
+    const item = nominal(token, { grammar: { pos: "numeral", cases: writtenCases(token, bare) } });
+    yield { ...item, countClass: reading.countClass, score: 2 };
+}
+
+// Try reviewed cardinals, then omitted hamza, only when the original spelling has no lexical candidates.
+function* lexicalWithHamzaFallback(token, analyze, lookup) {
+    const original = [...lexical(token, analyze, lookup)];
+    yield* original;
+    if (original.length) return;
+    const counts = [...countCandidates(token)];
+    yield* counts;
+    if (counts.length) return;
+    const match = /^([\u0648\u0641]?)\u0627/u.exec(token.text);
+    if (!match) return;
+    function restore(node) {
+        return { ...node,
+            text: token.text.slice(node.start - token.start, node.end - token.start),
+            dependents: node.dependents.map(edge => ({ ...edge, node: restore(edge.node) }))
+        };
+    }
+    for (const hamza of ["\u0623", "\u0625"]) {
+        const variant = match[1] + hamza + token.text.slice(match[0].length);
+        const normalized = { ...token, text: variant };
+        for (const item of [...lexical(normalized, analyze, lookup), ...countCandidates(normalized)]) {
+            yield { ...item, score: (item.score ?? 0) - 1, node: restore(item.node) };
+        }
+    }
+}
+
 export function analyzeArabicSyntax(text, { analyzeWord = analyzeArabicWord } = {}) {
     const words = new Map();
     const inflections = new Map();
@@ -803,5 +870,5 @@ export function analyzeArabicSyntax(text, { analyzeWord = analyzeArabicWord } = 
         if (!inflections.has(word)) inflections.set(word, arabicInflectionReadings(word));
         return inflections.get(word);
     }
-    return analyzeSyntax(text, { ...grammar, lexical: token => lexical(token, analyze, lookup) });
+    return analyzeSyntax(text, { ...grammar, lexical: token => lexicalWithHamzaFallback(token, analyze, lookup) });
 }

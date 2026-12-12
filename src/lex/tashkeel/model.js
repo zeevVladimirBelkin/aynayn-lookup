@@ -40,18 +40,23 @@ export function tashkeelWord(text) {
     };
 }
 
-function* arabicPassages(parts) {
-    let passage = [];
+// Numbers are syntax tokens, not vocalizable words or model inputs.
+function* arabicPassages(parts, { includeNumbers = false } = {}) {
+    let passage = [], hasWord = false;
     for (const [index, part] of parts.entries()) {
         const word = part.isword ? tashkeelWord(part.src) : null;
         if (word) {
             passage.push({ index, word });
+            hasWord = true;
+        } else if (includeNumbers && /^\p{Nd}+(?:[.,\u066b\u066c]\p{Nd}+)*$/u.test(part.src)) {
+            passage.push({ index, number: part.src });
         } else if (passage.length && (part.isword || /[\S\r\n]/u.test(part.src))) {
-            yield passage;
+            if (hasWord) yield passage;
             passage = [];
+            hasWord = false;
         }
     }
-    if (passage.length) yield passage;
+    if (hasWord) yield passage;
 }
 
 function unanimous(values) {
