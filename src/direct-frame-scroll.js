@@ -22,6 +22,19 @@ Zeev Belkin. All Rights Reserved.
 (function () {
   const rawApi = typeof browser !== "undefined" ? browser : chrome;
   const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
+  // Give the empty HTTPS shell a stable title before the worker finishes
+  // checking the document. Never copy a lookup into an unverified host.
+  if (window === window.top && window.location.href === "https://aynay.in/result.html" &&
+      document.contentType === "text/html") {
+    const setInitialTitle = () => {
+      if (!document.head) return;
+      observer.disconnect();
+      if (!document.head.childElementCount) document.title = "Ayn Ayn";
+    };
+    const observer = new MutationObserver(setInitialTitle);
+    observer.observe(document, { childList: true, subtree: true });
+    setInitialTitle();
+  }
   let activeRunId = 0;
   let activePresenceRunId = 0;
   let frameLocationIntervalId = 0;

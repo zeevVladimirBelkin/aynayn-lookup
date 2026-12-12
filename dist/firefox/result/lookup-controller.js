@@ -192,6 +192,9 @@ export class LookupController extends ResultComponent {
     const self = this;
     const summary = self.truncateTitle(text);
     self.document.title = summary ? "Ayn Ayn -- " + summary : "Ayn Ayn";
+    if (self.isHostedResult()) {
+      self.window.parent.postMessage({type: "aynayn-result-title", summary}, "https://aynay.in");
+    }
   }
 
   truncateHistoryText(text) {
@@ -316,7 +319,7 @@ export class LookupController extends ResultComponent {
 
   async rememberHistory(model, sourceDescription, lookup) {
     const self = this;
-    self.historyEntries = await AynAyn.rememberLookupHistoryEntry({
+    const entry = {
       text: model.input,
       label: joinTransliteratedParts(transliteratePartsForTarget(
         model.parts, self.preferences?.translitTarget, self.preferences, model.wordContext)),
@@ -326,7 +329,14 @@ export class LookupController extends ResultComponent {
       sourceUrl: lookup.source?.url,
       sourceTitle: lookup.source?.title,
       updatedAt: new Date().toISOString()
-    });
+    };
+    if (self.isHostedResult()) {
+      const saved = await AynAyn.rawApi.runtime.sendMessage({type: "aynayn-host-history", entry});
+      if (!saved) return;
+      self.historyEntries = await AynAyn.loadLookupHistory();
+    } else {
+      self.historyEntries = await AynAyn.rememberLookupHistoryEntry(entry);
+    }
 
     if (!self.disposed) self.renderHistory();
   }
@@ -741,6 +751,12 @@ export class LookupController extends ResultComponent {
     });
   }
 
+  isHostedResult() {
+    const win = this.window;
+    return !!win?.parent && win.parent !== win &&
+      ["chrome-extension:", "moz-extension:"].includes(win.location?.protocol);
+  }
+
   isChromiumExtensionPage() {
     const self = this;
     return Boolean(self.window.location && self.window.location.protocol === "chrome-extension:");
@@ -828,7 +844,12 @@ export class LookupController extends ResultComponent {
     const self = this;
     let resultWindowAllowed = false;
     try {
-      resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
+      // Firefox omits storage.session from extension frames inside a web page.
+      if (self.isHostedResult() && self.window.location.protocol === "moz-extension:") {
+        resultWindowAllowed = await AynAyn.rawApi.runtime.sendMessage({type: "aynayn-host-session"}) === true;
+      } else {
+        resultWindowAllowed = await AynAyn.isResultWindowAllowedForSession();
+      }
     } catch (error) {
       resultWindowAllowed = false;
     }
@@ -1085,6 +1106,11 @@ export class LookupController extends ResultComponent {
     AynAyn.rawApi.storage.onChanged.addListener(onStorageChanged);
     self.cleanups.push(() => AynAyn.rawApi.storage.onChanged.removeListener?.(onStorageChanged));
 
+    // Providers can take much longer than the host timeout. The UI is now
+    // ready to receive subsequent lookups even while the first one runs.
+    if (self.isHostedResult()) {
+      AynAyn.rawApi.runtime.sendMessage({type: "aynayn-host-ready"}).catch(() => {});
+    }
     const lookup = await AynAyn.loadLookup();
     if (self.disposed) return;
     if (lookup && lookup.text) {

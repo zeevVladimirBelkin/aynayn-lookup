@@ -20,6 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "./common-module.js";
+import { HOST, hostedResultEnabled, hostedResultTab, navigateResult } from "./hosted-result.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
@@ -444,10 +445,15 @@ async function openLookup(text, sourceTab, sourceWindowId, sourceUrl = sourceTab
   }, parentWindowId);
 }
 
+let resultOpening;
 async function openResultWindow(lookup, sourceWindowId) {
   await AynAyn.saveLookup(lookup);
   await AynAyn.allowResultWindowForSession();
-  await openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES, sourceWindowId);
+  if (!resultOpening) {
+    resultOpening = openPopupPage(RESULT_PAGE, RESULT_WINDOW_FEATURES, sourceWindowId)
+      .finally(() => { resultOpening = null; });
+  }
+  await resultOpening;
 }
 
 async function reopenLastLookup(sourceWindowId) {
@@ -470,6 +476,10 @@ function pageUrl(pageName) {
 }
 
 async function findPopupTab(pageName) {
+  if (pageName === RESULT_PAGE) {
+    const hosted = await hostedResultTab();
+    if (hosted) return hosted;
+  }
   const tabs = await AynAyn.queryTabs({
     url: pageUrl(pageName)
   });
@@ -576,7 +586,11 @@ async function waitForPopupTabReady(tab) {
 async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
   const position = await popupPositionForSourceWindow(sourceWindowId, size);
   const existingTab = await findPopupTab(pageName);
+  const hosted = pageName === RESULT_PAGE && await hostedResultEnabled().catch(() => false);
   if (existingTab) {
+    if (pageName === RESULT_PAGE && !hosted && existingTab.url !== pageUrl(RESULT_PAGE)) {
+      await navigateResult(existingTab.id, false);
+    }
     const focusedTab = await focusPopupTab(existingTab, { ...size, ...position }, preparePopupTab);
     if (focusedTab) {
       return focusedTab;
@@ -584,7 +598,7 @@ async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
   }
 
   const popupWindow = await AynAyn.createWindow(Object.assign({
-    url: pageUrl(pageName),
+    url: hosted ? HOST : pageUrl(pageName),
     type: "popup",
     focused: typeof preparePopupTab !== "function",
     width: size.width,
@@ -593,6 +607,7 @@ async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
 
   if (popupWindow && popupWindow.tabs && popupWindow.tabs.length) {
     const popupTab = popupWindow.tabs[0];
+    if (hosted) await navigateResult(popupTab.id, true);
     if (typeof preparePopupTab === "function") {
       await preparePopupTab(await waitForPopupTabReady(popupTab));
       if (typeof popupWindow.id !== "undefined") {
@@ -753,6 +768,17 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message) {
     return false;
+  }
+
+  if (message.type === "aynayn-host-history") {
+    // Web Locks may be denied to embedded documents. Serialize with the
+    // same lock used by standalone results, in the extension worker.
+    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) ||
+        !sender.frameId || !sender.tab || !message.entry) return false;
+    AynAyn.rememberLookupHistoryEntry(message.entry).then(
+      () => sendResponse(true), () => sendResponse(false)
+    );
+    return true;
   }
 
   if (message.type === "aynayn-open-link") {

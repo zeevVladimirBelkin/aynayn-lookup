@@ -1019,12 +1019,32 @@ import {
     }
 
     renderForm();
+    // Keep consent device-local, outside the synchronized preferences.
+    const localControls = ["allowResultExtensions"]
+      .map(name => form.elements.namedItem(name)).filter(Boolean);
+    for (const control of localControls) {
+      control.checked = (await AynAyn.rawApi.storage.local.get(control.name))[control.name] === true;
+      control.addEventListener("change", async () => {
+        try {
+          await AynAyn.rawApi.storage.local.set({[control.name]: control.checked});
+          setStatus("Saved on this device.");
+        } catch {
+          control.checked = !control.checked;
+          setStatus("Could not save the result window setting.");
+        }
+      });
+    }
     activateTab(TABS[0].id);
     savedPreferences = await AynAyn.loadPreferences();
     applyPreferences(savedPreferences);
     setStatus("Options loaded.");
 
     AynAyn.rawApi?.storage?.onChanged?.addListener(function (changes, areaName) {
+      if (areaName === "local") {
+        for (const control of localControls) {
+          if (changes[control.name]) control.checked = changes[control.name].newValue === true;
+        }
+      }
       if (areaName !== "sync" || !changes.preferences) return;
       for (const id of toolbarTogglePreferences) {
         const value = changes.preferences.newValue?.[id] ?? AynAyn.DEFAULT_PREFERENCES[id];
@@ -1045,6 +1065,7 @@ import {
       }
 
       const id = event.target.name;
+      if (localControls.includes(event.target)) return;
       if (AynAyn.LOOKUP_TARGET_LANGUAGES.some(language => language.id === id)) {
         const selected = form.elements.namedItem(PRIMARY_LOOKUP_LANGUAGE_OPTION.id).value;
         syncPrimaryLookupLanguage(selected);
@@ -1078,6 +1099,7 @@ import {
 
     if (resetButton) {
       resetButton.addEventListener("click", function () {
+        if (localControls.length) AynAyn.rawApi.storage.local.remove(localControls.map(control => control.name));
         const defaults = AynAyn.cloneDefaults();
         applyPreferences(defaults);
         queuePreferenceSave(defaults, {

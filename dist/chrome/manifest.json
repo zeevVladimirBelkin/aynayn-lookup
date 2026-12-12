@@ -27,6 +27,10 @@
   ],
   "web_accessible_resources": [
     {
+      "resources": ["result-host.html"],
+      "matches": ["https://aynay.in/*"]
+    },
+    {
       "resources": [
         "providers/injectable/abyssinica-frame-main.js",
         "legacy/utils.js",

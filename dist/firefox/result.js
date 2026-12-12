@@ -21,6 +21,23 @@ Zeev Belkin. All Rights Reserved.
 */
 import { LookupController } from "./result/lookup-controller.js";
 
+const hosted = window !== top && location.protocol === "chrome-extension:";
+// Only the transliteration container is needed at startup. In particular,
+// a slow network resource in a documentation pane must not delay lookup.
+const translitReady = new Promise(resolve => {
+  const frame = document.getElementById("result-frame");
+  const expected = new URL(frame.dataset.localPage, location.href).href;
+  function loaded() {
+    if (frame.contentDocument?.URL !== expected) return;
+    frame.removeEventListener("load", loaded);
+    resolve();
+  }
+  frame.addEventListener("load", loaded);
+});
+for (const frame of document.querySelectorAll("iframe[data-local-page]")) {
+  frame.src = hosted ? "result-host.html" : frame.dataset.localPage;
+}
+await translitReady;
 const controller = new LookupController({ document });
 controller.initialize();
 window.addEventListener("pagehide", () => controller.dispose(), { once: true });
