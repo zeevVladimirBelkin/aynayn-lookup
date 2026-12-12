@@ -23,6 +23,20 @@ Run the exporter with both pinned files in the input directory.
 python -B tools/build-arabic-lemma-data.py .\arabic-inputs src/lex/semitic/lemma-data/unimorph-ar.tsv
 ```
 
+**unimorph-ar-plurals.js** is a compact derived index from the same pinned
+`ara_atb` and `ara_new` sources and is likewise distributed under CC BY-SA 3.0.
+It retains nominal plural forms with nontransparent plural morphology,
+their dictionary lemmas, form/lemma gender when available, and diptote
+evidence from indefinite genitive/accusative paradigms. The export uses
+a conservative spelling heuristic to exclude regular suffixes; it is
+not an exhaustive linguistic classification of all plurals.
+
+Reproduce it from the same SHA-256-verified inputs:
+
+```powershell
+node tools/build-arabic-plural-data.cjs .\arabic-inputs src/lex/semitic/lemma-data/unimorph-ar-plurals.js
+```
+
 The supplemental noun and verb readings used by the lookup rules follow the Cairo Arabic
 Language Academy's *al-Muʿjam al-Wasīṭ*. [بصر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/بصر) · [دبر](https://www.arabicacademy.gov.eg/ar/search_engine/roots/دبر) · [ضغث](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغث) · [ضغن](https://www.arabicacademy.gov.eg/ar/search_engine/roots/ضغن) · [صلب](https://www.arabicacademy.gov.eg/ar/search_engine/roots/صلب) · [نعم](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نعم) · [عشي](https://www.arabicacademy.gov.eg/ar/محرك-البحث/العشي) · [أَهْوَى](https://www.arabicacademy.gov.eg/ar/محرك-البحث/أهوى)
 [أمانيّ](https://www.arabicacademy.gov.eg/ar/search_engine/roots/مني) · [مليون](https://www.arabicacademy.gov.eg/ar/search_engine/roots/مليون) · [وصيّ](https://www.arabicacademy.gov.eg/ar/search_engine/roots/وصي) · [نجّى](https://www.arabicacademy.gov.eg/ar/search_engine/roots/نجو) · [عصى](https://www.arabicacademy.gov.eg/ar/search_engine/roots/عصي)

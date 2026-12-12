@@ -69,7 +69,8 @@ export function cacheLexicalFeatures() {
         if (cache.has(word)) return cache.get(word);
         const analysis = analyzeArabicWord(word);
         const { analyses } = analysis;
-        const attested = analyses.filter(reading => reading.evidence.includes("lexicon"));
+        // Keep the previous statistical preference independent of the expanded syntax lexicon.
+        const attested = analyses.filter(reading => reading.evidence.includes("lexicon") && !reading.evidence.includes("unimorph"));
         const stemReadings = attested.length ? attested : analyses;
         const features = {
             analysis,

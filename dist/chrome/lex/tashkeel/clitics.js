@@ -40,7 +40,10 @@ export function isInflectingNominal(reading) {
 }
 
 function nominalStructure(word, analysis) {
-    const { analyses, hasArticle, article } = analysis;
+    const { hasArticle, article } = analysis;
+    // UniMorph attests a stem, not its segmentation in a longer token.
+    // Do not let these extra hypotheses drive corpus-based clitic recovery.
+    const analyses = analysis.analyses.filter(reading => !reading.evidence.includes("unimorph"));
     const definite = hasArticle === true && Number.isInteger(article?.stemOffset);
     const relevant = analyses.filter(reading => definite
         ? reading.article?.stemOffset === article.stemOffset

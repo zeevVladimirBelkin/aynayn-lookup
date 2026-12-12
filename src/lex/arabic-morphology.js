@@ -21,6 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { heb } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
+import { unimorphPluralRows } from "./semitic/lemma-data/unimorph-ar-plurals.js";
 
 const YUD = 1, MAKSURA = 2;
 const key = word => word.replace(/[يىی]$/, 'ى');
@@ -464,6 +465,43 @@ function matchTemplate(letters, model, articleAssimilation = false) {
     };
 }
 
+
+const corpusPluralRows = new Map(Object.entries(unimorphPluralRows));
+const corpusPluralProfiles = new Map();
+function corpusPluralAnalyses(letters, articleAssimilation) {
+    const word = spelling(letters);
+    const rows = corpusPluralRows.get(word);
+    if (!rows) return [];
+    let profiles = corpusPluralProfiles.get(word);
+    if (!profiles) {
+        profiles = rows.map(([form, lemma, gender, lemmaGender, declension]) => ({
+            letters: wordCharacters(parseWord(form)), lemma, gender, lemmaGender, declension
+        }));
+        corpusPluralProfiles.set(word, profiles);
+    }
+    return profiles.flatMap(profile => {
+        if (profile.letters.length !== letters.length) return [];
+        for (let i = 0; i < letters.length; i++) {
+            const a = letters[i], b = profile.letters[i];
+            if (a.letter !== b.letter) return [];
+            if (i !== letters.length - 1) {
+                const actual = vowelName(a.attributes);
+                const expected = vowelName(b.attributes) || (profile.letters[i + 1]?.letter === "\u0627" ? "a" : null);
+                if (actual && actual !== expected) return [];
+            }
+            if (a.attributes.shadda && !b.attributes.shadda && !(articleAssimilation && i === 0)) return [];
+            if (b.attributes.shadda && !a.attributes.shadda &&
+                letters.every(record => vowelName(record.attributes) || record.letter === "\u0627")) return [];
+        }
+        if (profile.declension && letters.at(-1).attributes.tanwin) return [];
+        return [{ pattern: null, root: knownRoots.get(word) || null, rootCandidates: [],
+            lemma: profile.lemma, lemmaGender: profile.lemmaGender, finalLetter: null,
+            grammar: { pos: "noun", derivation: "broken-plural", number: "plural",
+                gender: profile.gender, ...(profile.declension ? { declension: profile.declension } : {}) },
+            evidence: ["lexicon", "unimorph"], inherentVowels: [] }];
+    });
+}
+
 function lexicalAnalyses(letters, articleAssimilation = false) {
     const word = key(spelling(letters));
     const attested = attestedNominalReadings.filter(reading => reading.words.has(word)).flatMap(reading => {
@@ -585,6 +623,12 @@ function nominalAnalyses(letters, prefix, pronoun, prefixRole = null) {
             /[يى]$/u.test(spelling(base)) && base.at(-1).attributes.shadda) {
             candidates = [{ grammar: { pos: 'adjective', derivation: 'nisba', gender: 'masculine' },
                 finalLetter: 'yud', root: null, rootCandidates: [], pattern: null, evidence: ['shadda'] }];
+        }
+        if (!segment.suffix) {
+            const supplemental = corpusPluralAnalyses(base, articleAssimilation).filter(reading =>
+                !candidates.some(candidate => candidate.grammar.derivation === "broken-plural" &&
+                    candidate.lemma === reading.lemma));
+            candidates = [...candidates, ...supplemental];
         }
         for (const candidate of candidates) {
             if (prefixRole && !['noun', 'adjective', 'participle', 'pronoun'].includes(candidate.grammar.pos)) continue;
