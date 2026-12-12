@@ -468,8 +468,14 @@ function* lexical(token, analyze, lookup = arabicInflectionReadings) {
         const plain = token.text.replace(/[٠-٩۰-۹]/gu, digit => String(digit.charCodeAt(0) & 15));
         const numeral = /^(?:0?[1-9]|[12][0-9]|3[01])$/u.test(plain) ? "day" :
             /^[1-2][0-9]{3}$/u.test(plain) ? "year" : "other";
+
+        // Only integer quantities with unambiguous final two digits.
+        const value = /^\d+$/u.test(plain) ? Number(plain) : NaN;
+        const tail = value % 100;
+        const quantity = Number.isSafeInteger(value) && value > 2 ?
+            tail === 0 ? "magnitude" : tail >= 3 && tail <= 10 ? "small" : tail >= 11 ? "tamyiz" : null : null;
         yield { ...nominal(token, { grammar: { pos: "numeral", inflectable: false } }),
-            numeral, canConstruct: false };
+            numeral, quantity, canConstruct: false };
         return;
     }
     if (!/^(?:\p{Script=Arabic}|\p{M}|\u200c|\u200d)+$/u.test(token.text)) return;
@@ -550,6 +556,21 @@ function sharedCases(left, right) {
 }
 
 function nominalModifiers(left, right, add) {
+    if (left.kind === "nominal" && left.quantity && !left.counted && right.kind === "nominal" &&
+        !right.definite && !right.adjective && !right.demonstrative && !right.numeral &&
+        right.calendar !== "month" && right.node.partOfSpeech !== "pronoun") {
+        const expected = left.quantity === "tamyiz" ? "accusative" : "genitive";
+        const number = left.quantity === "small" ? "plural" : "singular";
+        if (hasCase(right, expected)) {
+            const known = right.number;
+            const adjustment = known === number ? 2 : !known ? 1 : -1;
+            const head = annotate(left.node, { quantity: left.quantity });
+            add({ ...left, counted: true, canConstruct: false,
+                node: attach(head, expected === "genitive" ? "possessor" : "counted-noun", withCase(right.node, expected)) },
+                adjustment);
+        }
+    }
+
     if (left.kind === "nominal" && left.numeral === "day" && right.calendar === "month") {
         const node = attach(right.node, "numeral", left.node);
         add({ ...right, calendar: "day-month", canConstruct: false, node });
