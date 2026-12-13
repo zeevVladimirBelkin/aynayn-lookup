@@ -536,7 +536,7 @@ export const TABS = [
                globalThis.chrome?.storage?.session && globalThis.chrome.runtime.getContexts) ? [{
             id: "allowResultExtensions",
             label: "Allow other extensions in results (experimental)",
-            description: "Uses zeevvladimirbelkin.github.io/aynayn-helper-site/result.html on this device. The host page can read up to 30 characters of the lookup in the window title. Other extensions with site access may read or change results and send selected text elsewhere. Avoid sensitive lookups. Reopen the results window to apply. If unavailable, AynAyn opens locally."
+            description: "Uses zeevvladimirbelkin.github.io/aynayn-helper-site/result.html on this device. The host page can read up to 30 characters of the lookup in the window title. Other extensions with site access may read or change results and send selected text elsewhere. Avoid sensitive lookups. The open results window switches automatically. If unavailable, AynAyn opens locally."
           }] : [])
         ]
       }

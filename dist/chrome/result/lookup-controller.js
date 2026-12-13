@@ -597,6 +597,14 @@ export class LookupController extends ResultComponent {
     });
     if (self.disposed) return;
     self.currentLookupStamp = lookup.updatedAt || lookupStamp;
+    // A lookup submitted from the results window must also apply a changed
+    // hosted-mode preference. The replacement document loads the saved lookup.
+    try {
+      if (await AynAyn.rawApi.runtime?.sendMessage?.({type: "aynayn-sync-result-mode"})) return;
+    } catch {
+      // The message channel may close when the current page is replaced.
+    }
+    if (self.disposed) return;
     await self.applyLookupRecord(lookup, sourceDescription, options);
   }
 

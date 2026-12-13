@@ -1030,7 +1030,10 @@ import {
       control.checked = (await AynAyn.rawApi.storage.local.get(control.name))[control.name] === true;
       control.addEventListener("change", async () => {
         try {
-          await AynAyn.rawApi.storage.local.set({[control.name]: control.checked});
+          await AynAyn.rawApi.storage.local.set({
+            [control.name]: control.checked,
+            allowResultExtensionsRevision: crypto.randomUUID()
+          });
           setStatus("Saved on this device.");
         } catch {
           control.checked = !control.checked;
@@ -1103,7 +1106,9 @@ import {
 
     if (resetButton) {
       resetButton.addEventListener("click", function () {
-        if (localControls.length) AynAyn.rawApi.storage.local.remove(localControls.map(control => control.name));
+        if (localControls.length) AynAyn.rawApi.storage.local.remove([
+          ...localControls.map(control => control.name), "allowResultExtensionsRevision"
+        ]);
         const defaults = AynAyn.cloneDefaults();
         applyPreferences(defaults);
         queuePreferenceSave(defaults, {

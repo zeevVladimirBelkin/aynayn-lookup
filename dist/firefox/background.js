@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "./common-module.js";
-import { HOST, hostedResultEnabled, hostedResultTab, navigateResult } from "./hosted-result.js";
+import { HOST, hostedResultPreference, hostedResultTab, navigateResult, reconcileResultMode } from "./hosted-result.js";
 import * as AynAynProviders from "./providers/providers.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
@@ -456,6 +456,24 @@ async function openResultWindow(lookup, sourceWindowId) {
   await resultOpening;
 }
 
+// Reconcile a changed device-local setting without opening or focusing a
+// window. Wait for any pending lookup/navigation before inspecting the popup.
+async function refreshOpenResultMode() {
+  for (;;) {
+    if (resultOpening) {
+      await resultOpening.catch(() => {});
+      continue;
+    }
+    const tab = await findPopupTab(RESULT_PAGE);
+    if (!tab || !await AynAyn.isResultWindowAllowedForSession()) return;
+    if (resultOpening) continue;
+    resultOpening = hostedResultPreference().then(preference => reconcileResultMode(tab, preference))
+      .finally(() => { resultOpening = null; });
+    await resultOpening;
+    return;
+  }
+}
+
 async function reopenLastLookup(sourceWindowId) {
   const [latest] = await AynAyn.loadLookupHistory();
   if (!latest) {
@@ -586,11 +604,12 @@ async function waitForPopupTabReady(tab) {
 async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
   const position = await popupPositionForSourceWindow(sourceWindowId, size);
   const existingTab = await findPopupTab(pageName);
-  const hosted = pageName === RESULT_PAGE && await hostedResultEnabled().catch(() => false);
+  const preference = pageName === RESULT_PAGE
+    ? await hostedResultPreference().catch(() => ({enabled: false, revision: null}))
+    : {enabled: false, revision: null};
+  const hosted = preference.enabled;
   if (existingTab) {
-    if (pageName === RESULT_PAGE && !hosted && existingTab.url !== pageUrl(RESULT_PAGE)) {
-      await navigateResult(existingTab.id, false);
-    }
+    if (pageName === RESULT_PAGE) await reconcileResultMode(existingTab, preference);
     const focusedTab = await focusPopupTab(existingTab, { ...size, ...position }, preparePopupTab);
     if (focusedTab) {
       return focusedTab;
@@ -607,7 +626,7 @@ async function openPopupPage(pageName, size, sourceWindowId, preparePopupTab) {
 
   if (popupWindow && popupWindow.tabs && popupWindow.tabs.length) {
     const popupTab = popupWindow.tabs[0];
-    if (hosted) await navigateResult(popupTab.id, true);
+    if (hosted) await navigateResult(popupTab.id, true, {revision: preference.revision});
     if (typeof preparePopupTab === "function") {
       await preparePopupTab(await waitForPopupTabReady(popupTab));
       if (typeof popupWindow.id !== "undefined") {
@@ -770,6 +789,22 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
     return false;
   }
 
+  if (message.type === "aynayn-sync-result-mode") {
+    // Only the results document itself may request navigation of its popup.
+    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) || !sender.tab)
+      return false;
+    (async () => {
+      if (resultOpening) return false;
+      const tab = sender.frameId === 0 && sender.tab.url === pageUrl(RESULT_PAGE)
+        ? sender.tab : await hostedResultTab();
+      if (!tab || tab.id !== sender.tab.id || resultOpening) return false;
+      resultOpening = hostedResultPreference().then(preference => reconcileResultMode(tab, preference))
+        .finally(() => { resultOpening = null; });
+      return resultOpening;
+    })().then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+
   if (message.type === "aynayn-host-history") {
     // Web Locks may be denied to embedded documents. Serialize with the
     // same lock used by standalone results, in the extension worker.
@@ -886,6 +921,9 @@ AynAyn.rawApi.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
 });
 
 AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
+  if (areaName === "local" && (changes.allowResultExtensions || changes.allowResultExtensionsRevision)) {
+    refreshOpenResultMode().catch(() => {});
+  }
   if (areaName === "sync" && changes.preferences && changes.preferences.newValue) {
     currentPreferences = Object.assign(AynAyn.cloneDefaults(), changes.preferences.newValue);
     syncTitleForActiveTab();

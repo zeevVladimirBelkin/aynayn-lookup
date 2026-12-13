@@ -24,12 +24,34 @@ export const HOST = "https://zeevvladimirbelkin.github.io/aynayn-helper-site/res
 const LOCAL = hostApi?.runtime?.getURL?.("result.html");
 const GATE = hostApi?.runtime?.getURL?.("result-host.html");
 const SESSION = "aynaynHostedResult";
+const FALLBACK = "aynaynHostedResultFallback";
 const firefoxHost = LOCAL?.startsWith("moz-extension:");
 const supported = (firefoxHost || (LOCAL?.startsWith("chrome-extension:") && !!hostApi.runtime.getContexts)) &&
   !!hostApi.storage?.session && !!hostApi.scripting?.executeScript;
 
+export async function hostedResultPreference() {
+  if (!supported) return {enabled: false, revision: null};
+  const saved = await hostApi.storage.local.get(["allowResultExtensions", "allowResultExtensionsRevision"]);
+  return {enabled: saved.allowResultExtensions === true, revision: saved.allowResultExtensionsRevision ?? null};
+}
+
 export async function hostedResultEnabled() {
-  return supported && (await hostApi.storage.local.get("allowResultExtensions")).allowResultExtensions === true;
+  return (await hostedResultPreference()).enabled;
+}
+
+// Reuse the existing window; do not retry a failed hosted attempt until the
+// user changes the setting or opens a different results window.
+export async function reconcileResultMode(tab, preference) {
+  const url = tab.pendingUrl || tab.url;
+  if (url === HOST && !preference.enabled) {
+    await navigateResult(tab.id, false);
+    return true;
+  }
+  if (url !== LOCAL || !preference.enabled) return false;
+  const fallback = (await hostApi.storage.session.get(FALLBACK))[FALLBACK];
+  if (fallback?.tabId === tab.id && fallback.revision === preference.revision) return false;
+  await navigateResult(tab.id, true, {fromLocal: true, revision: preference.revision});
+  return true;
 }
 
 // Never use a tab found by URL alone. A user may have opened the same site.
@@ -208,7 +230,7 @@ async function mount(tabId, signal, progress) {
   }
 }
 
-export async function navigateResult(tabId, hosted) {
+export async function navigateResult(tabId, hosted, {fromLocal = false, revision = null} = {}) {
   if (!hosted) return hostApi.tabs.update(tabId, {url: LOCAL});
   const controller = new AbortController();
   const progress = {verifyingSource: false};
@@ -220,10 +242,17 @@ export async function navigateResult(tabId, hosted) {
   try {
     const timedOut = new Promise((_, reject) =>
       controller.signal.addEventListener("abort", () => reject(Error("Timed out")), {once:true}));
-    const open = mount(tabId, controller.signal, progress);
+    const open = (async () => {
+      if (fromLocal) await hostApi.tabs.update(tabId, {url: HOST});
+      if (controller.signal.aborted) throw Error("Timed out");
+      return mount(tabId, controller.signal, progress);
+    })();
     await Promise.race([open, timedOut]);
   } catch {
-    // Reuse the popup, including on network errors and redirects.
+    // Preserve local fallback for this tab and this setting revision.
+    // This state must survive suspension of the background service worker.
+    controller.abort();
+    await hostApi.storage.session.set({[FALLBACK]: {tabId, revision}}).catch(() => {});
     await hostApi.tabs.update(tabId, {url: LOCAL});
   } finally {
     controller.abort();
