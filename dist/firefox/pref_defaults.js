@@ -64,6 +64,8 @@ Zeev Belkin. All Rights Reserved.
     arabicTashkeelMode: "balanced",
     // Experimental: only suppress metrically incompatible automatic marks.
     arabicProsodyFilter: false,
+    // Experimental, two-source agreement for written-vowel anchored gaps.
+    arabicDictionaryAgreement: false,
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
     // Apply shared reading rules to Latin; false retains strict ISO spelling.

@@ -510,6 +510,11 @@ export const TABS = [
                 ]
               },
               {
+                id: "arabicDictionaryAgreement",
+                label: "Experimental conservative dictionary agreement",
+                description: "Fill an internal gap only when both the corpus dictionary and UniMorph agree with the written marks."
+              },
+              {
                 id: "arabicProsodyFilter",
                 label: "Experimental poetry metre filter",
                 description: "Only for multiple clearly delimited Arabic verse lines with the same unambiguous metre. May withhold uncertain automatic marks; never changes the written text."

@@ -388,3 +388,7 @@ the cold run. This includes loading the runtime and model. With the same
 worker active, repeat each input length seven times and report the median
 prediction time. Record the browser and the length of each input in
 characters including spaces.
+
+## Supplemental UniMorph reading index
+
+The derived unimorph-readings.js is CC BY-SA 3.0, from pinned UniMorph Arabic ara_atb and ara_new (revision e9b7521ab75e3a7da6f996a428031164993e6f19). See ../semitic/lemma-data/README-UniMorph-Arabic.md and ../semitic/lemma-data/NOTICE.md for upstream credits, and LICENSE-CC-BY-SA-3.0.txt. Exact spellings intersect the existing corpus vocabulary; duplicates and malformed conflicting-vowel forms removed; wasla normalized to alif. Hexadecimal per-letter mark sets preserve incomplete forms; no frequencies are synthesized.

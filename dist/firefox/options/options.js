@@ -822,6 +822,8 @@ import {
     if (restore && mode) mode.disabled = !restore.checked;
     const prosody = form.elements.namedItem("arabicProsodyFilter");
     if (restore && prosody) prosody.disabled = !restore.checked;
+    const agreement = form.elements.namedItem("arabicDictionaryAgreement");
+    if (restore && agreement) agreement.disabled = !restore.checked;
   }
 
   function syncPrimaryLookupLanguage(requestedLanguage) {

@@ -334,8 +334,14 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
     const restoreSourceHarakat = options.restoreArabicSourceHarakat === true;
     let tashkeelReadings = restoreSourceHarakat
         ? options.tashkeelReadings ?? findTashkeelReadings(rv.textParts) : null;
+    let prosodySuppressed;
     if (restoreSourceHarakat && options.arabicProsodyFilter === true) {
-        tashkeelReadings = filterProsodyReadings(rv.textParts, tashkeelReadings);
+        const originalReadings = tashkeelReadings;
+        tashkeelReadings = filterProsodyReadings(rv.textParts, originalReadings);
+        if (originalReadings !== tashkeelReadings) {
+            prosodySuppressed = new Set([...originalReadings].filter(([index, reading]) =>
+                tashkeelReadings.get(index) !== reading).map(([index]) => index));
+        }
     }
     const syntaxReadings = !restoreSourceHarakat && (options.useSyntaxEndings ?? Boolean(wordRenderer)) &&
         /[ء-غف-يٱ]/u.test(sourceText)
@@ -359,7 +365,7 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
             }
             const context = { text: sourceText, textParts: rv.textParts, partIndex: i,
                 prevWord, finalYudEvidence, missingVowelEvidence, tashkeelReading: tashkeelReadings?.get(i),
-                certainSyntaxReading: syntaxReadings?.get(i),
+                certainSyntaxReading: syntaxReadings?.get(i), prosodySuppressed: prosodySuppressed?.has(i),
                 standaloneWord: selectedPartIndex !== null && wordContext?.standaloneWord !== false };
 
             if (arabic) {
