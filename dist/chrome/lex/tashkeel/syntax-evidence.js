@@ -275,7 +275,10 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
                 (role === "possessor" && expected === "genitive" && head.quantity !== "tamyiz" ||
                     role === "counted-noun" && expected === "accusative" && head.quantity === "tamyiz")
                 ? countedNounEnding(word, expected, head.quantity, lexicalFeatures) : null;
-            const ending = suffix === "ي" ? null :
+            // Do not trust a construct ending when an adjective intervenes before its possessor.
+            const suspectConstruct = construct && node.dependents.some(a => a.role === "adjective" &&
+                node.dependents.some(b => b.role === "possessor" && a.node.start > node.end && a.node.start < b.node.start));
+            const ending = suffix === "ي" || suspectConstruct ? null :
                 caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct) ||
                 (predicate ? predicateEnding(word, lexicalFeatures) : null);
             const preposition = expected === "genitive" && (boundPreposition || prepositionFor(node, position));
