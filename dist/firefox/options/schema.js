@@ -508,6 +508,11 @@ export const TABS = [
                   { title: "Rawi INT8 model", url: "https://huggingface.co/TigreGotico/rawi-ensemble" },
                   { title: "Rawi license (Apache 2.0)", url: "https://www.apache.org/licenses/LICENSE-2.0" }
                 ]
+              },
+              {
+                id: "arabicProsodyFilter",
+                label: "Experimental poetry metre filter",
+                description: "Only for multiple clearly delimited Arabic verse lines with the same unambiguous metre. May withhold uncertain automatic marks; never changes the written text."
               }
             ]
           },

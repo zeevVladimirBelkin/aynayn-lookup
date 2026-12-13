@@ -35,6 +35,7 @@ import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js"
 import { prepareWordReading, sourceVocalization } from "./word-reading.js";
 import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 import { findTashkeelReadings } from "./tashkeel/restore.js";
+import { filterProsodyReadings } from "./tashkeel/prosody/filter.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
 
@@ -331,8 +332,11 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
         : undefined;
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
     const restoreSourceHarakat = options.restoreArabicSourceHarakat === true;
-    const tashkeelReadings = restoreSourceHarakat
+    let tashkeelReadings = restoreSourceHarakat
         ? options.tashkeelReadings ?? findTashkeelReadings(rv.textParts) : null;
+    if (restoreSourceHarakat && options.arabicProsodyFilter === true) {
+        tashkeelReadings = filterProsodyReadings(rv.textParts, tashkeelReadings);
+    }
     const syntaxReadings = !restoreSourceHarakat && (options.useSyntaxEndings ?? Boolean(wordRenderer)) &&
         /[ء-غف-يٱ]/u.test(sourceText)
         ? findTashkeelReadings(rv.textParts, { useStatistics: false }) : null;

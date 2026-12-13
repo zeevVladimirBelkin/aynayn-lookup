@@ -38,7 +38,10 @@ export function normalizeTranslitFontSize(value) {
   }
 
 export function tashkeelSettingsChanged(previousPreferences, nextPreferences) {
-    return activeTashkeelMode(previousPreferences) !== activeTashkeelMode(nextPreferences);
+    const previousMode = activeTashkeelMode(previousPreferences);
+    const nextMode = activeTashkeelMode(nextPreferences);
+    return previousMode !== nextMode || Boolean(nextMode) &&
+      (previousPreferences?.arabicProsodyFilter === true) !== (nextPreferences?.arabicProsodyFilter === true);
 }
 
 export function translitDisplayModeChanged(previousPreferences, nextPreferences) {
@@ -75,6 +78,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "translitDisplayMode" &&
         key !== "restoreArabicSourceHarakat" &&
         key !== "arabicTashkeelMode" &&
+        key !== "arabicProsodyFilter" &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
         key !== "keepPrimaryGoogleAiSelected" &&

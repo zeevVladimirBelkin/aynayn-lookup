@@ -62,6 +62,8 @@ Zeev Belkin. All Rights Reserved.
     restoreArabicSourceHarakat: true,
     // Choose how Tashkeel fills gaps after the ordinary Arabic reading.
     arabicTashkeelMode: "balanced",
+    // Experimental: only suppress metrically incompatible automatic marks.
+    arabicProsodyFilter: false,
     // Keep the current Hebrew engine for Semitic scripts unless Latin is selected.
     translitTarget: "hebrew",
     // Apply shared reading rules to Latin; false retains strict ISO spelling.

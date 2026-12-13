@@ -820,6 +820,8 @@ import {
     const restore = form.elements.namedItem("restoreArabicSourceHarakat");
     const mode = form.elements.namedItem("arabicTashkeelMode");
     if (restore && mode) mode.disabled = !restore.checked;
+    const prosody = form.elements.namedItem("arabicProsodyFilter");
+    if (restore && prosody) prosody.disabled = !restore.checked;
   }
 
   function syncPrimaryLookupLanguage(requestedLanguage) {
