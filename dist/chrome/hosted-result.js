@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 const hostApi = globalThis.browser || globalThis.chrome;
-export const HOST = "https://aynay.in/result.html";
+export const HOST = "https://zeevvladimirbelkin.github.io/aynayn-helper-site/result.html";
 const LOCAL = hostApi?.runtime?.getURL?.("result.html");
 const GATE = hostApi?.runtime?.getURL?.("result-host.html");
 const SESSION = "aynaynHostedResult";
@@ -61,7 +61,7 @@ export async function hostedResultTab() {
 
 // Runs in the isolated world. Only the shortened window title is shared.
 function mountGate(src, verifiedEmpty) {
-  if (location.href !== "https://aynay.in/result.html" || window !== top ||
+  if (location.href !== "https://zeevvladimirbelkin.github.io/aynayn-helper-site/result.html" || window !== top ||
       document.contentType !== "text/html" || !document.body) return "unexpected document";
   const initialTitle = document.head.firstElementChild;
   if (initialTitle && (document.head.childElementCount !== 1 || initialTitle.localName !== "title" ||
@@ -119,7 +119,7 @@ function mountGate(src, verifiedEmpty) {
   window.addEventListener("message", event => {
     if (event.origin !== extensionOrigin || event.source !== frame.contentWindow ||
         event.data?.type !== "aynayn-result-title" ||
-        location.href !== "https://aynay.in/result.html") return;
+        location.href !== "https://zeevvladimirbelkin.github.io/aynayn-helper-site/result.html") return;
     const summary = event.data.summary;
     if (typeof summary !== "string" || summary.length > 30) return;
     document.title = summary ? "Ayn Ayn -- " + summary : "Ayn Ayn";

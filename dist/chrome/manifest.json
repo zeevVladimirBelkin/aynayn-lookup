@@ -28,7 +28,7 @@
   "web_accessible_resources": [
     {
       "resources": ["result-host.html"],
-      "matches": ["https://aynay.in/*"]
+      "matches": ["https://zeevvladimirbelkin.github.io/*"]
     },
     {
       "resources": [

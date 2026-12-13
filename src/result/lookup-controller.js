@@ -193,7 +193,7 @@ export class LookupController extends ResultComponent {
     const summary = self.truncateTitle(text);
     self.document.title = summary ? "Ayn Ayn -- " + summary : "Ayn Ayn";
     if (self.isHostedResult()) {
-      self.window.parent.postMessage({type: "aynayn-result-title", summary}, "https://aynay.in");
+      self.window.parent.postMessage({type: "aynayn-result-title", summary}, "https://zeevvladimirbelkin.github.io");
     }
   }
 

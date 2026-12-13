@@ -24,7 +24,7 @@ Zeev Belkin. All Rights Reserved.
   const extensionOrigin = String(rawApi.runtime.getURL("")).replace(/\/$/, "");
   // Give the empty HTTPS shell a stable title before the worker finishes
   // checking the document. Never copy a lookup into an unverified host.
-  if (window === window.top && window.location.href === "https://aynay.in/result.html" &&
+  if (window === window.top && window.location.href === "https://zeevvladimirbelkin.github.io/aynayn-helper-site/result.html" &&
       document.contentType === "text/html") {
     const setInitialTitle = () => {
       if (!document.head) return;
