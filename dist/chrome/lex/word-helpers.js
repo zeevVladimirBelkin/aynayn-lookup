@@ -82,24 +82,17 @@ function makeSofit(text, dontUseSofiyot, readingAnnotations = false) {
   }
   if (text) {
     debug.write(text);
-    let pointed = false, notHeb ;
+    let pointed = false, hasShadda = false;
     for (let index = text.length - 1; index >= 0; index -= 1) {
       const character = text.charAt(index);
-      //if (!isHeb(character)) return text;
-      if (!(notHeb||isHeb(character))) {
-        notHeb = character;
+      if (character === ar.shadda) {
+        hasShadda = true;
+      } else if (!isHeb(character)) {
+        return text;
       }
       if (hebConsonants.has(character)) {
+        if (hasShadda && character !== heb.mem) return text;
         const tail = text.substr(index + 1);
-
-        if (notHeb) {
-          if (false && (character === heb.mem && notHeb === ar.shadda)) {
-            return text.substring(0, index) +
-                heb.mem_sofit + tail + heb.dagesh;
-          } else {
-            return text;
-          }
-        }
 
         debug.write(
           "makeSofit " + pointed + " " + character +
