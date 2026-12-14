@@ -1688,6 +1688,7 @@ textarea:focus,
 
 #lookup-panel.result-tab-panel.is-active {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   min-height: 0;
 }
