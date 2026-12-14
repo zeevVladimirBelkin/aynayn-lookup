@@ -40,6 +40,7 @@ Zeev Belkin. All Rights Reserved.
   let frameLocationIntervalId = 0;
   let lastReportedFrameLocation = String(window.location && window.location.href || "");
   let lastReportedFrameTitle = "";
+  let lastReportedFrameIcon = "";
   let serviceFrameName = "";
   let latestFrameOptions = null;
   const frameOptionSubscribers = new Set();
@@ -396,16 +397,20 @@ Zeev Belkin. All Rights Reserved.
 
     const url = String(window.location && window.location.href || "");
     const title = document.title.slice(0, 512);
-    if (!url || (force !== true && url === lastReportedFrameLocation && title === lastReportedFrameTitle)) {
+    const icon = document.head?.querySelector('link[rel~="icon" i][href]')?.href || "";
+    if (!url || (force !== true && url === lastReportedFrameLocation &&
+        title === lastReportedFrameTitle && icon === lastReportedFrameIcon)) {
       return;
     }
     lastReportedFrameLocation = url;
     lastReportedFrameTitle = title;
+    lastReportedFrameIcon = icon;
 
     window.parent.postMessage({
       type: "aynayn-service-frame-location",
       url: url,
-      title: title
+      title: title,
+      icon: icon
     }, extensionOrigin);
   }
 

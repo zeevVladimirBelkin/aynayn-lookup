@@ -45,6 +45,13 @@ export class ServiceBrowser extends ResultComponent {
     self.dictPaneStack = self.document.getElementById("dict-pane-stack");
     self.providerTitleBar = document.getElementById("provider-title-bar");
     self.providerPageTitle = document.getElementById("provider-page-title");
+    self.providerPageIcon = document.getElementById("provider-page-icon");
+    if (self.providerPageIcon) {
+      self.listen(self.providerPageIcon, "load", () => {
+        self.providerPageIcon.hidden = !self.providerPageIcon.naturalWidth;
+      });
+      self.listen(self.providerPageIcon, "error", () => { self.providerPageIcon.hidden = true; });
+    }
     document.getElementById("hide-provider-title")?.addEventListener("click", () => {
       if (self.selectedService) self.selectedService.pageTitleHidden = true;
       self.syncProviderTitle();
@@ -445,6 +452,10 @@ export class ServiceBrowser extends ResultComponent {
       service.frame.aynaynCurrentUrl = cleanUrl;
       if (message.type === "aynayn-service-frame-location" && typeof message.title === "string") {
         service.pageTitle = message.title.slice(0, 512).trim();
+        const icon = typeof message.icon === "string" && URL.canParse(message.icon)
+          ? new URL(message.icon) : null;
+        service.pageIcon = icon?.origin === url.origin && icon.protocol === url.protocol &&
+          !icon.username && !icon.password ? icon.href : "";
         if (self.selectedService === service) self.syncProviderTitle();
       }
       applyServiceFrameUrlCleanup(service, service.frame, url.href);
@@ -579,6 +590,13 @@ export class ServiceBrowser extends ResultComponent {
     this.providerPageTitle.textContent = title;
     this.providerPageTitle.title = title;
     this.providerTitleBar.hidden = !title;
+    const icon = this.providerPageIcon;
+    const iconUrl = title ? service.pageIcon || "" : "";
+    if (icon && iconUrl !== (icon.getAttribute("src") || "")) {
+      icon.hidden = true;
+      if (iconUrl) icon.src = iconUrl;
+      else icon.removeAttribute("src");
+    }
   }
 
   syncBrowserButtons() {

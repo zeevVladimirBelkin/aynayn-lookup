@@ -1887,6 +1887,11 @@ textarea:focus,
 
 .provider-title-bar[hidden] { display: none; }
 
+.provider-title-bar img {
+  flex: none;
+  object-fit: contain;
+}
+
 .provider-title-bar span {
   flex: 1;
   min-width: 0;
