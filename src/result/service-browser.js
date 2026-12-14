@@ -43,6 +43,12 @@ export class ServiceBrowser extends ResultComponent {
     self.serviceStrip = self.document.getElementById("service-strip");
     self.previewEmpty = self.document.getElementById("preview-empty");
     self.dictPaneStack = self.document.getElementById("dict-pane-stack");
+    self.providerTitleBar = document.getElementById("provider-title-bar");
+    self.providerPageTitle = document.getElementById("provider-page-title");
+    document.getElementById("hide-provider-title")?.addEventListener("click", () => {
+      if (self.selectedService) self.selectedService.pageTitleHidden = true;
+      self.syncProviderTitle();
+    });
     self.openSelectedServiceButton = self.document.getElementById("open-selected-service");
     self.reloadSelectedPreviewButton = self.document.getElementById("reload-selected-preview");
     self.browserBackButton = self.document.getElementById("browser-back");
@@ -437,6 +443,10 @@ export class ServiceBrowser extends ResultComponent {
       const cleanUrl = normalizeServiceNavigationUrl(service, url.href);
       service.currentUrl = cleanUrl;
       service.frame.aynaynCurrentUrl = cleanUrl;
+      if (message.type === "aynayn-service-frame-location" && typeof message.title === "string") {
+        service.pageTitle = message.title.slice(0, 512).trim();
+        if (self.selectedService === service) self.syncProviderTitle();
+      }
       applyServiceFrameUrlCleanup(service, service.frame, url.href);
     } catch (error) {
       return;
@@ -561,8 +571,19 @@ export class ServiceBrowser extends ResultComponent {
     }
   }
 
+  syncProviderTitle() {
+    if (!this.providerTitleBar || !this.providerPageTitle) return;
+    const service = this.selectedService;
+    const title = service && !service.pageTitleHidden && !service.frame?.aynaynOpenFailedPreview
+      ? service.pageTitle || "" : "";
+    this.providerPageTitle.textContent = title;
+    this.providerPageTitle.title = title;
+    this.providerTitleBar.hidden = !title;
+  }
+
   syncBrowserButtons() {
     const self = this;
+    self.syncProviderTitle();
     const hasService = Boolean(self.selectedService);
     self.openSelectedServiceButton.disabled = !hasService;
     self.reloadSelectedPreviewButton.disabled = !hasService;
@@ -749,6 +770,7 @@ export class ServiceBrowser extends ResultComponent {
     const frame = service.frame;
     service.frame = null;
     service.loaded = false;
+    service.pageTitle = "";
     if (typeof frame.remove === "function") {
       frame.remove();
     } else if (frame.parentNode && typeof frame.parentNode.removeChild === "function") {
@@ -1004,6 +1026,8 @@ export class ServiceBrowser extends ResultComponent {
     service.renderedReady = false;
     service.frameBridgeReady = false;
     service.frameLoadingUrl = String(nextUrl).split("#")[0];
+    service.pageTitle = "";
+    if (self.selectedService === service) self.syncProviderTitle();
     self.syncBrowserLoadingOverlay();
     frame.removeAttribute("srcdoc");
     const request = serviceDisplayRequest(service, nextUrl);

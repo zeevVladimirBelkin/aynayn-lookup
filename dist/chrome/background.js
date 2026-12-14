@@ -34,7 +34,7 @@ const RESULT_PAGE = "result.html";
 const SEARCH_TERMS_PAGE = "searchTerm.html";
 const RESULT_WINDOW_FEATURES = {
   width: 800,
-  height: 700
+  height: 724
 };
 const SEARCH_WINDOW_FEATURES = {
   width: 400,
