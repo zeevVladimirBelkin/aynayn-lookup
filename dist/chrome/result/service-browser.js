@@ -601,7 +601,13 @@ export class ServiceBrowser extends ResultComponent {
       ? service.pageTitle || "" : "";
     this.providerPageTitle.textContent = title;
     const url = title ? service.pageTitleUrl || "" : "";
-    this.providerPageTitle.title = url;
+    this.providerPageTitle.title = url.replace(/(?:%[\da-f]{2})+/gi, encoded => {
+      try {
+        return decodeURI(encoded);
+      } catch {
+        return encoded;
+      }
+    });
     if (url) this.providerPageTitle.setAttribute("href", url);
     else this.providerPageTitle.removeAttribute("href");
     this.providerTitleBar.hidden = !title;
