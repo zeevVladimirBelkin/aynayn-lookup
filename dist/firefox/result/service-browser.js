@@ -45,6 +45,17 @@ export class ServiceBrowser extends ResultComponent {
     self.dictPaneStack = self.document.getElementById("dict-pane-stack");
     self.providerTitleBar = document.getElementById("provider-title-bar");
     self.providerPageTitle = document.getElementById("provider-page-title");
+    if (self.providerPageTitle) {
+      self.listen(self.providerPageTitle, "click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const url = self.providerPageTitle.getAttribute("href");
+        if (!url) return;
+        event.preventDefault();
+        AynAyn.createTabInNormalWindow({ url, active: true }).catch(() => {
+          self.onStatus("Unable to open the provider in a browser tab.");
+        });
+      });
+    }
     self.providerPageIcon = document.getElementById("provider-page-icon");
     if (self.providerPageIcon) {
       self.listen(self.providerPageIcon, "load", () => {
@@ -452,6 +463,7 @@ export class ServiceBrowser extends ResultComponent {
       service.frame.aynaynCurrentUrl = cleanUrl;
       if (message.type === "aynayn-service-frame-location" && typeof message.title === "string") {
         service.pageTitle = message.title.slice(0, 512).trim();
+        service.pageTitleUrl = !url.username && !url.password ? url.href : "";
         const icon = typeof message.icon === "string" && URL.canParse(message.icon)
           ? new URL(message.icon) : null;
         service.pageIcon = icon?.origin === url.origin && icon.protocol === url.protocol &&
@@ -588,7 +600,10 @@ export class ServiceBrowser extends ResultComponent {
     const title = service && !service.pageTitleHidden && !service.frame?.aynaynOpenFailedPreview
       ? service.pageTitle || "" : "";
     this.providerPageTitle.textContent = title;
-    this.providerPageTitle.title = title;
+    const url = title ? service.pageTitleUrl || "" : "";
+    this.providerPageTitle.title = url;
+    if (url) this.providerPageTitle.setAttribute("href", url);
+    else this.providerPageTitle.removeAttribute("href");
     this.providerTitleBar.hidden = !title;
     const icon = this.providerPageIcon;
     const iconUrl = title ? service.pageIcon || "" : "";

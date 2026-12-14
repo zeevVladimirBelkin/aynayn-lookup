@@ -1892,13 +1892,14 @@ textarea:focus,
   object-fit: contain;
 }
 
-.provider-title-bar span {
-  flex: 1;
+.provider-title-bar a {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   unicode-bidi: plaintext;
+  color: inherit;
+  text-decoration: underline;
 }
 
 .provider-title-bar button {
@@ -1910,6 +1911,8 @@ textarea:focus,
   width: 22px;
   height: 22px;
   padding: 0;
+  margin-left: auto;
+  flex: none;
   cursor: pointer;
 }
 
