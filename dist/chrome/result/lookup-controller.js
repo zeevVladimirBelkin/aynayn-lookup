@@ -108,7 +108,8 @@ export class LookupController extends ResultComponent {
     self.browser = new ServiceBrowser({ document, onStatus: self.setStatus,
       onLayout: () => self.layout?.scheduleServiceStripLayout(),
       onLookupSettled: () => self.finishLookupProgress(self.lookupProgressRunId),
-      getTranslitModel: () => self.translit.model });
+      getTranslitModel: () => self.translit.model,
+      switchToLocal: self.isHostedResult() ? self.switchToLocalResult : null });
     self.layout = new ResultLayout({ document, getServices: self.browser.getVisibleServices });
   }
 
@@ -786,15 +787,24 @@ export class LookupController extends ResultComponent {
     }
   }
 
+  async switchToLocalResult() {
+    await AynAyn.rawApi.storage.local.set({
+      allowResultExtensions: false,
+      allowResultExtensionsRevision: this.window.crypto.randomUUID()
+    });
+  }
+
   async bindProviderLinkFallback() {
     try {
+      const context = await AynAyn.rawApi.runtime.sendMessage({ type: "aynayn-result-navigation-context" });
+      if (this.disposed) return;
       const stopWatching = await watchBlockedProviderLinks(AynAyn.rawApi, async ({ url, sourceUrl, frameName }) => {
         await Promise.all([
           AynAyn.createTabInNormalWindow({ url, active: true }),
           this.browser.restoreBlockedLinkSource(frameName, sourceUrl)
         ]);
         this.setStatus("Opened the link in a browser tab.");
-      });
+      }, { context, previewFailureHandler: this.browser.previewFailureHandler });
       if (this.disposed) stopWatching();
       else this.cleanups.push(stopWatching);
     } catch {
@@ -930,6 +940,11 @@ export class LookupController extends ResultComponent {
 
     self.openSelectedServiceButton.addEventListener("click", function () {
       if (self.browser.selectedService) {
+        const openFailedPreview = self.browser.selectedService.frame?.aynaynOpenFailedPreview;
+        if (openFailedPreview) {
+          openFailedPreview();
+          return;
+        }
         openServiceInBrowserTab(
           self.browser.selectedService,
           currentFrameUrl(self.browser.selectedService.frame),

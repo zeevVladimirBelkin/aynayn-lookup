@@ -789,6 +789,13 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
     return false;
   }
 
+  if (message.type === "aynayn-result-navigation-context") {
+    if (sender.id === AynAyn.rawApi.runtime.id && sender.url === pageUrl(RESULT_PAGE) && sender.tab) {
+      sendResponse({ tabId: sender.tab.id, frameId: sender.frameId });
+    }
+    return false;
+  }
+
   if (message.type === "aynayn-sync-result-mode") {
     // Only the results document itself may request navigation of its popup.
     if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) || !sender.tab)

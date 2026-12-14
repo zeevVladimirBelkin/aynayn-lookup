@@ -35,7 +35,7 @@ import { ServiceState } from "./service-state.js";
 import { ServiceStrip } from "./service-strip.js";
 
 export class ServiceBrowser extends ResultComponent {
-  constructor({ document = globalThis.document, onStatus, onLayout, onLookupSettled, getTranslitModel } = {}) {
+  constructor({ document = globalThis.document, onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal } = {}) {
     super(document);
     const self = this;
     self.lookupProgress = self.document.getElementById("lookup-progress");
@@ -57,7 +57,7 @@ export class ServiceBrowser extends ResultComponent {
     self.browserTabActionButtons = [];
     self.browserStatusTimer = 0;
     self.sequence = 0;
-    Object.assign(self, { onStatus, onLayout, onLookupSettled, getTranslitModel });
+    Object.assign(self, { onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal });
     self.strip = new ServiceStrip({ document, onSelect: self.openServiceByKey });
     self.prober = new ServiceProber({ document,
       onService: self.appendResolvedService, onProgress: self.updateProbeProgress,
@@ -493,6 +493,7 @@ export class ServiceBrowser extends ResultComponent {
 
   embeddedReadyStatus() {
     const self = this;
+    if (self.selectedService?.frame?.aynaynOpenFailedPreview) return "Unable to load the provider in this window.";
     if (self.selectedService && self.selectedService.probeStatus === "verification_required") {
       return "Complete the provider verification below to continue.";
     }
@@ -567,7 +568,8 @@ export class ServiceBrowser extends ResultComponent {
     self.reloadSelectedPreviewButton.disabled = !hasService;
     self.zoomInButton.disabled = !hasService;
     self.zoomOutButton.disabled = !hasService;
-    self.browserBackButton.disabled = !hasService || Boolean(self.selectedService?.cdslArticleHtml);
+    self.browserBackButton.disabled = !hasService || Boolean(self.selectedService?.cdslArticleHtml) ||
+      Boolean(self.selectedService?.frame?.aynaynOpenFailedPreview && !self.selectedService.backUrl);
     self.syncBrowserTabActionButtons();
   }
 
@@ -808,9 +810,9 @@ export class ServiceBrowser extends ResultComponent {
     frame.style.top = "";
     frame.style.opacity = "";
     frame.style.pointerEvents = "";
-    const sandbox = serviceFrameSandbox(service);
+    const sandbox = frame.aynaynOpenFailedPreview ? "allow-same-origin" : serviceFrameSandbox(service);
     frame.setAttribute("sandbox", sandbox);
-    if (service.frameCredentialless) {
+    if (service.frameCredentialless && !frame.aynaynOpenFailedPreview) {
       frame.setAttribute("credentialless", "");
     } else {
       frame.removeAttribute("credentialless");
@@ -819,6 +821,24 @@ export class ServiceBrowser extends ResultComponent {
     if (!frame.aynaynServiceLoadBound) {
       frame.addEventListener("load", function () {
         if (service.frame !== frame) {
+          return;
+        }
+        if (frame.aynaynOpenFailedPreview) {
+          const page = frame.contentDocument;
+          if (page?.URL === AynAyn.rawApi.runtime.getURL("result/provider-unavailable.html")) {
+            page.getElementById("open-provider").onclick = frame.aynaynOpenFailedPreview;
+            const localButton = page.getElementById("switch-to-local");
+            localButton.hidden = !self.switchToLocal;
+            localButton.onclick = async () => {
+              localButton.disabled = true;
+              try {
+                await self.switchToLocal();
+              } catch {
+                localButton.disabled = false;
+                page.getElementById("action-status").textContent = "Unable to turn off other extensions in results.";
+              }
+            };
+          }
           return;
         }
         const loadedUrl = service.cdslArticleHtml && frame.hasAttribute("srcdoc")
@@ -850,6 +870,10 @@ export class ServiceBrowser extends ResultComponent {
         if (service.frame !== frame) {
           return;
         }
+        if (frame.aynaynPreviewAttempt && !frame.aynaynOpenFailedPreview) {
+          self.showPreviewFailure(service, frame, frame.aynaynPreviewAttempt);
+          return;
+        }
         service.loaded = true;
         service.loading = false;
         service.renderedReady = true;
@@ -872,6 +896,50 @@ export class ServiceBrowser extends ResultComponent {
       requestDirectFrameScroll(service, frame);
     }
     return frame;
+  }
+
+  previewFailureHandler(url, frameId) {
+    const target = new URL(url);
+    target.hash = "";
+    const matches = this.services.filter(({ frame }) => {
+      if (!frame?.isConnected || !frame.aynaynPreviewAttempt || frame.aynaynOpenFailedPreview) return false;
+      const runtime = AynAyn.rawApi.runtime;
+      const knownFrameId = runtime?.getFrameId?.(frame);
+      if (knownFrameId > 0 && knownFrameId !== frameId) return false;
+      return frame.aynaynPreviewAttempt.url === target.href;
+    });
+    if (matches.length !== 1) return;
+    const [service] = matches;
+    const { frame } = service;
+    const attempt = frame.aynaynPreviewAttempt;
+    return () => this.showPreviewFailure(service, frame, attempt);
+  }
+
+  showPreviewFailure(service, frame, attempt) {
+    if (!frame.isConnected || service.frame !== frame || frame.aynaynPreviewAttempt !== attempt ||
+        frame.aynaynOpenFailedPreview) return;
+    frame.aynaynOpenFailedPreview = async () => {
+      try {
+        await openServiceInBrowserTab(service, attempt.post ? "" : attempt.destination, {
+          document: this.document,
+          createTab: AynAyn.createTabInNormalWindow
+        });
+      } catch {
+        this.onStatus("Unable to open the provider in a browser tab.");
+      }
+    };
+    service.loaded = true;
+    service.loading = false;
+    service.renderedReady = true;
+    this.syncBrowserLoadingOverlay();
+    if (this.selectedService === service) {
+      this.clearBrowserStatusTimer();
+      this.syncBrowserButtons();
+      this.onStatus(this.embeddedReadyStatus());
+    }
+    frame.removeAttribute("credentialless");
+    frame.setAttribute("sandbox", "allow-same-origin");
+    frame.src = AynAyn.rawApi.runtime.getURL("result/provider-unavailable.html");
   }
 
   submitFormEncodedPostToFrame(request, frame) {
@@ -918,6 +986,12 @@ export class ServiceBrowser extends ResultComponent {
     const nextUrl = service.frameOptions && service.frameOptions.removeUrlParameters
       ? normalizeServiceNavigationUrl(service, service.currentUrl || service.url)
       : service.currentUrl || service.url;
+    if (!forceReload && frame.aynaynOpenFailedPreview) return;
+    if (frame.aynaynOpenFailedPreview) {
+      frame.aynaynOpenFailedPreview = null;
+      frame.setAttribute("sandbox", serviceFrameSandbox(service));
+      if (service.frameCredentialless) frame.setAttribute("credentialless", "");
+    }
     const activeUrl = service.loaded && !forceReload
       ? currentFrameUrl(frame)
       : "";
@@ -935,11 +1009,16 @@ export class ServiceBrowser extends ResultComponent {
     const request = serviceDisplayRequest(service, nextUrl);
     const method = String(request && request.method || "GET").toUpperCase();
     const contentType = String(request && request.contentType || "").toLowerCase();
-    if (
+    const post =
       method === "POST" &&
       contentType.indexOf("application/x-www-form-urlencoded") === 0 &&
-      (!restorePreviousPage || request.url === nextUrl)
-    ) {
+      (!restorePreviousPage || request.url === nextUrl);
+    frame.aynaynPreviewAttempt = {
+      url: new URL(post ? request.url : nextUrl, this.document.baseURI).href.split("#")[0],
+      destination: nextUrl,
+      post
+    };
+    if (post) {
       self.submitFormEncodedPostToFrame(request, frame);
       return;
     }

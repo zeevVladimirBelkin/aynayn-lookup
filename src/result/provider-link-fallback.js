@@ -52,15 +52,17 @@ async function readEmbeddedRoutes(runtime) {
     .map(({ condition }) => new RegExp(condition.regexFilter, condition.isUrlFilterCaseSensitive ? "" : "i"));
 }
 
-export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }, onBlockedLink) {
-  if (!webNavigation || !tabs?.getCurrent) return () => {};
-  const tab = await tabs.getCurrent();
-  if (!Number.isInteger(tab?.id)) return () => {};
-  const embeddedRoutes = await readEmbeddedRoutes(runtime);
+export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }, onBlockedLink,
+  { context, previewFailureHandler } = {}) {
+  if (!webNavigation) return () => {};
+  const tabId = context?.tabId ?? (await tabs?.getCurrent?.())?.id;
+  const parentFrameId = context?.frameId ?? 0;
+  if (!Number.isInteger(tabId)) return () => {};
+  const embeddedRoutes = await readEmbeddedRoutes(runtime).catch(() => null);
   const attempts = new Map();
 
   function isProviderNavigation(details) {
-    return details.tabId === tab.id && details.frameId > 0 && details.parentFrameId === 0;
+    return details.tabId === tabId && details.frameId > 0 && details.parentFrameId === parentFrameId;
   }
 
   function forget(frameId) {
@@ -86,7 +88,7 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
       return;
     }
     forget(frameId);
-    if (embeddedRoutes.some(route => route.test(blockedUrl.split("#")[0]))) return;
+    if (!embeddedRoutes || embeddedRoutes.some(route => route.test(blockedUrl.split("#")[0]))) return;
     try {
       const { url, sourceUrl, frameName } = click;
       await onBlockedLink({ url, sourceUrl, frameName });
@@ -96,7 +98,7 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
   }
 
   function onClick(message, sender) {
-    if (message?.type !== "aynayn-service-link-click" || sender.tab?.id !== tab.id || !(sender.frameId > 0)) {
+    if (message?.type !== "aynayn-service-link-click" || sender.tab?.id !== tabId || !(sender.frameId > 0)) {
       return;
     }
     const url = webUrl(message.url);
@@ -122,7 +124,12 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
   function onStart(details) {
     if (!isProviderNavigation(details)) return;
     const url = webUrl(details.url);
-    if (url) remember(details.frameId, { start: { url, time: performance.now() }, blockedUrl: "" });
+    if (url) {
+      remember(details.frameId, {
+        start: { url, time: performance.now(), showFailure: previewFailureHandler?.(url, details.frameId) },
+        blockedUrl: ""
+      });
+    }
   }
 
   function onCommit(details) {
@@ -130,10 +137,18 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
   }
 
   function onError(details) {
-    if (!isProviderNavigation(details) || !isFramingError(details.error)) return;
+    if (!isProviderNavigation(details)) return;
     const attempt = attempts.get(details.frameId);
     const url = webUrl(details.url);
     if (!attempt?.start || !url) return;
+    const code = Number(/^Error code (-?\d+)$/.exec(details.error)?.[1]) >>> 0;
+    const aborted = /ERR_ABORTED|NS_BINDING_ABORTED/.test(details.error) || code === 0x804b0002;
+    if (attempt.start.showFailure && !aborted) {
+      forget(details.frameId);
+      attempt.start.showFailure();
+      return;
+    }
+    if (!isFramingError(details.error)) return;
     attempt.blockedUrl = url;
     openIfBlocked(details.frameId, attempt);
   }
