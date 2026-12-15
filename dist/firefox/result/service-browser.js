@@ -21,6 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
+import { guestLookupUrl, isHomeUrl, isLoginUrl } from "../providers/chatgpt.js";
 import { mountCdslArticle } from "../providers/cdsl-article.js";
 import { openServiceInBrowserTab, normalizeServiceNavigationUrl } from "../service-tab-open.js";
 import { verificationOrigins } from "../provider-verification.js";
@@ -959,7 +960,15 @@ export class ServiceBrowser extends ResultComponent {
     return frame;
   }
 
-  previewFailureHandler(url, frameId) {
+  async createProviderTab(details, createTab = AynAyn.createTabInNormalWindow) {
+    if (!guestLookupUrl(details.url)) return createTab(details);
+    const opened = await AynAyn.rawApi.runtime.sendMessage({
+      type: "aynayn-open-chatgpt-lookup", url: details.url
+    });
+    if (!opened) throw new Error("Unable to open ChatGPT.");
+  }
+
+  previewNavigationHandlers(url, frameId) {
     const target = new URL(url);
     target.hash = "";
     const matches = this.services.filter(({ frame }) => {
@@ -973,7 +982,19 @@ export class ServiceBrowser extends ResultComponent {
     const [service] = matches;
     const { frame } = service;
     const attempt = frame.aynaynPreviewAttempt;
-    return () => this.showPreviewFailure(service, frame, attempt);
+    const handlers = { onFailure: () => this.showPreviewFailure(service, frame, attempt) };
+    const guestUrl = guestLookupUrl(attempt.destination);
+    if (guestUrl) {
+      handlers.continuesLookup = location => isHomeUrl(location) || isLoginUrl(location);
+      handlers.retryLogin = location => {
+        if (!isLoginUrl(location) || !frame.isConnected || service.frame !== frame ||
+            frame.aynaynPreviewAttempt !== attempt || frame.aynaynOpenFailedPreview) return false;
+        service.currentUrl = guestUrl;
+        this.loadServiceFrame(service, frame, { forceReload: true }).catch(handlers.onFailure);
+        return true;
+      };
+    }
+    return handlers;
   }
 
   showPreviewFailure(service, frame, attempt) {
@@ -981,9 +1002,10 @@ export class ServiceBrowser extends ResultComponent {
         frame.aynaynOpenFailedPreview) return;
     frame.aynaynOpenFailedPreview = async () => {
       try {
-        await openServiceInBrowserTab(service, attempt.post ? "" : attempt.destination, {
+        const destination = guestLookupUrl(service.url) ? service.url : attempt.destination;
+        await openServiceInBrowserTab(service, attempt.post ? "" : destination, {
           document: this.document,
-          createTab: AynAyn.createTabInNormalWindow
+          createTab: this.createProviderTab
         });
       } catch {
         this.onStatus("Unable to open the provider in a browser tab.");
@@ -1081,6 +1103,16 @@ export class ServiceBrowser extends ResultComponent {
       destination: nextUrl,
       post
     };
+    if (guestLookupUrl(nextUrl)) {
+      const attempt = frame.aynaynPreviewAttempt;
+      const frameRuleReady = await AynAyn.rawApi.runtime.sendMessage({
+        type: "aynayn-allow-chatgpt-preview"
+      }).catch(() => false);
+      if (!frame.isConnected || service.frame !== frame || frame.aynaynPreviewAttempt !== attempt) return;
+      console.info("[AynAyn ChatGPT] Opening Temporary Chat preview", JSON.stringify({
+        frameRuleReady: frameRuleReady === true
+      }));
+    }
     if (post) {
       self.submitFormEncodedPostToFrame(request, frame);
       return;

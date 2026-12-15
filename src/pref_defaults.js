@@ -273,6 +273,7 @@ Zeev Belkin. All Rights Reserved.
     livingArabicExamples: true,
     // Enable Google AI/mobile translation results.
     google_translate: true,
+    chatgpt: false,
     // Use this language for lookup features that request a primary target.
     primaryLookupLanguage: "en",
     // Include etymology in eligible Google AI lookups in the primary language.

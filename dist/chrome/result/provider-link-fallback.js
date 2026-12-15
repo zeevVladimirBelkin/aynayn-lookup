@@ -53,7 +53,7 @@ async function readEmbeddedRoutes(runtime) {
 }
 
 export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }, onBlockedLink,
-  { context, previewFailureHandler } = {}) {
+  { context, previewNavigationHandlers } = {}) {
   if (!webNavigation) return () => {};
   const tabId = context?.tabId ?? (await tabs?.getCurrent?.())?.id;
   const parentFrameId = context?.frameId ?? 0;
@@ -125,15 +125,26 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
     if (!isProviderNavigation(details)) return;
     const url = webUrl(details.url);
     if (url) {
+      const previous = attempts.get(details.frameId)?.start?.preview;
+      const preview = previewNavigationHandlers?.(url, details.frameId) ??
+        (previous?.continuesLookup?.(url) ? previous : undefined);
       remember(details.frameId, {
-        start: { url, time: performance.now(), showFailure: previewFailureHandler?.(url, details.frameId) },
+        start: { url, time: performance.now(), preview },
         blockedUrl: ""
       });
     }
   }
 
   function onCommit(details) {
-    if (isProviderNavigation(details)) forget(details.frameId);
+    if (!isProviderNavigation(details)) return;
+    const preview = attempts.get(details.frameId)?.start?.preview;
+    if (preview?.retryLogin?.(details.url) || !preview?.continuesLookup?.(details.url)) {
+      forget(details.frameId);
+    }
+  }
+
+  function onHistoryChange(details) {
+    if (attempts.get(details.frameId)?.start?.preview?.retryLogin) onCommit(details);
   }
 
   function onError(details) {
@@ -143,9 +154,9 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
     if (!attempt?.start || !url) return;
     const code = Number(/^Error code (-?\d+)$/.exec(details.error)?.[1]) >>> 0;
     const aborted = /ERR_ABORTED|NS_BINDING_ABORTED/.test(details.error) || code === 0x804b0002;
-    if (attempt.start.showFailure && !aborted) {
+    if (attempt.start.preview && !aborted) {
       forget(details.frameId);
-      attempt.start.showFailure();
+      if (!attempt.start.preview.retryLogin?.(url)) attempt.start.preview.onFailure();
       return;
     }
     if (!isFramingError(details.error)) return;
@@ -156,11 +167,13 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
   runtime.onMessage.addListener(onClick);
   webNavigation.onBeforeNavigate.addListener(onStart, WEB_NAVIGATIONS);
   webNavigation.onCommitted.addListener(onCommit, WEB_NAVIGATIONS);
+  webNavigation.onHistoryStateUpdated?.addListener(onHistoryChange, WEB_NAVIGATIONS);
   webNavigation.onErrorOccurred.addListener(onError, WEB_NAVIGATIONS);
   return () => {
     runtime.onMessage.removeListener(onClick);
     webNavigation.onBeforeNavigate.removeListener(onStart);
     webNavigation.onCommitted.removeListener(onCommit);
+    webNavigation.onHistoryStateUpdated?.removeListener(onHistoryChange);
     webNavigation.onErrorOccurred.removeListener(onError);
     for (const frameId of attempts.keys()) forget(frameId);
   };

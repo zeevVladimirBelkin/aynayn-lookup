@@ -24,6 +24,7 @@ import * as providerNetwork from "./provider-network.js";
 import * as wikiProviders from "./wiki.js";
 import * as academicProviders from "./academic.js";
 import * as googleProviders from "./google.js";
+import * as chatGptProvider from "./chatgpt.js";
 import * as geezProviders from "./geez.js";
 import * as glosbeProviders from "./glosbe.js";
 import * as forvoProviders from "./forvo.js";
@@ -881,6 +882,7 @@ import {
         queryCandidates
       )
     );
+    links.push(...chatGptProvider.buildLinks(model, preferences, DIRECT_WEB_FRAME_SANDBOX));
 
     return {
       title: "Language",

@@ -22,6 +22,7 @@ Zeev Belkin. All Rights Reserved.
 import { AynAyn } from "./common-module.js";
 import { HOST, hostedResultPreference, hostedResultTab, navigateResult, reconcileResultMode } from "./hosted-result.js";
 import * as AynAynProviders from "./providers/providers.js";
+import { guestLookupUrl, isHomeUrl, isLoginUrl } from "./providers/chatgpt.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 
@@ -53,6 +54,29 @@ const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "x-frame-options",
   "content-security-policy"
 ];
+
+async function allowChatGptPreview(tabId) {
+  const api = AynAyn.rawApi.declarativeNetRequest;
+  if (!api?.updateSessionRules) return;
+  const extensionHost = new URL(pageUrl(RESULT_PAGE)).hostname;
+  return api.updateSessionRules({
+    removeRuleIds: [tabId],
+    addRules: [{
+      id: tabId,
+      action: {
+        type: "modifyHeaders",
+        responseHeaders: FRAME_BLOCKING_RESPONSE_HEADERS.map(header => ({ header, operation: "remove" }))
+      },
+      condition: {
+        initiatorDomains: [extensionHost],
+        tabIds: [tabId],
+        resourceTypes: ["sub_frame"],
+        regexFilter: "^https://chatgpt\\.com/\\?q=",
+        excludedResponseHeaders: [{ header: "cf-mitigated" }]
+      }
+    }]
+  });
+}
 
 function matchesSpecialIframeSupportRule(details, rule) {
   try {
@@ -784,6 +808,38 @@ AynAyn.rawApi.contextMenus.onClicked.addListener(function (info, tab) {
   });
 });
 
+async function openChatGptLookup(url, guestUrl) {
+  // Register the fallback before navigation so a fast redirect cannot race it.
+  const opened = await AynAyn.createTabInNormalWindow({ url: "about:blank", active: true });
+  const tabId = opened.tabs?.[0]?.id ?? opened.id;
+  const key = "chatGptLookup:" + tabId;
+  const storage = AynAyn.rawApi.storage.session;
+  await storage?.set({ [key]: { url: guestUrl, expires: Date.now() + 90000 } }).catch(() => {});
+  await AynAyn.updateTab(tabId, { url });
+  return true;
+}
+
+async function onChatGptLookupLocation({ tabId, frameId, url }) {
+  if (frameId !== 0 || isHomeUrl(url)) return;
+  const storage = AynAyn.rawApi.storage.session;
+  const key = "chatGptLookup:" + tabId;
+  if (!storage) return;
+  await navigator.locks.request(key, async () => {
+    const lookup = (await storage.get(key))[key];
+    if (!lookup) return;
+    await storage.remove(key);
+    if (isLoginUrl(url) && Date.now() < lookup.expires) {
+      const tab = await AynAyn.getTab(tabId);
+      if (tab.url === url) await AynAyn.updateTab(tabId, { url: lookup.url });
+    }
+  });
+}
+
+const chatGptNavigations = { url: [{ schemes: ["https"], hostEquals: "chatgpt.com" }] };
+const handleChatGptLocation = details => onChatGptLookupLocation(details).catch(() => {});
+AynAyn.rawApi.webNavigation?.onCommitted.addListener(handleChatGptLocation, chatGptNavigations);
+AynAyn.rawApi.webNavigation?.onHistoryStateUpdated?.addListener(handleChatGptLocation, chatGptNavigations);
+
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message) {
     return false;
@@ -794,6 +850,21 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
       sendResponse({ tabId: sender.tab.id, frameId: sender.frameId });
     }
     return false;
+  }
+
+  if (message.type === "aynayn-open-chatgpt-lookup") {
+    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) || !sender.tab) return false;
+    const guestUrl = guestLookupUrl(message.url);
+    if (!guestUrl) return false;
+    openChatGptLookup(message.url, guestUrl).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+
+  if (message.type === "aynayn-allow-chatgpt-preview") {
+    const tabId = sender.tab?.id;
+    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) || !(tabId > 0)) return false;
+    allowChatGptPreview(tabId).then(() => sendResponse(true), () => sendResponse(false));
+    return true;
   }
 
   if (message.type === "aynayn-sync-result-mode") {
@@ -903,6 +974,8 @@ AynAyn.rawApi.windows.onFocusChanged?.addListener(function (windowId) {
 });
 
 AynAyn.rawApi.tabs.onRemoved.addListener(function (tabId) {
+  AynAyn.rawApi.storage.session?.remove("chatGptLookup:" + tabId).catch(() => {});
+  AynAyn.rawApi.declarativeNetRequest?.updateSessionRules?.({ removeRuleIds: [tabId] }).catch(() => {});
   forgetSelectionsForTab(tabId);
   if (tabId === menuTabId) {
     menuTabId = null;

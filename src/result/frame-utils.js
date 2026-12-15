@@ -92,7 +92,7 @@ export function requestServiceFrameLocation(frame) {
   }
 
 export function requestDirectFrameScroll(service, frame) {
-    if (!service || !service.scrollRule || !frame) {
+    if (!service || !frame || (!service.scrollRule && !service.frameOptions)) {
       return;
     }
 

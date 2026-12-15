@@ -22,6 +22,7 @@ Zeev Belkin. All Rights Reserved.
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
+import { guestLookupUrl } from "../providers/chatgpt.js";
 import { bindManualLookup } from "../manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
@@ -804,7 +805,7 @@ export class LookupController extends ResultComponent {
           this.browser.restoreBlockedLinkSource(frameName, sourceUrl)
         ]);
         this.setStatus("Opened the link in a browser tab.");
-      }, { context, previewFailureHandler: this.browser.previewFailureHandler });
+      }, { context, previewNavigationHandlers: this.browser.previewNavigationHandlers });
       if (this.disposed) stopWatching();
       else this.cleanups.push(stopWatching);
     } catch {
@@ -940,19 +941,21 @@ export class LookupController extends ResultComponent {
 
     self.openSelectedServiceButton.addEventListener("click", function () {
       if (self.browser.selectedService) {
-        const openFailedPreview = self.browser.selectedService.frame?.aynaynOpenFailedPreview;
+        const service = self.browser.selectedService;
+        const openFailedPreview = service.frame?.aynaynOpenFailedPreview;
         if (openFailedPreview) {
           openFailedPreview();
           return;
         }
         openServiceInBrowserTab(
-          self.browser.selectedService,
-          currentFrameUrl(self.browser.selectedService.frame),
+          service,
+          guestLookupUrl(service.url) ? service.url : currentFrameUrl(service.frame),
           {
-            createTab: self.browser.selectedService.cdslArticleHtml ? AynAyn.createTabInNormalWindow : AynAyn.createTab,
+            createTab: details => self.browser.createProviderTab(details,
+              service.cdslArticleHtml ? AynAyn.createTabInNormalWindow : AynAyn.createTab),
             document: self.document
           }
-        );
+        )?.catch(() => self.setStatus("Unable to open the provider in a browser tab."));
       }
     });
 

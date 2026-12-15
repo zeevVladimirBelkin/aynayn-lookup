@@ -464,6 +464,16 @@ import {
     copy.className = "legacy-search-label";
     copy.textContent = item.label;
     row.appendChild(copy);
+    if (item.description) {
+      const description = document.createElement("span");
+      description.id = item.id + "-description";
+      description.className = "option-description legacy-search-description";
+      description.textContent = item.description;
+      copy.id = item.id + "-label";
+      checkbox.setAttribute("aria-labelledby", copy.id);
+      checkbox.setAttribute("aria-describedby", description.id);
+      row.appendChild(description);
+    }
 
     if (item.subgroups) {
       const group = document.createElement("fieldset");

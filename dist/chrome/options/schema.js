@@ -150,6 +150,11 @@ export const LEGACY_SEARCH_SUBTABS = [
       },
       GOOGLE_TRANSLATE_OPTION,
       {
+        id: "chatgpt",
+        label: "Enable ChatGPT",
+        description: "Sends one request to ChatGPT in your primary lookup language, including etymology for word lookups. Tries Temporary Chat first and guest mode if ChatGPT asks you to sign in."
+      },
+      {
         id: "wiktionary",
         label: "Wiktionary",
         suboptions: [

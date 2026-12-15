@@ -614,6 +614,137 @@ Zeev Belkin. All Rights Reserved.
     poll();
   }
 
+  function watchChatGptTemporaryDraft() {
+    if (window.parent === window || window.location?.origin !== "https://chatgpt.com") return;
+
+    const initialParameters = new URLSearchParams(window.location.search);
+    const initialPath = window.location.pathname;
+    const prompt = initialParameters.get("q");
+    const temporary = initialParameters.get("temporary-chat") === "true";
+    const events = ["input", "keydown", "pointerdown"];
+    let handled = false;
+    let started = false;
+    let interruptedBy;
+    let timer;
+    function log(message, details) {
+      console.info("[AynAyn ChatGPT] " + message, JSON.stringify(details));
+    }
+    function stop() {
+      handled = true;
+      clearTimeout(timer);
+      frameOptionSubscribers.delete(start);
+      for (const type of events) document.removeEventListener(type, onInteraction, true);
+    }
+    function onInteraction(event) {
+      if (!event.isTrusted) return;
+      interruptedBy ??= event.type;
+      if (started) {
+        log("Auto-send cancelled", { reason: "user-interaction", event: interruptedBy });
+        stop();
+      }
+    }
+    function normalize(text) {
+      return String(text || "").replace(/\s+/gu, " ").trim();
+    }
+    function controlIsAvailable(control) {
+      if (!control?.getClientRects().length || control.matches(":disabled") ||
+          control.closest('[aria-busy="true"], [aria-disabled="true"], [inert]')) return false;
+      const style = getComputedStyle(control);
+      return style.visibility === "visible" && style.pointerEvents !== "none";
+    }
+    function start(options) {
+      if (handled || typeof options.chatGptLookupPrompt !== "string") return;
+      if (initialPath !== "/" || !temporary || !prompt || options.chatGptLookupPrompt !== prompt || interruptedBy) {
+        log("Auto-send skipped", {
+          initialHome: initialPath === "/",
+          temporary,
+          queryPresent: Boolean(prompt),
+          queryMatchesLookup: options.chatGptLookupPrompt === prompt,
+          interruptedBy
+        });
+        stop();
+        return;
+      }
+      started = true;
+      frameOptionSubscribers.delete(start);
+      const deadline = Date.now() + 45000;
+      const draft = normalize(prompt);
+      let readySince = null;
+      let lastState;
+      log("Watching form", { readyDelayMs: 1000, timeoutMs: 45000 });
+      function checkReady() {
+        if (Date.now() >= deadline || window.location.pathname !== "/") {
+          log("Auto-send stopped", { reason: Date.now() >= deadline ? "timeout" : "navigation" });
+          stop();
+          return;
+        }
+        const composer = document.querySelector('form[data-chatgpt-composer] [data-composer-markdown][role="textbox"]') ??
+          document.querySelector("#prompt-textarea");
+        const text = normalize(composer?.value ?? composer?.innerText);
+        const editable = composer?.isContentEditable || composer?.matches("textarea:not([readonly]), input:not([readonly])");
+        const form = composer?.closest("form");
+        const send = form?.querySelector('button[data-testid="send-button"]') ??
+          form?.querySelector('button[type="submit"][aria-label="Send"]');
+        const conversationActive = document.querySelector('[data-message-author-role="user"], [data-testid="stop-button"]');
+        const progressVisible = form && Array.from(form.querySelectorAll('progress, [role="progressbar"]'))
+          .some(indicator => indicator.getClientRects().length);
+        const state = {
+          conversationActive: Boolean(conversationActive),
+          progressVisible: Boolean(progressVisible),
+          draftMatches: text === draft,
+          editable: Boolean(editable),
+          composerAvailable: controlIsAvailable(composer),
+          sendAvailable: controlIsAvailable(send),
+          sendFound: Boolean(send),
+          sendBackground: send ? getComputedStyle(send).backgroundColor : null
+        };
+        const ready = !state.conversationActive && !state.progressVisible && state.draftMatches &&
+          state.editable && state.composerAvailable && state.sendAvailable;
+        const stateKey = JSON.stringify(state);
+        if (stateKey !== lastState) {
+          let message = "Waiting for form";
+          if (ready) message = readySince === null ? "Form ready" : "Ready form changed";
+          log(message, { ...state, timerReset: !ready && readySince !== null });
+          lastState = stateKey;
+        }
+        // ChatGPT can remove and restore the draft and submit button while initializing.
+        if (!ready) {
+          readySince = null;
+        } else {
+          readySince ??= Date.now();
+          const readyMs = Date.now() - readySince;
+          if (readyMs >= 1000) {
+            stop();
+            log("Calling Send.click()", { readyMs, sendBackground: state.sendBackground });
+            let clickTrusted = null;
+            let submitObserved = false;
+            const observeClick = event => { clickTrusted = event.isTrusted; };
+            const observeSubmit = () => { submitObserved = true; };
+            send.addEventListener("click", observeClick, true);
+            form.addEventListener("submit", observeSubmit, true);
+            try {
+              send.click();
+            } finally {
+              send.removeEventListener("click", observeClick, true);
+              form.removeEventListener("submit", observeSubmit, true);
+              log("Send.click() events", { clickObserved: clickTrusted !== null, clickTrusted, submitObserved });
+            }
+            return;
+          }
+        }
+        timer = setTimeout(checkReady, 150);
+      }
+      checkReady();
+    }
+
+    // Start only after the parent results page supplies the exact lookup prompt.
+    frameOptionSubscribers.add(start);
+    if (initialPath === "/" && temporary && prompt) {
+      for (const type of events) document.addEventListener(type, onInteraction, true);
+    }
+  }
+
+  watchChatGptTemporaryDraft();
   frameOptionSubscribers.add(checkFrameContentReady);
   reportBridgeReady();
   if (documentContentReady) {
