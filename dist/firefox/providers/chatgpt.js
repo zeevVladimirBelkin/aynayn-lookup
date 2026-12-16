@@ -22,7 +22,8 @@ Zeev Belkin. All Rights Reserved.
 import { AynAyn } from "../common-module.js";
 import { buildTranslationPrompt, isEtymologyLookupText } from "./ai/prompts.js";
 
-const CHATGPT_ORIGIN = "https://chatgpt.com";
+export const CHATGPT_ORIGIN = "https://chatgpt.com";
+export const CHATGPT_SIGN_IN_URL = CHATGPT_ORIGIN + "/auth/login";
 
 function chatGptUrl(value) {
   try {
@@ -58,12 +59,49 @@ export function buildLinks(model, preferences, frameSandbox) {
   }];
 }
 
-export function guestLookupUrl(value) {
+function lookupUrl(value) {
   const url = chatGptUrl(value);
-  if (url?.pathname !== "/" ||
-      url.searchParams.get("temporary-chat") !== "true" || !url.searchParams.get("q")) return "";
+  return url?.pathname === "/" && url.searchParams.get("q") ? url : null;
+}
+
+export function isChatGptLookupUrl(value) {
+  return Boolean(lookupUrl(value));
+}
+
+export function guestLookupUrl(value) {
+  const url = lookupUrl(value);
+  if (url?.searchParams.get("temporary-chat") !== "true") return "";
   url.searchParams.delete("temporary-chat");
   return url.href;
+}
+
+export async function prepareChatGptPreview({ declarativeNetRequest, runtime, tabs }) {
+  if (!declarativeNetRequest?.updateSessionRules) throw new Error("Session rules are unavailable in this browser.");
+  let tabId = (await tabs?.getCurrent?.().catch(() => null))?.id;
+  if (!Number.isInteger(tabId) || tabId <= 0) {
+    // The hosted results document can be a child of a web page.
+    tabId = (await runtime.sendMessage({ type: "aynayn-result-navigation-context" }))?.tabId;
+  }
+  if (!Number.isInteger(tabId) || tabId <= 0) throw new Error("Could not identify the results tab.");
+  const extensionHost = new URL(runtime.getURL("result.html")).hostname;
+  await declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [tabId],
+    addRules: [{
+      id: tabId,
+      action: {
+        type: "modifyHeaders",
+        responseHeaders: ["x-frame-options", "content-security-policy"]
+          .map(header => ({ header, operation: "remove" }))
+      },
+      condition: {
+        initiatorDomains: [extensionHost],
+        tabIds: [tabId],
+        resourceTypes: ["sub_frame"],
+        regexFilter: "^https://chatgpt\\.com/\\?q=",
+        excludedResponseHeaders: [{ header: "cf-mitigated" }]
+      }
+    }]
+  });
 }
 
 export function isLoginUrl(value) {

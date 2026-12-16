@@ -163,8 +163,9 @@ Zeev Belkin. All Rights Reserved.
 
     <template id="provider-unavailable-template">
       <div class="provider-unavailable">
-        <h2>The provider page could not open in this window.</h2>
+        <h2 data-provider-unavailable-message>The provider page could not open in this window.</h2>
         <div class="provider-unavailable-actions">
+          <button class="secondary-button" type="button" data-sign-in-provider hidden>Sign in to ChatGPT</button>
           <button class="secondary-button" type="button" data-open-provider>Open in a browser tab</button>
           <button class="secondary-button" type="button" data-switch-to-local hidden>Turn off “Allow other extensions in results”</button>
         </div>

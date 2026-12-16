@@ -55,29 +55,6 @@ const FRAME_BLOCKING_RESPONSE_HEADERS = [
   "content-security-policy"
 ];
 
-async function allowChatGptPreview(tabId) {
-  const api = AynAyn.rawApi.declarativeNetRequest;
-  if (!api?.updateSessionRules) return;
-  const extensionHost = new URL(pageUrl(RESULT_PAGE)).hostname;
-  return api.updateSessionRules({
-    removeRuleIds: [tabId],
-    addRules: [{
-      id: tabId,
-      action: {
-        type: "modifyHeaders",
-        responseHeaders: FRAME_BLOCKING_RESPONSE_HEADERS.map(header => ({ header, operation: "remove" }))
-      },
-      condition: {
-        initiatorDomains: [extensionHost],
-        tabIds: [tabId],
-        resourceTypes: ["sub_frame"],
-        regexFilter: "^https://chatgpt\\.com/\\?q=",
-        excludedResponseHeaders: [{ header: "cf-mitigated" }]
-      }
-    }]
-  });
-}
-
 function matchesSpecialIframeSupportRule(details, rule) {
   try {
     const url = String(details && details.url ? details.url : "");
@@ -857,13 +834,6 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
     const guestUrl = guestLookupUrl(message.url);
     if (!guestUrl) return false;
     openChatGptLookup(message.url, guestUrl).then(sendResponse, () => sendResponse(false));
-    return true;
-  }
-
-  if (message.type === "aynayn-allow-chatgpt-preview") {
-    const tabId = sender.tab?.id;
-    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) || !(tabId > 0)) return false;
-    allowChatGptPreview(tabId).then(() => sendResponse(true), () => sendResponse(false));
     return true;
   }
 

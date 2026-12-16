@@ -92,7 +92,8 @@ export function requestServiceFrameLocation(frame) {
   }
 
 export function requestDirectFrameScroll(service, frame) {
-    if (!service || !frame || (!service.scrollRule && !service.frameOptions)) {
+    const frameOptions = frame?.aynaynPreviewAttempt?.frameOptions || service?.frameOptions;
+    if (!service || !frame || (!service.scrollRule && !frameOptions)) {
       return;
     }
 
@@ -125,7 +126,7 @@ export function requestDirectFrameScroll(service, frame) {
           : urlOrigin;
         message = {
           type: "aynayn-direct-frame-scroll",
-          frameOptions: service.frameOptions || {},
+          frameOptions: frameOptions || {},
           scrollRule: service.scrollRule
         };
       }

@@ -22,7 +22,6 @@ Zeev Belkin. All Rights Reserved.
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
-import { guestLookupUrl } from "../providers/chatgpt.js";
 import { bindManualLookup } from "../manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
@@ -797,7 +796,11 @@ export class LookupController extends ResultComponent {
 
   async bindProviderLinkFallback() {
     try {
-      const context = await AynAyn.rawApi.runtime.sendMessage({ type: "aynayn-result-navigation-context" });
+      const hosted = this.isHostedResult();
+      const context = hosted
+        ? await AynAyn.rawApi.runtime.sendMessage({ type: "aynayn-result-navigation-context" })
+        : undefined;
+      if (hosted && !Number.isInteger(context?.frameId)) return;
       if (this.disposed) return;
       const stopWatching = await watchBlockedProviderLinks(AynAyn.rawApi, async ({ url, sourceUrl, frameName }) => {
         await Promise.all([
@@ -805,7 +808,11 @@ export class LookupController extends ResultComponent {
           this.browser.restoreBlockedLinkSource(frameName, sourceUrl)
         ]);
         this.setStatus("Opened the link in a browser tab.");
-      }, { context, previewNavigationHandlers: this.browser.previewNavigationHandlers });
+      }, {
+        context,
+        previewNavigationHandlers: this.browser.previewNavigationHandlers,
+        onProviderSignIn: this.browser.openChatGptSignIn
+      });
       if (this.disposed) stopWatching();
       else this.cleanups.push(stopWatching);
     } catch {
@@ -949,7 +956,7 @@ export class LookupController extends ResultComponent {
         }
         openServiceInBrowserTab(
           service,
-          guestLookupUrl(service.url) ? service.url : currentFrameUrl(service.frame),
+          self.browser.providerTabUrl(service, currentFrameUrl(service.frame)),
           {
             createTab: details => self.browser.createProviderTab(details,
               service.cdslArticleHtml ? AynAyn.createTabInNormalWindow : AynAyn.createTab),

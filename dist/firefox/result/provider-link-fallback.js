@@ -53,7 +53,7 @@ async function readEmbeddedRoutes(runtime) {
 }
 
 export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }, onBlockedLink,
-  { context, previewNavigationHandlers } = {}) {
+  { context, previewNavigationHandlers, onProviderSignIn } = {}) {
   if (!webNavigation) return () => {};
   const tabId = context?.tabId ?? (await tabs?.getCurrent?.())?.id;
   const parentFrameId = context?.frameId ?? 0;
@@ -66,27 +66,32 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
   }
 
   function forget(frameId) {
-    clearTimeout(attempts.get(frameId)?.expiry);
+    const attempt = attempts.get(frameId);
+    clearTimeout(attempt?.expiry);
+    clearTimeout(attempt?.previewFailureTimer);
     attempts.delete(frameId);
   }
 
   function remember(frameId, update) {
     const attempt = attempts.get(frameId) || {};
     clearTimeout(attempt.expiry);
+    if (update.start) clearTimeout(attempt.previewFailureTimer);
     Object.assign(attempt, update);
-    attempt.expiry = setTimeout(() => attempts.delete(frameId), NAVIGATION_TIMEOUT_MS);
+    attempt.expiry = setTimeout(() => forget(frameId), NAVIGATION_TIMEOUT_MS);
     attempts.set(frameId, attempt);
     return attempt;
   }
 
-  async function openIfBlocked(frameId, { click, start, blockedUrl }) {
+  function matchesClick({ click, start }) {
     // Either event can arrive first. Match the click to the navigation's initial URL,
     // since a server redirect can report a different URL when the browser blocks it.
-    if (!click || !start || !blockedUrl ||
-        click.url.split("#")[0] !== start.url.split("#")[0] ||
-        Math.abs(click.time - start.time) > CLICK_MATCH_MS) {
-      return;
-    }
+    return Boolean(click && start && click.url.split("#")[0] === start.url.split("#")[0] &&
+      Math.abs(click.time - start.time) <= CLICK_MATCH_MS);
+  }
+
+  async function openIfBlocked(frameId, attempt) {
+    const { click, blockedUrl } = attempt;
+    if (!blockedUrl || !matchesClick(attempt)) return;
     forget(frameId);
     if (!embeddedRoutes || embeddedRoutes.some(route => route.test(blockedUrl.split("#")[0]))) return;
     try {
@@ -97,10 +102,19 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
     }
   }
 
-  function onClick(message, sender) {
-    if (message?.type !== "aynayn-service-link-click" || sender.tab?.id !== tabId || !(sender.frameId > 0)) {
+  function onFrameMessage(message, sender) {
+    if (sender.tab?.id !== tabId || !(sender.frameId > 0)) {
       return;
     }
+    if (message?.type === "aynayn-provider-sign-in") {
+      const sourceUrl = webUrl(message.sourceUrl);
+      const senderUrl = webUrl(sender.url);
+      if (sourceUrl && senderUrl && new URL(sourceUrl).origin === new URL(senderUrl).origin) {
+        onProviderSignIn?.({ sourceUrl, frameName: message.frameName });
+      }
+      return;
+    }
+    if (message?.type !== "aynayn-service-link-click") return;
     const url = webUrl(message.url);
     if (!url) return;
     const senderUrl = webUrl(sender.url);
@@ -125,11 +139,17 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
     if (!isProviderNavigation(details)) return;
     const url = webUrl(details.url);
     if (url) {
-      const previous = attempts.get(details.frameId)?.start?.preview;
-      const preview = previewNavigationHandlers?.(url, details.frameId) ??
-        (previous?.continuesLookup?.(url) ? previous : undefined);
+      const previous = attempts.get(details.frameId)?.start;
+      const nextPreview = previewNavigationHandlers?.(url, details.frameId);
+      const continuedPreview = !nextPreview && previous?.preview?.continuesLookup?.(url, previous.committed)
+        ? previous.preview : undefined;
       remember(details.frameId, {
-        start: { url, time: performance.now(), preview },
+        start: {
+          url,
+          time: performance.now(),
+          preview: nextPreview ?? continuedPreview,
+          continuedAfterCommit: Boolean(continuedPreview && previous.committed)
+        },
         blockedUrl: ""
       });
     }
@@ -137,9 +157,12 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
 
   function onCommit(details) {
     if (!isProviderNavigation(details)) return;
-    const preview = attempts.get(details.frameId)?.start?.preview;
+    const start = attempts.get(details.frameId)?.start;
+    const preview = start?.preview;
     if (preview?.retryLogin?.(details.url) || !preview?.continuesLookup?.(details.url)) {
       forget(details.frameId);
+    } else {
+      start.committed = true;
     }
   }
 
@@ -154,23 +177,37 @@ export async function watchBlockedProviderLinks({ runtime, tabs, webNavigation }
     if (!attempt?.start || !url) return;
     const code = Number(/^Error code (-?\d+)$/.exec(details.error)?.[1]) >>> 0;
     const aborted = /ERR_ABORTED|NS_BINDING_ABORTED/.test(details.error) || code === 0x804b0002;
-    if (attempt.start.preview && !aborted) {
-      forget(details.frameId);
-      if (!attempt.start.preview.retryLogin?.(url)) attempt.start.preview.onFailure();
-      return;
+    const framingBlocked = isFramingError(details.error);
+    if (framingBlocked) {
+      attempt.blockedUrl = url;
+      if (matchesClick(attempt)) {
+        openIfBlocked(details.frameId, attempt);
+        return;
+      }
     }
-    if (!isFramingError(details.error)) return;
-    attempt.blockedUrl = url;
-    openIfBlocked(details.frameId, attempt);
+    if (attempt.start.preview && !aborted) {
+      const preview = attempt.start.preview;
+      function failPreview() {
+        forget(details.frameId);
+        if (!preview.retryLogin?.(url)) preview.onFailure(framingBlocked);
+      }
+      if (framingBlocked && attempt.start.continuedAfterCommit) {
+        // A click message can arrive after the browser reports the blocked navigation.
+        clearTimeout(attempt.previewFailureTimer);
+        attempt.previewFailureTimer = setTimeout(failPreview, CLICK_MATCH_MS);
+      } else {
+        failPreview();
+      }
+    }
   }
 
-  runtime.onMessage.addListener(onClick);
+  runtime.onMessage.addListener(onFrameMessage);
   webNavigation.onBeforeNavigate.addListener(onStart, WEB_NAVIGATIONS);
   webNavigation.onCommitted.addListener(onCommit, WEB_NAVIGATIONS);
   webNavigation.onHistoryStateUpdated?.addListener(onHistoryChange, WEB_NAVIGATIONS);
   webNavigation.onErrorOccurred.addListener(onError, WEB_NAVIGATIONS);
   return () => {
-    runtime.onMessage.removeListener(onClick);
+    runtime.onMessage.removeListener(onFrameMessage);
     webNavigation.onBeforeNavigate.removeListener(onStart);
     webNavigation.onCommitted.removeListener(onCommit);
     webNavigation.onHistoryStateUpdated?.removeListener(onHistoryChange);

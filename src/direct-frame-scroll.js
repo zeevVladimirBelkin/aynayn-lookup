@@ -427,7 +427,33 @@ Zeev Belkin. All Rights Reserved.
       return;
     }
 
-    const link = event.composedPath().find(node => node.matches?.("a[href], area[href]"));
+    const path = event.composedPath();
+    const link = path.find(node => node.matches?.("a[href], area[href]"));
+    const { origin, pathname } = window.location;
+    if (origin === "https://chatgpt.com") {
+      const loginPage = /^\/auth\/login\/?$/.test(pathname);
+      let control = loginPage ? path.find(node => node.matches?.('button[type="button"]')) : null;
+      if (link?.origin === origin && link.pathname === "/auth/login_with" &&
+          (loginPage || link.closest('dialog, [role="dialog"]'))) {
+        control = link;
+      }
+      const label = control?.getAttribute("aria-label") || control?.textContent || "";
+      if (/\bGoogle\b/i.test(label)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        try {
+          await rawApi.runtime.sendMessage({
+            type: "aynayn-provider-sign-in",
+            sourceUrl: origin + (loginPage ? pathname : "/"),
+            frameName: serviceFrameName
+          });
+        } catch {
+          // The results page may have closed before sign-in opened.
+        }
+        return;
+      }
+    }
+
     if (!link || link.hasAttribute("download")) return;
     const target = link.getAttribute("target") ?? document.querySelector("base[target]")?.target;
     if (target && target.toLowerCase() !== "_self" && target !== window.name) return;
@@ -744,7 +770,32 @@ Zeev Belkin. All Rights Reserved.
     }
   }
 
+  function watchChatGptLookupFailure() {
+    if (window.parent === window || window.location?.origin !== "https://chatgpt.com") return;
+    const recoveryCard = '[data-conversation-recovery-status], ' +
+      '[data-composer-submission-status]:has(button[data-composer-submission-retry])';
+    let activeAttempt;
+    frameOptionSubscribers.add(options => {
+      const attempt = options.chatGptRecoveryAttempt;
+      if (activeAttempt === attempt) return;
+      activeAttempt = attempt;
+      if (!Number.isInteger(attempt)) return;
+
+      const deadline = Date.now() + 90000;
+      function checkFailure() {
+        if (attempt !== activeAttempt || Date.now() >= deadline) return;
+        if (loadingResultIsVisible(recoveryCard)) {
+          window.parent.postMessage({ type: "aynayn-chatgpt-lookup-failure", attempt }, extensionOrigin);
+          return;
+        }
+        setTimeout(checkFailure, 250);
+      }
+      checkFailure();
+    });
+  }
+
   watchChatGptTemporaryDraft();
+  watchChatGptLookupFailure();
   frameOptionSubscribers.add(checkFrameContentReady);
   reportBridgeReady();
   if (documentContentReady) {
