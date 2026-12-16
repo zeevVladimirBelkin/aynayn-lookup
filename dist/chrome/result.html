@@ -161,6 +161,17 @@ Zeev Belkin. All Rights Reserved.
 
     <div id="history-tooltip" class="history-tooltip" role="tooltip" dir="auto" hidden></div>
 
+    <template id="provider-unavailable-template">
+      <div class="provider-unavailable">
+        <h2>The provider page could not open in this window.</h2>
+        <div class="provider-unavailable-actions">
+          <button class="secondary-button" type="button" data-open-provider>Open in a browser tab</button>
+          <button class="secondary-button" type="button" data-switch-to-local hidden>Turn off “Allow other extensions in results”</button>
+        </div>
+        <p role="status"></p>
+      </div>
+    </template>
+
     <dialog id="manual-lookup-dialog" class="manual-lookup-dialog" aria-labelledby="manual-lookup-label">
       <form id="manual-lookup-form" class="search-dialog-form">
         <label id="manual-lookup-label" class="search-dialog-label" for="manual-lookup-text">Enter a word or phrase</label>

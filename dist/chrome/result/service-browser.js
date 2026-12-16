@@ -808,6 +808,7 @@ export class ServiceBrowser extends ResultComponent {
     }
 
     const frame = service.frame;
+    frame.aynaynPreviewRecovery?.remove();
     service.frame = null;
     service.loaded = false;
     service.pageTitle = "";
@@ -863,6 +864,7 @@ export class ServiceBrowser extends ResultComponent {
     }
 
     frame.className = "dict-browser-frame";
+    toggleHidden(frame, Boolean(frame.aynaynOpenFailedPreview));
     frame.title = service.title;
     frame.removeAttribute("aria-hidden");
     frame.removeAttribute("tabindex");
@@ -872,9 +874,9 @@ export class ServiceBrowser extends ResultComponent {
     frame.style.top = "";
     frame.style.opacity = "";
     frame.style.pointerEvents = "";
-    const sandbox = frame.aynaynOpenFailedPreview ? "allow-same-origin" : serviceFrameSandbox(service);
+    const sandbox = serviceFrameSandbox(service);
     frame.setAttribute("sandbox", sandbox);
-    if (service.frameCredentialless && !frame.aynaynOpenFailedPreview) {
+    if (service.frameCredentialless) {
       frame.setAttribute("credentialless", "");
     } else {
       frame.removeAttribute("credentialless");
@@ -885,24 +887,7 @@ export class ServiceBrowser extends ResultComponent {
         if (service.frame !== frame) {
           return;
         }
-        if (frame.aynaynOpenFailedPreview) {
-          const page = frame.contentDocument;
-          if (page?.URL === AynAyn.rawApi.runtime.getURL("result/provider-unavailable.html")) {
-            page.getElementById("open-provider").onclick = frame.aynaynOpenFailedPreview;
-            const localButton = page.getElementById("switch-to-local");
-            localButton.hidden = !self.switchToLocal;
-            localButton.onclick = async () => {
-              localButton.disabled = true;
-              try {
-                await self.switchToLocal();
-              } catch {
-                localButton.disabled = false;
-                page.getElementById("action-status").textContent = "Unable to turn off other extensions in results.";
-              }
-            };
-          }
-          return;
-        }
+        if (frame.aynaynOpenFailedPreview) return;
         const loadedUrl = service.cdslArticleHtml && frame.hasAttribute("srcdoc")
           ? "about:srcdoc" : currentFrameUrl(frame);
         if (!isUsableFrameUrl(loadedUrl)) {
@@ -962,10 +947,15 @@ export class ServiceBrowser extends ResultComponent {
 
   async createProviderTab(details, createTab = AynAyn.createTabInNormalWindow) {
     if (!guestLookupUrl(details.url)) return createTab(details);
-    const opened = await AynAyn.rawApi.runtime.sendMessage({
-      type: "aynayn-open-chatgpt-lookup", url: details.url
-    });
-    if (!opened) throw new Error("Unable to open ChatGPT.");
+    try {
+      const opened = await AynAyn.rawApi.runtime.sendMessage({
+        type: "aynayn-open-chatgpt-lookup", url: details.url
+      });
+      if (opened) return;
+    } catch {
+      // Opening the original lookup also works without automatic guest retry.
+    }
+    return AynAyn.createTabInNormalWindow(details);
   }
 
   previewNavigationHandlers(url, frameId) {
@@ -1000,17 +990,45 @@ export class ServiceBrowser extends ResultComponent {
   showPreviewFailure(service, frame, attempt) {
     if (!frame.isConnected || service.frame !== frame || frame.aynaynPreviewAttempt !== attempt ||
         frame.aynaynOpenFailedPreview) return;
+
+    const panel = this.document.getElementById("provider-unavailable-template").content.firstElementChild.cloneNode(true);
+    const openButton = panel.querySelector("[data-open-provider]");
+    const localButton = panel.querySelector("[data-switch-to-local]");
+    const status = panel.querySelector('[role="status"]');
     frame.aynaynOpenFailedPreview = async () => {
+      if (openButton.disabled) return;
+      openButton.disabled = true;
+      status.textContent = "";
       try {
         const destination = guestLookupUrl(service.url) ? service.url : attempt.destination;
         await openServiceInBrowserTab(service, attempt.post ? "" : destination, {
           document: this.document,
           createTab: this.createProviderTab
         });
+        status.textContent = "Opened in a browser tab.";
       } catch {
-        this.onStatus("Unable to open the provider in a browser tab.");
+        status.textContent = "Unable to open the provider in a browser tab.";
+      } finally {
+        openButton.disabled = false;
       }
     };
+    openButton.addEventListener("click", frame.aynaynOpenFailedPreview);
+    if (this.switchToLocal) {
+      localButton.hidden = false;
+      localButton.addEventListener("click", async () => {
+        localButton.disabled = true;
+        try {
+          await this.switchToLocal();
+        } catch {
+          localButton.disabled = false;
+          status.textContent = "Unable to turn off other extensions in results.";
+        }
+      });
+    }
+    frame.aynaynPreviewRecovery = panel;
+    frame.after(panel);
+    toggleHidden(frame, true);
+    frame.src = "about:blank";
     service.loaded = true;
     service.loading = false;
     service.renderedReady = true;
@@ -1020,9 +1038,6 @@ export class ServiceBrowser extends ResultComponent {
       this.syncBrowserButtons();
       this.onStatus(this.embeddedReadyStatus());
     }
-    frame.removeAttribute("credentialless");
-    frame.setAttribute("sandbox", "allow-same-origin");
-    frame.src = AynAyn.rawApi.runtime.getURL("result/provider-unavailable.html");
   }
 
   submitFormEncodedPostToFrame(request, frame) {
@@ -1072,8 +1087,9 @@ export class ServiceBrowser extends ResultComponent {
     if (!forceReload && frame.aynaynOpenFailedPreview) return;
     if (frame.aynaynOpenFailedPreview) {
       frame.aynaynOpenFailedPreview = null;
-      frame.setAttribute("sandbox", serviceFrameSandbox(service));
-      if (service.frameCredentialless) frame.setAttribute("credentialless", "");
+      frame.aynaynPreviewRecovery.remove();
+      frame.aynaynPreviewRecovery = null;
+      toggleHidden(frame, false);
     }
     const activeUrl = service.loaded && !forceReload
       ? currentFrameUrl(frame)
