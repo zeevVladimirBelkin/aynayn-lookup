@@ -610,10 +610,11 @@ export class ServiceBrowser extends ResultComponent {
   syncProviderTitle() {
     if (!this.providerTitleBar || !this.providerPageTitle) return;
     const service = this.selectedService;
-    const title = service && !service.pageTitleHidden && !service.frame?.aynaynOpenFailedPreview
-      ? service.pageTitle || "" : "";
+    const failedAttempt = service?.frame?.aynaynOpenFailedPreview ? service.frame.aynaynPreviewAttempt : null;
+    const title = service && !service.pageTitleHidden
+      ? service.pageTitle || (failedAttempt ? service.title : "") : "";
     this.providerPageTitle.textContent = title;
-    const url = title ? this.providerTabUrl(service, service.pageTitleUrl || "") : "";
+    const url = title ? this.providerTabUrl(service, failedAttempt?.destination || service.pageTitleUrl || "") : "";
     this.providerPageTitle.title = url.replace(/(?:%[\da-f]{2})+/gi, encoded => {
       try {
         return decodeURI(encoded);
@@ -958,6 +959,7 @@ export class ServiceBrowser extends ResultComponent {
   }
 
   providerTabUrl(service, frameUrl) {
+    if (service.frame?.aynaynOpenFailedPreview && isChatGptLookupUrl(frameUrl)) return frameUrl;
     return guestLookupUrl(service.url) ? service.url : frameUrl;
   }
 
@@ -1047,8 +1049,7 @@ export class ServiceBrowser extends ResultComponent {
       openButton.disabled = true;
       status.textContent = "";
       try {
-        const destination = chatGptLookup && isChatGptLookupUrl(attempt.destination)
-          ? attempt.destination : this.providerTabUrl(service, attempt.destination);
+        const destination = this.providerTabUrl(service, attempt.destination);
         await openServiceInBrowserTab(service, attempt.post ? "" : destination, {
           document: this.document,
           createTab: this.createProviderTab
