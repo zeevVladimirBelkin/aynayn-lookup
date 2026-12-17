@@ -31,8 +31,6 @@ Zeev Belkin. All Rights Reserved.
   </head>
   <body class="doc-page">
     <main class="doc-copy">
-      <a href="about.html">about &#x5E2;\&#x639; Lookup</a>
-      <hr>
       <h1>The Changelog</h1>
       <p>This changelog covers only the modern WebExtension, beginning with version 2.0.0. It does not include the release history of the legacy Mozilla XUL Add-On (versions 1.x).</p>
       <ul>
@@ -418,6 +416,10 @@ Zeev Belkin. All Rights Reserved.
 		      2026-12-14  ver 5.6.1 :
 		      <ul>
 			      <li>added ChatGPT as an optional AI lookup provider alongside Google AI Search, without requiring separate API keys.</li>
+			      <li>added a visual indicator for sticky lookup tabs.</li>
+			      <li>kept the last manually selected result tab sticky across lookups and browser sessions, when available.</li>
+			      <li>simplified the Google AI toolbar button: it enables and foregrounds the primary-language response, and selecting another result tab cancels Google AI priority. Removed the separate pinning checkbox.</li>
+			      <li>moved the changelog and the list of supported lookup sources into dedicated tabs under About and simplified the project attribution.</li>
 		      </ul>
 	      </li>
 	    </ul>

@@ -128,14 +128,20 @@ Zeev Belkin. All Rights Reserved.
         <section id="about-panel" class="tab-panel result-tab-panel" data-panel-group="main" role="tabpanel">
           <div class="tab-strip tab-strip--nested" role="tablist" aria-label="About information">
             <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-tab-group="about" data-tab-target="about-page">About</button>
+            <button id="lookup-sources-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="lookup-sources-page">Lookup Sources</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="support-page">Support</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="privacy-page">Privacy</button>
             <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="license-page">License</button>
             <button id="third-party-notices-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="third-party-notices-page">Third-party notices</button>
+            <button id="changelog-tab" class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="about" data-tab-target="changelog-page">Changelog</button>
           </div>
 
           <section id="about-page" class="tab-panel tab-panel--nested tab-panel--iframe is-active" data-panel-group="about" role="tabpanel">
             <iframe class="doc-frame doc-frame--nested result-doc-frame" data-local-page="assets/doc-tabs/about.html" title="About Ayn Ayn"></iframe>
+          </section>
+
+          <section id="lookup-sources-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel" aria-labelledby="lookup-sources-tab">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" data-local-page="assets/doc-tabs/lookup-sources.html" title="Lookup Sources"></iframe>
           </section>
 
           <section id="support-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel">
@@ -152,6 +158,10 @@ Zeev Belkin. All Rights Reserved.
 
           <section id="third-party-notices-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel" aria-labelledby="third-party-notices-tab">
             <iframe class="doc-frame doc-frame--nested result-doc-frame" data-local-page="assets/doc-tabs/third-party-notices.html" title="Third-party notices"></iframe>
+          </section>
+
+          <section id="changelog-page" class="tab-panel tab-panel--nested tab-panel--iframe" data-panel-group="about" role="tabpanel" aria-labelledby="changelog-tab">
+            <iframe class="doc-frame doc-frame--nested result-doc-frame" data-local-page="assets/doc-tabs/changes.html" title="Changelog"></iframe>
           </section>
 
         </section>
