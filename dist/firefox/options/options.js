@@ -39,7 +39,7 @@ import {
   const english = AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === "en");
   const googleTranslateSuboptionIds = GOOGLE_TRANSLATE_OPTION.suboptions.map(option => option.id);
   const toolbarTogglePreferences = [
-    "translate", "restoreArabicSourceHarakat", "google_search", "google_translate", "keepPrimaryGoogleAiSelected"
+    "translate", "restoreArabicSourceHarakat", "google_search", "google_translate", "keepPrimaryGoogleAiSelected", "stickyServiceTitle"
   ];
   const pendingToggleSaves = new Map();
 

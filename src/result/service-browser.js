@@ -36,7 +36,7 @@ import { ServiceState } from "./service-state.js";
 import { ServiceStrip } from "./service-strip.js";
 
 export class ServiceBrowser extends ResultComponent {
-  constructor({ document = globalThis.document, onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal } = {}) {
+  constructor({ document = globalThis.document, onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal, onStickyChange } = {}) {
     super(document);
     const self = this;
     self.lookupProgress = self.document.getElementById("lookup-progress");
@@ -82,7 +82,7 @@ export class ServiceBrowser extends ResultComponent {
     self.browserTabActionButtons = [];
     self.browserStatusTimer = 0;
     self.sequence = 0;
-    Object.assign(self, { onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal });
+    Object.assign(self, { onStatus, onLayout, onLookupSettled, getTranslitModel, switchToLocal, onStickyChange });
     self.strip = new ServiceStrip({ document, onSelect: self.openServiceByKey });
     self.prober = new ServiceProber({ document,
       onService: self.appendResolvedService, onProgress: self.updateProbeProgress,
@@ -1238,7 +1238,7 @@ export class ServiceBrowser extends ResultComponent {
       if (service.button) {
         toggleHidden(service.button, self.onlineSourcesVisible === false && service.groupTitle !== "Tools");
         service.button.classList.toggle("is-active", active);
-        const sticky = self.hasManualServiceSelection ? active : self.isPreferredGoogleAiService(service);
+        const sticky = self.preferredGoogleAiLanguage ? self.isPreferredGoogleAiService(service) : service.title === self.stickyServiceTitle;
         service.button.classList.toggle("is-sticky", sticky);
         service.button.title = service.groupTitle + ": " + service.title + (sticky ? " (Sticky tab)" : "");
         service.button.setAttribute("aria-selected", active ? "true" : "false");
@@ -1310,6 +1310,10 @@ export class ServiceBrowser extends ResultComponent {
     const service = self.findServiceByKey(key);
     if (!service) return;
     self.hasManualServiceSelection = true;
+    const keepGoogleAi = self.isPreferredGoogleAiService(service);
+    if (!keepGoogleAi) self.preferredGoogleAiLanguage = null;
+    self.stickyServiceTitle = service.title;
+    self.onStickyChange?.(service.title, keepGoogleAi);
     self.openService(service, { ...options, openOnFramingError: true });
   }
 
@@ -1320,8 +1324,8 @@ export class ServiceBrowser extends ResultComponent {
   }
 
   selectPreferredGoogleAiService() {
-    if ((this.isProbing && this.hasManualServiceSelection) ||
-        this.isPreferredGoogleAiService(this.selectedService)) return;
+    this.hasManualServiceSelection = false;
+    if (this.isPreferredGoogleAiService(this.selectedService)) return;
     const preferred = this.getVisibleServices().find(this.isPreferredGoogleAiService);
     if (preferred) this.openService(preferred);
   }
@@ -1358,8 +1362,9 @@ export class ServiceBrowser extends ResultComponent {
     self.onLayout();
 
     if (!self.selectedService ||
-        (!self.hasManualServiceSelection && self.isPreferredGoogleAiService(service) &&
-          !self.isPreferredGoogleAiService(self.selectedService))) {
+        (!self.hasManualServiceSelection &&
+          ((self.isPreferredGoogleAiService(service) && !self.isPreferredGoogleAiService(self.selectedService)) ||
+           (!self.preferredGoogleAiLanguage && service.title === self.stickyServiceTitle)))) {
       self.openService(service);
       return;
     }
@@ -1464,6 +1469,7 @@ export class ServiceBrowser extends ResultComponent {
       self.syncBrowserButtons();
       self.onStatus(self.lookupReadyStatus());
       onDictionaryMiss?.();
+      self.clearMissingStickyService();
       return Promise.resolve();
     }
 
@@ -1471,9 +1477,20 @@ export class ServiceBrowser extends ResultComponent {
     self.syncBrowserButtons();
     self.onStatus("Checking enabled online sources using the legacy result checks...");
     return self.prober.probeServices(candidates, runId, onDictionaryMiss).finally(() => {
-      if (runId === self.prober.runId) self.isProbing = false;
+      if (runId === self.prober.runId) {
+        self.isProbing = false;
+        self.clearMissingStickyService();
+      }
     });
   }
+  clearMissingStickyService() {
+    if (!this.preferredGoogleAiLanguage && this.stickyServiceTitle &&
+        !this.services.some(service => service.title === this.stickyServiceTitle)) {
+      this.stickyServiceTitle = null;
+      this.onStickyChange?.(null, false);
+    }
+  }
+
   selectFirstAvailable() {
     if (!this.disposed && !this.selectedService) {
       const [first] = this.getVisibleServices();

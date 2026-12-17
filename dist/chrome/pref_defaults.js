@@ -282,6 +282,7 @@ Zeev Belkin. All Rights Reserved.
     expandedGoogleAiSearch: true,
     // Keep the primary-language Google AI response selected as results arrive.
     keepPrimaryGoogleAiSelected: false,
+    stickyServiceTitle: null,
     // Enable Wiktionary results.
     wiktionary: true,
     // Require a matching Wiktionary entry rather than full-text search results.

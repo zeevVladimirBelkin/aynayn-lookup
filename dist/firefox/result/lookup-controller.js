@@ -108,6 +108,9 @@ export class LookupController extends ResultComponent {
     self.browser = new ServiceBrowser({ document, onStatus: self.setStatus,
       onLayout: () => self.layout?.scheduleServiceStripLayout(),
       onLookupSettled: () => self.finishLookupProgress(self.lookupProgressRunId),
+      onStickyChange: (title, keepGoogleAi) => self.saveToolbarPreferences(() => ({
+        stickyServiceTitle: title, keepPrimaryGoogleAiSelected: keepGoogleAi
+      }), "Unable to save sticky tab."),
       getTranslitModel: () => self.translit.model,
       switchToLocal: self.isHostedResult() ? self.switchToLocalResult : null });
     self.layout = new ResultLayout({ document, getServices: self.browser.getVisibleServices });
@@ -638,6 +641,7 @@ export class LookupController extends ResultComponent {
     const showOnlineSources = Boolean(preferences.translate);
     this.layout.setBrowserPaneVisible(showOnlineSources || preferences.showUnicode, showOnlineSources);
     this.browser.setOnlineSourcesVisible(showOnlineSources);
+    this.browser.stickyServiceTitle = preferences.stickyServiceTitle ?? null;
     this.browser.preferredGoogleAiLanguage = preferences.keepPrimaryGoogleAiSelected
       ? preferences.primaryLookupLanguage : null;
     this.browser.setActiveServiceChrome();
@@ -675,7 +679,8 @@ export class LookupController extends ResultComponent {
   togglePrimaryGoogleAi() {
     return this.saveToolbarPreferences(preferences => {
       if (preferences.keepPrimaryGoogleAiSelected) {
-        return { keepPrimaryGoogleAiSelected: false };
+        this.browser.selectPreferredGoogleAiService();
+        return {};
       }
       return { google_search: true, google_translate: true, keepPrimaryGoogleAiSelected: true };
     }, "Unable to save the primary-language Google AI setting.");
