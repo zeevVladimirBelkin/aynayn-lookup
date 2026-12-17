@@ -152,7 +152,7 @@ export const LEGACY_SEARCH_SUBTABS = [
       {
         id: "chatgpt",
         label: "Enable ChatGPT",
-        description: "Sends one request to ChatGPT in your primary lookup language, including etymology for word lookups. Tries Temporary Chat first and guest mode if ChatGPT asks you to sign in."
+        description: "Enable ChatGPT as an alternative AI provider for dictionary, grammatical, and etymological analysis. Sign-in may be required. Response times and the level of detail may differ from Google AI Search."
       },
       {
         id: "wiktionary",
