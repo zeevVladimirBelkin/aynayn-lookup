@@ -46,27 +46,71 @@ Zeev Belkin. All Rights Reserved.
         <a href="https://aynay.in" target="_blank" rel="noopener noreferrer">AynAyn Lookup</a>
         · © 2009, 2010, 2011, 2026 Zeev Belkin
       </p>
-      <p>ע\ع (Ayn\Ayn) Lookup is a multilingual text-research companion with a special focus on Arabic, Syriac/Aramaic, Hebrew, and Ge’ez/Ethiopic.</p>
+      <p>ע\ع (Ayn\Ayn) Lookup is a multilingual text-research browser extension with advanced support for Semitic languages, especially Arabic and Aramaic/Syriac. It brings together dictionaries, translations, pronunciation resources, encyclopedias, and web search with local transliteration into Hebrew and Latin.</p>
 
-      <p>Enter or paste text into the Add-On’s input pane, or select a word or passage on any webpage and start a lookup using the context menu or keyboard shortcut. ע\ع (Ayn\Ayn) Lookup opens a dedicated research window where you can examine the complete text and click any individual word to research it further.</p>
+      <h2>Explore Text Word By Word</h2>
+
+      <p>Select a word or passage on any webpage and start a lookup using the context menu or a keyboard shortcut. You can also type or paste text directly into the Add-On. A dedicated research window displays the complete text, allowing you to click any word to explore its meaning, pronunciation, transliteration, and related information.</p>
 
       <p>For Sanskrit forms, AynAyn can show a sandhi split recorded in the corpus even when a dictionary finds the whole form. For example, अग्निमीळे can be split into अग्निम् and ईळे. If there is no recorded split and dictionary lookup finds no entry, AynAyn can suggest up to three splits ranked using Vedic or classical data. Select a component to look it up. The Morphology panel also shows the parts of some compounds and lets you look them up by dictionary form or root when available.</p>
 
-      <p>The Add-On transliterates Arabic, Syriac, Phoenician, and Imperial Aramaic into Hebrew writing, including vocalized text where applicable. It can also generate relevant word forms to improve dictionary and reference searches.</p>
+      <h2>Read Unfamiliar Scripts</h2>
+
+      <p>Read Arabic, Syriac, Phoenician, and Imperial Aramaic in Hebrew script, or select Latin as the Semitic transliteration target. Hebrew remains the default. The extension supports written vowel marks and script-specific signs where applicable, and can generate relevant word forms to improve dictionary and reference searches.</p>
+
+      <p>Smart Hebrew-script transliteration shows pronunciation while preserving clues to word origins. AynAyn also looks up Aramaic across Hebrew and Syriac scripts.</p>
 
       <p>AynAyn restores missing Arabic diacritics by default. To turn this off, uncheck “Arabic — Restore Harakat (Tashkeel)” under Options → Other. AynAyn highlights the added marks in the original Arabic text. Restoration runs offline in your browser. The default mode, Balanced (filtered Rawi), checks Rawi’s suggestions against the surrounding words and falls back to word-form frequencies when suitable context is unavailable. Higher coverage (Rawi) fills more gaps with a greater risk of errors. Statistical only (AynAyn) uses statistics from AynAyn’s Arabic corpus. Two experimental options are off by default. Experimental conservative dictionary agreement fills gaps inside words only when the corpus dictionary and UniMorph agree and the reading fits the written marks. The Experimental poetry metre filter can withhold uncertain additions when several clearly separated Arabic verse lines share an unambiguous metre.</p>
 
       <p>Korean Hangul transliteration works offline and is enabled by default. In Options → Translit → Other scripts → Korean (Hangul), choose letter-by-letter Yale, phonetic transcription, or Yale + phonetic. By default, each word shows Yale and a McCune–Reischauer (MR) reading together. The phonetic system list also offers Revised Romanization (RR) and the Cyrillic Kontsevich system. An optional setting writes ㅡ as ɨ in Latin output. Kontsevich writes this vowel as ы.</p>
 
-      <p>ע\ع (Ayn\Ayn) Lookup provides tailored access to dictionaries, translation services, encyclopedias, etymological references, Wikimedia projects, and web search. It can also use Wikipedia as a cross-language dictionary: it looks up an article for a term in the source language and, when Wikipedia provides a language link, opens the corresponding article about the same subject in an enabled target language.</p>
+      <h2>Latin Transliteration For More Scripts</h2>
+
+      <ul>
+
+        <li>Hebrew and Arabic: ISO 259:1984 and ISO 233:1984, respectively, with additional Arabic-based letters used in Persian, Urdu, Pashto, Sindhi, Kurdish, and Uyghur. Syriac, Phoenician, and Imperial Aramaic also have Latin mappings.</li>
+
+        <li>Indic scripts: ISO 15919:2001 for Devanagari (including Hindi, Sanskrit, Marathi, and Nepali), Bengali/Assamese, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam, and Sinhala. Brahmi and Brahmi-encoded Gupta share the Devanagari ISO and reading settings under Indic scripts. An enabled-by-default Translation option sends their Devanagari spelling to lookup providers while preserving the original text.</li>
+
+        <li>Armenian, Georgian, and Greek: ISO 9985:2026, ISO 9984:2026, and ISO 843:1997 (Type 1).</li>
+
+        <li>Thai: transcription based on ISO 11940-2:2007, using an offline pronunciation dictionary and approximate rules for unresolved words.</li>
+
+        <li>Japanese: kanji dictionary readings and kana-to-romaji conversion, with all dictionary data included for offline use.</li>
+
+        <li>Ethiopic, including Ge’ez: Latin transliteration based on the ALA-LC (2011) Amharic and Tigrinya tables, with separate controls for approximate sixth-order vowel omission and pronunciation-oriented vowel spelling.</li>
+
+      </ul>
+
+      <p>Each supported Indic script, Armenian, Georgian, Greek, Thai, and Japanese has its own Latin transliteration checkbox, enabled by default. Ethiopic-to-Latin is controlled separately and is off by default. Pronunciation-based readings are approximations and may depend on language and context.</p>
+
+      <h2>Compare Original Text And Transliteration</h2>
+
+      <p>Choose original text, transliteration, or both. Combined view follows the original language's word order while each word in Latin script reads left to right. You can still click individual words to explore their dictionary and reference results, and the Ayn Ayn context-menu preview follows your transliteration preferences.</p>
+
+      <p>Ge’ez numerals are converted to decimal notation independently of letter transliteration. Traditional and digit-by-digit forms are supported, including numerals within words. Combined view shows the original numeral followed by its converted value, for example ፪፻፱ (209).</p>
+
+      <h2>Explore Multiple Sources In One Place</h2>
+
+      <p>AynAyn provides tailored access to dictionaries, translation services, pronunciation databases, encyclopedias, etymological references, Wikimedia projects, and general web search. Where supported, results appear in separate tabs within the research window, preserving the original websites' appearance and functionality. Provider-specific adjustments help bring relevant content into view.</p>
+
+      <p>See the Lookup Sources tab for the full list. You can also inspect Unicode characters or hide online results.</p>
 
       <p>Use compatible browser add-ons (Google Translate popup) in the AynAyn results window. Enable Allow other extensions in results (experimental) under Options → Other. An open results window switches automatically. This feature is off by default. When enabled, the host page can see up to 30 characters of the lookup in the window title. Add-ons with access to the hosted page may read or change results and send selected text elsewhere.</p>
 
-      <p>Lookup history makes it easy to return to earlier research, while the Options pane lets you choose which translation, dictionary, search, and Wikimedia resources are used.</p>
+      <h2>Use Wikipedia Across Languages</h2>
 
-      <p>This WebExtension is a modernized and enhanced port of the original ע\ع (Ayn\Ayn) Lookup—a Mozilla XUL Add-On. It preserves the original research workflow while updating providers, correcting legacy issues, and adding improvements for modern browsers. The port was created by the original Add-On author with development assistance from ChatGPT Codex.</p>
+      <p>AynAyn can find an article in the source language and follow its interlanguage links to the corresponding article in an enabled target language. This makes it possible to explore the same subject in different languages without relying on machine translation.</p>
 
-      <p>Transliteration is performed locally in your browser. Third-party reference sites remain responsible for their own content and availability.</p>
+      <h2>Continue Where You Left Off</h2>
+
+      <p>Lookup history lets you quickly return to previously researched words and passages. The Options pane groups transliteration settings into Semitic scripts and Other scripts, with individual script switches and vowel options, alongside extensive control over reference sources and lookup preferences.</p>
+
+      <h2>About The Project</h2>
+
+      <p>AynAyn Lookup is a modernized and enhanced continuation of the original Mozilla XUL Add-On, developed by its original author. The WebExtension port preserves the established research workflow while introducing updated providers, improved transliteration, and compatibility with modern browsers. Development assistance was provided by ChatGPT Codex.</p>
+
+      <p>Transliteration runs locally in your browser and is available offline. Online lookup services require an internet connection. External reference websites remain responsible for their own content and availability.</p>
 
     </main>
     <script src="handleLinks.js" type="text/javascript"></script>
