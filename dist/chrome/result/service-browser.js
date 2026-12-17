@@ -1238,6 +1238,9 @@ export class ServiceBrowser extends ResultComponent {
       if (service.button) {
         toggleHidden(service.button, self.onlineSourcesVisible === false && service.groupTitle !== "Tools");
         service.button.classList.toggle("is-active", active);
+        const sticky = self.hasManualServiceSelection ? active : self.isPreferredGoogleAiService(service);
+        service.button.classList.toggle("is-sticky", sticky);
+        service.button.title = service.groupTitle + ": " + service.title + (sticky ? " (Sticky tab)" : "");
         service.button.setAttribute("aria-selected", active ? "true" : "false");
       }
       if (service.pane) {

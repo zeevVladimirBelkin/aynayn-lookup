@@ -640,6 +640,7 @@ export class LookupController extends ResultComponent {
     this.browser.setOnlineSourcesVisible(showOnlineSources);
     this.browser.preferredGoogleAiLanguage = preferences.keepPrimaryGoogleAiSelected
       ? preferences.primaryLookupLanguage : null;
+    this.browser.setActiveServiceChrome();
     if (this.onlineSourcesToggle) {
       this.onlineSourcesToggle.disabled = false;
       this.onlineSourcesToggle.setAttribute("aria-pressed", String(!showOnlineSources));
