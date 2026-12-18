@@ -1277,7 +1277,7 @@ export class ServiceBrowser extends ResultComponent {
         self.clearGoogleAiUnavailableRetry(service);
         service.googleAiUnavailableAttempts = 0;
       }
-      if (service.reloadAfterSignIn) {
+      if (service.reloadAfterSignIn || isChatGptLookupUrl(service.url)) {
         service.currentUrl = service.url;
         service.reloadAfterSignIn = false;
       }
