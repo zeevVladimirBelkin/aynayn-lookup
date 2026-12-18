@@ -73,6 +73,20 @@ function isSanskritHeadword(word) {
   return dictionary.headwords.has(word);
 }
 
+const VISARGA_BEFORE_STOP = { च: "श्", छ: "श्", ट: "ष्", ठ: "ष्", त: "स्", थ: "स्" };
+const DEVANAGARI_CONSONANT = /^[क-हक़-य़]$/u;
+
+export function sanskritSplitComparisonKey(forms) {
+  return forms.map((form, index) => {
+    const onset = forms[index + 1]?.[0] ?? "";
+    if (form.endsWith("म्") && DEVANAGARI_CONSONANT.test(onset)) {
+      return form.slice(0, -2) + "ं";
+    }
+    const ending = VISARGA_BEFORE_STOP[onset];
+    return ending && form.endsWith("ः") ? form.slice(0, -1) + ending : form;
+  }).join(" ");
+}
+
 function splitSanskritMorphology(word, lemmasFor) {
   // Bound the search on long input and leave combining marks attached to their letters.
   if (word.length > 96) return null;
@@ -103,7 +117,7 @@ function splitSanskritMorphology(word, lemmasFor) {
   return best && (!second || best.score - second.score >= 4) ? best.parts : null;
 }
 
-export async function sanskritMorphology(input) {
+export async function sanskritMorphology(input, { contextText = "" } = {}) {
   const word = lookupWord(input);
   if (!word) return [];
   const dictionary = dictionaries.sa;
@@ -113,6 +127,7 @@ export async function sanskritMorphology(input) {
     if (morphology.has(form)) return [morphology.get(form)];
   }
   const lemmaCache = new Map();
+  let attestedKeys;
   for (const form of forms) {
     const parts = splitSanskritMorphology(form, component => {
       if (!lemmaCache.has(component)) {
@@ -120,7 +135,12 @@ export async function sanskritMorphology(input) {
       }
       return lemmaCache.get(component);
     });
-    if (parts) return [parts];
+    if (!parts) continue;
+    attestedKeys ??= (await sanskritSandhiSuggestions(input, { attestedOnly: true, contextText }))
+      .map(sanskritSplitComparisonKey);
+    if (!attestedKeys.length || attestedKeys.includes(sanskritSplitComparisonKey(parts.map(part => part.form)))) {
+      return [parts];
+    }
   }
   return [];
 }

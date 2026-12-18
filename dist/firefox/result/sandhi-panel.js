@@ -20,23 +20,9 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import * as AynAynProviders from "../providers/providers.js";
-import { sanskritSandhiSuggestions } from "../lex/devanagari/devanagari-lookup.js";
+import { sanskritSandhiSuggestions, sanskritSplitComparisonKey } from "../lex/devanagari/devanagari-lookup.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { ResultComponent } from "./component.js";
-
-const VISARGA_BEFORE_STOP = { च: "श्", छ: "श्", ट: "ष्", ठ: "ष्", त: "स्", थ: "स्" };
-const DEVANAGARI_CONSONANT = /^[क-हक़-य़]$/u;
-
-function splitComparisonKey(forms) {
-  return forms.map((form, index) => {
-    const onset = forms[index + 1]?.[0] ?? "";
-    if (form.endsWith("म्") && DEVANAGARI_CONSONANT.test(onset)) {
-      return form.slice(0, -2) + "ं";
-    }
-    const ending = VISARGA_BEFORE_STOP[onset];
-    return ending && form.endsWith("ः") ? form.slice(0, -1) + ending : form;
-  }).join(" ");
-}
 
 export class SandhiPanel extends ResultComponent {
   constructor({ document = globalThis.document, getPreferences, onWordLookup, isLookupCurrent,
@@ -161,7 +147,7 @@ export class SandhiPanel extends ResultComponent {
       const forms = words.map(word => word.form ?? word);
       return {
         model: self.buildModel(forms.join(" "), displayPreferences, null, context),
-        forms, comparisonKey: splitComparisonKey(forms),
+        forms, comparisonKey: sanskritSplitComparisonKey(forms),
         lookupForms: new Map(words.filter(word => word.lookupForm).map(word => [word.form, word.lookupForm]))
       };
     });
