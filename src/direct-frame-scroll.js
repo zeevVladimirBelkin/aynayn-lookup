@@ -794,46 +794,6 @@ Zeev Belkin. All Rights Reserved.
     });
   }
 
-  function closeChatGptSidebar() {
-    if (window.parent === window || window.location?.origin !== "https://chatgpt.com") return;
-    function start(options) {
-      if (typeof options.chatGptLookupPrompt !== "string") return;
-      frameOptionSubscribers.delete(start);
-      const deadline = Date.now() + 30000;
-      let stopped = false;
-      let timer;
-      let lastClick = 0;
-      function stop(event) {
-        if (event && !event.isTrusted) return;
-        stopped = true;
-        clearTimeout(timer);
-        document.removeEventListener("pointerdown", stop, true);
-        document.removeEventListener("keydown", stop, true);
-      }
-      document.addEventListener("pointerdown", stop, true);
-      document.addEventListener("keydown", stop, true);
-      function check() {
-        if (stopped || Date.now() >= deadline) { stop(); return; }
-        const close = Array.from(document.querySelectorAll(
-          '[data-testid="close-sidebar-button"], [data-testid="close-sidebar"], ' +
-          'button[aria-label="Close sidebar" i], button[aria-label="Close sidebar menu" i], ' +
-          'button[aria-label="Collapse sidebar" i], button[title="Close sidebar" i], ' +
-          'button[data-state="open"][aria-controls*="sidebar" i], ' +
-          'button[aria-expanded="true"][aria-controls*="sidebar" i]'
-        )).find(button => button.getClientRects().length && !button.disabled &&
-          getComputedStyle(button).visibility === "visible");
-        if (close && Date.now() - lastClick >= 1000) {
-          lastClick = Date.now();
-          close.click();
-        }
-        timer = setTimeout(check, 250);
-      }
-      check();
-    }
-    frameOptionSubscribers.add(start);
-  }
-
-  closeChatGptSidebar();
   watchChatGptTemporaryDraft();
   watchChatGptLookupFailure();
   frameOptionSubscribers.add(checkFrameContentReady);
