@@ -203,7 +203,7 @@ import { buildTranslationPrompt, containsJapaneseOrChineseCharacter, isEtymology
     const parameters = forceAiMode || (usesEtymology && !aiModeFallback)
       ? "?udm=50&q=" : "?q=";
     return "https://www.google.com/search" + parameters + encodeURIComponent(
-      buildTranslationPrompt(query, source, target, usesEtymology)
+      buildTranslationPrompt(query, source, target, usesEtymology, usesEtymology ? "extended" : "standard")
     ) + "#aynayn-gaitr";
   }
 

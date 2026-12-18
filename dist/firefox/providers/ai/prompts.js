@@ -124,7 +124,60 @@ import { AynAyn } from "../../common-module.js";
     return source.label;
   }
 
-  function buildTranslationPrompt(query, source, target, includeEtymology) {
+  function buildTranslationPrompt(query, source, target, includeEtymology, promptMode = "standard") {
+    if (promptMode === "standard") {
+      return buildStandardTranslationPrompt(query, source, target, includeEtymology);
+    }
+    if (promptMode !== "extended") throw new RangeError("Unknown AI prompt mode: " + promptMode);
+    const normalizedQuery = AynAyn.normalizeText(query);
+    const omitQuotes = source.quoteQuery === false ||
+      (target.code === "he" &&
+        containsJapaneseOrChineseCharacter(normalizedQuery));
+    const formattedQuery = omitQuotes
+      ? normalizedQuery
+      : JSON.stringify(normalizedQuery);
+    const usesEtymology = includeEtymology && isEtymologyLookupText(normalizedQuery);
+    if (target.code === "ru") {
+      let russianQuery = formattedQuery;
+      if (usesEtymology) {
+        russianQuery = /\p{Script=Cyrillic}/u.test(normalizedQuery) ||
+          containsJapaneseOrChineseCharacter(normalizedQuery)
+          ? JSON.stringify(normalizedQuery)
+          : normalizedQuery;
+      }
+      const russianSourceClause = source.code === "auto" ? "" : " с " + russianSourceLanguageGenitive(source);
+      return "Перевод" + russianSourceClause + " " + russianQuery +
+        (usesEtymology ? " на русский или объяснение значения по-русски, со словарём и этимологией" :
+          " на русский или объяснение значения по-русски, с расширенным словарём, ответь по-русски");
+    }
+    if (target.code === "he") {
+      const hebrewSourceClause = source.code === "auto"
+        ? "" : " (מ" + localizedSourceLanguageLabel(source, "he") + ")";
+      return "תרגם " + formattedQuery + hebrewSourceClause +
+        " לעברית או הסבר את המשמעות בעברית, עם מילון מורחב" + (usesEtymology ? " ואטימולוגיה" : "") +
+        ", והשב בעברית";
+    }
+    if (target.code === "ar") {
+      const arabicSourceClause = source.code === "auto"
+        ? "" : " (من " + localizedSourceLanguageLabel(source, "ar") + ")";
+      return "اكتب المقدمة والترجمة والشرح المعجمي بالكامل باللغة العربية. ترجم " + formattedQuery + arabicSourceClause +
+        " إلى العربية أو اشرح المعنى بالعربية، مع قاموس موسع" + (usesEtymology ? " وشرح أصل الكلمة" : "") +
+        "، واكتب الإجابة والشرح بالكامل باللغة العربية";
+    }
+    const sourceClause = source.code === "auto"
+      ? ""
+      : " (from " + source.label + ")";
+    if (usesEtymology) {
+      return "translate " + formattedQuery + sourceClause +
+        " to " + target.label + " or explain its meaning in " + target.label + "," +
+        " with extended dictionary and etymology, reply in " + target.label;
+    }
+    return "translate " + formattedQuery + sourceClause +
+      " to " + target.label + " or explain its meaning in " + target.label + "," +
+      " with extended dictionary, reply in " + target.label;
+  }
+
+  function buildStandardTranslationPrompt(query, source, target, includeEtymology) {
     const normalizedQuery = AynAyn.normalizeText(query);
     const omitQuotes = source.quoteQuery === false ||
       (target.code === "he" &&

@@ -44,7 +44,7 @@ export function buildLinks(model, preferences, frameSandbox) {
   const target = targets.find(language => language.code === preferences.primaryLookupLanguage) ||
     targets.find(language => language.code === "en");
   const etymology = isEtymologyLookupText(query);
-  let prompt = buildTranslationPrompt(query, { code: "auto" }, target, etymology);
+  let prompt = buildTranslationPrompt(query, { code: "auto" }, target, etymology, "extended");
   if (target.code === "ru" && etymology) prompt += ". Ответь по-русски.";
 
   const url = new URL("/", CHATGPT_ORIGIN);
