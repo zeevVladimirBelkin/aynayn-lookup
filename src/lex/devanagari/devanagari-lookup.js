@@ -127,6 +127,7 @@ function splitSanskritMorphology(word, lemmasFor) {
 export async function sanskritMorphology(input, { contextText = "" } = {}) {
   const word = lookupWord(input);
   if (!word) return [];
+  if (!await prepareSandhiData()) return [];
   const dictionary = dictionaries.sa;
   await prepareDictionary(dictionary);
   const forms = new Set([word, ...sanskritLemmas(word)]);

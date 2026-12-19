@@ -27,44 +27,30 @@ const UNATTESTED_FORM_PENALTY = Math.log(4);
 const NEAR_BEST_LOG_RATIO = Math.log(0.9);
 const MAX_RULE_SUGGESTIONS = 3;
 
-let sandhiData;
-let loadingData;
 let installedCache;
-
-async function loadSandhiData() {
-  try {
-    const response = await fetch(new URL("lemma-data/sanskrit-sandhi.json", import.meta.url));
-    if (response.ok) {
-      const result = JSON.parse(await response.text());
-      if (result?.splits && result?.models) sandhiData = result;
-    }
-  } catch {
-    // A failed local read can be retried on a subsequent lookup.
-  }
-  return sandhiData;
-}
+let pendingDownload;
 
 export async function prepareSandhiData() {
   try {
     const key = await resourceCommand("installedKey");
-    if (!key) installedCache = undefined;
-    else {
-      if (installedCache?.key !== key) {
-        const entry = { key, promise: resourceCommand("load") };
-        installedCache = entry;
-        entry.promise.catch(() => {
-          if (installedCache === entry) installedCache = undefined;
-        });
-      }
-      const installed = await installedCache.promise;
-      if (installed?.splits && installed?.models) return installed;
+    if (!key) {
+      installedCache = undefined;
+      pendingDownload ??= resourceCommand("loadOnDemand").catch(() => null)
+        .finally(() => { pendingDownload = undefined; });
+      return undefined;
     }
+    if (installedCache?.key !== key) {
+      const entry = {key,promise:resourceCommand("load")};
+      installedCache = entry;
+      entry.promise.catch(() => {
+        if (installedCache === entry) installedCache = undefined;
+      });
+    }
+    const installed = await installedCache.promise;
+    if (installed?.splits && installed?.models) return installed;
   } catch {
-    // No installed dataset (or background unavailable): use bundled data.
+    // Offline, paused, or automatic downloads disabled: skip corpus analysis.
   }
-  if (sandhiData) return sandhiData;
-  loadingData ??= loadSandhiData().finally(() => { loadingData = null; });
-  return loadingData;
 }
 
 export function attestedSanskritSplit(splits, word, register) {

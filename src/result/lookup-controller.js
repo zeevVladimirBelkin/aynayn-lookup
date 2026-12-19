@@ -121,11 +121,30 @@ export class LookupController extends ResultComponent {
 
   syncResourceProgress() {
     const self = this;
-    resourceCommand("busy").then(busy => {
+    Promise.all([resourceCommand("busy"), resourceCommand("installedKey")]).then(([busy,key]) => {
       if (self.disposed) return;
       const indicator = self.document.getElementById("resource-progress");
       if (indicator) indicator.hidden = !busy || !self.lookupProgress?.hidden;
+      const analysis = self.resourceAnalysis;
+      if (!analysis || analysis.model !== self.activeLookup || analysis.runId !== self.lookupProgressRunId) return;
+      if (analysis.key === undefined) { analysis.key = key; return; }
+      if (analysis.key === key) return;
+      analysis.key = key;
+      self.sandhi.clearSandhiSuggestions();
+      self.morphology.clearSandhiSuggestions();
+      if (key) self.refreshResourceAnalysis(analysis);
     }).catch(() => {});
+  }
+
+  refreshResourceAnalysis(analysis) {
+    const self = this;
+    const {model,runId} = analysis;
+    self.morphology.showSandhiSuggestions(model,runId).catch(() => null);
+    analysis.confirmed = self.sandhi.showSandhiSuggestions(model,runId,true).catch(() => false);
+    if (analysis.dictionaryMiss) analysis.confirmed.then(shown => {
+      if (!shown && self.resourceAnalysis === analysis && analysis.key)
+        return self.sandhi.showSandhiSuggestions(model,runId);
+    }).catch(() => null);
   }
 
   renderSanskritAnalyses() {
@@ -481,13 +500,22 @@ export class LookupController extends ResultComponent {
     self.renderHistory();
 
     let onDictionaryMiss = null;
+    self.resourceAnalysis = null;
     if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
-      const runId = options?.lookupProgressRunId;
-      self.morphology.showSandhiSuggestions(model, runId).catch(() => null);
-      const confirmed = self.sandhi.showSandhiSuggestions(model, runId, true).catch(() => false);
-      onDictionaryMiss = () => confirmed.then(shown => {
-        if (!shown) return self.sandhi.showSandhiSuggestions(model, runId);
-      }).catch(() => null);
+      const analysis = {model,runId:options?.lookupProgressRunId,key:undefined,dictionaryMiss:false};
+      self.resourceAnalysis = analysis;
+      resourceCommand("installedKey").then(key => {
+        if (self.resourceAnalysis !== analysis || self.disposed) return;
+        if (analysis.key === undefined) analysis.key = key;
+        self.refreshResourceAnalysis(analysis);
+      }).catch(() => {});
+      onDictionaryMiss = () => {
+        analysis.dictionaryMiss = true;
+        if (analysis.confirmed) analysis.confirmed.then(shown => {
+          if (!shown && self.resourceAnalysis === analysis && analysis.key)
+            return self.sandhi.showSandhiSuggestions(model,analysis.runId);
+        }).catch(() => null);
+      };
     }
     const preferredLanguage = self.preferences.keepPrimaryGoogleAiSelected
       ? self.preferences.primaryLookupLanguage : null;

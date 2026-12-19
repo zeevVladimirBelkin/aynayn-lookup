@@ -217,8 +217,8 @@ run `npm install --ignore-scripts` to regenerate the lockfile, then rebuild
 and test. Do not manually edit the generated library copies. The existing
 relative browser imports remain valid; neither Node.js nor `node_modules`
 is included in extension packages. A separate local-library override is not
-currently implemented. The resource manager is packaged but its application
-integration is a separate step.
+currently implemented. The resource manager downloads the full Sanskrit Sandhi Index on demand.
+The index is not bundled; it can also be managed manually in Downloads.
 
 On its first CRX build, the script also creates `dist/aynayn.pem`. Keep that
 signing key private and reuse it for later Chrome releases so the extension

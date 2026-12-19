@@ -53,6 +53,15 @@ export async function handleResource(message) {
       ? JSON.stringify([active.descriptor.version, active.descriptor.sha256]) : null;
   }
   if (action === "load") return m.load(id,{allowDownload:false,allowUpdate:false});
+  if (action === "loadOnDemand") {
+    const record = await m.storage.get("resource:" + id);
+    // A paused transfer must remain paused until explicitly resumed.
+    if (!record?.active && record?.partial && !m.jobs.has(id)) return null;
+    if (!record?.active && m.jobs.has(id)) await m.jobs.get(id).promise;
+    if (!record?.active && !await m.allowed(false)) return null;
+    await m.transfer(id,true);
+    return true;
+  }
   if (["download","resume","pause","update","remove"].includes(action)) return m[action](id);
   throw Error("Unknown resource action");
 }

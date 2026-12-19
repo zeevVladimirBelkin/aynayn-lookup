@@ -29,7 +29,7 @@ orders alternative lemmas by attestation count.
 
 ## Sanskrit segmentation
 
-`sanskrit-sandhi.json` combines an index of annotated splits with separate
+The [downloadable Sanskrit Sandhi Index](https://github.com/zeevVladimirBelkin/aynayn-helper-site/tree/main/docs/data/sanskrit-sandhi) combines an index of annotated splits with separate
 Vedic and classical counts for ranking unseen forms. The derived table is
 distributed under [CC BY-SA 4.0](LICENSE-CC-BY-SA-4.0.txt).
 
