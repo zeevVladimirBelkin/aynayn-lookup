@@ -149,7 +149,9 @@ results. See the in-extension Privacy page for the detailed permission explanati
 | `src/` | Canonical extension source and Chrome/Firefox manifest templates. |
 | `dist/chrome/` | Built Chrome-family extension directory. |
 | `dist/firefox/` | Built Firefox extension directory. |
-| `build.ps1` | Rebuilds browser directories and creates release packages. |
+| `build.ps1` | Installs dependencies, prepares browser modules and creates release packages. |
+| `package.json`, `package-lock.json` | npm dependencies pinned to GitHub revisions and integrity hashes. |
+| `prepare-libraries.cjs` | Builds and stages browser-ready library files. |
 | `LICENSE` | Common Public Attribution License 1.0 (CPAL-1.0). |
 
 `dist/` is generated from `src/`. When changing extension code, keep the
@@ -158,10 +160,16 @@ relevant tests.
 
 ## Build release packages
 
-Run the PowerShell script from this directory:
+Install Node.js with npm, Git and PowerShell. Run the PowerShell script from this directory:
 
 ```powershell
 .\build.ps1
+```
+
+Alternatively, run:
+
+```sh
+npm run build
 ```
 
 The release step requires Google Chrome to create the CRX package. If it is in
@@ -182,13 +190,35 @@ filename, such as `aynayn_2.2.0.xpi`.
 | `dist/aynayn-edge.zip` | Microsoft Edge package. |
 | `dist/aynayn-opera.zip` | Opera package with its browser-specific name. |
 
-The build imports ready browser files from `../libs/vidyut-sandhi-js/dist/`
-and `../libs/sanskrit-parser-js/dist/` when available. Each port's `dist/`
-contains its runtime files, uncompressed data, upstream license, and any
-required notices. The import skips `.git` and `node_modules` at every level
-and updates the corresponding copy under `src/lex/devanagari/vendor/` before
-packaging. If a port's `dist/` is missing or empty, the build uses the
-copy already in `src/`, if present.
+### npm-managed libraries
+
+The build runs `npm ci --ignore-scripts --no-audit --no-fund` using the
+lockfile, then `npm run prepare-libraries`. The latter explicitly builds
+the Sanskrit ports and stages browser-ready files, uncompressed data,
+licenses and notices at the following paths:
+
+| npm package | Browser module directory (relative to `src/`) |
+| --- | --- |
+| [vidyut-sandhi-js](https://github.com/zeevVladimirBelkin/vidyut-sandhi-js) | `lex/devanagari/vendor/vidyut-sandhi/` |
+| [sanskrit-parser-js](https://github.com/zeevVladimirBelkin/sanskrit-parser-js) | `lex/devanagari/vendor/sanskrit-parser/` |
+| [web-resource-manager](https://github.com/zeevVladimirBelkin/web-resource-manager) | `vendor/web-resource-manager/` |
+
+Dependencies are pinned to immutable GitHub commit archives with integrity
+hashes in `package-lock.json`. No sibling repositories are required.
+To prepare only the libraries, without packaging the extension:
+
+```sh
+npm ci --ignore-scripts
+npm run prepare-libraries
+```
+
+To update a library, change its pinned commit archive URL in `package.json`,
+run `npm install --ignore-scripts` to regenerate the lockfile, then rebuild
+and test. Do not manually edit the generated library copies. The existing
+relative browser imports remain valid; neither Node.js nor `node_modules`
+is included in extension packages. A separate local-library override is not
+currently implemented. The resource manager is packaged but its application
+integration is a separate step.
 
 On its first CRX build, the script also creates `dist/aynayn.pem`. Keep that
 signing key private and reuse it for later Chrome releases so the extension
@@ -228,6 +258,7 @@ The following bundled libraries and data retain their upstream licenses.
 | Gomanize 1.2.1 | Static JavaScript adaptation of the original Hindi Go implementation in `src/lex/hi/vendor/gomanize/`. | [MIT](src/lex/hi/vendor/gomanize/LICENSE-MIT.txt); [pinned source and local adaptation notes](src/lex/hi/vendor/gomanize/NOTICE.md). |
 | vidyut-sandhi-js | JavaScript port of Vidyut's inverse sandhi splitter for Sanskrit. | [MIT](src/lex/devanagari/vendor/vidyut-sandhi/LICENSE) and [source and adaptation notes](src/lex/devanagari/vendor/vidyut-sandhi/NOTICE.md). |
 | sanskrit-parser-js | JavaScript port of lexical segmentation and path selection from Sanskrit Parser. | [MIT](src/lex/devanagari/vendor/sanskrit-parser/LICENSE) and [source and adaptation notes](src/lex/devanagari/vendor/sanskrit-parser/NOTICE.md). |
+| web-resource-manager | Browser-native on-demand resource manager. | [MPL-2.0](src/vendor/web-resource-manager/LICENSE). |
 | Vidyut Sandhi rules | Ambuda's uncompressed rule table generated for Vidyut 0.4.0. | [MIT](src/lex/devanagari/vendor/vidyut-sandhi/LICENSE) and [rule table provenance](src/lex/devanagari/vendor/vidyut-sandhi/NOTICE.md). |
 | Google Dakshina-derived Hindi data | Unmodified Gomanize Hindi lexicon, schwa tree and character n-gram counts in `src/lex/hi/vendor/gomanize/data/`. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [full license](src/lex/hi/vendor/gomanize/LICENSE-CC-BY-SA-4.0.txt) and [authorship, source and transformation notices](src/lex/hi/vendor/gomanize/NOTICE.md). |
 | English Wiktionary Hindi inflections | Single-word forms and lemmas extracted from the Kaikki Hindi export. | [CC BY-SA 4.0](src/lex/devanagari/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/devanagari/lemma-data/NOTICE.md). |

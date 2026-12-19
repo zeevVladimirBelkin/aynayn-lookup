@@ -35,79 +35,6 @@ if (-not $ChromeKeyPath) {
   $ChromeKeyPath = Join-Path $dist "aynayn.pem"
 }
 
-function Get-LibraryBuildFiles {
-  param([string]$Directory)
-
-  foreach ($item in Get-ChildItem -LiteralPath $Directory -Force -ErrorAction Stop) {
-    if ($item.Name -in @(".git", "node_modules")) {
-      continue
-    }
-    if ($item.Attributes.HasFlag([System.IO.FileAttributes]::ReparsePoint)) {
-      throw "Library build output contains a link: $($item.FullName)."
-    }
-    if ($item.PSIsContainer) {
-      Get-LibraryBuildFiles -Directory $item.FullName
-    }
-    else {
-      $item
-    }
-  }
-}
-
-function Import-LocalLibraryBuild {
-  param([string]$Name)
-
-  $librariesRoot = Join-Path (Split-Path -Parent $root) "libs"
-  $libraryDist = Join-Path $librariesRoot "${Name}-js\dist"
-  if (-not (Test-Path -LiteralPath $libraryDist -PathType Container)) {
-    return
-  }
-
-  $libraryDist = (Resolve-Path -LiteralPath $libraryDist -ErrorAction Stop).ProviderPath
-  $files = @(Get-LibraryBuildFiles -Directory $libraryDist)
-  if ($files.Count -eq 0) {
-    return
-  }
-  if (-not ($files | Where-Object { $_.DirectoryName -eq $libraryDist -and $_.Name -like "LICENSE*" })) {
-    throw "Library build is missing its license file in $libraryDist."
-  }
-
-  $target = Join-Path $src "lex\devanagari\vendor\$Name"
-  if (Test-Path -LiteralPath (Join-Path $target ".git")) {
-    throw "Library import target is a Git checkout: $target."
-  }
-
-  $stage = Join-Path $root (".tmp-aynayn-library-" + [Guid]::NewGuid().ToString("N"))
-  $replacement = Join-Path $stage "package"
-  $previous = Join-Path $stage "previous"
-  $installed = $false
-  try {
-    foreach ($file in $files) {
-      $relativePath = $file.FullName.Substring($libraryDist.Length + 1)
-      $destination = Join-Path $replacement $relativePath
-      [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $destination))
-      Copy-Item -LiteralPath $file.FullName -Destination $destination -Force -ErrorAction Stop
-    }
-
-    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $target))
-    if (Test-Path -LiteralPath $target) {
-      [System.IO.Directory]::Move($target, $previous)
-    }
-    [System.IO.Directory]::Move($replacement, $target)
-    $installed = $true
-  }
-  finally {
-    if (-not $installed -and (Test-Path -LiteralPath $previous)) {
-      [System.IO.Directory]::Move($previous, $target)
-    }
-    if (Test-Path -LiteralPath $stage -PathType Container) {
-      Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction Stop
-    }
-  }
-
-  Write-Host "Imported $Name from $libraryDist"
-}
-
 function Publish-BrowserBuild {
   param(
     [ValidateSet("chrome", "firefox")]
@@ -331,8 +258,16 @@ function Copy-VersionedPackage {
   return $versionedPackagePath
 }
 
-Import-LocalLibraryBuild -Name "vidyut-sandhi"
-Import-LocalLibraryBuild -Name "sanskrit-parser"
+Push-Location $root
+try {
+  & npm.cmd ci --ignore-scripts --no-audit --no-fund
+  if ($LASTEXITCODE -ne 0) { throw "npm ci failed." }
+  & npm.cmd run prepare-libraries
+  if ($LASTEXITCODE -ne 0) { throw "Library preparation failed." }
+}
+finally {
+  Pop-Location
+}
 
 Publish-BrowserBuild -BrowserName "chrome"
 Publish-BrowserBuild -BrowserName "firefox"

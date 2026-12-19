@@ -1,0 +1,13 @@
+{
+    "name":  "aynayn-lookup",
+    "private":  true,
+    "scripts":  {
+                    "prepare-libraries":  "node prepare-libraries.cjs",
+                    "build":  "powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1"
+                },
+    "dependencies":  {
+                         "sanskrit-parser-js":  "https://codeload.github.com/zeevVladimirBelkin/sanskrit-parser-js/tar.gz/1b3fdd091d43a96d8276173541d9df0d65e2a4b5",
+                         "vidyut-sandhi-js":  "https://codeload.github.com/zeevVladimirBelkin/vidyut-sandhi-js/tar.gz/ea0af8297c21e7e3d229e8cdff0c9acebce797ce",
+                         "web-resource-manager":  "https://codeload.github.com/zeevVladimirBelkin/web-resource-manager/tar.gz/5c40081d19c9777b0febc9bd91ffeb0191f5079d"
+                     }
+}
