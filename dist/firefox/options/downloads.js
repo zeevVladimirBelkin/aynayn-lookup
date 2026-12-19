@@ -50,10 +50,28 @@ export function attachDownloads(panel) {
         bar.max = r.total || 1; bar.value = r.loaded;
         bar.style.marginInlineEnd = "8px";
         row.append(name,bar);
-        const actions = { "not-downloaded":["download"], downloading:["pause"], partial:["resume","remove"], downloaded:["remove"], outdated:["update","remove"] };
+        const actions = { "not-downloaded":["download"], downloading:["pause"], partial:["resume","remove"], paused:["resume","remove"], downloaded:["remove"], outdated:["update","remove"] };
         for (const action of actions[r.state] || []) {
           const button = document.createElement("button");
-          button.type = "button"; button.textContent = action === "remove" ? "Delete" : action[0].toUpperCase()+action.slice(1);
+          const label = action === "remove" ? "Delete" : action[0].toUpperCase()+action.slice(1);
+          button.type = "button";
+          button.className = "resource-action";
+          button.title = label;
+          button.setAttribute("aria-label", label);
+          const paths = {
+            download: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",
+            pause: "M9 5v14M15 5v14",
+            resume: "m8 5 12 7-12 7Z",
+            remove: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7",
+            update: "M20 11a8 8 0 1 0-2 6M20 4v7h-7"
+          };
+          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          svg.setAttribute("viewBox", "0 0 24 24");
+          svg.setAttribute("aria-hidden", "true");
+          const path = document.createElementNS(svg.namespaceURI, "path");
+          path.setAttribute("d", paths[action]);
+          svg.append(path);
+          button.append(svg);
           button.addEventListener("click",()=>run(action,r.id));
           row.append(button);
         }

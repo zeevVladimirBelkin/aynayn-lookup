@@ -468,7 +468,7 @@ export const TABS = [
     groups: [{items:[
       {id:"automaticDownloads",label:"Automatic downloads",description:"Reserved for future on-demand loading; currently downloads are manual."},
       {id:"automaticUpdates",label:"Automatic updates"},
-      {id:"respectDataSaving",label:"Respect data-saving mode"}
+      {id:"respectDataSaving",label:"Respect data-saving mode",description:"When the browser reports data-saving mode, defer automatic downloads and updates. Manual downloads and updates remain available."}
     ]}]
   },
   {
