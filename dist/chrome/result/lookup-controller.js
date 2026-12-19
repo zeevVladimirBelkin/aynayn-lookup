@@ -19,6 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
+import { resourceCommand } from "../resources.js";
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
@@ -114,6 +115,17 @@ export class LookupController extends ResultComponent {
       getTranslitModel: () => self.translit.model,
       switchToLocal: self.isHostedResult() ? self.switchToLocalResult : null });
     self.layout = new ResultLayout({ document, getServices: self.browser.getVisibleServices });
+    self.resourceProgressTimer = setInterval(() => self.syncResourceProgress(), 1000);
+    self.syncResourceProgress();
+  }
+
+  syncResourceProgress() {
+    const self = this;
+    resourceCommand("busy").then(busy => {
+      if (self.disposed) return;
+      const indicator = self.document.getElementById("resource-progress");
+      if (indicator) indicator.hidden = !busy || !self.lookupProgress?.hidden;
+    }).catch(() => {});
   }
 
   renderSanskritAnalyses() {
@@ -1161,6 +1173,7 @@ export class LookupController extends ResultComponent {
     self.clearLookupView("Select text in a page to begin, or use the search popup when nothing is selected.");
   }
   dispose() {
+    clearInterval(this.resourceProgressTimer);
     this.lookupProgressRunId += 1;
     this.historyTooltip?.dispose();
     this.sandhi?.dispose();

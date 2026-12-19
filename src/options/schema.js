@@ -464,6 +464,14 @@ export const TABS = [
     }
   },
   {
+    id: "downloads", label: "Downloads", layout: "stacked",
+    groups: [{items:[
+      {id:"automaticDownloads",label:"Automatic downloads",description:"Reserved for future on-demand loading; currently downloads are manual."},
+      {id:"automaticUpdates",label:"Automatic updates"},
+      {id:"respectDataSaving",label:"Respect data-saving mode"}
+    ]}]
+  },
+  {
     id: "other",
     label: "Other",
     layout: "stacked",

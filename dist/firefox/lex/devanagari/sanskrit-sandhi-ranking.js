@@ -20,6 +20,8 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
+import { resourceCommand } from "../../resources.js";
+
 const ALPHA = 0.5;
 const UNATTESTED_FORM_PENALTY = Math.log(4);
 const NEAR_BEST_LOG_RATIO = Math.log(0.9);
@@ -27,6 +29,7 @@ const MAX_RULE_SUGGESTIONS = 3;
 
 let sandhiData;
 let loadingData;
+let installedCache;
 
 async function loadSandhiData() {
   try {
@@ -41,7 +44,24 @@ async function loadSandhiData() {
   return sandhiData;
 }
 
-export function prepareSandhiData() {
+export async function prepareSandhiData() {
+  try {
+    const key = await resourceCommand("installedKey");
+    if (!key) installedCache = undefined;
+    else {
+      if (installedCache?.key !== key) {
+        const entry = { key, promise: resourceCommand("load") };
+        installedCache = entry;
+        entry.promise.catch(() => {
+          if (installedCache === entry) installedCache = undefined;
+        });
+      }
+      const installed = await installedCache.promise;
+      if (installed?.splits && installed?.models) return installed;
+    }
+  } catch {
+    // No installed dataset (or background unavailable): use bundled data.
+  }
   if (sandhiData) return sandhiData;
   loadingData ??= loadSandhiData().finally(() => { loadingData = null; });
   return loadingData;

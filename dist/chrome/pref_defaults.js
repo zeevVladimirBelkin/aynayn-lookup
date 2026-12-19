@@ -25,6 +25,9 @@ Zeev Belkin. All Rights Reserved.
   AynAyn.DEFAULT_PREFERENCES = {
     // Enable diagnostic behavior intended for development and troubleshooting.
     debug: false,
+    automaticDownloads: true,
+    automaticUpdates: true,
+    respectDataSaving: true,
 
     // Close the history list when the user clicks outside it.
     closeHistoryOnOutsideClick: true,

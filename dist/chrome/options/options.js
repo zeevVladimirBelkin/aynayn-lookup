@@ -19,6 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
+import { attachDownloads } from "./downloads.js";
 import { AynAyn } from "../common-module.js";
 import { normalizeTashkeelMode } from "../lex/tashkeel/modes.js";
 import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION, KOREAN_SCRIPT_OPTION } from "../lex/lat/script-options.js";
@@ -755,7 +756,9 @@ import {
       return buildLegacyWikiPanel(tab, active);
     }
 
-    return buildStandardPanel(tab, active);
+    const panel = buildStandardPanel(tab, active);
+    if (tab.id === "downloads") attachDownloads(panel);
+    return panel;
   }
 
   function renderForm() {

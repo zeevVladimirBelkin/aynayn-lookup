@@ -26,6 +26,8 @@ import { guestLookupUrl, isHomeUrl, isLoginUrl } from "./providers/chatgpt.js";
 import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 
+import { handleResource } from "./resource-background.js";
+
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
 const BASE_MENU_TITLE = "Ayn Ayn ...";
@@ -820,6 +822,13 @@ AynAyn.rawApi.webNavigation?.onHistoryStateUpdated?.addListener(handleChatGptLoc
 AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendResponse) {
   if (!message) {
     return false;
+  }
+
+  if (message.type === "aynayn-resource") {
+    if (sender.id !== AynAyn.rawApi.runtime.id ||
+        ![pageUrl("options.html"),pageUrl(RESULT_PAGE)].includes(sender.url)) return false;
+    handleResource(message).then(value => sendResponse({ok:true,value}), error => sendResponse({ok:false,error:String(error.message || error)}));
+    return true;
   }
 
   if (message.type === "aynayn-result-navigation-context") {
