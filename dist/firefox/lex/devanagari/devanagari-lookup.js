@@ -49,9 +49,16 @@ export async function prepareDevanagariLookup(input) {
   }
 }
 
-// ṛtv-ij, from ṛtu and √yaj (Sanskrit as an Indo-European Language,
-// Selective Etymological Dictionary, s.v. yaj).
-const morphology = new Map([["ऋत्विज्", [{ form: "ऋतु" }, { form: "इज्", lookupForm: "यज्" }]]]);
+// Monier-Williams, s.v. madhucchandas. The heading of Ṛgveda 1.1 has
+// madhucchandā before vaiśvāmitraḥ.
+const madhucchandas = [{ form: "मधु" }, { form: "छन्दस्" }];
+const morphology = new Map([
+  // ṛtv-ij, from ṛtu and √yaj (Sanskrit as an Indo-European Language,
+  // Selective Etymological Dictionary, s.v. yaj).
+  ["ऋत्विज्", [{ form: "ऋतु" }, { form: "इज्", lookupForm: "यज्" }]],
+  ["मधुच्छन्दस्", madhucchandas],
+  ["मधुच्छन्दा", madhucchandas]
+]);
 
 function sanskritLemmas(word) {
   const lemmas = findLemmas(dictionaries.sa.rows, word);
