@@ -33,10 +33,12 @@ let pendingDownload;
 export async function prepareSandhiData() {
   try {
     const key = await resourceCommand("installedKey");
+    // Start or check the transfer only as part of Devanagari analysis.
+    // Never await it: the installed version remains usable while updating.
+    pendingDownload ??= resourceCommand("loadOnDemand").catch(() => null)
+      .finally(() => { pendingDownload = undefined; });
     if (!key) {
       installedCache = undefined;
-      pendingDownload ??= resourceCommand("loadOnDemand").catch(() => null)
-        .finally(() => { pendingDownload = undefined; });
       return undefined;
     }
     if (installedCache?.key !== key) {

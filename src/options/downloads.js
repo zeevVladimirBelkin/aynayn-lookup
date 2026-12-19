@@ -53,55 +53,66 @@ export function attachDownloads(panel) {
       for (const r of list) {
         const row = document.createElement("section");
         const name = document.createElement("p");
-        name.textContent = "Sanskrit Sandhi Index \u2014 " + r.state;
-        const bar = document.createElement("progress");
-        bar.max = (r.state === "outdated" ? r.installedSize : r.total) || 1;
-        bar.value = r.loaded;
-        bar.style.marginInlineEnd = "8px";
-        const versions = document.createElement("p");
-        versions.style.overflowWrap = "anywhere";
-        versions.style.fontSize = "0.9em";
-        const installed = r.installedVersion;
-        const available = r.descriptor?.version;
-        const labels = [];
-        if (installed) labels.push("Installed: " + formatVersion(installed, r.installedSize));
-        if (available && (available !== installed || r.state === "outdated"))
-          labels.push("Available: " + formatVersion(available, r.descriptor.size));
-        versions.textContent = labels.join(" | ");
-        row.append(name,versions,bar);
-        const actions = { "not-downloaded":["download"], downloading:["pause"], partial:["resume","remove"], paused:["resume","remove"], downloaded:["remove"], outdated:["update","remove"] };
-        for (const action of actions[r.state] || []) {
-          const button = document.createElement("button");
-          const label = action === "remove" ? "Delete" : action[0].toUpperCase()+action.slice(1);
-          button.type = "button";
-          button.className = "resource-action";
-          button.title = label;
-          button.setAttribute("aria-label", label);
-          const paths = {
-            download: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",
-            pause: "M9 5v14M15 5v14",
-            resume: "m8 5 12 7-12 7Z",
-            remove: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7",
-            update: "M20 11a8 8 0 1 0-2 6M20 4v7h-7"
+        name.textContent = "Sanskrit Sandhi Index";
+        row.append(name);
+        function addVersion(label, version, loaded, actions) {
+          const line = document.createElement("div");
+          const text = document.createElement("p");
+          text.style.overflowWrap = "anywhere";
+          text.style.fontSize = "0.9em";
+          text.textContent = label + ": " + formatVersion(version.version, version.size);
+          const bar = document.createElement("progress");
+          bar.max = version.size || 1;
+          bar.value = loaded;
+          bar.style.marginInlineEnd = "8px";
+          bar.setAttribute("aria-label",label + " download progress");
+          line.append(text,bar);
+          for (const action of actions) {
+            const button = document.createElement("button");
+            const remove = action === "removeInstalled" || action === "removePending";
+            const label = remove ? "Delete" : action === "update" ? "Download update" : action[0].toUpperCase()+action.slice(1);
+            button.type = "button";
+            button.className = "resource-action";
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            const paths = {
+              download: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4",
+              pause: "M9 5v14M15 5v14",
+              resume: "m8 5 12 7-12 7Z",
+              remove: "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7m4-7v7",
+              update: "M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"
+            };
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.setAttribute("aria-hidden", "true");
+            const path = document.createElementNS(svg.namespaceURI, "path");
+            path.setAttribute("d", paths[remove ? "remove" : action]);
+            svg.append(path);
+            button.append(svg);
+            button.addEventListener("click",()=>run(action,r.id,version.key));
+            line.append(button);
+          }
+          row.append(line);
+        }
+        if (r.installed) addVersion("Installed",r.installed,r.installed.size,["removeInstalled"]);
+        if (r.pending) {
+          const actions = {
+            available:[r.installed ? "update" : "download"],
+            downloading:["pause","removePending"],
+            paused:["resume","removePending"]
           };
-          const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-          svg.setAttribute("viewBox", "0 0 24 24");
-          svg.setAttribute("aria-hidden", "true");
-          const path = document.createElementNS(svg.namespaceURI, "path");
-          path.setAttribute("d", paths[action]);
-          svg.append(path);
-          button.append(svg);
-          button.addEventListener("click",()=>run(action,r.id));
-          row.append(button);
+          const label = r.pending.state === "available" ? "Available"
+            : r.pending.state === "paused" ? "Paused" : "Downloading";
+          addVersion(label,r.pending,r.pending.loaded,actions[r.pending.state]);
         }
         rows.append(row);
       }
     } catch(e) { status.textContent = e.message; }
     finally { refreshing = false; }
   }
-  async function run(action,id) {
+  async function run(action,id,key) {
     status.textContent = "";
-    try { await resourceCommand(action,id); }
+    try { await resourceCommand(action,id,key); }
     catch(e) { if (action !== "pause") status.textContent = e.message; }
     finally { await refresh(); }
   }

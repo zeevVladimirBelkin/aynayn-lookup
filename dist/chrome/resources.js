@@ -21,8 +21,8 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "./common-module.js";
 export const SANDHI_RESOURCE = "sanskrit-sandhi";
-export function resourceCommand(action, id = SANDHI_RESOURCE) {
-  return AynAyn.sendMessage({type:"aynayn-resource", action, id}).then(result => {
+export function resourceCommand(action, id = SANDHI_RESOURCE, key) {
+  return AynAyn.sendMessage({type:"aynayn-resource", action, id, key}).then(result => {
     if (!result?.ok) throw Error(result?.error || "Resource manager unavailable");
     return result.value;
   });
