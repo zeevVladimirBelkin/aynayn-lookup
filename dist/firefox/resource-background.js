@@ -44,7 +44,13 @@ export async function handleResource(message) {
   }
   const {action,id} = message;
   if (action === "busy") return m.jobs.size > 0;
-  if (action === "list") return (await m.list()).map(r => ({...r,...progress.get(r.id)}));
+  if (action === "list") return Promise.all((await m.list()).map(async r => {
+    const active = r.installedVersion
+      ? (await m.storage.get("resource:" + r.id))?.active : undefined;
+    const installedSize = active?.descriptor.version === r.installedVersion
+      ? active?.blob.size : undefined;
+    return {...r,installedSize,...progress.get(r.id)};
+  }));
   if (action === "checkForUpdates") return m.checkForUpdates();
   if (id !== SANDHI_RESOURCE) throw Error("Unknown resource");
   if (action === "installedKey") {

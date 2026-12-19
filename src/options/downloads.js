@@ -20,6 +20,14 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { resourceCommand } from "../resources.js";
+function versionLabel(version) {
+  // Older manifests used Git commit hashes as version identifiers.
+  return version.replace(/^[a-f0-9]{40}(?:-|$)/i, "legacy ").trim();
+}
+function formatVersion(version, size) {
+  return versionLabel(version) + (Number.isFinite(size)
+    ? " (" + (size / 1048576).toFixed(1) + " MiB)" : "");
+}
 export function attachDownloads(panel) {
   const root = document.createElement("section");
   panel.querySelector(".option-group").append(root);
@@ -45,11 +53,22 @@ export function attachDownloads(panel) {
       for (const r of list) {
         const row = document.createElement("section");
         const name = document.createElement("p");
-        name.textContent = "Full Sanskrit Sandhi Index \u2014 " + r.state + " (" + (r.total/1048576).toFixed(1) + " MiB)";
+        name.textContent = "Sanskrit Sandhi Index \u2014 " + r.state;
         const bar = document.createElement("progress");
-        bar.max = r.total || 1; bar.value = r.loaded;
+        bar.max = (r.state === "outdated" ? r.installedSize : r.total) || 1;
+        bar.value = r.loaded;
         bar.style.marginInlineEnd = "8px";
-        row.append(name,bar);
+        const versions = document.createElement("p");
+        versions.style.overflowWrap = "anywhere";
+        versions.style.fontSize = "0.9em";
+        const installed = r.installedVersion;
+        const available = r.descriptor?.version;
+        const labels = [];
+        if (installed) labels.push("Installed: " + formatVersion(installed, r.installedSize));
+        if (available && (available !== installed || r.state === "outdated"))
+          labels.push("Available: " + formatVersion(available, r.descriptor.size));
+        versions.textContent = labels.join(" | ");
+        row.append(name,versions,bar);
         const actions = { "not-downloaded":["download"], downloading:["pause"], partial:["resume","remove"], paused:["resume","remove"], downloaded:["remove"], outdated:["update","remove"] };
         for (const action of actions[r.state] || []) {
           const button = document.createElement("button");
