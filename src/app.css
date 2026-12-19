@@ -1737,7 +1737,19 @@ textarea:focus,
   overflow-x: hidden;
 }
 
-#lookup-panel.result-tab-panel.is-active {
+/* Keep the lookup iframes at their normal size while switching main tabs.
+   Opacity hides the entire subtree, even descendants with visibility: visible. */
+.result-tab-frame > [data-panel-group="main"] {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+#lookup-panel.result-tab-panel:not(.is-active) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#lookup-panel.result-tab-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;

@@ -130,8 +130,10 @@ export class LookupController extends ResultComponent {
       if (analysis.key === undefined) { analysis.key = key; return; }
       if (analysis.key === key) return;
       analysis.key = key;
-      self.sandhi.clearSandhiSuggestions();
-      self.morphology.clearSandhiSuggestions();
+      self.preserveAnalysisScroll(() => {
+        self.sandhi.clearSandhiSuggestions();
+        self.morphology.clearSandhiSuggestions();
+      });
       if (key) self.refreshResourceAnalysis(analysis);
     }).catch(() => {});
   }
@@ -147,9 +149,25 @@ export class LookupController extends ResultComponent {
     }).catch(() => null);
   }
 
+  preserveAnalysisScroll(render) {
+    const scrollers = [this.translit.frameDocument()?.scrollingElement,
+      this.resultLayoutRoot, this.lookupPanel].filter(Boolean);
+    const positions = scrollers.map(node => [node, node.scrollLeft, node.scrollTop]);
+    try {
+      render();
+    } finally {
+      for (const [node, left, top] of positions) {
+        node.scrollLeft = left;
+        node.scrollTop = top;
+      }
+    }
+  }
+
   renderSanskritAnalyses() {
-    this.sandhi.renderSandhiSuggestions({ addLemmasFrom: this.morphology.models });
-    this.morphology.renderSandhiSuggestions({ exclude: this.sandhi.models });
+    this.preserveAnalysisScroll(() => {
+      this.sandhi.renderSandhiSuggestions({ addLemmasFrom: this.morphology.models });
+      this.morphology.renderSandhiSuggestions({ exclude: this.sandhi.models });
+    });
   }
 
   setStatus(message) {
@@ -197,7 +215,9 @@ export class LookupController extends ResultComponent {
     }
 
     for (const panel of panels) {
-      panel.classList.toggle("is-active", panel.id === targetId);
+      const active = panel.id === targetId;
+      panel.classList.toggle("is-active", active);
+      if (panel === self.lookupPanel) panel.inert = !active;
     }
     if (groupName === "main") self.updateTashkeelToggleVisibility();
   }

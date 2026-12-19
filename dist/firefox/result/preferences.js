@@ -85,6 +85,9 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "smartLatin" &&
         key !== "keepPrimaryGoogleAiSelected" &&
         key !== "stickyServiceTitle" &&
+        key !== "automaticDownloads" &&
+        key !== "automaticUpdates" &&
+        key !== "respectDataSaving" &&
         !(pinEnabledWithGoogleAi && key === "google_search" && nextPreferences.google_search === true) &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
       ) {
