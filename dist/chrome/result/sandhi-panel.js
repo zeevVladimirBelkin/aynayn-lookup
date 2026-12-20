@@ -23,6 +23,7 @@ import * as AynAynProviders from "../providers/providers.js";
 import { sanskritSandhiSuggestions, sanskritSplitComparisonKey } from "../lex/devanagari/devanagari-lookup.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { ResultComponent } from "./component.js";
+import { ResourceDownloadPrompt } from "../resource-download.js";
 
 export class SandhiPanel extends ResultComponent {
   constructor({ document = globalThis.document, getPreferences, onWordLookup, isLookupCurrent,
@@ -35,6 +36,11 @@ export class SandhiPanel extends ResultComponent {
     self.models = [];
     self.activePart = null;
     self.revision = 0;
+    self.downloadPrompt = new ResourceDownloadPrompt({
+      document, container:self.sandhiSplits, itemTag:"li",
+      resourceName:"Sanskrit sandhi dataset", resourceType:"dataset", downloadLabel:"Download the index of Sanskrit word forms",
+      onVisibility: visible => { if (self.sandhiPanel) self.sandhiPanel.hidden = !visible; }
+    });
     Object.assign(self, { getPreferences, onWordLookup, isLookupCurrent, suggest, buildModel, label });
     self.onSuggestionsReady = onSuggestionsReady ?? self.renderSandhiSuggestions;
   }
@@ -44,8 +50,13 @@ export class SandhiPanel extends ResultComponent {
     self.revision += 1;
     self.models = [];
     self.activePart = null;
+    self.downloadPrompt.reset();
     if (self.sandhiPanel) self.sandhiPanel.hidden = true;
     self.sandhiSplits?.replaceChildren();
+  }
+
+  renderDownloadPrompt(state, onDownload) {
+    if (!this.models.length) this.downloadPrompt.render(state,onDownload);
   }
 
   updateActiveSandhiPart() {
@@ -126,6 +137,7 @@ export class SandhiPanel extends ResultComponent {
       }
       return item;
     });
+    self.downloadPrompt.reset();
     self.sandhiSplits.replaceChildren(...items);
     self.updateActiveSandhiPart();
     self.sandhiPanel.hidden = !items.length;

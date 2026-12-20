@@ -88,6 +88,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "automaticDownloads" &&
         key !== "automaticUpdates" &&
         key !== "respectDataSaving" &&
+        key !== "fakeDataSaving" &&
         !(pinEnabledWithGoogleAi && key === "google_search" && nextPreferences.google_search === true) &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
       ) {

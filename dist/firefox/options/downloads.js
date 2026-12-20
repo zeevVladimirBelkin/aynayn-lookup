@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { resourceCommand } from "../resources.js";
+import { resourceCommand, RESOURCE_DEFINITIONS } from "../resources.js";
 function versionLabel(version) {
   // Older manifests used Git commit hashes as version identifiers.
   return version.replace(/^[a-f0-9]{40}(?:-|$)/i, "legacy ").trim();
@@ -53,7 +53,7 @@ export function attachDownloads(panel) {
       for (const r of list) {
         const row = document.createElement("section");
         const name = document.createElement("p");
-        name.textContent = "Sanskrit Sandhi Index";
+        name.textContent = RESOURCE_DEFINITIONS[r.id]?.name ?? r.id;
         row.append(name);
         function addVersion(label, version, loaded, actions) {
           const line = document.createElement("div");

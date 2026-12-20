@@ -539,6 +539,11 @@ export const TABS = [
             description: "Adds the legacy Unicode result tab."
           },
           {
+            id: "fakeDataSaving",
+            label: "Fake data-saving mode (debug)",
+            description: "Simulates browser data-saving mode for automatic dataset downloads and updates."
+          },
+          {
             id: "closeHistoryOnOutsideClick",
             label: "Click out of the history closes it"
           },

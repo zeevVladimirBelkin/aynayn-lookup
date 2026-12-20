@@ -21,6 +21,9 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "./common-module.js";
 export const SANDHI_RESOURCE = "sanskrit-sandhi";
+export const RESOURCE_DEFINITIONS = Object.freeze({
+  [SANDHI_RESOURCE]: Object.freeze({name:"Sanskrit Sandhi Index",formatVersion:1})
+});
 export function resourceCommand(action, id = SANDHI_RESOURCE, key) {
   return AynAyn.sendMessage({type:"aynayn-resource", action, id, key}).then(result => {
     if (!result?.ok) throw Error(result?.error || "Resource manager unavailable");

@@ -19,7 +19,8 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { resourceCommand } from "../resources.js";
+import { resourceCommand, SANDHI_RESOURCE } from "../resources.js";
+import { ResourceRequirement } from "../resource-download.js";
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
@@ -121,21 +122,12 @@ export class LookupController extends ResultComponent {
 
   syncResourceProgress() {
     const self = this;
-    Promise.all([resourceCommand("busy"), resourceCommand("installedKey")]).then(([busy,key]) => {
+    resourceCommand("busy").then(busy => {
       if (self.disposed) return;
       const indicator = self.document.getElementById("resource-progress");
       if (indicator) indicator.hidden = !busy || !self.lookupProgress?.hidden;
-      const analysis = self.resourceAnalysis;
-      if (!analysis || analysis.model !== self.activeLookup || analysis.runId !== self.lookupProgressRunId) return;
-      if (analysis.key === undefined) { analysis.key = key; return; }
-      if (analysis.key === key) return;
-      analysis.key = key;
-      self.preserveAnalysisScroll(() => {
-        self.sandhi.clearSandhiSuggestions();
-        self.morphology.clearSandhiSuggestions();
-      });
-      if (key) self.refreshResourceAnalysis(analysis);
     }).catch(() => {});
+    void self.resourceAnalysis?.requirement.sync();
   }
 
   refreshResourceAnalysis(analysis) {
@@ -464,6 +456,8 @@ export class LookupController extends ResultComponent {
 
   clearLookupView(message) {
     const self = this;
+    self.resourceAnalysis?.requirement.dispose();
+    self.resourceAnalysis = null;
     self.sandhi.clearSandhiSuggestions();
     self.morphology.clearSandhiSuggestions();
     self.activeLookup = null;
@@ -520,15 +514,26 @@ export class LookupController extends ResultComponent {
     self.renderHistory();
 
     let onDictionaryMiss = null;
+    self.resourceAnalysis?.requirement.dispose();
     self.resourceAnalysis = null;
     if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
       const analysis = {model,runId:options?.lookupProgressRunId,key:undefined,dictionaryMiss:false};
+      analysis.requirement = new ResourceRequirement({
+        id:SANDHI_RESOURCE,
+        isCurrent: () => !self.disposed && self.resourceAnalysis === analysis &&
+          analysis.model === self.activeLookup && analysis.runId === self.lookupProgressRunId,
+        onPrompt: (state,download) => self.preserveAnalysisScroll(() => self.sandhi.renderDownloadPrompt(state,download)),
+        onChange: key => {
+          analysis.key = key;
+          self.preserveAnalysisScroll(() => {
+            self.sandhi.clearSandhiSuggestions();
+            self.morphology.clearSandhiSuggestions();
+          });
+          if (key) self.refreshResourceAnalysis(analysis);
+        }
+      });
       self.resourceAnalysis = analysis;
-      resourceCommand("installedKey").then(key => {
-        if (self.resourceAnalysis !== analysis || self.disposed) return;
-        if (analysis.key === undefined) analysis.key = key;
-        self.refreshResourceAnalysis(analysis);
-      }).catch(() => {});
+      void analysis.requirement.sync();
       onDictionaryMiss = () => {
         analysis.dictionaryMiss = true;
         if (analysis.confirmed) analysis.confirmed.then(shown => {
@@ -1222,6 +1227,7 @@ export class LookupController extends ResultComponent {
   }
   dispose() {
     clearInterval(this.resourceProgressTimer);
+    this.resourceAnalysis?.requirement.dispose();
     this.lookupProgressRunId += 1;
     this.historyTooltip?.dispose();
     this.sandhi?.dispose();

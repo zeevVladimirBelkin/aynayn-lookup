@@ -21,16 +21,17 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "./common-module.js";
 import { ResourceManager } from "./vendor/web-resource-manager/index.js";
-import { SANDHI_RESOURCE } from "./resources.js";
+import { RESOURCE_DEFINITIONS } from "./resources.js";
 let manager;
 function getManager() {
   return manager ??= new ResourceManager({
     manifestUrl: "https://raw.githubusercontent.com/zeevVladimirBelkin/aynayn-helper-site/main/docs/data/resource-manifest.json",
     storageName: "aynayn-resources",
-    supported: r => r.id === SANDHI_RESOURCE && r.formatVersion === 1,
+    supported: r => Object.hasOwn(RESOURCE_DEFINITIONS,r.id) && r.formatVersion === RESOURCE_DEFINITIONS[r.id].formatVersion,
     getPolicy: async () => {
       const p = await AynAyn.loadPreferences();
-      return {automaticDownloads:p.automaticDownloads,automaticUpdates:p.automaticUpdates,respectDataSaving:p.respectDataSaving};
+      const defer = p.respectDataSaving && p.fakeDataSaving === true;
+      return {automaticDownloads:p.automaticDownloads && !defer,automaticUpdates:p.automaticUpdates && !defer,respectDataSaving:p.respectDataSaving};
     }
   });
 }
@@ -100,10 +101,25 @@ export async function handleResource(message) {
     await m.manifest(true);
     return listResources(m);
   }
-  if (id !== SANDHI_RESOURCE) throw Error("Unknown resource");
+  if (!Object.hasOwn(RESOURCE_DEFINITIONS,id)) throw Error("Unknown resource");
   if (action === "installedKey") {
     const active = (await m.storage.get(resourceKey(id)))?.active;
     return active && m.supported(active.descriptor) ? descriptorKey(active.descriptor) : null;
+  }
+  if (action === "downloadStatus") {
+    const record = await m.storage.get(resourceKey(id)) ?? {};
+    const target = targets.get(id);
+    const current = progress.get(id);
+    const active = record.active && m.supported(record.active.descriptor) ? record.active : null;
+    const hold = await m.storage.get(holdKey(id));
+    return {
+      installedKey: descriptorKey(active?.descriptor),
+      busy: m.jobs.has(id),
+      allowed: await m.allowed(Boolean(active)),
+      held: Boolean(record.partial || hold),
+      loaded: current?.loaded ?? record.partial?.blob.size ?? 0,
+      total: current?.total ?? target?.size ?? record.partial?.descriptor.size ?? 0
+    };
   }
   if (action === "load") return m.load(id,{allowDownload:false,allowUpdate:false});
   const result = await control(id,async () => {

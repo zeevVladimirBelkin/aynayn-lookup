@@ -28,6 +28,8 @@ Zeev Belkin. All Rights Reserved.
     automaticDownloads: true,
     automaticUpdates: true,
     respectDataSaving: true,
+    // Simulate browser data-saving mode for resource policy testing.
+    fakeDataSaving: false,
 
     // Close the history list when the user clicks outside it.
     closeHistoryOnOutsideClick: true,
