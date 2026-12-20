@@ -116,7 +116,15 @@ export function attachDownloads(panel) {
     catch(e) { if (action !== "pause") status.textContent = e.message; }
     finally { await refresh(); }
   }
-  check.addEventListener("click",()=>run("checkForUpdates"));
+  check.addEventListener("click",async()=>{
+    check.disabled = true;
+    check.textContent = "Checking for updates...";
+    try { await run("checkForUpdates"); }
+    finally {
+      check.disabled = false;
+      check.textContent = "Check for updates";
+    }
+  });
   new MutationObserver(refresh).observe(panel,{attributes:true,attributeFilter:["hidden"]});
   setInterval(refresh,1000);
   refresh();

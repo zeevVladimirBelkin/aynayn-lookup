@@ -8,6 +8,6 @@
     "dependencies":  {
                          "sanskrit-parser-js":  "https://codeload.github.com/zeevVladimirBelkin/sanskrit-parser-js/tar.gz/1b3fdd091d43a96d8276173541d9df0d65e2a4b5",
                          "vidyut-sandhi-js":  "https://codeload.github.com/zeevVladimirBelkin/vidyut-sandhi-js/tar.gz/ea0af8297c21e7e3d229e8cdff0c9acebce797ce",
-                         "web-resource-manager":  "https://codeload.github.com/zeevVladimirBelkin/web-resource-manager/tar.gz/2a2cf37a09bfbc7e046f8682a11137c48e26d0f3"
+                         "web-resource-manager":  "https://codeload.github.com/zeevVladimirBelkin/web-resource-manager/tar.gz/c89f419ae9fceef56cb88dcc71f31c8e4fd80718"
                      }
 }
