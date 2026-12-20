@@ -89,7 +89,12 @@ export function attachDownloads(panel) {
             path.setAttribute("d", paths[remove ? "remove" : action]);
             svg.append(path);
             button.append(svg);
-            button.addEventListener("click",()=>run(action,r.id,version.key));
+            button.addEventListener("click",()=>{
+              if (action === "removeInstalled" && !window.confirm(
+                "Delete " + name.textContent + " (" + formatVersion(version.version, version.size) + ")?"
+              )) return;
+              void run(action,r.id,version.key);
+            });
             line.append(button);
           }
           row.append(line);
