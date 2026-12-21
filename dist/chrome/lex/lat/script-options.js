@@ -133,6 +133,17 @@ export const OTHER_SCRIPT_OPTIONS = [
     id: "translitJapanese",
     label: "Japanese → Latin",
     description: "Read kanji and kana using bundled offline dictionaries.",
+    suboptionsLabel: "Output",
+    suboptions: [
+      {
+        id: "japaneseTransliterationMode", kind: "select", label: "Output",
+        options: [
+          { value: "orthographic", label: "Orthographic" },
+          { value: "phonetic", label: "Phonetic (macrons)" },
+          { value: "both", label: "Orthographic + phonetic" }
+        ]
+      }
+    ],
     references: [
       { title: "kuromoji-es", url: "https://github.com/code4fukui/kuromoji-es" },
       { title: "WanaKana", url: "https://github.com/WaniKani/WanaKana" }
@@ -162,7 +173,7 @@ export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
   ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
   ...INDIAN_SCRIPT_PREFERENCE_IDS,
   ...OTHER_SCRIPT_PREFERENCE_IDS,
-  ...KOREAN_SCRIPT_OPTION.suboptions.map(option => option.id),
+  ...OTHER_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? []),
   ...DEVANAGARI_READING_OPTIONS.filter(option => option.kind !== 'details').map(option => option.id),
   ...SANSKRIT_READING_PREFERENCE_IDS
 ];

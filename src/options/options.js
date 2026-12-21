@@ -824,6 +824,7 @@ import {
     syncWiktionaryControls();
     syncEthiopicControls();
     syncKoreanControls();
+    syncJapaneseControls();
     syncDevanagariControls();
     syncLatinControls();
     syncArabicTashkeelControls();
@@ -942,6 +943,14 @@ import {
         (id === "koreanUseBarredI" && cyrillicOnly);
       control.parentNode.classList.toggle("option-item--disabled", control.disabled);
     }
+  }
+
+  function syncJapaneseControls() {
+    const master = form.elements.namedItem("translitJapanese");
+    const mode = form.elements.namedItem("japaneseTransliterationMode");
+    if (!master || !mode) return;
+    mode.disabled = !master.checked;
+    mode.parentNode.classList.toggle("option-item--disabled", mode.disabled);
   }
 
   function syncDevanagariControls() {
@@ -1107,6 +1116,7 @@ import {
       syncWiktionaryControls();
       syncEthiopicControls();
       syncKoreanControls();
+      syncJapaneseControls();
       syncDevanagariControls();
       syncLatinControls();
       syncArabicTashkeelControls();

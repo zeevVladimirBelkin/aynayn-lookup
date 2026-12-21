@@ -145,6 +145,8 @@ Zeev Belkin. All Rights Reserved.
     translitThai: true,
     // Read Japanese kanji and kana as Latin using the bundled dictionaries.
     translitJapanese: true,
+    // Show spelling-based and phonetic Japanese romaji together by default.
+    japaneseTransliterationMode: "both",
     // Transliterate Hangul independently of the Semitic target.
     translitKorean: true,
     // Show Yale spelling, a phonetic reading, or both.

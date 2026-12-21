@@ -377,6 +377,17 @@ function sourceOutput(parts, preferences) {
   return { output, spaces, kanaOutput };
 }
 
+function phoneticRomanization(text) {
+  const macrons = { a: "ā", e: "ē", i: "ī", o: "ō", u: "ū" };
+  // Japanese long vowels are represented by the following vowel in the
+  // orthographic output. Collapse the conventional sequences only in the
+  // phonetic display, leaving the source-aligned spelling untouched.
+  return text
+    .replace(/([aeiou])\1/giu, (_, vowel) => macrons[vowel.toLowerCase()])
+    .replace(/ei/giu, "ē")
+    .replace(/ou/giu, "ō");
+}
+
 export function transliterateJapaneseParts(parts, preferences = {}, context = undefined) {
   const sourceParts = context?.parts || parts;
   if (preferences.translitJapanese === false || !sourceParts.some(part => JAPANESE_TEXT.test(part.src))) return parts;
@@ -400,12 +411,20 @@ export function transliterateJapaneseParts(parts, preferences = {}, context = un
       return { source: match[0], text };
     });
     let next = 0;
-    const trans = part.trans.replace(JAPANESE_RUNS, source => {
+    const orthographic = part.trans.replace(JAPANESE_RUNS, source => {
       const replacement = replacements[next];
       if (replacement?.source !== source) return source;
       next++;
       return replacement.text;
     });
+    const mode = preferences.japaneseTransliterationMode;
+    let phoneticIndex = 0;
+    const phonetic = mode === "orthographic" ? undefined : part.trans.replace(JAPANESE_RUNS, source => {
+      const replacement = replacements[phoneticIndex++];
+      return replacement?.source === source ? phoneticRomanization(replacement.text) : source;
+    });
+    const trans = mode === "phonetic" ? phonetic :
+      mode === "both" && phonetic !== orthographic ? orthographic + ":" + phonetic : orthographic;
     const spaceBefore = !context && index > 0 && spaces.has(start);
     const kanaText = kanaOutput.slice(start, end).join("");
     const kana = HAN_CHARACTER.test(part.src) && JAPANESE_WORD.test(part.src) &&
