@@ -2664,3 +2664,11 @@ textarea:focus,
     padding-block: 6px;
   }
 }
+
+.translit-pane { display: flex; }
+.translit-pane > .translit-frame { flex: 1; min-width: 0; width: 0; }
+#user-notes-panel { display: flex; flex-direction: column; width: var(--notes-width, 40%); max-width: 70%; min-width: 100px; padding: 3px; box-sizing: border-box; }
+#user-notes-panel[hidden], #user-notes-splitter[hidden] { display: none; }
+#user-note-text { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; font: inherit; }
+.user-note-actions { display: flex; justify-content: flex-end; gap: 4px; padding-top: 3px; }
+#user-notes-splitter { width: 6px; flex: 0 0 6px; cursor: col-resize; background: #dfe3e8; touch-action: none; }

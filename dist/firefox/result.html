@@ -37,6 +37,7 @@ Zeev Belkin. All Rights Reserved.
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="options-panel">Options</button>
           <button class="tab-button" type="button" role="tab" aria-selected="false" data-tab-group="main" data-tab-target="about-panel">?</button>
           <div class="translit-font-controls" role="group" aria-label="Lookup controls">
+            <button id="toggle-user-notes" class="browser-toolbar-button browser-toolbar-button--toggle" type="button" aria-label="Notes" title="Notes" aria-pressed="false" aria-controls="user-notes-panel" disabled>&#9998;</button>
             <button id="toggle-primary-google-ai" class="browser-toolbar-button browser-toolbar-button--icon browser-toolbar-button--toggle browser-toolbar-button--google-ai-mode" type="button" title="Pin primary-language response" aria-label="Pin primary-language response" aria-pressed="false" aria-controls="dict-vbox" disabled></button>
             <button id="toggle-tashkeel" class="browser-toolbar-button browser-toolbar-button--toggle" type="button" aria-label="Restore Arabic vowel marks (Tashkeel)" aria-pressed="false" aria-controls="result-frame" hidden disabled>
               <span lang="ar" dir="ltr" aria-hidden="true"><bdi>عَ</bdi>/<bdi>ع</bdi></span>
@@ -59,6 +60,11 @@ Zeev Belkin. All Rights Reserved.
         <section id="lookup-panel" class="tab-panel result-tab-panel is-active" data-panel-group="main" role="tabpanel">
           <div class="result-layout">
             <section id="translit-pane" class="translit-pane">
+              <aside id="user-notes-panel" hidden>
+                <textarea id="user-note-text" aria-label="Lookup note" placeholder="Notes..." dir="auto"></textarea>
+                <div class="user-note-actions"><button id="user-note-save" type="button" disabled>Save</button><button id="user-note-reset" type="button" disabled>Reset</button></div>
+              </aside>
+              <div id="user-notes-splitter" role="separator" aria-label="Resize notes" aria-orientation="vertical" tabindex="0" hidden></div>
               <iframe id="result-frame" class="translit-frame" data-local-page="translitFrame.html" title="Transliteration result"></iframe>
             </section>
 

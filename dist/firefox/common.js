@@ -534,6 +534,7 @@ Zeev Belkin. All Rights Reserved.
     clearLookupHistory: () => historyCommand("clear"),
     hasLookupHistory: hasLookupHistory,
     updateLookupHistoryEntry: updateLookupHistoryEntry,
+    setLookupHistoryNote: (entry, note) => historyCommand("note", { entry, note }),
     setLookupHistoryStarred: (entry, starred) => historyCommand("star", { entry, starred }),
     deleteLookupHistoryEntry: deleteLookupHistoryEntry,
     historyMatches: historyMatches,

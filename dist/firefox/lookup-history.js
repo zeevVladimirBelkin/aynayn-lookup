@@ -381,6 +381,19 @@ export async function handleHistory(message) {
     case "clear": return clearHistory();
     case "remember": return rememberEntry(message.entry);
     case "star": return setEntryStarred(message.entry, message.starred);
+    case "note": {
+      const [entry] = AynAyn.sanitizeHistoryEntries([message.entry]);
+      if (!entry || typeof message.note !== "string") throw new Error("Invalid note");
+      await historyTransaction([STORE, META], "readwrite", async tx => {
+        const store = tx.objectStore(STORE);
+        const record = await requestResult(store.index("lookupKey").get(AynAyn.lookupHistoryKey(entry))) ||
+          newRecord(entry, await nextOrder(tx.objectStore(META)));
+        applyEntryChanges(record, { note: message.note });
+        await requestResult(store.put(record));
+      });
+      await notifyChanged();
+      return true;
+    }
     case "update":
       if (typeof message.id === "string") return updateEntry(message.id, message.changes || {});
       break;

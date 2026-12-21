@@ -78,6 +78,15 @@ export class LookupController extends ResultComponent {
     self.historyRefreshRun = 0;
     self.historyCurrentSource = self.document.getElementById("history-current-source");
     self.notes = self.document.getElementById("notes");
+    self.notePanel = self.document.getElementById("user-notes-panel");
+    self.noteText = self.document.getElementById("user-note-text");
+    self.noteToggle = self.document.getElementById("toggle-user-notes");
+    self.noteSave = self.document.getElementById("user-note-save");
+    self.noteReset = self.document.getElementById("user-note-reset");
+    self.noteSplitter = self.document.getElementById("user-notes-splitter");
+    self.noteDrafts = new Map();
+    self.noteKey = null;
+    self.savedNote = "";
     self.tabCaptionsBox = self.document.getElementById("tabCaptionsBox");
     self.dictVBox = self.document.getElementById("dict-vbox");
     self.translitPane = self.document.querySelector(".translit-pane");
@@ -376,6 +385,90 @@ export class LookupController extends ResultComponent {
     }
   }
 
+  setUserNoteOpen(open) {
+    if (!this.notePanel) return;
+    this.notePanel.hidden = this.noteSplitter.hidden = !open;
+    this.noteToggle.setAttribute("aria-pressed", String(open));
+  }
+
+  syncUserNote(key) {
+    if (!this.noteText) return;
+    const saved = this.historyEntries.find(row => AynAyn.lookupHistoryKey(row) === key)?.note || "";
+    if (key !== this.noteKey) {
+      if (this.noteKey && this.noteText.value !== this.savedNote)
+        this.noteDrafts.set(this.noteKey, this.noteText.value);
+      this.noteKey = key;
+      this.savedNote = saved;
+      this.noteText.value = this.noteDrafts.get(key) ?? saved;
+      this.noteDrafts.delete(key);
+      this.setUserNoteOpen(!!key && !!this.noteText.value.trim());
+    } else {
+      if (this.noteText.value === this.savedNote) {
+        this.noteText.value = saved;
+        if (!this.savedNote.trim() && saved.trim()) this.setUserNoteOpen(true);
+      }
+      this.savedNote = saved;
+    }
+    this.noteToggle.disabled = !key;
+    this.noteText.disabled = !key;
+    this.noteSave.disabled = this.noteReset.disabled = !key || this.noteBusy || this.noteText.value === saved;
+  }
+
+  bindUserNotes() {
+    if (!this.notePanel) return;
+    const self = this;
+    self.listen(self.noteToggle, "click", () => self.setUserNoteOpen(self.notePanel.hidden));
+    self.listen(self.noteText, "input", () => self.syncUserNote(self.noteKey));
+    self.listen(self.noteReset, "click", () => {
+      self.noteDrafts.delete(self.noteKey);
+      self.noteText.value = self.savedNote;
+      self.syncUserNote(self.noteKey);
+    });
+    self.listen(self.noteSave, "click", async () => {
+      const key = self.noteKey, value = self.noteText.value;
+      if (!key || self.noteBusy) return;
+      const entry = self.historyEntryForLookup(self.activeLookup, self.activeSourceDescription, self.activeLookupRecord);
+      self.noteBusy = true;
+      self.syncUserNote(key);
+      try {
+        await AynAyn.setLookupHistoryNote(entry, value);
+        self.noteDrafts.delete(key);
+        if (self.noteKey === key) self.savedNote = value;
+        else if (self.noteDrafts.get(key) === value) self.noteDrafts.delete(key);
+        await self.refreshHistory();
+      } catch (error) { self.showHistoryError(error); }
+      finally { self.noteBusy = false; self.syncUserNote(self.activeHistoryKey()); }
+    });
+    const resize = width => {
+      const pane = self.notePanel.parentElement;
+      const percent = Math.max(20, Math.min(70, width));
+      pane.style.setProperty("--notes-width", percent + "%");
+      return percent;
+    };
+    AynAyn.rawApi.storage.local.get("userNotesWidth").then(data => resize(data.userNotesWidth || 40)).catch(() => {});
+    self.listen(self.noteSplitter, "pointerdown", event => {
+      self.noteSplitter.setPointerCapture(event.pointerId);
+    });
+    self.listen(self.noteSplitter, "pointermove", event => {
+      if (!self.noteSplitter.hasPointerCapture(event.pointerId)) return;
+      const rect = self.notePanel.parentElement.getBoundingClientRect();
+      resize((event.clientX - rect.left) / rect.width * 100);
+    });
+    const persist = () => AynAyn.rawApi.storage.local.set({ userNotesWidth: parseFloat(self.notePanel.parentElement.style.getPropertyValue("--notes-width")) || 40 }).catch(() => {});
+    self.listen(self.noteSplitter, "pointerup", persist);
+    self.listen(self.noteSplitter, "keydown", event => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      resize((parseFloat(self.notePanel.parentElement.style.getPropertyValue("--notes-width")) || 40) + (event.key === "ArrowLeft" ? -5 : 5));
+      persist();
+    });
+    self.listen(self.document.defaultView, "beforeunload", event => {
+      if (self.noteText.value !== self.savedNote || self.noteDrafts.size) {
+        event.preventDefault(); event.returnValue = "";
+      }
+    });
+  }
+
   renderHistoryRows() {
     const self = this;
     self.historyTooltip.dismiss();
@@ -386,6 +479,7 @@ export class LookupController extends ResultComponent {
     self.historyRows.innerHTML = "";
     const activeKey = self.activeHistoryKey();
     self.syncCurrentHistoryStar(activeKey);
+    self.syncUserNote(activeKey);
     const query = self.historySearch?.value || "";
     // All matching rows stay in the DOM. Tab switches only change visibility,
     // so they do not rebuild the list or recalculate its reserved height.
@@ -424,6 +518,8 @@ export class LookupController extends ResultComponent {
         replay.appendChild(context);
       }
       replay.addEventListener("click", function () {
+        if (self.noteText && self.noteText.value !== self.savedNote &&
+            !self.document.defaultView.confirm("Switch lookup with an unsaved note? The draft will be kept in this window.")) return;
         self.setHistoryOpen(false, true);
         self.saveAndApplyLookup(entry.text, entry.sourceDescription || "History", {
           wordContext: entry.wordContext,
@@ -1210,6 +1306,7 @@ export class LookupController extends ResultComponent {
       }
     });
     self.layout.bindPaneSplitter();
+    self.bindUserNotes();
     self.renderHistory();
     self.browser.resetBrowserPane("Run a lookup to populate the source strip and browser pane.");
     toggleHidden(self.notes, true);
