@@ -89,8 +89,8 @@ import { bindSearchTermForm } from "./search-term-form.js";
     }
   });
 
-  AynAyn.loadLookupHistory().then(function (history) {
-    reopenButton.hidden = history.length === 0;
+  AynAyn.hasLookupHistory().then(function (hasHistory) {
+    reopenButton.hidden = !hasHistory;
   }).catch(function () {
     return null;
   });

@@ -19,6 +19,7 @@
     "declarativeNetRequest",
     "scripting",
     "storage",
+    "unlimitedStorage",
     "tabs",
     "webNavigation",
     "webRequest",

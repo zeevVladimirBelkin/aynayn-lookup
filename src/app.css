@@ -782,6 +782,7 @@ textarea:focus,
   inset: auto 0 calc(100% + 4px);
   max-height: min(22rem, 60vh);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   margin: 0;
   padding: 3px;
@@ -792,8 +793,92 @@ textarea:focus,
   box-shadow: var(--shadow);
 }
 
+.history-controls {
+  position: sticky;
+  top: -3px;
+  z-index: 1;
+  display: grid;
+  gap: 5px;
+  padding: 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-bg-strong);
+}
+
+.history-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.history-tabs button {
+  flex: 1;
+  padding: 5px 8px;
+}
+
+.history-tabs button[aria-selected="true"] {
+  font-weight: 600;
+  background: var(--tab-bg);
+}
+
+#history-search {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.history-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .history-list li {
   display: flex;
+}
+
+.history-list[data-history-filter="starred"] .history-row--unstarred,
+.history-list[data-history-filter="unstarred"] .history-row--starred {
+  display: none;
+}
+
+.history-empty, .history-error {
+  margin: 0;
+  padding: 6px 8px;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.history-error {
+  flex-basis: 100%;
+  color: #a32929;
+}
+
+.history-list .history-star,
+.history-list .history-delete {
+  flex: 0 0 30px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.history-list .history-star[aria-pressed="true"] {
+  color: #a87000;
+}
+
+.manual-lookup-dialog.history-delete-dialog {
+  width: min(360px, calc(100vw - 32px));
+}
+
+.history-delete-dialog p {
+  margin: 0;
+}
+
+.history-delete-dialog bdi {
+  overflow-wrap: anywhere;
 }
 
 .history-list button {
@@ -805,9 +890,21 @@ textarea:focus,
   cursor: pointer;
 }
 
+.history-list .history-tabs button {
+  border-bottom: 2px solid transparent;
+}
+
+.history-list .history-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--link);
+}
+
 .history-picker > button:enabled:hover,
 .history-list button:hover {
   background: var(--tab-bg);
+}
+
+.history-list .history-delete:hover {
+  color: #a32929;
 }
 
 .history-picker > button:focus-visible,

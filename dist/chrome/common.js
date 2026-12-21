@@ -24,7 +24,6 @@ Zeev Belkin. All Rights Reserved.
   const DEFAULT_PREFERENCES = AynAyn.DEFAULT_PREFERENCES;
   const rawApi = typeof global.browser !== "undefined" ? global.browser : global.chrome;
   const usesPromiseApis = typeof global.browser !== "undefined";
-  const LOOKUP_HISTORY_LIMIT = 64;
   const RESULT_WINDOW_SESSION_KEY = "resultWindowAllowed";
   let inputPreprocessor = function (text) { return String(text || ""); };
 
@@ -314,7 +313,9 @@ Zeev Belkin. All Rights Reserved.
         label: normalizeText(entry && entry.label) || text,
         scriptLabel: normalizeText(entry && entry.scriptLabel) || "",
         sourceDescription: normalizeText(entry && entry.sourceDescription) || "",
-        updatedAt: entry && entry.updatedAt ? entry.updatedAt : new Date().toISOString()
+        updatedAt: entry && entry.updatedAt ? entry.updatedAt : new Date().toISOString(),
+        starred: entry?.starred === true,
+        note: typeof entry?.note === "string" ? entry.note : ""
       };
       const wordContext = sanitizeWordContext(entry && entry.wordContext);
       if (wordContext) record.wordContext = wordContext;
@@ -329,30 +330,46 @@ Zeev Belkin. All Rights Reserved.
       if (seen.has(key)) continue;
       seen.add(key);
       result.push(record);
-
-      if (result.length >= LOOKUP_HISTORY_LIMIT) {
-        break;
-      }
     }
 
     return result;
   }
 
-  async function loadLookupHistory() {
-    const stored = await storageGet("local", "lookupHistory");
-    return sanitizeHistoryEntries(stored.lookupHistory || []);
+  async function historyCommand(action, details = {}) {
+    const result = await sendMessage({ type: "aynayn-history", action, ...details });
+    if (!result?.ok) throw new Error(result?.error || "History storage unavailable");
+    return result.value;
   }
 
-  async function saveLookupHistory(entries) {
-    const sanitized = sanitizeHistoryEntries(entries);
-    await storageSet("local", { lookupHistory: sanitized });
-    return sanitized;
+  function loadLookupHistory() {
+    return historyCommand("list");
   }
 
-  async function rememberLookupHistoryEntry(entry) {
-    const save = async () => saveLookupHistory([entry, ...await loadLookupHistory()]);
-    const locks = global.navigator?.locks;
-    return locks ? locks.request("aynayn-lookup-history", save) : save();
+  function hasLookupHistory() {
+    return historyCommand("has-latest");
+  }
+
+  function rememberLookupHistoryEntry(entry) {
+    return historyCommand("remember", { entry });
+  }
+
+  function updateLookupHistoryEntry(id, changes) {
+    return historyCommand("update", { id, changes });
+  }
+
+  function deleteLookupHistoryEntry(id) {
+    return historyCommand("delete", { id });
+  }
+
+  function historyMatches(entry, query) {
+    const normalized = value => String(value).normalize("NFC").toLowerCase();
+    const needle = normalized(query || "").trim();
+    function contains(value) {
+      if (value == null) return false;
+      if (typeof value === "object") return Object.values(value).some(contains);
+      return normalized(value).includes(needle);
+    }
+    return !needle || contains(entry);
   }
 
   function createTab(details) {
@@ -512,7 +529,10 @@ Zeev Belkin. All Rights Reserved.
     lookupHistoryKey: lookupHistoryKey,
     sanitizeHistoryEntries: sanitizeHistoryEntries,
     loadLookupHistory: loadLookupHistory,
-    saveLookupHistory: saveLookupHistory,
+    hasLookupHistory: hasLookupHistory,
+    updateLookupHistoryEntry: updateLookupHistoryEntry,
+    deleteLookupHistoryEntry: deleteLookupHistoryEntry,
+    historyMatches: historyMatches,
     rememberLookupHistoryEntry: rememberLookupHistoryEntry,
     allowResultWindowForSession: allowResultWindowForSession,
     isResultWindowAllowedForSession: isResultWindowAllowedForSession,

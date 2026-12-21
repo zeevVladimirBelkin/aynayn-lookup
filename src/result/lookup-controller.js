@@ -56,6 +56,17 @@ export class LookupController extends ResultComponent {
     self.historyToggle = self.document.getElementById("history-select");
     self.historyCurrent = self.document.getElementById("history-current");
     self.historyList = self.document.getElementById("history-list");
+    self.historyRows = self.document.getElementById("history-rows") || self.historyList;
+    self.historySearch = self.document.getElementById("history-search");
+    self.historyTabs = ["all", "starred", "unstarred"].map(filter =>
+      [filter, self.document.getElementById("history-" + filter)]);
+    self.historyResults = self.document.getElementById("history-results");
+    self.historyEmpty = self.document.getElementById("history-empty");
+    self.historyError = self.document.getElementById("history-error");
+    self.historyDeleteDialog = self.document.getElementById("history-delete-dialog");
+    self.historyFilter = "all";
+    self.historyMatchedCounts = { all: 0, starred: 0, unstarred: 0 };
+    self.historyRefreshRun = 0;
     self.historyCurrentSource = self.document.getElementById("history-current-source");
     self.notes = self.document.getElementById("notes");
     self.tabCaptionsBox = self.document.getElementById("tabCaptionsBox");
@@ -293,6 +304,7 @@ export class LookupController extends ResultComponent {
   setHistoryOpen(open, restoreFocus = false) {
     this.historyTooltip.dismiss();
     this.historyList.hidden = !open;
+    if (open) this.measureHistoryHeight();
     this.historyToggle.setAttribute("aria-expanded", String(open));
     if (restoreFocus) this.historyToggle.focus();
   }
@@ -310,25 +322,50 @@ export class LookupController extends ResultComponent {
     self.historyTooltip.dismiss();
     const current = self.activeLookupRecord;
     const currentSourceUrl = AynAyn.normalizeLookupSourceUrl(current?.source?.url);
-    const activeKey = current && AynAyn.lookupHistoryKey({
-      text: self.activeLookup.input,
-      wordContext: current.wordContext,
-      sourceUrl: currentSourceUrl
-    });
     const activeText = self.activeLookup?.input || "";
     const placeholder = self.historyEntries.length ? "Choose a recent lookup" : "No history yet";
     self.historyCurrent.textContent = self.truncateHistoryText(activeText) || placeholder;
     self.historyToggle.title = activeText || placeholder;
     self.historyTooltip.registerWord(self.historyToggle, activeText, current?.wordContext);
-    self.historyToggle.disabled = !self.historyEntries.length;
+    self.historyToggle.disabled = false;
     self.historyTooltip.registerSource(self.historyCurrentSource, currentSourceUrl, current?.source?.title);
     self.historyCurrentSource.hidden = !currentSourceUrl;
-    if (self.historyList.contains(self.document.activeElement)) self.setHistoryOpen(false, true);
-    if (self.historyToggle.disabled) self.setHistoryOpen(false);
-    self.historyList.innerHTML = "";
+    self.renderHistoryRows();
+  }
 
-    for (const entry of self.historyEntries) {
+  renderHistoryRows() {
+    const self = this;
+    self.historyTooltip.dismiss();
+    const active = self.document.activeElement;
+    const activeId = active?.dataset?.historyId;
+    const activeAction = active?.className;
+    const scrollTop = self.historyList.scrollTop;
+    self.historyRows.innerHTML = "";
+    const current = self.activeLookupRecord;
+    const activeKey = current && AynAyn.lookupHistoryKey({
+      text: self.activeLookup?.input,
+      wordContext: current.wordContext,
+      sourceUrl: AynAyn.normalizeLookupSourceUrl(current?.source?.url)
+    });
+    const query = self.historySearch?.value || "";
+    // All matching rows stay in the DOM. Tab switches only change visibility,
+    // so they do not rebuild the list or recalculate its reserved height.
+    const matches = self.historyEntries.filter(entry => !query || AynAyn.historyMatches(entry, query));
+    const starredCount = matches.filter(entry => entry.starred).length;
+    self.historyMatchedCounts = {
+      all: matches.length, starred: starredCount, unstarred: matches.length - starredCount
+    };
+    let restoreFocus;
+    const rememberFocus = (button, entry) => {
+      if (entry.id && button.dataset) button.dataset.historyId = entry.id;
+      const visible = self.historyFilter === "all" ||
+        (self.historyFilter === "starred" ? !!entry.starred : !entry.starred);
+      if (visible && activeId && entry.id === activeId && button.className === activeAction) restoreFocus = button;
+    };
+
+    for (const entry of matches) {
       const row = self.document.createElement("li");
+      row.className = entry.starred ? "history-row--starred" : "history-row--unstarred";
       const replay = self.document.createElement("button");
       replay.type = "button";
       replay.className = "history-entry";
@@ -352,7 +389,29 @@ export class LookupController extends ResultComponent {
           sourceTitle: entry.sourceTitle
         }).catch(() => null);
       });
+      const star = self.document.createElement("button");
+      star.type = "button";
+      star.className = "history-star";
+      star.textContent = entry.starred ? "★" : "☆";
+      star.setAttribute("aria-pressed", String(!!entry.starred));
+      star.setAttribute("aria-label", "Starred: " + entry.text);
+      star.title = entry.starred ? "Remove star" : "Star this entry";
+      star.addEventListener("click", () => {
+        void self.changeHistory(() => AynAyn.updateLookupHistoryEntry(entry.id, { starred: !entry.starred }));
+      });
+      const remove = self.document.createElement("button");
+      remove.type = "button";
+      remove.className = "history-delete";
+      remove.textContent = "×";
+      remove.title = "Delete history entry";
+      remove.setAttribute("aria-label", "Delete history entry: " + entry.text);
+      remove.addEventListener("click", () => self.confirmHistoryDeletion(entry));
+      rememberFocus(star, entry);
+      rememberFocus(replay, entry);
+      rememberFocus(remove, entry);
+      row.appendChild(star);
       row.appendChild(replay);
+      row.appendChild(remove);
 
       if (entry.sourceUrl) {
         const source = self.document.createElement("button");
@@ -365,10 +424,105 @@ export class LookupController extends ResultComponent {
           self.setHistoryOpen(false, true);
           void self.openHistorySource(entry.sourceUrl);
         });
+        rememberFocus(source, entry);
         row.appendChild(source);
       }
-      self.historyList.appendChild(row);
+      self.historyRows.appendChild(row);
     }
+    self.applyHistoryFilter();
+    self.measureHistoryHeight();
+    if (!self.historyList.hidden && activeId) {
+      (restoreFocus || self.historySearch)?.focus({ preventScroll: true });
+    }
+    if (scrollTop !== undefined) self.historyList.scrollTop = scrollTop;
+  }
+
+  applyHistoryFilter() {
+    const filter = this.historyFilter;
+    this.historyList.setAttribute("data-history-filter", filter);
+    for (const [key, tab] of this.historyTabs) {
+      if (!tab) continue;
+      const selected = key === filter;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    this.historyResults?.setAttribute("aria-labelledby", "history-" + filter);
+    if (this.historyEmpty) {
+      this.historyEmpty.hidden = this.historyMatchedCounts[filter] > 0;
+      this.historyEmpty.textContent = this.historySearch?.value ? "No matching entries" :
+        filter === "starred" ? "No starred entries" :
+        filter === "unstarred" ? "No unstarred entries" : "No history yet";
+    }
+  }
+
+  measureHistoryHeight() {
+    const list = this.historyList;
+    if (list.hidden || !this.historyResults) return;
+    const scrollTop = list.scrollTop;
+    // All is a superset of the other tabs. Measure its natural height, with
+    // the CSS viewport cap applied, then reserve exactly that much space.
+    // These changes occur synchronously before the browser paints.
+    list.setAttribute("data-history-filter", "all");
+    this.historyEmpty.hidden = this.historyMatchedCounts.all > 0;
+    list.style.height = "";
+    const height = list.getBoundingClientRect().height;
+    list.style.height = height > 0 ? height + "px" : "";
+    this.applyHistoryFilter();
+    list.scrollTop = scrollTop;
+  }
+
+  setHistoryFilter(filter) {
+    if (this.historyFilter === filter) return;
+    this.historyTooltip.dismiss();
+    this.historyFilter = filter;
+    this.applyHistoryFilter();
+    this.historyList.scrollTop = 0;
+  }
+
+  showHistoryError(error, kind = "write") {
+    if (!this.historyError) return;
+    this.historyErrorKind = error ? kind : null;
+    const prefix = kind === "read" ? "Unable to load history: " : "Unable to update history: ";
+    this.historyError.textContent = error ? prefix + (error.message || error) : "";
+    this.historyError.hidden = !error;
+  }
+
+  async refreshHistory() {
+    const run = ++this.historyRefreshRun;
+    try {
+      const entries = await AynAyn.loadLookupHistory();
+      if (this.disposed || run !== this.historyRefreshRun) return;
+      this.historyEntries = entries;
+      if (this.historyErrorKind === "read") this.showHistoryError(null);
+      this.renderHistory();
+    } catch (error) {
+      if (!this.disposed && run === this.historyRefreshRun) this.showHistoryError(error, "read");
+    }
+  }
+
+  async changeHistory(operation) {
+    try {
+      await operation();
+      if (this.disposed) return;
+      this.showHistoryError(null);
+      await this.refreshHistory();
+    } catch (error) {
+      if (!this.disposed) this.showHistoryError(error);
+    }
+  }
+
+  confirmHistoryDeletion(entry) {
+    const dialog = this.historyDeleteDialog;
+    if (!dialog || dialog.open) return;
+    this.historyTooltip.dismiss();
+    this.document.getElementById("history-delete-text").textContent = this.truncateHistoryText(entry.text);
+    dialog.returnValue = "";
+    dialog.addEventListener("close", () => {
+      if (dialog.returnValue === "delete") {
+        void this.changeHistory(() => AynAyn.deleteLookupHistoryEntry(entry.id));
+      }
+    }, { once: true });
+    dialog.showModal();
   }
 
   async rememberHistory(model, sourceDescription, lookup) {
@@ -384,15 +538,7 @@ export class LookupController extends ResultComponent {
       sourceTitle: lookup.source?.title,
       updatedAt: new Date().toISOString()
     };
-    if (self.isHostedResult()) {
-      const saved = await AynAyn.rawApi.runtime.sendMessage({type: "aynayn-host-history", entry});
-      if (!saved) return;
-      self.historyEntries = await AynAyn.loadLookupHistory();
-    } else {
-      self.historyEntries = await AynAyn.rememberLookupHistoryEntry(entry);
-    }
-
-    if (!self.disposed) self.renderHistory();
+    await self.changeHistory(() => AynAyn.rememberLookupHistoryEntry(entry));
   }
 
   appendNote(text) {
@@ -843,14 +989,12 @@ export class LookupController extends ResultComponent {
     const previousPreferences = self.preferences;
     return Promise.all([
       AynAyn.loadPreferences(),
-      AynAyn.loadLookupHistory()
+      self.refreshHistory()
     ]).then(function (results) {
       if (self.disposed) return;
       if (self.preferences === previousPreferences) {
         self.applyPreferences(results[0]);
       }
-      self.historyEntries = results[1];
-      self.renderHistory();
     });
   }
 
@@ -989,7 +1133,7 @@ export class LookupController extends ResultComponent {
     const preferences = await AynAyn.loadPreferences();
     if (self.disposed) return;
     self.setPreferences(preferences);
-    self.historyEntries = await AynAyn.loadLookupHistory();
+    await self.refreshHistory();
     if (self.disposed) return;
 
     self.bindTabs();
@@ -1012,6 +1156,7 @@ export class LookupController extends ResultComponent {
 
     const dismissHistory = function (event) {
       if (!self.disposed && self.preferences.closeHistoryOnOutsideClick !== false &&
+          !self.historyDeleteDialog?.open &&
           !self.historyList.hidden && !self.historyToggle.contains(event.target) &&
           !self.historyList.contains(event.target) && !self.historyCurrentSource.contains(event.target) &&
           !self.historyTooltip.element.contains(event.target)) {
@@ -1141,6 +1286,26 @@ export class LookupController extends ResultComponent {
 
     self.listen(self.historyToggle, "click", function () {
       self.setHistoryOpen(self.historyList.hidden);
+      if (!self.historyList.hidden) void self.refreshHistory();
+    });
+    if (self.historySearch) {
+      self.listen(self.historySearch, "input", self.renderHistoryRows);
+      const tabs = self.historyTabs;
+      for (const [index, [filter, tab]] of tabs.entries()) {
+        if (!tab) continue;
+        self.listen(tab, "click", () => self.setHistoryFilter(filter));
+        self.listen(tab, "keydown", event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
+            (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          self.setHistoryFilter(tabs[next][0]);
+          tabs[next][1].focus();
+        });
+      }
+    }
+    if (self.historyDeleteDialog) self.listen(self.historyDeleteDialog, "keydown", event => {
+      if (event.key === "Escape") event.stopPropagation();
     });
     self.listen(self.historyCurrentSource, "click", function () {
       self.setHistoryOpen(false);
@@ -1153,6 +1318,7 @@ export class LookupController extends ResultComponent {
     });
 
     self.listen(self.window, "resize", function () {
+      self.measureHistoryHeight();
       self.layout.scheduleServiceStripLayout();
     });
 
@@ -1211,10 +1377,7 @@ export class LookupController extends ResultComponent {
         return;
       }
 
-      if (changes.lookupHistory) {
-        self.historyEntries = AynAyn.sanitizeHistoryEntries(changes.lookupHistory.newValue);
-        self.renderHistory();
-      }
+      if (changes.lookupHistoryRevision) void self.refreshHistory();
 
       if (!changes.currentLookup || !changes.currentLookup.newValue) {
         return;

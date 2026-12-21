@@ -32,7 +32,7 @@ Zeev Belkin. All Rights Reserved.
   <body class="doc-page">
     <main class="doc-copy">
       <h1>Privacy Policy</h1>
-      <p><strong>Effective date:</strong> December 11, 2026</p>
+      <p><strong>Effective date:</strong> December 21, 2026</p>
       <p>AynAyn processes text and limited lookup context only to provide its lookup and transliteration features. The developer does not receive or sell this information.</p>
 
       <h2>Information processed by AynAyn</h2>
@@ -40,13 +40,13 @@ Zeev Belkin. All Rights Reserved.
       <ul>
         <li>text that the user explicitly selects on a web page or types or pastes into AynAyn;</li>
         <li>the user's AynAyn settings and selected lookup sources;</li>
-        <li>the current lookup and a limited recent lookup history;</li>
+        <li>the current lookup and local lookup history, including starred records and stored notes;</li>
         <li>the title and URL of the page from which a lookup was started, as source context for that lookup.</li>
       </ul>
       <p>Selecting text alone does not send it to the developer or to a third-party service. The selection is passed within the browser to AynAyn so that its context-menu and lookup actions can use it. AynAyn does not collect or build the user's browsing history.</p>
 
       <h2>How information is used</h2>
-      <p>Submitted text is used only to perform the lookup, translation, search, or transliteration requested by the user. Transliteration is performed locally in the browser. Preferences are stored in browser sync storage when available. The current lookup, a limited recent lookup history, and any source-page context are stored in local extension storage so that AynAyn can restore the user's work between openings.</p>
+      <p>Submitted text is used only to perform the lookup, translation, search, or transliteration requested by the user. Transliteration is performed locally in the browser. Preferences are stored in browser sync storage when available. The current lookup is stored in local extension storage. Lookup history and its source-page context are stored in the extension’s local IndexedDB so that AynAyn can restore the user’s work between openings. The unlimitedStorage permission allows local starred history and downloadable linguistic resources to grow without the extension’s standard storage quota.</p>
 
       <h2>Third-party lookup sources</h2>
       <p>When the user starts an online lookup, AynAyn may automatically send the submitted text to enabled third-party dictionary, translation, search, encyclopedia, and other reference services to check availability and load results. Depending on the user's settings, one lookup may contact several enabled sources. Opening a generated link also sends the query to its destination.</p>
@@ -57,7 +57,7 @@ Zeev Belkin. All Rights Reserved.
       <p>AynAyn's developer does not receive or sell lookup text, browsing information, or extension preferences. This information is used only to provide AynAyn's lookup features. Query text is transmitted only to the enabled lookup sources used to provide the requested results.</p>
 
       <h2>Data retention and security</h2>
-      <p>The developer does not operate a server that stores AynAyn queries. Locally stored lookup data remains in the browser until it is replaced, cleared, or the extension is uninstalled. Synced preferences are managed by the browser's sync service. Data retained by a third-party lookup source is governed by that source's own policy.</p>
+      <p>The developer does not operate a server that stores AynAyn queries. AynAyn keeps up to 256 unstarred history records after each lookup, and starred records have no application-defined retention limit. Lookup records can be deleted individually; local data can also be cleared by the browser or removed when the extension is uninstalled. Synced preferences are managed by the browser's sync service. Data retained by a third-party lookup source is governed by that source's own policy.</p>
 
       <h2>Changes to this policy</h2>
       <p>This policy may be updated when AynAyn's functionality or privacy practices change. The effective date above identifies the latest revision.</p>

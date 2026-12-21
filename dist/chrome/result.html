@@ -113,10 +113,24 @@ Zeev Belkin. All Rights Reserved.
                 <button id="history-select" class="history-select" type="button" aria-labelledby="history-label history-current" aria-expanded="false" aria-controls="history-list" disabled>
                   <bdi id="history-current">No history yet</bdi>
                 </button>
-                <ul id="history-list" class="history-list" aria-labelledby="history-label" hidden></ul>
+                <div id="history-list" class="history-list" aria-labelledby="history-label" hidden>
+                  <div class="history-controls">
+                    <div class="history-tabs" role="tablist" aria-label="History filter">
+                      <button id="history-all" type="button" role="tab" aria-selected="true" aria-controls="history-results">All</button>
+                      <button id="history-starred" type="button" role="tab" aria-selected="false" aria-controls="history-results" tabindex="-1">Starred</button>
+                      <button id="history-unstarred" type="button" role="tab" aria-selected="false" aria-controls="history-results" tabindex="-1">Unstarred</button>
+                    </div>
+                    <input id="history-search" type="search" placeholder="Search history..." aria-label="Search history" dir="auto" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div id="history-results" role="tabpanel" aria-labelledby="history-all">
+                    <ul id="history-rows" class="history-rows"></ul>
+                    <p id="history-empty" class="history-empty" role="status" hidden></p>
+                  </div>
+                </div>
                 <button id="history-current-source" class="history-current-source" type="button" aria-label="Open current source page" hidden>→</button>
               </div>
             </div>
+            <p id="history-error" class="history-error" role="alert" hidden></p>
           </footer>
         </section>
 
@@ -196,6 +210,17 @@ Zeev Belkin. All Rights Reserved.
           <button id="manual-lookup-clear" class="secondary-button" type="button" disabled>Clear</button>
           <button id="manual-lookup-cancel" class="secondary-button" type="button">Cancel</button>
           <button id="manual-lookup-submit" class="secondary-button" type="submit" disabled>Look up</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="history-delete-dialog" class="manual-lookup-dialog history-delete-dialog" aria-labelledby="history-delete-label">
+      <form method="dialog" class="search-dialog-form">
+        <p id="history-delete-label">Delete this history entry?</p>
+        <bdi id="history-delete-text"></bdi>
+        <div class="search-dialog-actions">
+          <button type="submit" value="cancel" class="secondary-button" autofocus>Cancel</button>
+          <button type="submit" value="delete" class="secondary-button">Delete</button>
         </div>
       </form>
     </dialog>

@@ -27,8 +27,8 @@ browsers.
   etymological references, Wikimedia projects, and web-search sources.
 - Uses Wikipedia language links to find an article about the same subject in
   other enabled languages.
-- Keeps a local lookup history and lets you choose the sources used in the
-  Options page.
+- Keeps a searchable local lookup history with starred entries and lets you
+  choose the sources used in the Options page.
 
 An internet connection is needed for external lookup sources; their content
 and availability are controlled by their respective providers. Transliteration
@@ -136,8 +136,10 @@ Kontsevich (Cyrillic).
 ## Privacy
 
 AynAyn stores its preferences in browser sync storage and the current lookup
-plus a limited recent lookup history locally. A record can include entered or
-selected text and the originating page's title and URL; it is used for
+in local extension storage. Lookup history is kept locally in IndexedDB, with
+up to 256 unstarred records after each lookup and no application-defined limit
+on starred records. A record can include entered or selected text, the
+originating page’s title and URL, and a stored note; it is used for
 extension features and is not sent to the developer. Text used for a lookup is
 sent to the enabled third-party reference services needed to show their
 results. See the in-extension Privacy page for the detailed permission explanations.

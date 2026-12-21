@@ -27,6 +27,7 @@ import { legacyCore as legacyCoreApi } from "./legacy/index.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "./lex/lat/latin.js";
 
 import { handleResource } from "./resource-background.js";
+import { handleHistory, initializeLookupHistory, latestHistoryEntry } from "./lookup-history.js";
 
 const MENU_ID = "aynayn-lookup-selection";
 const USES_BROWSER_PROMISES = typeof browser !== "undefined";
@@ -478,7 +479,7 @@ async function refreshOpenResultMode() {
 }
 
 async function reopenLastLookup(sourceWindowId) {
-  const [latest] = await AynAyn.loadLookupHistory();
+  const latest = await latestHistoryEntry();
   if (!latest) {
     return false;
   }
@@ -862,14 +863,19 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
     return true;
   }
 
-  if (message.type === "aynayn-host-history") {
-    // Web Locks may be denied to embedded documents. Serialize with the
-    // same lock used by standalone results, in the extension worker.
-    if (sender.id !== AynAyn.rawApi.runtime.id || sender.url !== pageUrl(RESULT_PAGE) ||
-        !sender.frameId || !sender.tab || !message.entry) return false;
-    AynAyn.rememberLookupHistoryEntry(message.entry).then(
-      () => sendResponse(true), () => sendResponse(false)
-    );
+  if (message.type === "aynayn-history") {
+    // History is private to the extension. Only its own result and search
+    // documents (including the hosted result frame) can access it.
+    const searchUrl = pageUrl(SEARCH_TERMS_PAGE);
+    const isSearchPage = sender.url === searchUrl || sender.url?.startsWith(searchUrl + "?");
+    if (sender.id !== AynAyn.rawApi.runtime.id ||
+        (sender.url !== pageUrl(RESULT_PAGE) && !isSearchPage) ||
+        (isSearchPage && message.action !== "has-latest")) return false;
+    // The search popup needs only a boolean, not the entire saved collection.
+    const operation = isSearchPage ? latestHistoryEntry().then(Boolean) : handleHistory(message);
+    operation.then(value => sendResponse({ ok: true, value }), error =>
+      sendResponse({ ok: false, error: error.name === "QuotaExceededError"
+        ? "History storage quota exceeded." : String(error.message || error) }));
     return true;
   }
 
@@ -991,6 +997,8 @@ AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
 
 registerSpecialIframeHeaderFallback();
 registerShownMenuTitleUpdates();
+
+initializeLookupHistory().catch(error => console.warn("Unable to initialize lookup history:", error));
 
 initializePreferences()
   .then(function () {
