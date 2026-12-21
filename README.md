@@ -27,8 +27,9 @@ browsers.
   etymological references, Wikimedia projects, and web-search sources.
 - Uses Wikipedia language links to find an article about the same subject in
   other enabled languages.
-- Keeps a searchable local lookup history with starred entries and lets you
-  choose the sources used in the Options page.
+- Keeps a searchable local lookup history with starred entries, editable
+  research notes, transliteration-aware search and JSON backup and restore.
+- Lets you choose the sources used in the Options page.
 
 An internet connection is needed for external lookup sources; their content
 and availability are controlled by their respective providers. Transliteration
@@ -132,6 +133,33 @@ The **Phonetic system** list also offers Revised Romanization (RR) and
 Kontsevich (Cyrillic).
 
 **Use ɨ for ㅡ in Latin output** is off by default. Kontsevich writes `ㅡ` as `ы`.
+
+## Lookup history and notes
+
+The **History** control in the result window restores earlier lookups,
+including their original context and selected Sanskrit sandhi component.
+Use **All**, **Starred** or **Unstarred** to filter the list. Search across
+saved fields, including notes; enable **Include transliterations** to also
+search the saved context in Latin or Hebrew transliteration.
+
+Click the star beside the current lookup to keep it without opening the
+history list. Starred entries have no application-defined retention limit;
+the 256-entry limit for unstarred records is enforced on the next lookup.
+Individual entries can be deleted after confirmation, and the source-page
+arrow returns to the original webpage when available.
+
+The **Notes** toolbar button opens a resizable editor beside the original
+text and transliteration. Selecting a history entry with a note opens the
+editor automatically; selecting an entry without a note closes it.
+**Save** stores the note and automatically stars the entry when the note
+is nonempty. **Reset** restores the last saved text.
+
+Under **Options > Other > History**, export the complete history to a
+versioned JSON file or import a backup using Merge or Replace. Merge
+preserves existing nonempty notes and stars from either copy of a duplicate.
+Import is transactional; replacement and clearing require confirmation.
+**Clear history** retains the current lookup when one exists and removes
+the other records. Backups are local files, not automatic cloud sync.
 
 ## Privacy
 
