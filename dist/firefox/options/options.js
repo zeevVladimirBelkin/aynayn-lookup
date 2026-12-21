@@ -352,6 +352,12 @@ import {
       list.className = "option-list";
       for (const item of subtab.items) list.appendChild(buildStandardOption(item));
       panel.appendChild(list);
+      if (subtab.action === "reset" && resetButton) {
+        const actions = document.createElement("div");
+        actions.className = "option-actions";
+        actions.appendChild(resetButton);
+        panel.appendChild(actions);
+      }
       panels.appendChild(panel);
     });
 
@@ -591,13 +597,7 @@ import {
     return fieldset;
   }
 
-  function buildLegacyWikiPanel(tab, active) {
-    const wrapper = document.createElement("section");
-    wrapper.className = "tab-panel legacy-wiki-tab-panel" + (active ? " is-active" : "");
-    wrapper.setAttribute("data-panel-id", tab.id);
-    wrapper.setAttribute("role", "tabpanel");
-    wrapper.hidden = !active;
-
+  function buildLegacyWikiPanel(tab) {
     const shell = document.createElement("div");
     shell.className = "legacy-wiki-shell";
 
@@ -614,8 +614,7 @@ import {
     options.appendChild(buildLegacyWikiOption(tab.masterOption));
     shell.appendChild(options);
 
-    wrapper.appendChild(shell);
-    return wrapper;
+    return shell;
   }
 
   function buildLegacyTranslationGroup(titleText, items) {
@@ -723,17 +722,20 @@ import {
       panel.setAttribute("data-search-panel-id", subtab.id);
       panel.hidden = !selected;
 
-      const list = document.createElement("div");
-      list.className = "legacy-search-list";
-      if (subtab.id === "lang") {
-        list.classList.add("legacy-search-list--lang");
-      }
+      if (subtab.kind === "legacy-wiki") {
+        panel.appendChild(buildLegacyWikiPanel(subtab));
+      } else {
+        const list = document.createElement("div");
+        list.className = "legacy-search-list";
+        if (subtab.id === "lang") {
+          list.classList.add("legacy-search-list--lang");
+        }
 
-      for (const item of subtab.items) {
-        list.appendChild(buildLegacySearchOption(item));
+        for (const item of subtab.items) {
+          list.appendChild(buildLegacySearchOption(item));
+        }
+        panel.appendChild(list);
       }
-
-      panel.appendChild(list);
       panels.appendChild(panel);
     }
 
@@ -750,10 +752,6 @@ import {
 
     if (tab.kind === "legacy-search") {
       return buildLegacySearchPanel(tab, active);
-    }
-
-    if (tab.kind === "legacy-wiki") {
-      return buildLegacyWikiPanel(tab, active);
     }
 
     const panel = buildStandardPanel(tab, active);

@@ -205,6 +205,78 @@ export const LEGACY_SEARCH_SUBTABS = [
       { id: "britannica", label: "Britannica" },
       { id: "wikiznanie", label: "ВикиЗнание" }
     ]
+  },
+  {
+    id: "wiki",
+    label: "Wiki",
+    kind: "legacy-wiki",
+    groups: [
+      {
+        title: "Wikipedia",
+        items: [
+          { id: "wiki_am", label: "Amharic" },
+          { id: "wiki_ar", label: "Arabic" },
+          { id: "wiki_syr", label: "Aramaic" },
+          { id: "wiki_en", label: "English" },
+          { id: "wiki_ja", label: "Japanese" },
+          { id: "wiki_he", label: "Hebrew" },
+          { id: "wiki_lad", label: "Ladino" },
+          { id: "wiki_mt", label: "Maltese" },
+          { id: "wiki_es", label: "Spanish" },
+          { id: "wiki_pt", label: "Portuguese" },
+          { id: "wiki_pl", label: "Polish" },
+          { id: "wiki_ru", label: "Russian" }
+        ]
+      },
+      {
+        title: "WikiSource",
+        items: [
+          { id: "wiki_src_ar", label: "Arabic" },
+          { id: "wiki_src_en", label: "English" },
+          { id: "wiki_src_ja", label: "Japanese" },
+          { id: "wiki_src_he", label: "Hebrew" },
+          { id: "wiki_src_es", label: "Spanish" },
+          { id: "wiki_src_pt", label: "Portuguese" },
+          { id: "wiki_src_pl", label: "Polish" },
+          { id: "wiki_src_ru", label: "Russian" }
+        ]
+      },
+      {
+        title: "WikiQuote",
+        items: [
+          { id: "wiki_qt_ar", label: "Arabic" },
+          { id: "wiki_qt_en", label: "English" },
+          { id: "wiki_qt_ja", label: "Japanese" },
+          { id: "wiki_qt_he", label: "Hebrew" },
+          { id: "wiki_qt_es", label: "Spanish" },
+          { id: "wiki_qt_pt", label: "Portuguese" },
+          { id: "wiki_qt_pl", label: "Polish" },
+          { id: "wiki_qt_ru", label: "Russian" }
+        ]
+      },
+      {
+        title: "WikiTravel",
+        items: [
+          { id: "wiki_t_ar", label: "Arabic" },
+          { id: "wiki_t_en", label: "English" },
+          { id: "wiki_t_ja", label: "Japanese" },
+          { id: "wiki_t_he", label: "Hebrew" },
+          { id: "wiki_t_es", label: "Spanish" },
+          { id: "wiki_t_pt", label: "Portuguese" },
+          { id: "wiki_t_pl", label: "Polish" },
+          { id: "wiki_t_ru", label: "Russian" }
+        ]
+      }
+    ],
+    exactMatchOption: {
+      id: "wikiExactMatchOnly",
+      label: "Exact matches only",
+      tooltip: "Require a matching page title or redirect for every provider on this tab. Uncheck to include full-text search results."
+    },
+    masterOption: {
+      id: "wiki_as_adictionary",
+      label: "Use Wikipedia as a dictionary"
+    }
   }
 ];
 
@@ -392,78 +464,6 @@ export const TABS = [
     kind: "legacy-search"
   },
   {
-    id: "wiki",
-    label: "Wiki",
-    kind: "legacy-wiki",
-    groups: [
-      {
-        title: "Wikipedia",
-        items: [
-          { id: "wiki_am", label: "Amharic" },
-          { id: "wiki_ar", label: "Arabic" },
-          { id: "wiki_syr", label: "Aramaic" },
-          { id: "wiki_en", label: "English" },
-          { id: "wiki_ja", label: "Japanese" },
-          { id: "wiki_he", label: "Hebrew" },
-          { id: "wiki_lad", label: "Ladino" },
-          { id: "wiki_mt", label: "Maltese" },
-          { id: "wiki_es", label: "Spanish" },
-          { id: "wiki_pt", label: "Portuguese" },
-          { id: "wiki_pl", label: "Polish" },
-          { id: "wiki_ru", label: "Russian" }
-        ]
-      },
-      {
-        title: "WikiSource",
-        items: [
-          { id: "wiki_src_ar", label: "Arabic" },
-          { id: "wiki_src_en", label: "English" },
-          { id: "wiki_src_ja", label: "Japanese" },
-          { id: "wiki_src_he", label: "Hebrew" },
-          { id: "wiki_src_es", label: "Spanish" },
-          { id: "wiki_src_pt", label: "Portuguese" },
-          { id: "wiki_src_pl", label: "Polish" },
-          { id: "wiki_src_ru", label: "Russian" }
-        ]
-      },
-      {
-        title: "WikiQuote",
-        items: [
-          { id: "wiki_qt_ar", label: "Arabic" },
-          { id: "wiki_qt_en", label: "English" },
-          { id: "wiki_qt_ja", label: "Japanese" },
-          { id: "wiki_qt_he", label: "Hebrew" },
-          { id: "wiki_qt_es", label: "Spanish" },
-          { id: "wiki_qt_pt", label: "Portuguese" },
-          { id: "wiki_qt_pl", label: "Polish" },
-          { id: "wiki_qt_ru", label: "Russian" }
-        ]
-      },
-      {
-        title: "WikiTravel",
-        items: [
-          { id: "wiki_t_ar", label: "Arabic" },
-          { id: "wiki_t_en", label: "English" },
-          { id: "wiki_t_ja", label: "Japanese" },
-          { id: "wiki_t_he", label: "Hebrew" },
-          { id: "wiki_t_es", label: "Spanish" },
-          { id: "wiki_t_pt", label: "Portuguese" },
-          { id: "wiki_t_pl", label: "Polish" },
-          { id: "wiki_t_ru", label: "Russian" }
-        ]
-      }
-    ],
-    exactMatchOption: {
-      id: "wikiExactMatchOnly",
-      label: "Exact matches only",
-      tooltip: "Require a matching page title or redirect for every provider on this tab. Uncheck to include full-text search results."
-    },
-    masterOption: {
-      id: "wiki_as_adictionary",
-      label: "Use Wikipedia as a dictionary"
-    }
-  },
-  {
     id: "downloads", label: "Downloads", layout: "stacked",
     groups: [{items:[
       {id:"automaticDownloads",label:"Automatic downloads",description:"Download required datasets automatically when first needed."},
@@ -477,84 +477,98 @@ export const TABS = [
     layout: "stacked",
     groups: [
       {
-        action: "reset",
-        items: [
+        id: "other-options",
+        label: "Other settings",
+        subtabs: [
           {
-            id: "translate",
-            label: "Translate w/online translation services",
-            description: "Shows or hides online results and controls online searches for new lookups."
-          },
-          {
-            id: "restoreArabicSourceHarakat",
-            label: "Arabic — Restore Harakat (Tashkeel)",
-            suboptionsLabel: "",
-            suboptions: [
+            id: "vocalization",
+            label: "Vocalization",
+            items: [
               {
-                id: "arabicTashkeelMode",
-                kind: "select",
-                label: "Restoration mode",
-                options: [
+                id: "restoreArabicSourceHarakat",
+                label: "Arabic — Restore Harakat (Tashkeel)",
+                suboptionsLabel: "",
+                suboptions: [
                   {
-                    value: "balanced",
-                    label: "Balanced (filtered Rawi)",
-                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
-                      "Rawi proposes marks for the remaining gaps. Its proposals are checked against the surrounding words, " +
-                      "or against word-form counts if no context matches."
+                    id: "arabicTashkeelMode",
+                    kind: "select",
+                    label: "Restoration mode",
+                    options: [
+                      {
+                        value: "balanced",
+                        label: "Balanced (filtered Rawi)",
+                        description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                          "Rawi proposes marks for the remaining gaps. Its proposals are checked against the surrounding words, " +
+                          "or against word-form counts if no context matches."
+                      },
+                      {
+                        value: "coverage",
+                        label: "Higher coverage (Rawi)",
+                        description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                          "It then applies Rawi's proposals directly to the remaining gaps. This fills more gaps and " +
+                          "can introduce more incorrect marks."
+                      },
+                      {
+                        value: "statistical",
+                        label: "Statistical only (AynAyn)",
+                        description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
+                          "Its statistical tables then use the surrounding words and word-form counts to fill supported gaps. " +
+                          "Uncertain positions stay unmarked."
+                      }
+                    ],
+                    references: [
+                      { title: "Rawi INT8 model", url: "https://huggingface.co/TigreGotico/rawi-ensemble" },
+                      { title: "Rawi license (Apache 2.0)", url: "https://www.apache.org/licenses/LICENSE-2.0" }
+                    ]
                   },
                   {
-                    value: "coverage",
-                    label: "Higher coverage (Rawi)",
-                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
-                      "It then applies Rawi's proposals directly to the remaining gaps. This fills more gaps and " +
-                      "can introduce more incorrect marks."
+                    id: "arabicDictionaryAgreement",
+                    label: "Experimental conservative dictionary agreement",
+                    description: "Fill an internal gap only when both the corpus dictionary and UniMorph agree with the written marks."
                   },
                   {
-                    value: "statistical",
-                    label: "Statistical only (AynAyn)",
-                    description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
-                      "Its statistical tables then use the surrounding words and word-form counts to fill supported gaps. " +
-                      "Uncertain positions stay unmarked."
+                    id: "arabicProsodyFilter",
+                    label: "Experimental poetry metre filter",
+                    description: "Only for multiple clearly delimited Arabic verse lines with the same unambiguous metre. May withhold uncertain automatic marks; never changes the written text."
                   }
-                ],
-                references: [
-                  { title: "Rawi INT8 model", url: "https://huggingface.co/TigreGotico/rawi-ensemble" },
-                  { title: "Rawi license (Apache 2.0)", url: "https://www.apache.org/licenses/LICENSE-2.0" }
                 ]
-              },
-              {
-                id: "arabicDictionaryAgreement",
-                label: "Experimental conservative dictionary agreement",
-                description: "Fill an internal gap only when both the corpus dictionary and UniMorph agree with the written marks."
-              },
-              {
-                id: "arabicProsodyFilter",
-                label: "Experimental poetry metre filter",
-                description: "Only for multiple clearly delimited Arabic verse lines with the same unambiguous metre. May withhold uncertain automatic marks; never changes the written text."
               }
             ]
           },
           {
-            id: "showUnicode",
-            label: "Show unicode info (debug)",
-            description: "Adds the legacy Unicode result tab."
-          },
-          {
-            id: "fakeDataSaving",
-            label: "Fake data-saving mode (debug)",
-            description: "Simulates browser data-saving mode for automatic dataset downloads and updates."
-          },
-          {
-            id: "closeHistoryOnOutsideClick",
-            label: "Click out of the history closes it"
-          },
-          ...((globalThis.browser?.runtime?.getURL?.("")?.startsWith("moz-extension:") &&
-               globalThis.browser?.storage?.local) ||
-              (globalThis.chrome?.runtime?.getURL?.("")?.startsWith("chrome-extension:") &&
-               globalThis.chrome?.storage?.session && globalThis.chrome.runtime.getContexts) ? [{
-            id: "allowResultExtensions",
-            label: "Allow other extensions in results (experimental)",
-            description: "Uses zeevvladimirbelkin.github.io/aynayn-helper-site/result.html on this device. The host page can read up to 30 characters of the lookup in the window title. Other extensions with site access may read or change results and send selected text elsewhere. Avoid sensitive lookups. The open results window switches automatically. If unavailable, AynAyn opens locally."
-          }] : [])
+            id: "more",
+            label: "More ...",
+            action: "reset",
+            items: [
+              {
+                id: "translate",
+                label: "Translate w/online translation services",
+                description: "Shows or hides online results and controls online searches for new lookups."
+              },
+              {
+                id: "showUnicode",
+                label: "Show unicode info (debug)",
+                description: "Adds the legacy Unicode result tab."
+              },
+              {
+                id: "fakeDataSaving",
+                label: "Fake data-saving mode (debug)",
+                description: "Simulates browser data-saving mode for automatic dataset downloads and updates."
+              },
+              {
+                id: "closeHistoryOnOutsideClick",
+                label: "Click out of the history closes it"
+              },
+              ...((globalThis.browser?.runtime?.getURL?.("")?.startsWith("moz-extension:") &&
+                   globalThis.browser?.storage?.local) ||
+                  (globalThis.chrome?.runtime?.getURL?.("")?.startsWith("chrome-extension:") &&
+                   globalThis.chrome?.storage?.session && globalThis.chrome.runtime.getContexts) ? [{
+                id: "allowResultExtensions",
+                label: "Allow other extensions in results (experimental)",
+                description: "Uses zeevvladimirbelkin.github.io/aynayn-helper-site/result.html on this device. The host page can read up to 30 characters of the lookup in the window title. Other extensions with site access may read or change results and send selected text elsewhere. Avoid sensitive lookups. The open results window switches automatically. If unavailable, AynAyn opens locally."
+              }] : [])
+            ]
+          }
         ]
       }
     ]
