@@ -2288,6 +2288,10 @@ textarea:focus,
   background-image: none;
 }
 
+#toggle-user-notes { display: inline-grid; place-items: center; }
+#toggle-user-notes[aria-pressed="true"] { box-shadow: inset 0 1px 3px #8495b6; }
+#toggle-user-notes[aria-pressed="true"] svg { stroke: #344c80; }
+
 .browser-toolbar-button--toggle[aria-pressed="true"] {
   background-color: #d9e7f6;
 }
