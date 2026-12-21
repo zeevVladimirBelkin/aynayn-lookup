@@ -196,6 +196,45 @@ export async function sanskritSandhiSuggestions(input, { attestedOnly = false, c
   return chooseSanskritSplit(scores, profile.calibration);
 }
 
+// Keep the selected outer split intact. Expand only corpus-attested sandhi
+// and the same morphology that would be shown on a separate lookup.
+export async function expandSanskritComponents(words, { contextText = "", input = "", isCurrent = () => true } = {}) {
+  const cache = new Map();
+  let remaining = 32;
+  const asPart = word => typeof word === "string" ? { form: word } : { ...word };
+  async function components(form) {
+    if (!cache.has(form)) {
+      cache.set(form, (async () => {
+        const sandhi = await sanskritSandhiSuggestions(form, { attestedOnly: true, contextText });
+        const morph = await sanskritMorphology(form, { contextText });
+        if (sandhi.length === 1) {
+          const key = sanskritSplitComparisonKey(sandhi[0]);
+          const matching = morph.find(parts => sanskritSplitComparisonKey(parts.map(part => part.form)) === key);
+          return sandhi[0].map((form, index) => ({ form, lookupForm: matching?.[index]?.lookupForm }));
+        }
+        return morph.length === 1 ? morph[0] : [];
+      })());
+    }
+    return cache.get(form);
+  }
+  async function expand(word, ancestors, depth) {
+    const part = asPart(word);
+    if (!isCurrent() || depth >= 3 || remaining <= 0 || ancestors.has(part.form)) return part;
+    const path = new Set(ancestors).add(part.form);
+    const children = await components(part.form);
+    if (!isCurrent() || children.length < 2 || children.length > remaining ||
+        children.some(child => path.has(asPart(child).form))) return part;
+    remaining -= children.length;
+    part.children = [];
+    for (const child of children) part.children.push(await expand(child, path, depth + 1));
+    return part;
+  }
+  const result = [];
+  const ancestors = new Set(input ? [lookupWord(input)] : []);
+  for (const word of words) result.push(await expand(word, ancestors, 0));
+  return result;
+}
+
 export function devanagariDictionaryQueries(input, order) {
   const word = lookupWord(input);
   if (!word) {

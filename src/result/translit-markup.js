@@ -163,7 +163,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
     markup += ">";
 
     // Keep provider/word-click forms intact; script switches affect display only.
-    const hasMultipleWords = model.parts.filter(part => part.isword).length > 1;
+    const canSelectWord = model.allowSingleWordLookup || model.parts.filter(part => part.isword).length > 1;
     const parts = displayMode === "original" ? model.parts :
       transliteratePartsForTarget(model.parts, displayPreferences?.translitTarget, displayPreferences, model.wordContext);
     const displayParts = displayMode === "translit" || displayPreferences?.restoreArabicSourceHarakat === true ? parts :
@@ -193,7 +193,7 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
         continue;
       }
 
-      const clickablePart = hasMultipleWords ? part : null;
+      const clickablePart = canSelectWord ? part : null;
       const koreanReading = trans !== part.src && HANGUL_WORD.test(part.src);
       if (displayMode === "original") {
         markup += buildOriginalWordMarkup(clickablePart, part);

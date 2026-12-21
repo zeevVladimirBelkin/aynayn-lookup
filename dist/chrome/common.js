@@ -255,6 +255,22 @@ Zeev Belkin. All Rights Reserved.
     if (!context || typeof context.text !== "string" || !context.text.trim() ||
       !Number.isInteger(context.partIndex) || context.partIndex < 0) return null;
     const sanitized = { text: context.text, partIndex: context.partIndex };
+    // A sandhi component is not itself an occurrence in the original passage.
+    if (typeof context.sandhiInput === "string" && normalizeText(context.sandhiInput) &&
+        typeof context.sourceWord === "string" && normalizeText(context.sourceWord)) {
+      sanitized.sandhiInput = normalizeText(context.sandhiInput);
+      sanitized.sourceWord = normalizeText(context.sourceWord);
+      const selection = context.sandhiSelection;
+      if (selection && ["sanskrit-sandhi", "sanskrit-morphology"].includes(selection.panelId) &&
+          typeof selection.comparisonKey === "string" && selection.comparisonKey &&
+          Number.isInteger(selection.position) && selection.position >= 0 &&
+          typeof selection.form === "string" && normalizeText(selection.form)) {
+        sanitized.sandhiSelection = {
+          panelId: selection.panelId, comparisonKey: selection.comparisonKey,
+          position: selection.position, form: normalizeText(selection.form)
+        };
+      }
+    }
     if (typeof context.word === "string" && normalizeText(context.word) && typeof context.transliteration === "string") {
       sanitized.word = normalizeText(context.word);
       sanitized.transliteration = context.transliteration;
@@ -279,7 +295,10 @@ Zeev Belkin. All Rights Reserved.
   }
 
   function lookupHistoryKey({ text, wordContext, sourceUrl }) {
-    return JSON.stringify([text, wordContext?.text, wordContext?.partIndex, sourceUrl || ""]);
+    const key = [text, wordContext?.text, wordContext?.partIndex, sourceUrl || ""];
+    const selection = wordContext?.sandhiSelection;
+    if (selection) key.push([selection.panelId, selection.comparisonKey, selection.position, selection.form]);
+    return JSON.stringify(key);
   }
 
   function sanitizeHistoryEntries(entries) {

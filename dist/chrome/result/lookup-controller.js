@@ -38,7 +38,7 @@ import { normalizeTranslitFontSize, tashkeelSettingsChanged, translitDisplayMode
 import { ResultComponent } from "./component.js";
 import { TranslitPane } from "./translit-pane.js";
 import { SandhiPanel } from "./sandhi-panel.js";
-import { sanskritMorphology } from "../lex/devanagari/devanagari-lookup.js";
+import { sanskritMorphology, expandSanskritComponents } from "../lex/devanagari/devanagari-lookup.js";
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
 import { HistoryTooltip } from "./history-tooltip.js";
@@ -99,11 +99,13 @@ export class LookupController extends ResultComponent {
       onWordLookup: self.lookupTranslitPart,
       onDisplayRefreshed: self.renderSanskritAnalyses });
     self.sandhi = new SandhiPanel({ document, getPreferences: () => self.preferences,
+      expand: expandSanskritComponents,
       onWordLookup: self.lookupTranslitPart,
       onSuggestionsReady: self.renderSanskritAnalyses,
       isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
     self.morphology = new SandhiPanel({ document, getPreferences: () => self.preferences,
       panelId: "sanskrit-morphology", label: "Morphology", suggest: sanskritMorphology,
+      expand: expandSanskritComponents,
       onWordLookup: self.lookupTranslitPart,
       onSuggestionsReady: self.renderSanskritAnalyses,
       isLookupCurrent: (model, runId) => model === self.activeLookup && runId === self.lookupProgressRunId });
@@ -132,12 +134,12 @@ export class LookupController extends ResultComponent {
 
   refreshResourceAnalysis(analysis) {
     const self = this;
-    const {model,runId} = analysis;
-    self.morphology.showSandhiSuggestions(model,runId).catch(() => null);
-    analysis.confirmed = self.sandhi.showSandhiSuggestions(model,runId,true).catch(() => false);
+    const {model,runId,wordContext} = analysis;
+    self.morphology.showSandhiSuggestions(model,runId,false,wordContext).catch(() => null);
+    analysis.confirmed = self.sandhi.showSandhiSuggestions(model,runId,true,wordContext).catch(() => false);
     if (analysis.dictionaryMiss) analysis.confirmed.then(shown => {
       if (!shown && self.resourceAnalysis === analysis && analysis.key)
-        return self.sandhi.showSandhiSuggestions(model,runId);
+        return self.sandhi.showSandhiSuggestions(model,runId,false,wordContext);
     }).catch(() => null);
   }
 
@@ -268,9 +270,14 @@ export class LookupController extends ResultComponent {
     }
   }
 
-  lookupTranslitPart(part, model, sourceDescription, { lookupForm = part.src, ...options } = {}) {
+  lookupTranslitPart(part, model, sourceDescription, { lookupForm = part.src, sandhiContext, ...options } = {}) {
     const self = this;
     const wordContext = model.wordContext || { text: model.input, partIndex: part.id };
+    if (sandhiContext) {
+      const selectedPanel = sandhiContext.sandhiSelection?.panelId;
+      if (selectedPanel === "sanskrit-sandhi") self.morphology?.clearComponentSelection();
+      if (selectedPanel === "sanskrit-morphology") self.sandhi?.clearComponentSelection();
+    }
     return self.saveAndApplyLookup(lookupForm, sourceDescription, {
       preserveTranslitPane: true,
       enableOnlineSources: !self.preferences.translate,
@@ -278,8 +285,8 @@ export class LookupController extends ResultComponent {
       sourceUrl: self.activeLookupRecord?.source?.url,
       sourceTitle: self.activeLookupRecord?.source?.title,
       ...options,
-      wordContext: lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
-        ...(part.recoveredModifiers?.length ? { recoveredModifiers: part.recoveredModifiers } : {}) } : null
+      wordContext: sandhiContext ?? (lookupForm === part.src ? { ...wordContext, word: part.src, transliteration: part.trans,
+        ...(part.recoveredModifiers?.length ? { recoveredModifiers: part.recoveredModifiers } : {}) } : null)
     }).catch(() => null);
   }
 
@@ -503,12 +510,26 @@ export class LookupController extends ResultComponent {
       self.translit.model = displayModel;
       self.translit.setResultContent(prepareTransliteratedContent(displayModel, true, self.preferences));
       const part = contextModel?.parts[lookup.wordContext?.partIndex];
-      if (part?.isword && AynAyn.normalizeText(part.src) === model.input) {
+      if (!lookup.wordContext?.sandhiInput && part?.isword && AynAyn.normalizeText(part.src) === model.input) {
         self.translit.markActivePart(part.id, true);
       }
       self.updateTashkeelToggleVisibility();
       if (self.preferences.restoreArabicSourceHarakat === true && /[ء-غف-يٱ]/u.test(displayModel.input)) {
         void self.translit.refreshTranslitPaneForDisplayMode();
+      }
+    }
+    // A sandhi lookup has two selections: the original occurrence in the
+    // passage and the independently selected component in the analysis panel.
+    const sandhiContext = lookup.wordContext;
+    if (sandhiContext?.sandhiInput) {
+      const displayModel = self.translit.model;
+      const sourcePart = displayModel?.parts[sandhiContext.partIndex];
+      if (sourcePart?.isword && AynAyn.normalizeText(sourcePart.src) === sandhiContext.sourceWord) {
+        if (!displayModel.allowSingleWordLookup && displayModel.parts.filter(part => part.isword).length === 1) {
+          self.translit.model = { ...displayModel, allowSingleWordLookup: true };
+          self.translit.setResultContent(prepareTransliteratedContent(self.translit.model, true, self.preferences));
+        }
+        self.translit.markActivePart(sourcePart.id, !preserveTranslitPane);
       }
     }
     self.renderHistory();
@@ -517,7 +538,8 @@ export class LookupController extends ResultComponent {
     self.resourceAnalysis?.requirement.dispose();
     self.resourceAnalysis = null;
     if (model.sanskritSandhiInput && !options?.preserveSandhiSuggestions) {
-      const analysis = {model,runId:options?.lookupProgressRunId,key:undefined,dictionaryMiss:false};
+      const analysis = {model,runId:options?.lookupProgressRunId,key:undefined,
+        wordContext:lookup.wordContext, dictionaryMiss:Boolean(lookup.wordContext?.sandhiInput)};
       analysis.requirement = new ResourceRequirement({
         id:SANDHI_RESOURCE,
         isCurrent: () => !self.disposed && self.resourceAnalysis === analysis &&
@@ -535,10 +557,11 @@ export class LookupController extends ResultComponent {
       self.resourceAnalysis = analysis;
       void analysis.requirement.sync();
       onDictionaryMiss = () => {
+        if (analysis.dictionaryMiss) return;
         analysis.dictionaryMiss = true;
         if (analysis.confirmed) analysis.confirmed.then(shown => {
           if (!shown && self.resourceAnalysis === analysis && analysis.key)
-            return self.sandhi.showSandhiSuggestions(model,analysis.runId);
+            return self.sandhi.showSandhiSuggestions(model,analysis.runId,false,analysis.wordContext);
         }).catch(() => null);
       };
     }
@@ -610,7 +633,7 @@ export class LookupController extends ResultComponent {
           normalized,
           self.preferences,
           inheritedContextLanguageInfo,
-          wordContext
+          wordContext?.sandhiInput ? null : wordContext
         );
       if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
       if (normalizeTranslitDisplayMode(self.preferences?.translitDisplayMode) !== "original") {

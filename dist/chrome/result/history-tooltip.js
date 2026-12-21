@@ -120,7 +120,7 @@ export class HistoryTooltip extends ResultComponent {
     const { partIndex } = wordContext;
     const parts = segmentSourceParts(passage);
     const selected = parts[partIndex];
-    if (selected?.isword && AynAyn.normalizeText(selected.src) === text) {
+    if (selected?.isword && AynAyn.normalizeText(selected.src) === (wordContext.sandhiInput ? wordContext.sourceWord : text)) {
       const highlight = this.document.createElement("mark");
       highlight.textContent = selected.src;
       const before = parts.slice(0, partIndex).map(part => part.src).join("");
