@@ -56,6 +56,8 @@ export class LookupController extends ResultComponent {
     self.lookupStatus = self.document.getElementById("lookup-status");
     self.historyToggle = self.document.getElementById("history-select");
     self.historyCurrent = self.document.getElementById("history-current");
+    self.historyCurrentStar = self.document.getElementById("history-current-star");
+    self.historyCurrentStarBusy = false;
     self.historyList = self.document.getElementById("history-list");
     self.historyRows = self.document.getElementById("history-rows") || self.historyList;
     self.historySearch = self.document.getElementById("history-search");
@@ -340,6 +342,40 @@ export class LookupController extends ResultComponent {
     self.renderHistoryRows();
   }
 
+  activeHistoryKey() {
+    const current = this.activeLookupRecord;
+    return current && this.activeLookup?.input && AynAyn.lookupHistoryKey({
+      text: this.activeLookup.input,
+      wordContext: current.wordContext,
+      sourceUrl: AynAyn.normalizeLookupSourceUrl(current.source?.url)
+    });
+  }
+
+  syncCurrentHistoryStar(key = this.activeHistoryKey()) {
+    const button = this.historyCurrentStar;
+    if (!button) return;
+    const starred = !!this.historyEntries.find(entry => AynAyn.lookupHistoryKey(entry) === key)?.starred;
+    button.textContent = starred ? "\u2605" : "\u2606";
+    button.setAttribute("aria-pressed", String(starred));
+    button.title = starred ? "Remove star from current lookup" : "Star current lookup";
+    button.disabled = !key || this.historyCurrentStarBusy;
+  }
+
+  async toggleCurrentHistoryStar() {
+    const key = this.activeHistoryKey();
+    if (!key || this.historyCurrentStarBusy) return;
+    const previous = this.historyEntries.find(entry => AynAyn.lookupHistoryKey(entry) === key);
+    const entry = this.historyEntryForLookup(this.activeLookup, this.activeSourceDescription, this.activeLookupRecord);
+    this.historyCurrentStarBusy = true;
+    this.syncCurrentHistoryStar(key);
+    try {
+      await this.changeHistory(() => AynAyn.setLookupHistoryStarred(entry, !previous?.starred));
+    } finally {
+      this.historyCurrentStarBusy = false;
+      if (!this.disposed) this.syncCurrentHistoryStar();
+    }
+  }
+
   renderHistoryRows() {
     const self = this;
     self.historyTooltip.dismiss();
@@ -348,12 +384,8 @@ export class LookupController extends ResultComponent {
     const activeAction = active?.className;
     const scrollTop = self.historyList.scrollTop;
     self.historyRows.innerHTML = "";
-    const current = self.activeLookupRecord;
-    const activeKey = current && AynAyn.lookupHistoryKey({
-      text: self.activeLookup?.input,
-      wordContext: current.wordContext,
-      sourceUrl: AynAyn.normalizeLookupSourceUrl(current?.source?.url)
-    });
+    const activeKey = self.activeHistoryKey();
+    self.syncCurrentHistoryStar(activeKey);
     const query = self.historySearch?.value || "";
     // All matching rows stay in the DOM. Tab switches only change visibility,
     // so they do not rebuild the list or recalculate its reserved height.
@@ -539,9 +571,9 @@ export class LookupController extends ResultComponent {
     dialog.showModal();
   }
 
-  async rememberHistory(model, sourceDescription, lookup) {
+  historyEntryForLookup(model, sourceDescription, lookup) {
     const self = this;
-    const entry = {
+    return {
       text: model.input,
       label: joinTransliteratedParts(transliteratePartsForTarget(
         model.parts, self.preferences?.translitTarget, self.preferences, model.wordContext)),
@@ -552,7 +584,11 @@ export class LookupController extends ResultComponent {
       sourceTitle: lookup.source?.title,
       updatedAt: new Date().toISOString()
     };
-    await self.changeHistory(() => AynAyn.rememberLookupHistoryEntry(entry));
+  }
+
+  async rememberHistory(model, sourceDescription, lookup) {
+    const entry = this.historyEntryForLookup(model, sourceDescription, lookup);
+    await this.changeHistory(() => AynAyn.rememberLookupHistoryEntry(entry));
   }
 
   appendNote(text) {
@@ -1185,6 +1221,7 @@ export class LookupController extends ResultComponent {
           !self.historyDeleteDialog?.open &&
           !self.historyList.hidden && !self.historyToggle.contains(event.target) &&
           !self.historyList.contains(event.target) && !self.historyCurrentSource.contains(event.target) &&
+          !self.historyCurrentStar?.contains(event.target) &&
           !self.historyTooltip.element.contains(event.target)) {
         self.setHistoryOpen(false);
       }
@@ -1340,6 +1377,9 @@ export class LookupController extends ResultComponent {
     }
     if (self.historyDeleteDialog) self.listen(self.historyDeleteDialog, "keydown", event => {
       if (event.key === "Escape") event.stopPropagation();
+    });
+    if (self.historyCurrentStar) self.listen(self.historyCurrentStar, "click", () => {
+      void self.toggleCurrentHistoryStar();
     });
     self.listen(self.historyCurrentSource, "click", function () {
       self.setHistoryOpen(false);

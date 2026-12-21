@@ -121,12 +121,12 @@ export function attachHistoryOptions(panel) {
     });
   });
 
-  const clearSection = section("Clear history", "Permanently remove all entries, including starred entries and notes.");
+  const clearSection = section("Clear history", "Permanently remove all entries, including starred entries and notes, except the current lookup.");
   button(clearSection, "history-clear", "Clear history", () => {
-    if (!confirm("Permanently delete all lookup history, including starred entries and notes?")) return;
+    if (!confirm("Permanently delete all lookup history, including starred entries and notes, except the current lookup?")) return;
     void run("Clearing history...", async () => {
-      await AynAyn.clearLookupHistory();
-      return "History cleared.";
+      const retained = await AynAyn.clearLookupHistory();
+      return retained ? "History cleared. Current lookup retained." : "History cleared.";
     });
   });
   panel.appendChild(status);

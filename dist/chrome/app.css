@@ -728,6 +728,7 @@ textarea:focus,
 }
 
 .history-select,
+.history-current-star,
 .history-current-source {
   border: 0;
   background: transparent;
@@ -745,6 +746,36 @@ textarea:focus,
   padding: 6px 10px;
   border-radius: 7px;
   color: var(--text);
+}
+
+/* Keep the disclosure arrow in the select button, with a separate,
+   independently focusable star immediately before it. */
+.history-select bdi {
+  margin-inline-end: 30px;
+}
+
+.history-current-star {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-end: 24px;
+  width: 30px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.history-current-star[aria-pressed="true"] {
+  color: #a87000;
+}
+
+.history-current-star:disabled {
+  opacity: 0.45;
+}
+
+.history-picker:has(> .history-current-source:not([hidden])) > .history-current-star {
+  inset-inline-end: 60px;
 }
 
 .history-picker:has(> .history-current-source:not([hidden])) > .history-select {

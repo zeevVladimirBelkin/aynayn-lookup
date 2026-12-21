@@ -204,19 +204,42 @@ async function rememberEntry(input) {
   return true;
 }
 
+function applyEntryChanges(record, changes) {
+  if (typeof changes.starred === "boolean") record.starred = changes.starred;
+  if (typeof changes.note === "string") {
+    record.note = changes.note;
+    if (record.note.trim()) record.starred = true;
+  }
+  record.modifiedAt = new Date().toISOString();
+  // Preserve recency and allow temporarily exceeding the unstarred limit.
+  setOrder(record, record.order);
+}
+
+// The current lookup might have been removed by an import or explicit
+// deletion. Starring it restores that exact lookup, without triggering
+// lookup-time retention. Match by key, not a possibly stale imported id.
+async function setEntryStarred(input, starred) {
+  const [entry] = AynAyn.sanitizeHistoryEntries([input]);
+  if (!entry || typeof starred !== "boolean") throw new Error("Invalid history star operation");
+  const changed = await historyTransaction([STORE, META], "readwrite", async tx => {
+    const store = tx.objectStore(STORE);
+    const existing = await requestResult(store.index("lookupKey").get(AynAyn.lookupHistoryKey(entry)));
+    if (!existing && !starred) return false;
+    const record = existing || newRecord({ ...entry, starred }, await nextOrder(tx.objectStore(META)));
+    applyEntryChanges(record, { starred });
+    await requestResult(store.put(record));
+    return true;
+  });
+  if (changed) await notifyChanged();
+  return changed;
+}
+
 async function updateEntry(id, changes) {
   const changed = await historyTransaction(STORE, "readwrite", async tx => {
     const entries = tx.objectStore(STORE);
     const record = await requestResult(entries.get(id));
     if (!record) return false;
-    if (typeof changes.starred === "boolean") record.starred = changes.starred;
-    if (typeof changes.note === "string") {
-      record.note = changes.note;
-      if (record.note.trim()) record.starred = true;
-    }
-    record.modifiedAt = new Date().toISOString();
-    // Preserve recency and allow temporarily exceeding the unstarred limit.
-    setOrder(record, record.order);
+    applyEntryChanges(record, changes);
     await requestResult(entries.put(record));
     return true;
   });
@@ -322,12 +345,32 @@ async function importHistory(backup, mode) {
 }
 
 async function clearHistory() {
-  await historyTransaction([STORE, META], "readwrite", async tx => {
-    await requestResult(tx.objectStore(STORE).clear());
-    await requestResult(tx.objectStore(META).put(0, "order"));
+  // currentLookup is the persisted active result, independent of imported
+  // history and its recency order. Use the same normalized identity as remember.
+  const lookup = await AynAyn.loadLookup();
+  const [active] = AynAyn.sanitizeHistoryEntries(lookup?.text ? [{
+    text: lookup.text,
+    wordContext: lookup.wordContext,
+    sourceUrl: lookup.source?.url,
+    sourceTitle: lookup.source?.title,
+    sourceDescription: lookup.sourceDescription || (lookup.source?.title ? "From " + lookup.source.title : ""),
+    updatedAt: lookup.updatedAt
+  }] : []);
+  const retained = await historyTransaction([STORE, META], "readwrite", async tx => {
+    const store = tx.objectStore(STORE);
+    const meta = tx.objectStore(META);
+    const current = active && await requestResult(store.index("lookupKey").get(AynAyn.lookupHistoryKey(active)));
+    await requestResult(store.clear());
+    // Keep every field of the existing row (including its id, dates, star
+    // and note). If a replacement import removed it, restore the active lookup
+    // itself rather than accidentally retaining an unrelated history entry.
+    const record = current || (active && newRecord(active, 1));
+    if (record) await requestResult(store.add(record));
+    await requestResult(meta.put(record?.order || 0, "order"));
+    return !!record;
   });
   await notifyChanged();
-  return true;
+  return retained;
 }
 
 export async function handleHistory(message) {
@@ -337,6 +380,7 @@ export async function handleHistory(message) {
     case "import": return importHistory(message.backup, message.mode);
     case "clear": return clearHistory();
     case "remember": return rememberEntry(message.entry);
+    case "star": return setEntryStarred(message.entry, message.starred);
     case "update":
       if (typeof message.id === "string") return updateEntry(message.id, message.changes || {});
       break;
