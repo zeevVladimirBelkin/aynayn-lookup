@@ -42,6 +42,7 @@ import { sanskritMorphology, expandSanskritComponents } from "../lex/devanagari/
 import { ServiceBrowser } from "./service-browser.js";
 import { ResultLayout } from "./result-layout.js";
 import { HistoryTooltip } from "./history-tooltip.js";
+import { HistoryTransliterationSearch } from "./history-transliteration.js";
 import { watchBlockedProviderLinks } from "./provider-link-fallback.js";
 
 export class LookupController extends ResultComponent {
@@ -58,6 +59,12 @@ export class LookupController extends ResultComponent {
     self.historyList = self.document.getElementById("history-list");
     self.historyRows = self.document.getElementById("history-rows") || self.historyList;
     self.historySearch = self.document.getElementById("history-search");
+    self.historyTransliterations = self.document.getElementById("history-transliterations");
+    self.historyTransliterationSearch = new HistoryTransliterationSearch(() => {
+      if (!self.disposed && self.historyTransliterations?.checked && self.historySearch?.value) {
+        self.renderHistoryRows();
+      }
+    });
     self.historyTabs = ["all", "starred", "unstarred"].map(filter =>
       [filter, self.document.getElementById("history-" + filter)]);
     self.historyResults = self.document.getElementById("history-results");
@@ -350,7 +357,10 @@ export class LookupController extends ResultComponent {
     const query = self.historySearch?.value || "";
     // All matching rows stay in the DOM. Tab switches only change visibility,
     // so they do not rebuild the list or recalculate its reserved height.
-    const matches = self.historyEntries.filter(entry => !query || AynAyn.historyMatches(entry, query));
+    const transliterationQuery = self.historyTransliterations?.checked
+      ? self.historyTransliterationSearch.query(query) : null;
+    const matches = self.historyEntries.filter(entry => !query || AynAyn.historyMatches(entry, query) ||
+      (transliterationQuery && self.historyTransliterationSearch.matches(entry, transliterationQuery)));
     const starredCount = matches.filter(entry => entry.starred).length;
     self.historyMatchedCounts = {
       all: matches.length, starred: starredCount, unstarred: matches.length - starredCount
@@ -458,6 +468,9 @@ export class LookupController extends ResultComponent {
   measureHistoryHeight() {
     const list = this.historyList;
     if (list.hidden || !this.historyResults) return;
+    // Keep the unfiltered height throughout a search, including zero matches.
+    // The CSS viewport cap still applies when the window becomes smaller.
+    if (this.historySearch?.value && list.style.height) return;
     const scrollTop = list.scrollTop;
     // All is a superset of the other tabs. Measure its natural height, with
     // the CSS viewport cap applied, then reserve exactly that much space.
@@ -493,6 +506,7 @@ export class LookupController extends ResultComponent {
       const entries = await AynAyn.loadLookupHistory();
       if (this.disposed || run !== this.historyRefreshRun) return;
       this.historyEntries = entries;
+      this.historyTransliterationSearch.retain(entries);
       if (this.historyErrorKind === "read") this.showHistoryError(null);
       this.renderHistory();
     } catch (error) {
@@ -872,6 +886,10 @@ export class LookupController extends ResultComponent {
 
   setPreferences(preferences) {
     this.preferences = preferences;
+    if (this.historyTransliterationSearch.setPreferences(preferences) &&
+        this.historyTransliterations?.checked && this.historySearch?.value) {
+      this.renderHistoryRows();
+    }
     const showOnlineSources = Boolean(preferences.translate);
     this.layout.setBrowserPaneVisible(showOnlineSources || preferences.showUnicode, showOnlineSources);
     this.browser.setOnlineSourcesVisible(showOnlineSources);
@@ -1133,6 +1151,14 @@ export class LookupController extends ResultComponent {
     const preferences = await AynAyn.loadPreferences();
     if (self.disposed) return;
     self.setPreferences(preferences);
+    if (self.historyTransliterations) {
+      try {
+        const stored = await AynAyn.rawApi.storage.local.get("historyIncludeTransliterations");
+        self.historyTransliterations.checked = stored.historyIncludeTransliterations === true;
+      } catch (error) {
+        console.warn("Unable to load history search setting:", error);
+      }
+    }
     await self.refreshHistory();
     if (self.disposed) return;
 
@@ -1290,6 +1316,14 @@ export class LookupController extends ResultComponent {
     });
     if (self.historySearch) {
       self.listen(self.historySearch, "input", self.renderHistoryRows);
+      if (self.historyTransliterations) {
+        self.listen(self.historyTransliterations, "change", () => {
+          self.renderHistoryRows();
+          AynAyn.rawApi.storage.local.set({
+            historyIncludeTransliterations: self.historyTransliterations.checked
+          }).catch(error => self.setStatus("Unable to save history search setting: " + error.message));
+        });
+      }
       const tabs = self.historyTabs;
       for (const [index, [filter, tab]] of tabs.entries()) {
         if (!tab) continue;
@@ -1378,6 +1412,13 @@ export class LookupController extends ResultComponent {
       }
 
       if (changes.lookupHistoryRevision) void self.refreshHistory();
+      if (changes.historyIncludeTransliterations && self.historyTransliterations) {
+        const checked = changes.historyIncludeTransliterations.newValue === true;
+        if (self.historyTransliterations.checked !== checked) {
+          self.historyTransliterations.checked = checked;
+          self.renderHistoryRows();
+        }
+      }
 
       if (!changes.currentLookup || !changes.currentLookup.newValue) {
         return;

@@ -819,6 +819,30 @@ textarea:focus,
   background: var(--tab-bg);
 }
 
+.history-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.history-search-controls #history-search {
+  flex: 1 1 8rem;
+  width: auto;
+}
+
+.history-transliterations {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+
+.history-transliterations input {
+  margin: 0;
+}
+
 #history-search {
   min-width: 0;
   width: 100%;

@@ -120,7 +120,10 @@ Zeev Belkin. All Rights Reserved.
                       <button id="history-starred" type="button" role="tab" aria-selected="false" aria-controls="history-results" tabindex="-1">Starred</button>
                       <button id="history-unstarred" type="button" role="tab" aria-selected="false" aria-controls="history-results" tabindex="-1">Unstarred</button>
                     </div>
-                    <input id="history-search" type="search" placeholder="Search history..." aria-label="Search history" dir="auto" autocomplete="off" spellcheck="false">
+                    <div class="history-search-controls">
+                      <input id="history-search" type="search" placeholder="Search history..." aria-label="Search history" dir="auto" autocomplete="off" spellcheck="false">
+                      <label class="history-transliterations" title="Also search the saved context in Latin or Hebrew transliteration"><input id="history-transliterations" type="checkbox"> Include transliterations</label>
+                    </div>
                   </div>
                   <div id="history-results" role="tabpanel" aria-labelledby="history-all">
                     <ul id="history-rows" class="history-rows"></ul>
