@@ -864,12 +864,14 @@ AynAyn.rawApi.runtime.onMessage.addListener(function (message, sender, sendRespo
   }
 
   if (message.type === "aynayn-history") {
-    // History is private to the extension. Only its own result and search
+    // History is private to the extension. Only its own options, result and search
     // documents (including the hosted result frame) can access it.
     const searchUrl = pageUrl(SEARCH_TERMS_PAGE);
     const isSearchPage = sender.url === searchUrl || sender.url?.startsWith(searchUrl + "?");
+    const isOptionsPage = sender.url === pageUrl("options.html");
+    const maintenance = ["export", "import", "clear"].includes(message.action);
     if (sender.id !== AynAyn.rawApi.runtime.id ||
-        (sender.url !== pageUrl(RESULT_PAGE) && !isSearchPage) ||
+        (maintenance ? !isOptionsPage : (sender.url !== pageUrl(RESULT_PAGE) && !isSearchPage)) ||
         (isSearchPage && message.action !== "has-latest")) return false;
     // The search popup needs only a boolean, not the entire saved collection.
     const operation = isSearchPage ? latestHistoryEntry().then(Boolean) : handleHistory(message);

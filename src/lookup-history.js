@@ -231,9 +231,111 @@ async function deleteEntry(id) {
   return true;
 }
 
+const BACKUP_FORMAT = "aynayn-lookup-history";
+const BACKUP_VERSION = 1;
+
+async function exportHistory() {
+  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries: await loadHistory() };
+}
+
+// Validate the entire backup before creating a write transaction. Storage
+// keys are derived again rather than trusting arbitrary imported index values.
+function validateBackup(backup) {
+  if (!backup || backup.format !== BACKUP_FORMAT || backup.version !== BACKUP_VERSION ||
+      !Array.isArray(backup.entries)) {
+    throw new Error("Unsupported or invalid AynAyn history backup.");
+  }
+  const equivalent = (a, b) => {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" ||
+        Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length &&
+      keys.every(key => Object.hasOwn(b, key) && equivalent(a[key], b[key]));
+  };
+  return backup.entries.map((row, index) => {
+    const invalid = () => new Error("Invalid history entry " + (index + 1) + ".");
+    if (!row || typeof row !== "object" || Array.isArray(row)) throw invalid();
+    const { id, order, lookupKey, unstarredOrder, createdAt, modifiedAt, ...fields } = row;
+    if (typeof id !== "string" || !id || !Number.isSafeInteger(order) || order < 1 ||
+        (fields.starred ? unstarredOrder !== undefined : unstarredOrder !== order) ||
+        ![createdAt, modifiedAt, fields.updatedAt].every(value =>
+          typeof value === "string" && Number.isFinite(Date.parse(value)))) throw invalid();
+    const [entry] = AynAyn.sanitizeHistoryEntries([fields]);
+    if (!entry || !equivalent(fields, entry) || lookupKey !== AynAyn.lookupHistoryKey(entry)) throw invalid();
+    return { ...entry, id, order, lookupKey, createdAt, modifiedAt };
+  });
+}
+
+function combineHistory(existing, incoming) {
+  const recent = Date.parse(incoming.updatedAt) > Date.parse(existing.updatedAt) ? incoming : existing;
+  const older = recent === incoming ? existing : incoming;
+  const note = existing.note.trim() ? existing.note : incoming.note.trim() ? incoming.note : existing.note;
+  return {
+    ...older, ...recent, id: existing.id, lookupKey: existing.lookupKey,
+    createdAt: Date.parse(existing.createdAt) <= Date.parse(incoming.createdAt) ? existing.createdAt : incoming.createdAt,
+    modifiedAt: Date.parse(existing.modifiedAt) >= Date.parse(incoming.modifiedAt) ? existing.modifiedAt : incoming.modifiedAt,
+    note, starred: existing.starred || incoming.starred || (!existing.note.trim() && !!incoming.note.trim())
+  };
+}
+
+async function importHistory(backup, mode) {
+  if (mode !== "merge" && mode !== "replace") throw new Error("Invalid import mode.");
+  const incoming = validateBackup(backup).sort((a, b) => b.order - a.order);
+  const count = await historyTransaction([STORE, META], "readwrite", async tx => {
+    const store = tx.objectStore(STORE);
+    const meta = tx.objectStore(META);
+    const existing = mode === "merge" ? await fromNewest(store.index("order")) : [];
+    const byKey = new Map(existing.map(row => [row.lookupKey, row]));
+    const usedIds = new Set(existing.map(row => row.id));
+    for (const row of incoming) {
+      const previous = byKey.get(row.lookupKey);
+      if (previous) byKey.set(row.lookupKey, combineHistory(previous, row));
+      else {
+        while (usedIds.has(row.id)) row.id = crypto.randomUUID();
+        usedIds.add(row.id);
+        byKey.set(row.lookupKey, row);
+      }
+    }
+    // In replacement mode keep the backup's recency order. For merge,
+    // interleave the two histories by their last lookup timestamps.
+    const rows = [...byKey.values()];
+    if (mode === "merge") rows.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+    await requestResult(store.clear());
+    let order = 0;
+    // A regular restore keeps even sparse internal order values, so a
+    // fresh export after replacement is identical to the original backup.
+    const preserveOrder = mode === "replace" &&
+      new Set(rows.map(row => row.order)).size === rows.length &&
+      rows.every(row => row.order < Number.MAX_SAFE_INTEGER);
+    for (const row of rows.reverse()) {
+      const next = preserveOrder ? row.order : order + 1;
+      setOrder(row, next);
+      order = Math.max(order, next);
+      await requestResult(store.add(row));
+    }
+    await requestResult(meta.put(order, "order"));
+    return rows.length;
+  });
+  await notifyChanged();
+  return count;
+}
+
+async function clearHistory() {
+  await historyTransaction([STORE, META], "readwrite", async tx => {
+    await requestResult(tx.objectStore(STORE).clear());
+    await requestResult(tx.objectStore(META).put(0, "order"));
+  });
+  await notifyChanged();
+  return true;
+}
+
 export async function handleHistory(message) {
   switch (message.action) {
     case "list": return loadHistory();
+    case "export": return exportHistory();
+    case "import": return importHistory(message.backup, message.mode);
+    case "clear": return clearHistory();
     case "remember": return rememberEntry(message.entry);
     case "update":
       if (typeof message.id === "string") return updateEntry(message.id, message.changes || {});

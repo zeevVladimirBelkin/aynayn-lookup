@@ -1040,6 +1040,33 @@ textarea:focus,
   padding: 0;
 }
 
+.history-backup-section {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-backup-section h3,
+.history-backup-section p {
+  margin: 0;
+}
+
+.history-backup-section .button-row {
+  align-items: center;
+}
+
+.history-backup-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.history-backup-status {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
 .options-subpanels {
   display: grid;
   grid-template-rows: minmax(0, 1fr);

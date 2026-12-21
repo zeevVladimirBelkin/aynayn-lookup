@@ -20,6 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { attachDownloads } from "./downloads.js";
+import { attachHistoryOptions } from "./history.js";
 import { AynAyn } from "../common-module.js";
 import { normalizeTashkeelMode } from "../lex/tashkeel/modes.js";
 import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION, KOREAN_SCRIPT_OPTION } from "../lex/lat/script-options.js";
@@ -352,6 +353,7 @@ import {
       list.className = "option-list";
       for (const item of subtab.items) list.appendChild(buildStandardOption(item));
       panel.appendChild(list);
+      if (subtab.action === "history") attachHistoryOptions(panel);
       if (subtab.action === "reset" && resetButton) {
         const actions = document.createElement("div");
         actions.className = "option-actions";

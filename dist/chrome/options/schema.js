@@ -536,6 +536,12 @@ export const TABS = [
             ]
           },
           {
+            id: "history",
+            label: "History",
+            action: "history",
+            items: []
+          },
+          {
             id: "more",
             label: "More ...",
             action: "reset",
