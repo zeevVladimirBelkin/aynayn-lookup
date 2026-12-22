@@ -20,6 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { legacyUtils as utils } from "./utils-module.js";
+import { chineseWeights } from "./han-data/chinese-weights.js";
 
 const { charcode, decodeUnicode, html } = utils;
 
@@ -356,12 +357,14 @@ function isWordLetter(c) {
 
 const BASE_LETTER = /[\p{Lu}\p{Ll}\p{Lt}\p{Lo}]/u;
 const HAN_SCRIPT = /\p{Script=Han}/u;
+const BOPOMOFO_SCRIPT = /\p{Script=Bopomofo}/u;
 const KANA_SCRIPT = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 function calcTextMetrics(s) {
     var rv={
       west:0, heb:0, arab:0, rus:0, geez:0, syr:0, phoe:0, other:0, impar:0, rtl:false, prev:'west',
-      letterCounts: { total: 0, han: 0, kana: 0 },
+      letterCounts: { total: 0, han: 0, kana: 0, bopomofo: 0 },
+      hanEvidence: { chineseHan: 0, japaneseScore: 0 },
       prevaling:function() {
         var bestSelector=false, bestVal=0, overall=0;
         for (var k in this)  {
@@ -375,12 +378,20 @@ function calcTextMetrics(s) {
         }
         // Japanese text can combine Han and kana in the same word.
         const hanAndKanaCount = this.letterCounts.han + this.letterCounts.kana;
-        if (hanAndKanaCount > bestVal) {
-          bestSelector = this.letterCounts.kana ? 'kana' : 'han';
+        const hanAndBopomofoCount = this.hanEvidence.chineseHan + this.letterCounts.bopomofo;
+        this.hanEvidence.japaneseScore = this.letterCounts.han
+          ? (this.letterCounts.han - this.hanEvidence.chineseHan) / this.letterCounts.han : 0;
+        const likelyJapanese = !this.letterCounts.bopomofo && this.hanEvidence.japaneseScore >= 0.3;
+        if ((this.letterCounts.bopomofo && !this.letterCounts.kana &&
+            this.letterCounts.han + this.letterCounts.bopomofo > bestVal) ||
+            (hanAndBopomofoCount > bestVal && hanAndBopomofoCount > hanAndKanaCount)) {
+          bestSelector = 'han';
+        } else if (hanAndKanaCount > bestVal) {
+          bestSelector = this.letterCounts.kana || likelyJapanese ? 'kana' : 'han';
         }
         this.prev=bestSelector;
         var crtl=this.arab+this.heb+this.syr+this.phoe;
-        this.rtl=crtl*2>overall+hanAndKanaCount;
+        this.rtl=crtl*2>overall+hanAndKanaCount+this.letterCounts.bopomofo;
         return bestSelector;
       }
     };
@@ -390,6 +401,11 @@ function calcTextMetrics(s) {
         ++rv.letterCounts.total;
         if (HAN_SCRIPT.test(character)) {
           ++rv.letterCounts.han;
+          rv.hanEvidence.chineseHan += chineseWeights[character] ?? 1;
+          continue;
+        }
+        if (BOPOMOFO_SCRIPT.test(character)) {
+          ++rv.letterCounts.bopomofo;
           continue;
         }
         if (KANA_SCRIPT.test(character)) {

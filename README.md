@@ -306,6 +306,7 @@ The following bundled libraries and data retain their upstream licenses.
 | Rawi Ensemble INT8 | Arabic diacritization model and vocabulary by TigreGotico. | [Apache 2.0](src/lex/tashkeel/rawi/vendor/rawi/LICENSE-APACHE-2.0.txt) and [attribution](src/lex/tashkeel/rawi/vendor/rawi/NOTICE.md). |
 | MACULA Hebrew Linguistic Datasets | Attested biblical Aramaic single-word analyses. | [CC BY 4.0](src/lex/semitic/lemma-data/LICENSE-CC-BY-4.0.txt) and [upstream sources](src/lex/semitic/lemma-data/LICENSE-MACULA.md). |
 | English Wiktionary Aramaic inflections | Form-to-lemma pairs extracted from the Kaikki Aramaic export. | [CC BY-SA 4.0](src/lex/semitic/lemma-data/LICENSE-CC-BY-SA-4.0.txt) and [attribution](src/lex/semitic/lemma-data/NOTICE.md). |
+| Japanese-Chinese Han frequency weights | Frequency-only Han classification data derived from FrequencyWords 2018; calibrated on FLORES-200. | [CC BY-SA 4.0](src/legacy/han-data/LICENSE), [attribution](src/legacy/han-data/NOTICE.md), [public dataset](https://github.com/zeevVladimirBelkin/japanese-exclusive-han). |
 | Aramaic Root Atlas | Offline root extraction for corpus forms in square and Syriac scripts. | [Apache License 2.0 for the extractor](src/lex/semitic/lemma-data/LICENSE-ATLAS-APACHE-2.0.txt) and [corpus licenses and attribution](src/lex/semitic/lemma-data/NOTICE.md). |
 
 The [Japanese vendor README](src/lex/ja/vendor/README.md) records the pinned
