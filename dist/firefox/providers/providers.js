@@ -1204,6 +1204,7 @@ import {
       script: script,
       scriptLabel: SCRIPT_LABELS[script],
       letterCounts: metrics.letterCounts,
+      hanEvidence: metrics.hanEvidence,
       languageInfo: languageInfo,
       contextLanguageInfo: contextLanguageInfo || null,
       wordContext: transliterated.wordContext || null,

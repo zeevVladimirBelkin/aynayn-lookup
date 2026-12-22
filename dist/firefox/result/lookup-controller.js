@@ -52,6 +52,9 @@ export class LookupController extends ResultComponent {
     self.resultFrame = self.document.getElementById("result-frame");
     self.lookupPanel = self.document.getElementById("lookup-panel");
     self.lookupProgress = self.document.getElementById("lookup-progress");
+    self.lookupProgressSlot = self.document.querySelector(".lookup-progress-slot");
+    self.resourceProgress = self.document.getElementById("resource-progress");
+    self.resourceProgressTitle = self.resourceProgress?.title || "";
     self.resultWindowShell = self.document.querySelector(".result-window-shell");
     self.lookupStatus = self.document.getElementById("lookup-status");
     self.historyToggle = self.document.getElementById("history-select");
@@ -199,6 +202,43 @@ export class LookupController extends ResultComponent {
       return;
     }
     self.lookupStatus.textContent = message || "";
+  }
+
+  updateScriptDetectionDiagnostics() {
+    const model = this.activeLookup;
+    const counts = model?.letterCounts;
+    const evidence = model?.hanEvidence;
+    let title = "";
+    if (this.preferences?.showScriptDetectionDiagnostics === true && model && counts) {
+      const lines = [
+        "Detected script: " + model.scriptLabel + " (" + model.script + ")",
+        "Total letters: " + counts.total,
+        "Han: " + counts.han,
+        "Kana: " + counts.kana,
+        "Bopomofo: " + counts.bopomofo
+      ];
+      if (evidence) {
+        const format = value => Number(value.toFixed(4)).toString();
+        lines.push(
+          "Weighted Chinese Han: " + format(evidence.chineseHan),
+          "Weighted Japanese Han: " + format(counts.han - evidence.chineseHan),
+          "Han + Kana: " + (counts.han + counts.kana),
+          "Weighted Han + Bopomofo: " + format(evidence.chineseHan + counts.bopomofo),
+          "Japanese score: " + format(evidence.japaneseScore),
+          "Japanese threshold: " + evidence.japaneseThreshold
+        );
+      }
+      title = lines.join("\n");
+    }
+    if (this.lookupProgressSlot) {
+      if (title) this.lookupProgressSlot.title = title;
+      else this.lookupProgressSlot.removeAttribute("title");
+    }
+    // The resource indicator has its own status tooltip, so it would otherwise
+    // override the slot's inherited tooltip when the indicator is visible.
+    if (this.resourceProgress) {
+      this.resourceProgress.title = [this.resourceProgressTitle, title].filter(Boolean).join("\n\n");
+    }
   }
 
   beginLookupProgress() {
@@ -760,6 +800,7 @@ export class LookupController extends ResultComponent {
     self.sandhi.clearSandhiSuggestions();
     self.morphology.clearSandhiSuggestions();
     self.activeLookup = null;
+    self.updateScriptDetectionDiagnostics();
     self.activeLookupRecord = null;
     self.translit.model = null;
     self.translit.clearActivePartState();
@@ -790,6 +831,7 @@ export class LookupController extends ResultComponent {
     self.contextLanguageInfo =
       model.contextLanguageInfo || model.languageInfo || null;
     self.activeLookup = model;
+    self.updateScriptDetectionDiagnostics();
     self.activeLookupRecord = lookup;
     self.activeSourceDescription = sourceDescription || "";
     self.activeLookupPreservesTranslitPane = preserveTranslitPane || Boolean(contextModel);
@@ -1018,6 +1060,7 @@ export class LookupController extends ResultComponent {
 
   setPreferences(preferences) {
     this.preferences = preferences;
+    this.updateScriptDetectionDiagnostics();
     if (this.historyTransliterationSearch.setPreferences(preferences) &&
         this.historyTransliterations?.checked && this.historySearch?.value) {
       this.renderHistoryRows();

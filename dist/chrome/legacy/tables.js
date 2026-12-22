@@ -364,7 +364,7 @@ function calcTextMetrics(s) {
     var rv={
       west:0, heb:0, arab:0, rus:0, geez:0, syr:0, phoe:0, other:0, impar:0, rtl:false, prev:'west',
       letterCounts: { total: 0, han: 0, kana: 0, bopomofo: 0 },
-      hanEvidence: { chineseHan: 0, japaneseScore: 0 },
+      hanEvidence: { chineseHan: 0, japaneseScore: 0, japaneseThreshold: 0.3 },
       prevaling:function() {
         var bestSelector=false, bestVal=0, overall=0;
         for (var k in this)  {
@@ -381,7 +381,7 @@ function calcTextMetrics(s) {
         const hanAndBopomofoCount = this.hanEvidence.chineseHan + this.letterCounts.bopomofo;
         this.hanEvidence.japaneseScore = this.letterCounts.han
           ? (this.letterCounts.han - this.hanEvidence.chineseHan) / this.letterCounts.han : 0;
-        const likelyJapanese = !this.letterCounts.bopomofo && this.hanEvidence.japaneseScore >= 0.3;
+        const likelyJapanese = !this.letterCounts.bopomofo && this.hanEvidence.japaneseScore >= this.hanEvidence.japaneseThreshold;
         if ((this.letterCounts.bopomofo && !this.letterCounts.kana &&
             this.letterCounts.han + this.letterCounts.bopomofo > bestVal) ||
             (hanAndBopomofoCount > bestVal && hanAndBopomofoCount > hanAndKanaCount)) {

@@ -30,6 +30,7 @@ Zeev Belkin. All Rights Reserved.
     respectDataSaving: true,
     // Simulate browser data-saving mode for resource policy testing.
     fakeDataSaving: false,
+    showScriptDetectionDiagnostics: false,
 
     // Close the history list when the user clicks outside it.
     closeHistoryOnOutsideClick: true,
