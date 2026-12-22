@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
+import { arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
 import { model, stemReadings } from "../model-data.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
@@ -204,6 +204,12 @@ function confirmUnlistedStem(word, proposed, lexicalFeatures) {
         return [...fixed, ...additions];
     });
     return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
+}
+
+// With no proposals, only the fixed first-stage reading and certain syntax
+// endings participate. Ordinary word recovery supplies the remaining fixed marks.
+export function findUnconditionalReadings(parts) {
+    return filterRawiReadings([...arabicPassages(parts)], parts, [], true);
 }
 
 export function filterRawiReadings(passages, parts, predictions, requireConfirmation = true) {

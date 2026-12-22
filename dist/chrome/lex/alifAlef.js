@@ -35,6 +35,8 @@ import { buildFinalYudEvidence, buildMissingVowelEvidence } from "./recovery.js"
 import { prepareWordReading, sourceVocalization } from "./word-reading.js";
 import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 import { findTashkeelReadings } from "./tashkeel/restore.js";
+import { activeTashkeelMode } from "./tashkeel/modes.js";
+import { findUnconditionalReadings } from "./tashkeel/rawi/filter.js";
 import { filterProsodyReadings } from "./tashkeel/prosody/filter.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
@@ -332,10 +334,19 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
         : undefined;
     const missingVowelEvidence = buildMissingVowelEvidence(rv.textParts, options);
     const restoreSourceHarakat = options.restoreArabicSourceHarakat === true;
-    let tashkeelReadings = restoreSourceHarakat
-        ? options.tashkeelReadings ?? findTashkeelReadings(rv.textParts) : null;
+    const unconditional = activeTashkeelMode(options) === "unconditional";
+    let tashkeelReadings = null;
+    if (unconditional) {
+        // Use exactly the same source-only first stage as Balanced, with
+        // the full passage even for a contextual single-word lookup.
+        tashkeelReadings = /[\p{Script=Arabic}]/u.test(sourceText)
+            ? findUnconditionalReadings(recoverSourceParts(contextualWord ? wordContext.text : text,
+                { ...options, restoreArabicSourceHarakat: false })) : new Map();
+    } else if (restoreSourceHarakat) {
+        tashkeelReadings = options.tashkeelReadings ?? findTashkeelReadings(rv.textParts);
+    }
     let prosodySuppressed;
-    if (restoreSourceHarakat && options.arabicProsodyFilter === true) {
+    if (restoreSourceHarakat && !unconditional && options.arabicProsodyFilter === true) {
         const originalReadings = tashkeelReadings;
         tashkeelReadings = filterProsodyReadings(rv.textParts, originalReadings);
         if (originalReadings !== tashkeelReadings) {

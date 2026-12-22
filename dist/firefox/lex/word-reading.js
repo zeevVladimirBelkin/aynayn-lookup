@@ -23,6 +23,7 @@ import { parseWord } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { readQuranicInitials } from "./quranic-initials.js";
 import { applyTashkeelReading } from "./tashkeel/restore.js";
+import { activeTashkeelMode } from "./tashkeel/modes.js";
 import { dictionaryAgreementReading } from "./tashkeel/dictionary-agreement.js";
 import {
     recoverArticleShadda, recoverBoundPrepositionVowels, recoverFinalYud, recoverGovernedEnding,
@@ -59,7 +60,7 @@ export function prepareWordReading(word, options, context) {
     recoverArticleShadda(parsedWord);
     recoverPreHamzaSukun(parsedWord);
     if (options?.restoreArabicSourceHarakat === true && options.arabicDictionaryAgreement === true &&
-        !context?.prosodySuppressed) {
+        activeTashkeelMode(options) !== "unconditional" && !context?.prosodySuppressed) {
         const current = sourceVocalization({ word, parsedWord })?.text ?? word;
         const reading = dictionaryAgreementReading(word, current);
         if (applyTashkeelReading(parsedWord, reading)) parsedWord.analysis = analyzeArabicWord(parsedWord, context);

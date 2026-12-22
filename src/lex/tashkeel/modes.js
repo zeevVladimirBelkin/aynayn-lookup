@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 export function normalizeTashkeelMode(value) {
-    return value === "coverage" || value === "statistical" ? value : "balanced";
+    return value === "coverage" || value === "statistical" || value === "unconditional" ? value : "balanced";
 }
 
 export function activeTashkeelMode(preferences) {

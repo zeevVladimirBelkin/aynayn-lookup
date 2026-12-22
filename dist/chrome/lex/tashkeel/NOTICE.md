@@ -220,16 +220,20 @@ mode controls how the result window adds marks to the first-stage reading.
 | Balanced (filtered Rawi) | The default. Checks Rawi proposals against corpus counts, morphology and syntactic evidence. |
 | Higher coverage (Rawi) | Adds compatible Rawi proposals directly, with a higher risk of errors. |
 | Statistical only (AynAyn) | Uses the statistical AynAyn reading from the local tables. |
+| Unconditional only | Uses the fixed first-stage recovery and certain syntactic endings without neural or statistical proposals. |
 
 Balanced uses the following flow. Higher coverage merges compatible
 proposals from step 2 into the reading. Statistical only displays the
 statistical reading prepared in step 1 and keeps Rawi idle.
+Unconditional only uses the same fixed recovery and certain endings as Balanced,
+without loading Rawi, statistical gap filling, or the optional experimental
+poetry and dictionary-agreement stages.
 
 1. **Prepare the first-stage reading.** The window displays the statistical
    AynAyn reading while neural inference runs. For the hybrid reading,
    ordinary AynAyn recovery supplies the fixed marks together with any marks
    written in the source. A clicked word uses its saved passage for context.
-   All three modes also use the rule-based Arabic parser on source
+   All four modes also use the rule-based Arabic parser on source
    spellings. The trees can supply an ending when they agree on the
    mark and a separate grammatical cue establishes it. Cues include a
    governing preposition, an explicitly marked إِنَّ or أَنَّ, and

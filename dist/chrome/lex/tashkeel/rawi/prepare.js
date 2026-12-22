@@ -67,7 +67,7 @@ function infer(passages) {
 
 export async function prepareRawiTashkeel(model, preferences) {
     const mode = activeTashkeelMode(preferences);
-    if (!mode || mode === "statistical" || model.tashkeelReadings ||
+    if ((mode !== "balanced" && mode !== "coverage") || model.tashkeelReadings ||
         !/[ء-غف-يٱ]/u.test(model.input) || typeof Worker === "undefined") return model;
 
     const original = model.wordContext?.text ?? model.input;

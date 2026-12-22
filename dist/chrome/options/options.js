@@ -835,9 +835,10 @@ import {
     const mode = form.elements.namedItem("arabicTashkeelMode");
     if (restore && mode) mode.disabled = !restore.checked;
     const prosody = form.elements.namedItem("arabicProsodyFilter");
-    if (restore && prosody) prosody.disabled = !restore.checked;
+    const disableExperimental = !restore?.checked || mode?.value === "unconditional";
+    if (restore && prosody) prosody.disabled = disableExperimental;
     const agreement = form.elements.namedItem("arabicDictionaryAgreement");
-    if (restore && agreement) agreement.disabled = !restore.checked;
+    if (restore && agreement) agreement.disabled = disableExperimental;
   }
 
   function syncPrimaryLookupLanguage(requestedLanguage) {

@@ -514,6 +514,12 @@ export const TABS = [
                         description: "AynAyn preserves the original marks and adds the ones it can determine directly. " +
                           "Its statistical tables then use the surrounding words and word-form counts to fill supported gaps. " +
                           "Uncertain positions stay unmarked."
+                      },
+                      {
+                        value: "unconditional",
+                        label: "Unconditional only",
+                        description: "Preserves written marks and adds only AynAyn's fixed recovery marks and certain syntax endings. " +
+                          "No Rawi inference, statistical gap filling or experimental filters."
                       }
                     ],
                     references: [
