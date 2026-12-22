@@ -21,6 +21,7 @@ browsers.
 - Transliterates Arabic, Syriac, Phoenician, and Imperial Aramaic into Hebrew
   writing, preserving vocalization where applicable.
 - Transliterates Korean Hangul offline in Latin or Cyrillic script.
+- Converts Mandarin Bopomofo (Zhuyin) to tone-marked Hanyu Pinyin offline.
 - Generates useful word forms and lets you drill into individual words from a
   multiword lookup.
 - Opens enabled dictionaries, translation services, encyclopedias,
@@ -133,6 +134,15 @@ The **Phonetic system** list also offers Revised Romanization (RR) and
 Kontsevich (Cyrillic).
 
 **Use ɨ for ㅡ in Latin output** is off by default. Kontsevich writes `ㅡ` as `ы`.
+
+### Bopomofo (Zhuyin)
+
+Enabled by default under **Options → Translit → Other scripts → Bopomofo (Zhuyin)**.
+Standard Mandarin Zhuyin syllables are converted to Hanyu Pinyin with tone marks,
+for example ㄋㄧˇ ㄏㄠˇ → `nǐ hǎo`. Unmarked syllables receive the first tone;
+neutral tone has no mark in Pinyin. Contiguous syllables are separated by spaces.
+This rule-based conversion requires neither downloads nor a dictionary, and does
+not romanize Chinese characters.
 
 ## Lookup history and notes
 

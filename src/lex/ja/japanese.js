@@ -24,6 +24,8 @@ import { toRomaji, toHiragana, toRomajiWithOffsets } from "./vendor/wanakana/wan
 
 const JAPANESE_TEXT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const KANA_TEXT = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const CHINESE_PHONETIC_TEXT = /\p{Script=Bopomofo}/u;
+const isChinesePhoneticContext = text => CHINESE_PHONETIC_TEXT.test(text) && !KANA_TEXT.test(text);
 const SEGMENT_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+/gu;
 const JAPANESE_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]+/gu;
 const JAPANESE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3005\u3006\u3099\u309A\u30FC\uFF70\uFF9E\uFF9F]/u;
@@ -37,7 +39,7 @@ let cachedAnalysis = null;
 // Only dictionary data is loaded lazily. Static local imports also work in
 // Chromium's module service worker, which does not support dynamic import().
 export async function prepareJapaneseTransliteration(text, preferences = {}) {
-  if (preferences.translitJapanese === false || !JAPANESE_TEXT.test(text) || tokenizer) return true;
+  if (preferences.translitJapanese === false || !JAPANESE_TEXT.test(text) || isChinesePhoneticContext(text) || tokenizer) return true;
   if (!tokenizerPromise) {
     tokenizerPromise = new Promise((resolve, reject) => {
       const dicPath = new URL("./vendor/kuromoji/dict/", import.meta.url).href;
@@ -390,7 +392,8 @@ function phoneticRomanization(text) {
 
 export function transliterateJapaneseParts(parts, preferences = {}, context = undefined) {
   const sourceParts = context?.parts || parts;
-  if (preferences.translitJapanese === false || !sourceParts.some(part => JAPANESE_TEXT.test(part.src))) return parts;
+  if (preferences.translitJapanese === false || !sourceParts.some(part => JAPANESE_TEXT.test(part.src)) ||
+      isChinesePhoneticContext(sourceParts.map(part => part.src).join(""))) return parts;
   const { output, spaces, kanaOutput } = sourceOutput(sourceParts, preferences);
   const starts = [];
   let offset = 0;

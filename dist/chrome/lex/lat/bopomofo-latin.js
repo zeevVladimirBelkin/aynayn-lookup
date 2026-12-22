@@ -1,0 +1,139 @@
+/*
+SPDX-License-Identifier: CPAL-1.0
+
+The contents of this file are subject to the Common Public Attribution
+License Version 1.0 (the “License”); you may not use this file except in
+compliance with the License. You may obtain a copy of the License at
+https://opensource.org/license/CPAL-1.0. The License is based on the Mozilla
+Public License Version 1.1 but Sections 14 and 15 have been added to cover
+use of software over a computer network and provide for limited attribution
+for the Original Developer.
+In addition, Exhibit A has been modified to be consistent with Exhibit B.
+
+Software distributed under the License is distributed on an “AS IS” basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License for
+the specific language governing rights and limitations under the License.
+
+The Original Code is AynAyn Lookup.
+The Initial Developer of the Original Code is Zeev Belkin. All portions of
+the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
+Zeev Belkin. All Rights Reserved.
+*/
+// Standard Mandarin Zhuyin syllables: initial + medial + final.
+const INITIALS = Object.fromEntries(Array.from("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ",
+  (letter, index) => [letter, "b p m f d t n l g k h j q x zh ch sh r z c s".split(" ")[index]]));
+const FINALS = {
+  "ㄚ": "a", "ㄛ": "o", "ㄜ": "e", "ㄝ": "ê", "ㄞ": "ai", "ㄟ": "ei", "ㄠ": "ao", "ㄡ": "ou",
+  "ㄢ": "an", "ㄣ": "en", "ㄤ": "ang", "ㄥ": "eng", "ㄦ": "er",
+  "ㄧ": "i", "ㄧㄚ": "ia", "ㄧㄛ": "io", "ㄧㄝ": "ie", "ㄧㄞ": "iai",
+  "ㄧㄠ": "iao", "ㄧㄡ": "iu", "ㄧㄢ": "ian", "ㄧㄣ": "in", "ㄧㄤ": "iang", "ㄧㄥ": "ing",
+  "ㄨ": "u", "ㄨㄚ": "ua", "ㄨㄛ": "uo", "ㄨㄞ": "uai", "ㄨㄟ": "ui",
+  "ㄨㄢ": "uan", "ㄨㄣ": "un", "ㄨㄤ": "uang", "ㄨㄥ": "ong",
+  "ㄩ": "ü", "ㄩㄝ": "üe", "ㄩㄢ": "üan", "ㄩㄣ": "ün", "ㄩㄥ": "iong"
+};
+const ZERO_INITIAL = {
+  i: "yi", ia: "ya", io: "yo", ie: "ye", iai: "yai", iao: "yao", iu: "you",
+  ian: "yan", in: "yin", iang: "yang", ing: "ying",
+  u: "wu", ua: "wa", uo: "wo", uai: "wai", ui: "wei", uan: "wan",
+  un: "wen", uang: "wang", ong: "weng",
+  ü: "yu", üe: "yue", üan: "yuan", ün: "yun", iong: "yong"
+};
+// Reject unattested combinations rather than fabricating a Pinyin spelling.
+const ALLOWED = {
+  b: "a o ai ei ao an en ang eng i ie iao ian in ing u",
+  p: "a o ai ei ao ou an en ang eng i ie iao ian in ing u",
+  m: "a o e ai ei ao ou an en ang eng i ie iao iu ian in ing u",
+  f: "a o ei ou an en ang eng u",
+  d: "a e ai ei ao ou an en ang eng i ia ie iao iu ian ing u uo ui uan un ong",
+  t: "a e ai ao ou an ang eng i ie iao ian ing u uo ui uan un ong",
+  n: "a e ai ei ao ou an en ang eng i ie iao iu ian in iang ing u uo uan un ong ü üe",
+  l: "a o e ai ei ao ou an ang eng i ia ie iao iu ian in iang ing u uo uan un ong ü üe",
+  g: "a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ong",
+  k: "a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ong",
+  h: "a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ong",
+  j: "i ia ie iao iu ian in iang ing ü üe üan ün iong",
+  q: "i ia ie iao iu ian in iang ing ü üe üan ün iong",
+  x: "i ia ie iao iu ian in iang ing ü üe üan ün iong",
+  zh: "a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang ong",
+  ch: "a e ai ao ou an en ang eng u ua uo uai ui uan un uang ong",
+  sh: "a e ai ei ao ou an en ang eng u ua uo uai ui uan un uang",
+  r: "e ao ou an en ang eng u uo ui uan un ong",
+  z: "a e ai ei ao ou an en ang eng u uo ui uan un ong",
+  c: "a e ai ao ou an en ang eng u uo ui uan un ong",
+  s: "a e ai ao ou an en ang eng u uo ui uan un ong"
+};
+const APICAL = new Set(["zh", "ch", "sh", "r", "z", "c", "s"]);
+const TONES = { "ˉ": "\u0304", "ˊ": "\u0301", "ˇ": "\u030c", "ˋ": "\u0300", "˙": "" };
+const BOPOMOFO = /\p{Script=Bopomofo}/u;
+const MEDIAL = /[ㄧㄨㄩ]/u;
+const FINAL = /[ㄚ-ㄦ]/u;
+
+function pinyinSyllable(initial, final) {
+  if (!initial) return final && (ZERO_INITIAL[final] || final);
+  if (!final) return APICAL.has(initial) ? initial + "i" : null;
+  if (!ALLOWED[initial].split(" ").includes(final)) return null;
+  return initial + (/^[jqx]$/u.test(initial) ? final.replace("ü", "u") : final);
+}
+
+function withTone(syllable, tone) {
+  const mark = TONES[tone];
+  if (!mark) return syllable;
+  let index = syllable.search(/[a]/u);
+  if (index < 0) index = syllable.search(/[eê]/u);
+  if (index < 0) index = syllable.indexOf("ou");
+  if (index < 0) index = Math.max(...Array.from(syllable, (letter, i) => /[iouü]/u.test(letter) ? i : -1));
+  if (index < 0) return syllable;
+  return (syllable.slice(0, index + 1) + mark + syllable.slice(index + 1)).normalize("NFC");
+}
+
+function transliterateRun(run) {
+  const output = [];
+  let i = 0;
+  while (i < run.length) {
+    const start = i;
+    // Neutral tone is written before the syllable; accept a trailing dot
+    // at the end of a run as well.
+    const neutral = run[i] === "˙" && BOPOMOFO.test(run[i + 1] || "");
+    if (neutral) i++;
+    // Dialect and historical letters have no standard Mandarin equivalent.
+    // Keep their following rime and tone together rather than inventing a reading.
+    if (BOPOMOFO.test(run[i] || "") && !Object.hasOwn(INITIALS, run[i]) &&
+        !MEDIAL.test(run[i]) && !FINAL.test(run[i])) {
+      i++;
+      if (MEDIAL.test(run[i] || "")) i++;
+      if (FINAL.test(run[i] || "")) i++;
+      if (Object.hasOwn(TONES, run[i]) && (run[i] !== "˙" || !BOPOMOFO.test(run[i + 1] || ""))) i++;
+      output.push({ text: run.slice(start, i), converted: false });
+      continue;
+    }
+    const initial = INITIALS[run[i]] || "";
+    if (initial) i++;
+    const finalStart = i;
+    if (MEDIAL.test(run[i] || "")) i++;
+    if (FINAL.test(run[i] || "")) i++;
+    const finalText = run.slice(finalStart, i);
+    if (!initial && !finalText) {
+      output.push({ text: run.slice(start, i + 1), converted: false });
+      i++;
+      continue;
+    }
+    let tone = neutral ? "˙" : "ˉ";
+    if (Object.hasOwn(TONES, run[i]) && (run[i] !== "˙" || !BOPOMOFO.test(run[i + 1] || ""))) {
+      if (neutral) {
+        output.push({ text: run.slice(start, ++i), converted: false });
+        continue;
+      }
+      tone = run[i++];
+    }
+    const syllable = pinyinSyllable(initial, FINALS[finalText]);
+    const valid = syllable && (!finalText || Object.hasOwn(FINALS, finalText));
+    output.push({ text: valid ? withTone(syllable, tone) : run.slice(start, i), converted: Boolean(valid) });
+  }
+  return output.map((item, index) => (index && item.converted && output[index - 1].converted ? " " : "") + item.text).join("");
+}
+
+export function transliterateBopomofo(text, preferences = {}) {
+  if (preferences.translitBopomofo === false) return text;
+  return text.replace(/[\p{Script=Bopomofo}ˉˊˇˋ˙]+/gu,
+    run => BOPOMOFO.test(run) ? transliterateRun(run) : run);
+}

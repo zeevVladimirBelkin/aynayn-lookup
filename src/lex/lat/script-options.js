@@ -149,7 +149,8 @@ export const OTHER_SCRIPT_OPTIONS = [
       { title: "WanaKana", url: "https://github.com/WaniKani/WanaKana" }
     ]
   },
-  KOREAN_SCRIPT_OPTION
+  KOREAN_SCRIPT_OPTION,
+  { id: "translitBopomofo", label: "Bopomofo (Zhuyin)", standard: "Hanyu Pinyin" }
 ];
 export const OTHER_SCRIPT_PREFERENCE_IDS = OTHER_SCRIPT_OPTIONS.map(option => option.id);
 export const ETHIOPIC_SCRIPT_OPTION = {

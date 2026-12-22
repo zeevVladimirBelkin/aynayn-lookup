@@ -25,6 +25,7 @@ import { transliterateEuropean, greekNumeralValue, isGreekNumeralText } from "./
 import { transliterateThai } from "./thai-latin.js";
 import { transliterateJapanese, transliterateJapaneseParts } from "../ja/japanese.js";
 import { transliterateKorean } from "./korean-latin.js";
+import { transliterateBopomofo } from "./bopomofo-latin.js";
 import { transliterateEthiopic } from "./ethiopic-latin.js";
 import { convertGeezNumber, convertGeezNumerals, isGeezNumeralText } from "../geez-numerals.js";
 
@@ -40,7 +41,7 @@ export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
   const japanese = transliterateJapanese(thai, preferences);
   const korean = transliterateKorean(japanese, preferences);
-  return transliterateEuropean(transliterateIndic(korean, preferences), preferences);
+  return transliterateBopomofo(transliterateEuropean(transliterateIndic(korean, preferences), preferences), preferences);
 }
 
 function transliterateIndependentScripts(text, preferences) {
@@ -94,9 +95,9 @@ export function transliterateForTarget(source, hebrewResult, target, preferences
   if (preferences.smartLatin === false) return transliterateLatin(source, preferences);
   // Assemble the reading before Japanese conversion so kana at an ICU word
   // boundary can still form a doubled consonant or a syllabic-n apostrophe.
-  const smartPreferences = { ...preferences, translitJapanese: false };
+  const smartPreferences = { ...preferences, translitJapanese: false, translitBopomofo: false };
   const result = smartLatinParts(source, smartPreferences).map(part => part.trans).join("");
-  return transliterateJapanese(result, preferences);
+  return transliterateBopomofo(transliterateJapanese(result, preferences), preferences);
 }
 
 function smartLatinParts(source, preferences, wordContext = undefined) {

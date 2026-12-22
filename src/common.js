@@ -167,6 +167,23 @@ Zeev Belkin. All Rights Reserved.
       return null;
     }
 
+    // ICU can separate Zhuyin tone marks from their syllables. Keep contiguous
+    // phonetic runs intact for both provider word counts and clickable results.
+    // No lexical word boundaries can be inferred from unspaced Zhuyin alone.
+    if (/\p{Script=Bopomofo}/u.test(input)) {
+      const runs = Array.from(input.matchAll(/[\p{Script=Bopomofo}ˉˊˇˋ˙]+/gu))
+        .filter(match => /\p{Script=Bopomofo}/u.test(match[0]));
+      const result = [];
+      let offset = 0;
+      for (const match of runs) {
+        if (match.index > offset) result.push(...segmentText(input.slice(offset, match.index), fallbackSegmenter));
+        result.push({ text: match[0], isword: true });
+        offset = match.index + match[0].length;
+      }
+      if (offset < input.length) result.push(...segmentText(input.slice(offset), fallbackSegmenter));
+      return result;
+    }
+
     const originalSegments = wordSegmenter ? Array.from(wordSegmenter.segment(input), function (segment) {
       return {
         text: segment.segment,
