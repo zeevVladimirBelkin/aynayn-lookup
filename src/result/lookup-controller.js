@@ -34,7 +34,7 @@ import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./tr
 import { flattenServices } from "./service-labels.js";
 import { currentFrameUrl } from "./frame-utils.js";
 import { toggleHidden } from "./dom.js";
-import { normalizeTranslitFontSize, tashkeelSettingsChanged, translitDisplayModeChanged, preferencesRequireLookupRefresh } from "./preferences.js";
+import { normalizeTranslitFontSize, tashkeelSettingsChanged, translitDisplayModeChanged, preferencesRequireLookupRefresh, arabicReadingChanged } from "./preferences.js";
 import { ResultComponent } from "./component.js";
 import { TranslitPane } from "./translit-pane.js";
 import { SandhiPanel } from "./sandhi-panel.js";
@@ -1144,7 +1144,8 @@ export class LookupController extends ResultComponent {
     this.setPreferences(nextPreferences);
     if (translitDisplayModeChanged(previousPreferences, nextPreferences)) {
       const harakatChanged = tashkeelSettingsChanged(previousPreferences, nextPreferences);
-      this.translit.refreshTranslitPaneForDisplayMode(harakatChanged);
+      this.translit.refreshTranslitPaneForDisplayMode(harakatChanged,
+        arabicReadingChanged(previousPreferences, nextPreferences));
     }
     // A word lookup waiting on this setting builds its model from the latest preferences.
     if (this.pendingLookup?.enablingOnlineSources) return;

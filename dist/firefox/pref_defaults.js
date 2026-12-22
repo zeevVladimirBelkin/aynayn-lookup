@@ -22,6 +22,59 @@ Zeev Belkin. All Rights Reserved.
 (function (global) {
   const AynAyn = global.AynAyn || {};
 
+  // A single registry supplies the available profiles, descriptions, references
+  // and per-profile preference controls. Resolver dispatch lives in transliterate-word.js.
+  AynAyn.ARABIC_READING_PROFILES = [
+    {
+      value: "msa",
+      label: "Default (MSA)",
+      description: "Standard Arabic reading from the original or restored Arabic pointing."
+    },
+    {
+      value: "ancientHejazi",
+      legacyPreference: "ancientHejaziReading",
+      label: "Ancient Hejazi",
+      description: "Reconstructed reading with historical hamza treatment and vowel length, based on the following research, with assistance from ChatGPT:",
+      references: [
+        {
+          title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
+          url: "https://doi.org/10.1163/9789004506251"
+        },
+        {
+          title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
+          url: "https://doi.org/10.2143/ORI.87.1.3293194"
+        },
+        {
+          title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
+          url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
+        }
+      ]
+    },
+    {
+      value: "urbanPalestinian",
+      label: "Urban Palestinian",
+      description: "Experimental projection of selected dialect sounds onto Hebrew and Smart Latin without modifying Arabic pointing.",
+      suboptions: [
+        { id: "urbanPalestinianJimAsZh", label: "Pronounce Jim (ج) as /ʒ/ (ז׳) instead of /dʒ/ (גּ)" }
+      ],
+      references: [
+        { title: "Jarrar et al. (2017) — Curras: an annotated corpus for Palestinian Arabic", url: "https://jarrar.info/publications/JHRAZ17.pdf" },
+        { title: "Abo Mokh and Davis (2020) — What triggers imāla", url: "https://doi.org/10.1075/sal.9.02abo" }
+      ]
+    }
+  ];
+
+  AynAyn.resolveArabicReadingProfile = function (preferences) {
+    if (preferences?.arabicReadingProfile !== undefined) {
+      return AynAyn.ARABIC_READING_PROFILES.some(profile => profile.value === preferences.arabicReadingProfile)
+        ? preferences.arabicReadingProfile : "msa";
+    }
+    // Migrate the published Ancient Hejazi preference; the experimental
+    // Palestinian flag was never released.
+    return AynAyn.ARABIC_READING_PROFILES.find(profile =>
+      profile.legacyPreference && preferences?.[profile.legacyPreference] === true)?.value ?? "msa";
+  };
+
   AynAyn.DEFAULT_PREFERENCES = {
     // Enable diagnostic behavior intended for development and troubleshooting.
     debug: false,
@@ -51,8 +104,10 @@ Zeev Belkin. All Rights Reserved.
     useShvaForHamzaOnly: true,
     // Read standalone maddah as elongation rather than composing Alif Madda.
     ignoreStandaloneMadda: true,
-    // Ancient Hejazi reading reconstruction.
-    ancientHejaziReading: false,
+    // Mutually exclusive Arabic pronunciation profile; independent of tashkeel.
+    arabicReadingProfile: "msa",
+    // Optional urban fricative reflex of Jim, rather than the default affricate.
+    urbanPalestinianJimAsZh: false,
     // Choose the transliteration form for Alif with Hamza Below:
     // - "alefWithShvaAndAlefWithHiriq": Hiriq; retain Shva + Alef for unwritten kasra.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).

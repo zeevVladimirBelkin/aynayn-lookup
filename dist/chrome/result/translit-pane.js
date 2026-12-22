@@ -157,12 +157,16 @@ export class TranslitPane extends ResultComponent {
     }
   }
 
-  async refreshTranslitPaneForDisplayMode(harakatChanged = false) {
+  async refreshTranslitPaneForDisplayMode(harakatChanged = false, readingChanged = false) {
     const self = this;
     const previousModel = self.model;
     if (!previousModel) return;
     const selectedPreferences = self.getPreferences();
-    const model = harakatChanged ? refreshTashkeelParts(previousModel, selectedPreferences) : previousModel;
+    // A pronunciation change must rebuild the cached Hebrew rendition as well
+    // as Smart Latin. Reuse the current MSA tashkeel predictions, if available.
+    const model = harakatChanged ? refreshTashkeelParts(previousModel, selectedPreferences) :
+      readingChanged ? refreshTashkeelParts(previousModel, selectedPreferences, previousModel.tashkeelReadings) :
+      previousModel;
     if (model !== previousModel) {
       // Show the statistical reading while Rawi prepares the contextual reading.
       self.model = model;

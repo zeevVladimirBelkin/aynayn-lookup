@@ -992,7 +992,7 @@ AynAyn.rawApi.storage.onChanged.addListener(function (changes, areaName) {
     refreshOpenResultMode().catch(() => {});
   }
   if (areaName === "sync" && changes.preferences && changes.preferences.newValue) {
-    currentPreferences = Object.assign(AynAyn.cloneDefaults(), changes.preferences.newValue);
+    currentPreferences = AynAyn.normalizePreferences(changes.preferences.newValue);
     syncTitleForActiveTab();
   }
 });

@@ -45,6 +45,14 @@ export function tashkeelSettingsChanged(previousPreferences, nextPreferences) {
         (previousPreferences?.[key] === true) !== (nextPreferences?.[key] === true));
 }
 
+export function arabicReadingChanged(previous, next) {
+    const profile = AynAyn.resolveArabicReadingProfile(next);
+    if (AynAyn.resolveArabicReadingProfile(previous) !== profile) return true;
+    return AynAyn.ARABIC_READING_PROFILES.find(item => item.value === profile)?.suboptions?.some(({ id }) =>
+      (previous?.[id] ?? AynAyn.DEFAULT_PREFERENCES[id]) !==
+      (next?.[id] ?? AynAyn.DEFAULT_PREFERENCES[id])) ?? false;
+}
+
 export function translitDisplayModeChanged(previousPreferences, nextPreferences) {
     const displayMode = normalizeTranslitDisplayMode(nextPreferences?.translitDisplayMode);
     return normalizeTranslitDisplayMode(previousPreferences?.translitDisplayMode) !== displayMode ||
@@ -54,8 +62,10 @@ export function translitDisplayModeChanged(previousPreferences, nextPreferences)
       (previousPreferences?.smartLatin !== false) !== (nextPreferences?.smartLatin !== false) ||
       (previousPreferences?.suppressComments ?? AynAyn.DEFAULT_PREFERENCES.suppressComments) !==
         (nextPreferences?.suppressComments ?? AynAyn.DEFAULT_PREFERENCES.suppressComments) ||
+      (nextPreferences?.translitTarget !== "latin" || nextPreferences?.smartLatin !== false) &&
+        arabicReadingChanged(previousPreferences, nextPreferences) ||
       (nextPreferences?.translitTarget === "latin" && nextPreferences?.smartLatin !== false &&
-        ["omitSilentArticleLetters", "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"]
+        ["omitSilentArticleLetters", "replaceShadda", "ignoreStandaloneMadda"]
           .some(key => (previousPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]) !==
             (nextPreferences?.[key] ?? AynAyn.DEFAULT_PREFERENCES[key]))) ||
       SCRIPT_TRANSLITERATION_PREFERENCE_IDS.some(key =>
@@ -81,6 +91,9 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "arabicTashkeelMode" &&
         key !== "arabicProsodyFilter" &&
         key !== "arabicDictionaryAgreement" &&
+        key !== "arabicReadingProfile" &&
+        !AynAyn.ARABIC_READING_PROFILES.some(profile => profile.legacyPreference === key ||
+          profile.suboptions?.some(option => option.id === key)) &&
         key !== "translitTarget" &&
         key !== "smartLatin" &&
         key !== "keepPrimaryGoogleAiSelected" &&

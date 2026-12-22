@@ -401,23 +401,10 @@ export const TABS = [
                 label: "Read standalone Madda as vowel elongation"
               },
               {
-                id: "ancientHejaziReading",
-                label: "Ancient Hejazi reading reconstruction: no Hamza, long vowels instead, etc",
-                description: "Reconstructed reading based on the following research, with assistance from ChatGPT:",
-                references: [
-                  {
-                    title: "Marijn van Putten (2022) — Quranic Arabic: From its Hijazi Origins to its Classical Reading Traditions",
-                    url: "https://doi.org/10.1163/9789004506251"
-                  },
-                  {
-                    title: "Marijn van Putten (2018) — Hamzah in the Quranic Consonantal Text",
-                    url: "https://doi.org/10.2143/ORI.87.1.3293194"
-                  },
-                  {
-                    title: "Marijn van Putten (2019) — Inferring the Phonetics of Quranic Arabic from the Quranic Consonantal Text",
-                    url: "https://doi.org/10.34874/PRSM.ijal-vol5.16945"
-                  }
-                ]
+                id: "arabicReadingProfile",
+                kind: "select",
+                label: "Arabic pronunciation profile",
+                options: AynAyn.ARABIC_READING_PROFILES
               },
               {
                 id: "use4AlifHamzaBelow",

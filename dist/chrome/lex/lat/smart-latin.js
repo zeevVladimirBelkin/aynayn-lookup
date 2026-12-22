@@ -91,6 +91,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         const source = String(group.source).normalize("NFKC");
         const modifiers = attrs.modifiers || [];
         const tail = () => append(literal(group.tail?.map(item => item.character).join("")));
+        if (reading?.kind === "dialect-consumed") { tail(); continue; }
         if (reading?.kind === "silent") {
             annotate(sourceSpelling(group));
             appendTanwin(group);
@@ -114,7 +115,8 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         }
         let consonant = letters[source];
         const currentBase = String(sequence.characters[group.sourceIndex]).normalize("NFKC");
-        if (reading?.baseSpelling && source === "ج") consonant = "g";
+        if (reading?.latinConsonant !== undefined) consonant = reading.latinConsonant;
+        else if (reading?.baseSpelling && source === "ج") consonant = "g";
         else if (reading?.kind === "glide" || reading?.kind === "consonant") consonant = letters[currentBase];
         else if (base.hamzaConsonant || attrs.alif_madda) consonant = "ʾ";
         else if (reading?.kind === "vowel-carrier") consonant = "";
@@ -160,6 +162,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
             const quality = mark.fatha ? "a" : mark.kasrah ? "i" : mark.damma ? "u" :
                 modifier.character === "ٰ" ? "a" : null;
             if (quality) {
+                if (reading?.changes && reading.vowelQuality) continue;
                 if (!emittedQualities.has(quality)) {
                     append(length === quality ? longVowels[length] : quality, true, attrs,
                         mark.recoveredModifier || quality === "a" && recoveredLongA);

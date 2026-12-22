@@ -1196,6 +1196,33 @@ textarea:focus,
   align-items: center;
 }
 
+.option-item--select[for="arabicReadingProfile"] {
+  grid-template-columns: minmax(0, 270px) minmax(180px, 1fr);
+}
+
+.option-item--select[for="arabicReadingProfile"] select {
+  max-width: 260px;
+}
+
+/* All choices share one grid cell; the tallest one determines its height
+   at the current width, including text wrapping and additional options. */
+.option-choice-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 10px;
+}
+
+.option-choice-panel {
+  grid-area: 1 / 1;
+  align-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.option-choice-panel[inert] {
+  visibility: hidden;
+}
+
 .translit-target-row {
   display: flex;
   flex-wrap: wrap;

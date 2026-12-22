@@ -24,6 +24,7 @@ import { heb, ar, isSyr, isWordLetter, allHejazi } from "../legacy/tables.js";
 import { parseWord } from "./parsed-word.js";
 import { analyzeSyriacMarks } from "./syriac-marks.js";
 import { resolveAncientHejaziReading } from "./hejazi-reading.js";
+import { resolveUrbanPalestinianReading } from "./urban-palestinian-reading.js";
 import { prepareWordReading } from "./word-reading.js";
 import { makeSofit, concat, restrictShvaToAlef } from "./word-helpers.js";
 
@@ -54,21 +55,31 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     AynAyn.DEFAULT_PREFERENCES.useShvaForHamzaOnly,
     ignoreStandaloneMadda:
     AynAyn.DEFAULT_PREFERENCES.ignoreStandaloneMadda,
-    ancientHejaziReading:
-    AynAyn.DEFAULT_PREFERENCES.ancientHejaziReading,
+    arabicReadingProfile: AynAyn.DEFAULT_PREFERENCES.arabicReadingProfile,
+    urbanPalestinianJimAsZh: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianJimAsZh,
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
 
+// Dispatch selected pronunciation projections without changing their linguistic rules.
+const ARABIC_READING_RESOLVERS = {
+    ancientHejazi: (characters, analysis, options) => ({
+        hejaziReadings: resolveAncientHejaziReading(characters, analysis, options)
+    }),
+    urbanPalestinian: (characters, analysis, options) => ({
+        urbanReadings: resolveUrbanPalestinianReading(characters, analysis, options)
+    })
+};
+
 // Resolve context from parsed letters and modifiers; serialize only after rendering.
 function buildTransliterationSequence(text, options, context = undefined) {
-    options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{});
+    const arabicReadingProfile = AynAyn.resolveArabicReadingProfile(options);
+    options=Object.assign({},DEFAULT_TRANSLITERATION_OPTIONS,options||{}, { arabicReadingProfile });
     const {
         replaceShadda, omitDageshFromUngeminatedDaletTav, suppressComments, dontUseSofiyot,
         useHatafPatah4AlifHamzaAbove, use4AlifHamzaBelow,
         useHatafQamatz4WawHamzaAbove,
-        useShvaForHamzaOnly,
-        ancientHejaziReading
+        useShvaForHamzaOnly
     } = options;
     const word = typeof text === 'string' ? text : text ? String.fromCodePoint(...text) : '';
     const { initials, parsedWord, canInferMissingVowels } = prepareWordReading(word, options, context);
@@ -112,11 +123,15 @@ function buildTransliterationSequence(text, options, context = undefined) {
     const silentWawIndex = silentWawOffset < 0 ? -1 : characters.findIndex((c, index) =>
         index > silentWawOffset && c.attributes.waw && !c.attributes.hamza_above);
     const sourceCharacters = characters.map(character => character.clone());
-    const hejaziReadings = ancientHejaziReading && arabicWord
-        ? resolveAncientHejaziReading(characters, analysis, { silentWawIndex, omittedAlifIndices }) : null;
+    const { urbanReadings = null, hejaziReadings = null } = arabicWord
+        ? ARABIC_READING_RESOLVERS[arabicReadingProfile]?.(characters, analysis, {
+            silentWawIndex, omittedAlifIndices, omitDageshFromUngeminatedDaletTav,
+            jimAsZh: options.urbanPalestinianJimAsZh
+        }) ?? {} : {};
     function neighbour(index, step, distance = 1) {
         while (distance-- > 0) {
-            do { index += step; } while (omittedAlifIndices.has(index) || hejaziReadings?.get(index)?.kind === 'silent');
+            do { index += step; } while (omittedAlifIndices.has(index) || hejaziReadings?.get(index)?.kind === 'silent' ||
+                urbanReadings?.get(index)?.kind === 'dialect-consumed');
         }
         return characters[index];
     }
@@ -188,7 +203,13 @@ function buildTransliterationSequence(text, options, context = undefined) {
         if (omittedAlifIndices.has(index)) continue;
         const character = characters[index];
         const attrs = character.attributes;
-        const reading = hejaziReadings?.get(index);
+        const reading = urbanReadings?.get(index) || hejaziReadings?.get(index);
+        if (reading?.kind === "dialect-consumed") {
+            groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
+                tokens: marks(attrs.tail, attrs), silent: true, consonantSukun: false, bracketed: false,
+                tanwin: [], tail: marks(attrs.nol, attrs) });
+            continue;
+        }
         const previous = neighbour(index, -1)?.attributes || {};
         if (reading?.kind === 'silent') {
             if (attrs.madda || attrs.madda_above) maddaOwners.add(previous);
@@ -525,7 +546,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
     }
 
     return { sequence, groups, characters, sourceCharacters, options, arabicWord,
-        canInferMissingVowels, hejaziReadings, wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners };
+        canInferMissingVowels, hejaziReadings, urbanReadings, wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners };
 }
 
 // Hebrew serialization consumes the same source-aware reading sequence as Latin.

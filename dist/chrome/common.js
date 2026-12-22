@@ -69,6 +69,12 @@ Zeev Belkin. All Rights Reserved.
 
     delete supplied[LEGACY_ACADEMIC_PREFERENCE];
 
+    supplied.arabicReadingProfile = AynAyn.resolveArabicReadingProfile(supplied);
+    for (const profile of AynAyn.ARABIC_READING_PROFILES) {
+      if (profile.legacyPreference) delete supplied[profile.legacyPreference];
+    }
+    // Discard the unpublished experimental flag, rather than migrating it.
+    delete supplied.urbanPalestinianReading;
     const merged = Object.assign(cloneDefaults(), supplied);
     const checkedLanguages = LOOKUP_TARGET_LANGUAGES.filter(language => merged[language.id]);
     const requestedLanguage = supplied.primaryLookupLanguage ?? (legacyTarget || merged.primaryLookupLanguage);

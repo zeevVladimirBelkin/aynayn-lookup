@@ -70,6 +70,8 @@ import {
     }
   }
 
+  const choicePanels = new WeakMap();
+
   function buildSelectOption(item) {
     const label = document.createElement("label");
     label.className = "option-item option-item--select";
@@ -88,6 +90,7 @@ import {
     select.name = item.id;
     const choices = item.options ?? [];
     const hasChoiceDescriptions = choices.some(option => option.description);
+    const hasChoicePanels = choices.some(choice => choice.references?.length || choice.suboptions?.length);
     let optionDescription;
     if (item.description || hasChoiceDescriptions) {
       optionDescription = document.createElement("span");
@@ -102,7 +105,7 @@ import {
       }
       optionTitle.id = item.id + "-label";
       select.setAttribute("aria-labelledby", optionTitle.id);
-      select.setAttribute("aria-describedby", optionDescription.id);
+      if (!hasChoicePanels || !hasChoiceDescriptions) select.setAttribute("aria-describedby", optionDescription.id);
     }
     select.disabled = Boolean(item.disabled);
     if (item.disabledReason) {
@@ -121,12 +124,54 @@ import {
 
     label.appendChild(copy);
     label.appendChild(select);
-    if (hasChoiceDescriptions) {
+    if (hasChoiceDescriptions && !hasChoicePanels) {
       label.appendChild(optionDescription);
       syncSelectDescription(select);
       select.addEventListener("change", () => syncSelectDescription(select));
     }
-    const control = withOptionReferences(label, item);
+    let control = withOptionReferences(label, item);
+    if (hasChoicePanels) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "option-with-suboptions";
+      wrapper.appendChild(control);
+      const details = document.createElement("div");
+      details.className = "option-choice-panels";
+      wrapper.appendChild(details);
+      const panels = [];
+      for (const choice of choices) {
+        const panel = document.createElement("div");
+        panel.className = "option-choice-panel";
+        panel.id = item.id + "-" + choice.value + "-details";
+        let description;
+        if (choice.description) {
+          description = document.createElement("div");
+          description.className = "option-description option-choice-description";
+          description.id = item.id + "-" + choice.value + "-description";
+          description.textContent = choice.description;
+          panel.appendChild(description);
+        }
+        const body = document.createElement("div");
+        if (choice.suboptions?.length) {
+          const group = document.createElement("fieldset");
+          group.className = "option-suboptions";
+          group.setAttribute("aria-label", choice.label);
+          for (const suboption of choice.suboptions) group.appendChild(buildStandardOption(suboption));
+          body.appendChild(group);
+        }
+        if (choice.references?.length || choice.suboptions?.length) {
+          panel.appendChild(withOptionReferences(body, {
+            id: item.id + "-" + choice.value,
+            references: choice.references
+          }));
+        }
+        details.appendChild(panel);
+        panels.push({ choice, panel, description });
+      }
+      choicePanels.set(select, panels);
+      syncSelectDescription(select);
+      select.addEventListener("change", () => syncSelectDescription(select));
+      control = wrapper;
+    }
     if (item.id === "translitTarget") {
       const row = document.createElement("div");
       row.className = "translit-target-row";
@@ -141,6 +186,22 @@ import {
     const description = select.nextElementSibling;
     if (description?.hasAttribute("data-select-description")) {
       description.textContent = select.selectedOptions[0]?.dataset.description ?? "";
+    }
+    for (const { choice, panel, description } of choicePanels.get(select) || []) {
+      const inactive = choice.value !== select.value;
+      // Keep inactive panels in layout to reserve the tallest profile's height.
+      panel.inert = inactive;
+      if (!inactive && description) select.setAttribute("aria-describedby", description.id);
+      else if (!inactive && !select.closest("label")?.querySelector(".option-description")) {
+        select.removeAttribute("aria-describedby");
+      }
+      for (const { id } of choice.suboptions || []) {
+        const control = document.getElementById(id);
+        if (control) {
+          control.disabled = inactive || select.disabled;
+          control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+        }
+      }
     }
   }
 
@@ -802,6 +863,8 @@ import {
       } else if (field && field.type === "select-one" && key !== PRIMARY_LOOKUP_LANGUAGE_OPTION.id) {
         if (key === "arabicTashkeelMode") {
           field.value = normalizeTashkeelMode(preferences[key]);
+        } else if (key === "arabicReadingProfile") {
+          field.value = AynAyn.resolveArabicReadingProfile(preferences);
         } else {
           field.value = key === "sanskritReadingPreset" ? sanskritReadingMode(preferences) :
             typeof preferences[key] === "string" ? preferences[key] : "";
@@ -916,8 +979,10 @@ import {
       "dontUseSofiyot"
     ]) disable(id, latin);
     for (const id of [
-      "replaceShadda", "ignoreStandaloneMadda", "ancientHejaziReading"
+      "replaceShadda", "ignoreStandaloneMadda", "arabicReadingProfile"
     ]) disable(id, pureIso);
+    const profile = form.elements.namedItem("arabicReadingProfile");
+    if (profile) syncSelectDescription(profile);
     disable("omitSilentArticleLetters", pureIso || !suppress.checked);
   }
 
