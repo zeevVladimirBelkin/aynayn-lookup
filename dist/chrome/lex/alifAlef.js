@@ -385,6 +385,13 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
                 if (context.certainSyntaxReading) part.hasSyntaxRecovery = true;
                 const vocalized = sourceVocalization(context.wordReading);
                 if (vocalized) part.sourceVocalization = vocalized;
+                const phonetics = options.palestinianPhonetics?.get(i);
+                // The prediction belongs to precisely this MSA candidate, not
+                // merely a similarly spelled word from an earlier lookup.
+                if (phonetics?.source === part.src &&
+                    phonetics.pointed === (vocalized?.text ?? part.src).normalize("NFC")) {
+                    context.palestinianPhonetics = phonetics.prediction;
+                }
             }
             if (wordRenderer) {
                 const recoveredModifiers = [];

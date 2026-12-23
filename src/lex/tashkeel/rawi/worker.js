@@ -20,16 +20,18 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import * as ort from "../../../onnxruntime/ort.wasm.min.mjs";
+import { createPalestinianPhoneticsModel, encodeWord } from "./vendor/palestinian/palestinian-phonetics.js";
+
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.proxy = false;
+ort.env.wasm.wasmPaths = new URL("../../../onnxruntime/", import.meta.url).href;
 
 const maxSequenceLength = 1024;
 const isHaraka = /^[\u064b-\u0652\u0670]$/u;
-let runtime;
+let runtime, palestinianRuntime;
 const queue = [];
 
 async function initialize() {
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.proxy = false;
-    ort.env.wasm.wasmPaths = new URL("../../../onnxruntime/", import.meta.url).href;
     const response = await fetch(new URL("./vendor/rawi/vocab.json", import.meta.url));
     if (!response.ok) throw new Error("Unable to load the Rawi vocabulary.");
     const { char_to_idx: characters, diac_to_idx: classes } = await response.json();
@@ -88,11 +90,38 @@ async function predict(passages) {
     return predictions;
 }
 
+async function predictPalestinian(words) {
+    palestinianRuntime ??= await createPalestinianPhoneticsModel({
+        ort,
+        modelUrl: new URL("./vendor/palestinian/model.onnx", import.meta.url).href,
+        metadataUrl: new URL("./vendor/palestinian/runtime-metadata.json", import.meta.url).href
+    });
+    const predictions = Array(words.length).fill(null);
+    // Reject unsupported words individually; one foreign character must not
+    // prevent correction of the rest of the passage. Bound padded batches.
+    for (let start = 0; start < words.length; start += 256) {
+        const active = [];
+        for (let index = start; index < Math.min(start + 256, words.length); index++) {
+            const word = words[index];
+            if (typeof word !== "string" || word.length > 128) continue;
+            try {
+                if (encodeWord(word, palestinianRuntime.metadata).vowelEvidence) active.push(index);
+            } catch {
+                // Unknown grapheme or invalid input: retain the ordinary reading.
+            }
+        }
+        if (!active.length) continue;
+        const result = await palestinianRuntime.predictWords(active.map(index => words[index]));
+        active.forEach((index, i) => { predictions[index] = result[i]; });
+    }
+    return predictions;
+}
+
 async function runQueue() {
     while (queue.length) {
-        const { id, passages } = queue[0];
+        const { id, kind, passages, words } = queue[0];
         try {
-            const predictions = await predict(passages);
+            const predictions = kind === "palestinian" ? await predictPalestinian(words) : await predict(passages);
             self.postMessage({ id, predictions });
         } catch (error) {
             self.postMessage({ id, error: error?.message ?? String(error) });

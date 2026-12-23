@@ -21,16 +21,17 @@ Zeev Belkin. All Rights Reserved.
 */
 import { transliterate2 } from "../alifAlef.js";
 
-export function refreshTashkeelParts(model, preferences, tashkeelReadings) {
+export function refreshTashkeelParts(model, preferences, tashkeelReadings, palestinianPhonetics) {
     if (typeof model.input !== "string" || !/[\p{Script=Arabic}]/u.test(model.input)) return model;
 
-    const { textParts } = transliterate2(model.input, { ...preferences, tashkeelReadings }, model.wordContext);
+    const { textParts } = transliterate2(model.input, { ...preferences, tashkeelReadings, palestinianPhonetics }, model.wordContext);
     if (textParts.length !== model.parts.length ||
         textParts.some(({ src }, index) => src !== model.parts[index].src)) return model;
 
     return {
         ...model,
         tashkeelReadings,
+        palestinianPhonetics,
         parts: model.parts.map((part, index) => {
             const { trans, recoveredModifiers, sourceVocalization } = textParts[index];
             return { ...part, trans: trans || part.src, recoveredModifiers, sourceVocalization };

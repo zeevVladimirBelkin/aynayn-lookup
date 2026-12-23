@@ -57,6 +57,8 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     AynAyn.DEFAULT_PREFERENCES.ignoreStandaloneMadda,
     arabicReadingProfile: AynAyn.DEFAULT_PREFERENCES.arabicReadingProfile,
     urbanPalestinianJimAsZh: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianJimAsZh,
+    urbanPalestinianShortO: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianShortO,
+    urbanPalestinianSuffixHolamMale: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianSuffixHolamMale,
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
@@ -126,7 +128,10 @@ function buildTransliterationSequence(text, options, context = undefined) {
     const { urbanReadings = null, hejaziReadings = null } = arabicWord
         ? ARABIC_READING_RESOLVERS[arabicReadingProfile]?.(characters, analysis, {
             silentWawIndex, omittedAlifIndices, omitDageshFromUngeminatedDaletTav,
-            jimAsZh: options.urbanPalestinianJimAsZh
+            jimAsZh: options.urbanPalestinianJimAsZh,
+            shortOStyle: options.urbanPalestinianShortO,
+            suffixHolamMale: options.urbanPalestinianSuffixHolamMale !== false,
+            phonetics: options.urbanPalestinianNeural === true ? context?.palestinianPhonetics : undefined
         }) ?? {} : {};
     function neighbour(index, step, distance = 1) {
         while (distance-- > 0) {
@@ -206,7 +211,9 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const reading = urbanReadings?.get(index) || hejaziReadings?.get(index);
         if (reading?.kind === "dialect-consumed") {
             groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
-                tokens: marks(attrs.tail, attrs), silent: true, consonantSukun: false, bracketed: false,
+                tokens: reading.annotationSpelling ? [literal(reading.annotationSpelling)] : marks(attrs.tail, attrs),
+                silent: true, consonantSukun: false,
+                bracketed: !suppressComments && reading.bracketed === true,
                 tanwin: [], tail: marks(attrs.nol, attrs) });
             continue;
         }
@@ -467,7 +474,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             // he with mappiq. Silence and unresolved readings cannot assert it.
             const syriacHe = syriac && baseAttributes?.h === heb.hey &&
                 !syriacSilent && !attrs.a_dead_mother && syriacMark?.kind !== 'unknown';
-            if (attrs.arabic_hey || (syriacHe && !attrs.dagesh)) {
+            if ((attrs.arabic_hey && reading?.kind !== 'possessive-suffix') || (syriacHe && !attrs.dagesh)) {
                 tokens.splice(1, 0, literal(heb.dagesh));
             }
             if (attrs.syame) {
@@ -522,9 +529,10 @@ function buildTransliterationSequence(text, options, context = undefined) {
             // Lengthening matres have already lost their sukun. An unresolved
             // bare waw/yud still needs a preceding vowel or sukun to prove its role.
             consonantSukun: !silent && isWordLetter(String(character)) && !attrs.nol && !attrs.madda &&
-                Boolean(attrs.sukoon) && !attrs.hasAnySoundingVowel &&
+                Boolean(attrs.sukoon) && !attrs.hasAnySoundingVowel && !reading?.vowelQuality &&
                 (!(attrs.waw || attrs.yud) || Boolean(attrs.shadda || previous.vowels || previous.sukoon)),
-            bracketed: !suppressComments && !silentDaggerWaw && !silentTanwinCarrier && silent,
+            bracketed: !suppressComments && (reading?.bracketed === true ||
+                !silentDaggerWaw && !silentTanwinCarrier && silent),
             tanwin: index === tanwinEndIndex ? tanwin : [],
             tail: marks(attrs.nol, attrs)
         });

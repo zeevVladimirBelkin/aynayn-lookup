@@ -55,7 +55,19 @@ Zeev Belkin. All Rights Reserved.
       label: "Urban Palestinian",
       description: "Experimental projection of selected dialect sounds onto Hebrew and Smart Latin without modifying Arabic pointing.",
       suboptions: [
-        { id: "urbanPalestinianJimAsZh", label: "Pronounce Jim (ج) as /ʒ/ (ז׳) instead of /dʒ/ (גּ)" }
+        { id: "urbanPalestinianJimAsZh", label: "Pronounce Jim (ج) as /ʒ/ (ז׳) instead of /dʒ/ (גּ)" },
+        {
+          id: "urbanPalestinianShortO",
+          kind: "select",
+          label: "Render short /o/ in Hebrew as",
+          options: [
+            { value: "holamHaser", label: "Holam haser (בֹ)" },
+            { value: "qamatsQatan", label: "Qamats qatan (בׇ)" },
+            { value: "hatafQamats", label: "Hataf qamats (בֳ)" }
+          ]
+        },
+        { id: "urbanPalestinianSuffixHolamMale", label: "Use holam male for the masculine possessive suffix (e.g. בָּאבּוֹ[ה])" },
+        { id: "urbanPalestinianNeural", label: "Use neural vowel correction (experimental)" }
       ],
       references: [
         { title: "Jarrar et al. (2017) — Curras: an annotated corpus for Palestinian Arabic", url: "https://jarrar.info/publications/JHRAZ17.pdf" },
@@ -108,6 +120,11 @@ Zeev Belkin. All Rights Reserved.
     arabicReadingProfile: "msa",
     // Optional urban fricative reflex of Jim, rather than the default affricate.
     urbanPalestinianJimAsZh: false,
+    // Select the Hebrew niqqud used for a short urban Palestinian /o/.
+    urbanPalestinianShortO: "holamHaser",
+    // Keep the masculine third-person possessive suffix visually distinct as holam male.
+    urbanPalestinianSuffixHolamMale: true,
+    urbanPalestinianNeural: false,
     // Choose the transliteration form for Alif with Hamza Below:
     // - "alefWithShvaAndAlefWithHiriq": Hiriq; retain Shva + Alef for unwritten kasra.
     // - "alefWithHatafHiriq": Alef with Hataf Hiriq (rendered as Shva+Hiriq).

@@ -148,7 +148,9 @@ function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) 
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
-    if (model.tashkeelReadings) displayPreferences = { ...displayPreferences, tashkeelReadings: model.tashkeelReadings };
+    if (model.tashkeelReadings || model.palestinianPhonetics) displayPreferences = {
+      ...displayPreferences, tashkeelReadings: model.tashkeelReadings, palestinianPhonetics: model.palestinianPhonetics
+    };
     const displayMode = normalizeTranslitDisplayMode(
       displayPreferences?.translitDisplayMode
     );

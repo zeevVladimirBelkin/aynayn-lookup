@@ -22,7 +22,7 @@ Zeev Belkin. All Rights Reserved.
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { refreshTashkeelParts } from "../lex/tashkeel/refresh.js";
-import { prepareRawiTashkeel } from "../lex/tashkeel/rawi/prepare.js";
+import { prepareArabicReading } from "../lex/tashkeel/rawi/prepare.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { normalizeTranslitFontSize, translitDisplayModeChanged } from "./preferences.js";
 import { ResultComponent } from "./component.js";
@@ -172,7 +172,7 @@ export class TranslitPane extends ResultComponent {
       self.model = model;
       self.setResultContent(prepareTransliteratedContent(model, true, selectedPreferences));
     }
-    const preparations = [prepareRawiTashkeel(model, selectedPreferences)];
+    const preparations = [prepareArabicReading(model, selectedPreferences)];
     if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
       preparations.push(
         prepareJapaneseTransliteration(model.input, selectedPreferences),

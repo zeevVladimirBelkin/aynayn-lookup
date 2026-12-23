@@ -76,6 +76,11 @@ Zeev Belkin. All Rights Reserved.
     // Discard the unpublished experimental flag, rather than migrating it.
     delete supplied.urbanPalestinianReading;
     const merged = Object.assign(cloneDefaults(), supplied);
+    if (!['holamHaser', 'qamatsQatan', 'hatafQamats'].includes(merged.urbanPalestinianShortO)) {
+      merged.urbanPalestinianShortO = AynAyn.DEFAULT_PREFERENCES.urbanPalestinianShortO;
+    }
+    merged.urbanPalestinianSuffixHolamMale = merged.urbanPalestinianSuffixHolamMale !== false;
+    merged.urbanPalestinianNeural = merged.urbanPalestinianNeural === true;
     const checkedLanguages = LOOKUP_TARGET_LANGUAGES.filter(language => merged[language.id]);
     const requestedLanguage = supplied.primaryLookupLanguage ?? (legacyTarget || merged.primaryLookupLanguage);
     merged.primaryLookupLanguage = resolvePrimaryLookupLanguage(requestedLanguage, checkedLanguages);

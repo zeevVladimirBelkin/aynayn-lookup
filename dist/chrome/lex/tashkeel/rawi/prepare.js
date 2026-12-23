@@ -20,7 +20,8 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { recoverSourceParts } from "../../alifAlef.js";
-import { arabicPassages } from "../model.js";
+import { arabicPassages, tashkeelWord } from "../model.js";
+import { AynAyn } from "../../../common-module.js";
 import { activeTashkeelMode } from "../modes.js";
 import { refreshTashkeelParts } from "../refresh.js";
 import { filterRawiReadings } from "./filter.js";
@@ -41,7 +42,7 @@ function getWorker() {
     const discard = ({ message }) => {
         instance.terminate();
         worker = undefined;
-        const error = new Error(message || "The Rawi worker stopped.");
+        const error = new Error(message || "The Arabic inference worker stopped.");
         for (const request of pending.values()) request.reject(error);
         pending.clear();
     };
@@ -51,13 +52,13 @@ function getWorker() {
     return instance;
 }
 
-function infer(passages) {
+function infer(payload) {
     const instance = getWorker();
     const id = ++requestId;
     return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
         try {
-            instance.postMessage({ id, passages });
+            instance.postMessage({ id, ...payload });
         } catch (error) {
             pending.delete(id);
             reject(error);
@@ -75,11 +76,50 @@ export async function prepareRawiTashkeel(model, preferences) {
     const passages = [...arabicPassages(firstStage)];
     if (!passages.length) return model;
     try {
-        const predictions = await infer(passages.map(passage => passage.map(({ word }) => word.bare)));
+        const predictions = await infer({ passages: passages.map(passage => passage.map(({ word }) => word.bare)) });
         const readings = filterRawiReadings(passages, firstStage, predictions, mode === "balanced");
         return refreshTashkeelParts(model, preferences, readings);
     } catch (error) {
         console.warn("Unable to run Rawi INT8. Using statistical Tashkeel.", error);
         return model;
     }
+}
+
+export async function preparePalestinianPhonetics(model, preferences) {
+    if (AynAyn.resolveArabicReadingProfile(preferences) !== "urbanPalestinian" ||
+        preferences?.urbanPalestinianNeural !== true ||
+        preferences?.translitDisplayMode === "original" ||
+        preferences?.translitTarget === "latin" && preferences?.smartLatin === false ||
+        model.palestinianPhonetics || typeof Worker === "undefined") return model;
+
+    const candidates = [];
+    for (const [index, part] of model.parts.entries()) {
+        if (!part.isword) continue;
+        const pointed = (part.sourceVocalization?.text ?? part.src).normalize("NFC");
+        const word = tashkeelWord(pointed);
+        // The model does not support dagger alif or conflicting/unknown marks.
+        if (!word || pointed.includes("\u0670") ||
+            !word.marks.some(marks => marks.some(mark => /[\u064b-\u0650]/u.test(mark)))) continue;
+        const partIndex = model.parts.length === 1 && Number.isInteger(model.wordContext?.partIndex)
+            ? model.wordContext.partIndex : index;
+        candidates.push({ partIndex, source: part.src, pointed });
+    }
+    if (!candidates.length) return model;
+    try {
+        const predictions = await infer({ kind: "palestinian", words: candidates.map(candidate => candidate.pointed) });
+        const readings = new Map();
+        candidates.forEach((candidate, index) => {
+            const prediction = predictions[index];
+            if (prediction) readings.set(candidate.partIndex, { ...candidate, prediction });
+        });
+        return refreshTashkeelParts(model, preferences, model.tashkeelReadings, readings);
+    } catch (error) {
+        console.warn("Unable to run Palestinian phonetic correction. Using rule-based pronunciation.", error);
+        return model;
+    }
+}
+
+export async function prepareArabicReading(model, preferences) {
+    const vocalized = await prepareRawiTashkeel(model, preferences);
+    return preparePalestinianPhonetics(vocalized, preferences);
 }
