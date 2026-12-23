@@ -22,7 +22,7 @@ Zeev Belkin. All Rights Reserved.
 import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { refreshTashkeelParts } from "../lex/tashkeel/refresh.js";
-import { prepareArabicReading } from "../lex/tashkeel/rawi/prepare.js";
+import { prepareArabicReading } from "../lex/tashkeel/inference/prepare.js";
 import { normalizeTranslitDisplayMode, prepareTransliteratedContent } from "./translit-markup.js";
 import { normalizeTranslitFontSize, translitDisplayModeChanged } from "./preferences.js";
 import { ResultComponent } from "./component.js";

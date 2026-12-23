@@ -36,7 +36,7 @@ import { prepareWordReading, sourceVocalization } from "./word-reading.js";
 import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 import { findTashkeelReadings } from "./tashkeel/restore.js";
 import { activeTashkeelMode } from "./tashkeel/modes.js";
-import { findUnconditionalReadings } from "./tashkeel/rawi/filter.js";
+import { findUnconditionalReadings } from "./tashkeel/inference/filter.js";
 import { filterProsodyReadings } from "./tashkeel/prosody/filter.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
