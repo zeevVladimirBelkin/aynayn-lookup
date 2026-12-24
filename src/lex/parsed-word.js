@@ -101,7 +101,9 @@ class CharacterAttributes {
         return this.#modifierCharacters.filter(record => record.appendTail).map(record => ({
             character: record.character,
             attributes: record.recoveredModifier ? { ...record.tableEntry, recoveredModifier: true }
-                : record.tableEntry ? { ...record.tableEntry } : null
+                : record.tableEntry ? { ...record.tableEntry } : null,
+            source: record.source ?? (record.recoveredModifier ? "unconditional" : "original"),
+            confidence: record.confidence === undefined ? 1 : record.confidence
         }));
     }
 
@@ -112,7 +114,13 @@ class CharacterAttributes {
 
     copyRecoveredModifiers(source) {
         for (const record of this.#modifierCharacters) {
-            if (record.appendTail && source.hasRecoveredModifier(record.character)) record.recoveredModifier = true;
+            if (!record.appendTail) continue;
+            const sourceRecord = source.#modifierCharacters.find(candidate =>
+                candidate.character === record.character && candidate.recoveredModifier);
+            if (!sourceRecord) continue;
+            record.recoveredModifier = true;
+            record.source = sourceRecord.source ?? "unconditional";
+            record.confidence = sourceRecord.confidence === undefined ? 1 : sourceRecord.confidence;
         }
     }
 
@@ -206,11 +214,12 @@ class CharacterAttributes {
         return this;
     }
 
-    addRecoveredModifier(character) {
-        return this.addModifierCharacter(character, true, true);
+    addRecoveredModifier(character, source = "unconditional", confidence = 1) {
+        return this.addModifierCharacter(character, true, true, source, confidence);
     }
 
-    addModifierCharacter(modifierCharacter, appendTail = true, recoveredModifier = false) {
+    addModifierCharacter(modifierCharacter, appendTail = true, recoveredModifier = false,
+        source = recoveredModifier ? "unconditional" : "original", confidence = 1) {
         if (this.#modifierCharacters.length === 0) {
             this.#baseAttributes = { ...this };
         }
@@ -227,7 +236,9 @@ class CharacterAttributes {
             tableEntry: modifierCharacter?.attributes?.t ??
                 transTable[charcode(character)],
             appendTail,
-            recoveredModifier
+            recoveredModifier,
+            source,
+            confidence
         };
         this.#modifierCharacters.push(record);
         this.#applyModifierCharacter(record);

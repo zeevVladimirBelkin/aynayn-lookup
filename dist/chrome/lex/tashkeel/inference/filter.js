@@ -206,6 +206,26 @@ function confirmUnlistedStem(word, proposed, lexicalFeatures) {
     return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
 }
 
+function readingProvenance(original, unconditional, statistical, final) {
+    const result = new Map();
+    for (const [position, marks] of final.marks.entries()) {
+        const sources = new Map();
+        for (const mark of marks) {
+            if (original.marks[position].includes(mark)) {
+                sources.set(mark, { source: "original", confidence: 1 });
+            } else if (unconditional?.marks[position]?.includes(mark)) {
+                sources.set(mark, { source: "unconditional", confidence: 1 });
+            } else if (statistical?.marks[position]?.includes(mark)) {
+                sources.set(mark, { source: "statistical", confidence: null });
+            } else {
+                sources.set(mark, { source: "unconditional", confidence: 1 });
+            }
+        }
+        if (sources.size) result.set(position, sources);
+    }
+    return result;
+}
+
 // With no proposals, only the fixed first-stage reading and certain syntax
 // endings participate. Ordinary word recovery supplies the remaining fixed marks.
 export function findUnconditionalReadings(parts) {
@@ -214,6 +234,7 @@ export function findUnconditionalReadings(parts) {
 
 export function filterRawiReadings(passages, parts, predictions, requireConfirmation = true) {
     const readings = new Map();
+    const provenance = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
     const syntaxForPassage = cachePassageSyntaxEvidence(parts, lexicalFeatures);
     for (const [passageIndex, passage] of passages.entries()) {
@@ -225,7 +246,10 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
         for (const [position, { index, word }] of passage.entries()) {
             const evidence = syntax?.get(index);
             const fixedWord = addCertainSyntaxEnding(fixed[position], evidence?.ending);
-            if (fixedWord !== fixed[position]) readings.set(index, fixedWord);
+            if (fixedWord !== fixed[position]) {
+                readings.set(index, fixedWord);
+                provenance.set(index, readingProvenance(word, fixedWord, null, fixedWord));
+            }
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
             const previous = fixed[position - 1];
@@ -270,8 +294,12 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
             const confirmed = requireConfirmation
                 ? confirmNominalEnding(accepted, fixedWord, proposed.at(-1), followsPreposition, next, lexicalFeatures)
                 : accepted;
-            if (confirmed) readings.set(index, confirmed);
+            if (confirmed) {
+                readings.set(index, confirmed);
+                provenance.set(index, readingProvenance(word, fixedWord, accepted, confirmed));
+            }
         }
     }
+    Object.defineProperty(readings, "provenance", { value: provenance });
     return readings;
 }

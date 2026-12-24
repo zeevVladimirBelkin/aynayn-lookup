@@ -131,7 +131,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             jimAsZh: options.urbanPalestinianJimAsZh,
             shortOStyle: options.urbanPalestinianShortO,
             suffixHolamMale: options.urbanPalestinianSuffixHolamMale !== false,
-            phonetics: options.urbanPalestinianNeural === true ? context?.palestinianPhonetics : undefined
+            constructState: context?.constructState
         }) ?? {} : {};
     function neighbour(index, step, distance = 1) {
         while (distance-- > 0) {
@@ -209,6 +209,12 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const character = characters[index];
         const attrs = character.attributes;
         const reading = urbanReadings?.get(index) || hejaziReadings?.get(index);
+        if (reading?.kind === "ta-marbuta-silent") {
+            groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
+                tokens: [], silent: true, consonantSukun: false,
+                bracketed: false, tanwin: [], tail: [] });
+            continue;
+        }
         if (reading?.kind === "dialect-consumed") {
             groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
                 tokens: reading.annotationSpelling ? [literal(reading.annotationSpelling)] : marks(attrs.tail, attrs),
@@ -227,7 +233,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             continue;
         }
         const plainAlif = attrs.plainAlif;
-        const articleAlif = index === article?.alifIndex;
+        const articleAlif = index === article?.alifIndex || urbanReadings?.get(index)?.articleAlif === true;
         const syriacMark = syriacMarks.get(index);
         const reducedModifiers = new Set(syriacMark?.vowels.map(vowel => vowel.character));
 
@@ -490,7 +496,8 @@ function buildTransliterationSequence(text, options, context = undefined) {
         // Parser indices also cover prefixed/contracted articles. Never hide
         // a shared stem lam, or choose one of several article/no-article readings.
         const articleAssimilation = article?.sharedLam === false &&
-            index === article.lamIndex && article.sunLetter;
+            index === article.lamIndex && article.sunLetter ||
+            urbanReadings?.articleAssimilation?.has(index) === true;
 
         const articleAssimilationCrutch =
             index === 1 &&

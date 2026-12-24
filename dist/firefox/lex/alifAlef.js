@@ -37,6 +37,7 @@ import { convertGeezNumber, convertGeezNumerals } from "./geez-numerals.js";
 import { findTashkeelReadings } from "./tashkeel/restore.js";
 import { activeTashkeelMode } from "./tashkeel/modes.js";
 import { findUnconditionalReadings } from "./tashkeel/inference/filter.js";
+import { findConstructStates } from "./tashkeel/syntax-evidence.js";
 import { filterProsodyReadings } from "./tashkeel/prosody/filter.js";
 
 const { charcode, decodeUnicode, sheepsAndGoats } = utils;
@@ -357,6 +358,8 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
     const syntaxReadings = !restoreSourceHarakat && (options.useSyntaxEndings ?? Boolean(wordRenderer)) &&
         /[ء-غف-يٱ]/u.test(sourceText)
         ? findTashkeelReadings(rv.textParts, { useStatistics: false }) : null;
+    const constructStates = options.arabicReadingProfile === "urbanPalestinian"
+        ? findConstructStates(rv.textParts) : null;
     ///////////////////////
     for (let i=0;i<rv.textParts.length;i++) {
         const part = rv.textParts[i];
@@ -376,6 +379,8 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
             }
             const context = { text: sourceText, textParts: rv.textParts, partIndex: i,
                 prevWord, finalYudEvidence, missingVowelEvidence, tashkeelReading: tashkeelReadings?.get(i),
+                tashkeelReadingProvenance: tashkeelReadings?.provenance?.get(i),
+                constructState: constructStates?.get(i),
                 certainSyntaxReading: syntaxReadings?.get(i), prosodySuppressed: prosodySuppressed?.has(i),
                 standaloneWord: selectedPartIndex !== null && wordContext?.standaloneWord !== false };
 
@@ -385,13 +390,6 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
                 if (context.certainSyntaxReading) part.hasSyntaxRecovery = true;
                 const vocalized = sourceVocalization(context.wordReading);
                 if (vocalized) part.sourceVocalization = vocalized;
-                const phonetics = options.palestinianPhonetics?.get(i);
-                // The prediction belongs to precisely this MSA candidate, not
-                // merely a similarly spelled word from an earlier lookup.
-                if (phonetics?.source === part.src &&
-                    phonetics.pointed === (vocalized?.text ?? part.src).normalize("NFC")) {
-                    context.palestinianPhonetics = phonetics.prediction;
-                }
             }
             if (wordRenderer) {
                 const recoveredModifiers = [];

@@ -264,6 +264,8 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "npm ci failed." }
   & npm.cmd run prepare-libraries
   if ($LASTEXITCODE -ne 0) { throw "Library preparation failed." }
+  & node tools\build-palestinian-datalog.mjs
+  if ($LASTEXITCODE -ne 0) { throw "Urban Palestinian Datalog compilation failed." }
 }
 finally {
   Pop-Location

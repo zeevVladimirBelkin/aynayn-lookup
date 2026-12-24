@@ -53,7 +53,11 @@ export function prepareWordReading(word, options, context) {
     recoverGovernedEnding(parsedWord, context);
     const tashkeelReading = options?.restoreArabicSourceHarakat === true
         ? context?.tashkeelReading : context?.certainSyntaxReading;
-    if (applyTashkeelReading(parsedWord, tashkeelReading)) {
+    const source = options?.restoreArabicSourceHarakat === true &&
+        activeTashkeelMode(options) !== "unconditional" ? "statistical" : "unconditional";
+    if (applyTashkeelReading(parsedWord, tashkeelReading, {
+        source, provenance: context?.tashkeelReadingProvenance
+    })) {
         parsedWord.analysis = analyzeArabicWord(parsedWord, context);
     }
     recoverFinalYud(parsedWord, context?.finalYudEvidence);
@@ -63,7 +67,9 @@ export function prepareWordReading(word, options, context) {
         activeTashkeelMode(options) !== "unconditional" && !context?.prosodySuppressed) {
         const current = sourceVocalization({ word, parsedWord })?.text ?? word;
         const reading = dictionaryAgreementReading(word, current);
-        if (applyTashkeelReading(parsedWord, reading)) parsedWord.analysis = analyzeArabicWord(parsedWord, context);
+        if (applyTashkeelReading(parsedWord, reading, { source: "statistical" })) {
+            parsedWord.analysis = analyzeArabicWord(parsedWord, context);
+        }
     }
 
     return { word, ignoreStandaloneMadda, parsedWord, canInferMissingVowels };

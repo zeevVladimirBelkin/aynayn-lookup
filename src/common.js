@@ -80,7 +80,6 @@ Zeev Belkin. All Rights Reserved.
       merged.urbanPalestinianShortO = AynAyn.DEFAULT_PREFERENCES.urbanPalestinianShortO;
     }
     merged.urbanPalestinianSuffixHolamMale = merged.urbanPalestinianSuffixHolamMale !== false;
-    merged.urbanPalestinianNeural = merged.urbanPalestinianNeural === true;
     const checkedLanguages = LOOKUP_TARGET_LANGUAGES.filter(language => merged[language.id]);
     const requestedLanguage = supplied.primaryLookupLanguage ?? (legacyTarget || merged.primaryLookupLanguage);
     merged.primaryLookupLanguage = resolvePrimaryLookupLanguage(requestedLanguage, checkedLanguages);

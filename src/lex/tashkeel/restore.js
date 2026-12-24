@@ -161,14 +161,41 @@ function findReading(word, neighbors, lexicalFeatures, evidence) {
     return withConfidentMarks(word, supported, candidates, context);
 }
 
+function readingProvenance(original, unconditional, statistical, final, syntaxEnding) {
+    const result = new Map();
+    for (const [position, marks] of final.marks.entries()) {
+        const sources = new Map();
+        for (const mark of marks) {
+            if (original.marks[position].includes(mark)) {
+                sources.set(mark, { source: "original", confidence: 1 });
+            } else if (unconditional?.marks[position]?.includes(mark) ||
+                syntaxEnding?.letter === position && syntaxEnding.mark === mark) {
+                sources.set(mark, { source: "unconditional", confidence: 1 });
+            } else if (statistical?.marks[position]?.includes(mark)) {
+                sources.set(mark, { source: "statistical", confidence: null });
+            } else {
+                sources.set(mark, { source: "unconditional", confidence: 1 });
+            }
+        }
+        if (sources.size) result.set(position, sources);
+    }
+    return result;
+}
+
 export function findTashkeelReadings(parts, { useStatistics = true } = {}) {
     const readings = new Map();
+    const provenance = new Map();
     const lexicalFeatures = cacheLexicalFeatures();
     if (!useStatistics) {
         for (const [index, ending] of findSyntaxEndings(parts, lexicalFeatures)) {
             const word = tashkeelWord(parts[index].src);
-            if (word) readings.set(index, addCertainSyntaxEnding(word, ending));
+            if (word) {
+                const restored = addCertainSyntaxEnding(word, ending);
+                readings.set(index, restored);
+                provenance.set(index, readingProvenance(word, word, null, restored, ending));
+            }
         }
+        Object.defineProperty(readings, "provenance", { value: provenance });
         return readings;
     }
     const syntaxForPassage = cachePassageSyntaxEvidence(parts, lexicalFeatures);
@@ -184,15 +211,23 @@ export function findTashkeelReadings(parts, { useStatistics = true } = {}) {
             const evidence = syntax?.get(index);
             const reading = findReading(word, neighbors, lexicalFeatures, evidence);
             const restored = addCertainSyntaxEnding(word, evidence?.ending, reading ?? word);
-            if (restored.pointed !== word.pointed) readings.set(index, restored);
+            if (restored.pointed !== word.pointed) {
+                const unconditional = tashkeelWord(parts[index].sourceVocalization?.text ?? word.pointed) ?? word;
+                readings.set(index, restored);
+                provenance.set(index, readingProvenance(word, unconditional, reading, restored, evidence?.ending));
+            }
             beforePrevious = previous;
             previous = reading ?? word;
         }
     }
+    Object.defineProperty(readings, "provenance", { value: provenance });
     return readings;
 }
 
-export function applyTashkeelReading(parsedWord, reading) {
+export function applyTashkeelReading(parsedWord, reading, {
+    source = "statistical",
+    provenance
+} = {}) {
     if (!reading) return false;
     const letters = [...parsedWord].filter(character => arabicBaseLetter.test(String(character)));
     if (letters.map(String).join("") !== reading.bare) return false;
@@ -204,9 +239,14 @@ export function applyTashkeelReading(parsedWord, reading) {
         const vowels = reading.marks[index].filter(mark => vowelMark.test(mark));
         if (vowels.length && existing.some(mark => vowelMark.test(mark) && !vowels.includes(mark))) return false;
         for (const mark of reading.marks[index]) {
-            if (!existing.includes(mark)) pending.push([attrs, mark]);
+            if (!existing.includes(mark)) {
+                const detail = provenance?.get(index)?.get(mark);
+                pending.push([attrs, mark, detail?.source ?? source, detail?.confidence ?? null]);
+            }
         }
     }
-    for (const [attrs, mark] of pending) attrs.addRecoveredModifier(mark);
+    for (const [attrs, mark, markSource, confidence] of pending) {
+        attrs.addRecoveredModifier(mark, markSource, confidence ?? (markSource === "unconditional" ? 1 : null));
+    }
     return pending.length > 0;
 }

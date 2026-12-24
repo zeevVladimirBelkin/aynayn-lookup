@@ -1,4 +1,4 @@
-/*
+﻿/*
 SPDX-License-Identifier: CPAL-1.0
 
 The contents of this file are subject to the Common Public Attribution
@@ -21,7 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { analyzeArabicSyntax } from "../syntax/arabic.js";
 import { isInflectingNominal, spellingWithMarks } from "./clitics.js";
-import { arabicPassages, prepositionSpelling, tashkeelWord, vowelMark } from "./model.js";
+import { arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "./model.js";
 import { model } from "./model-data.js";
 
 const fatha = "\u064e", damma = "\u064f", kasra = "\u0650", shadda = "\u0651", sukun = "\u0652";
@@ -156,7 +156,7 @@ function isMarkedAccusativeParticle(word) {
     return (word?.bare === "أن" || word?.bare === "إن") && word.marks[1].includes(shadda);
 }
 
-function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) {
+function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs, checkConstructs) {
     const evidence = new Map();
     function asSlot(node) {
         let slot = byEnd.get(node.end);
@@ -278,6 +278,9 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
             // Do not trust a construct ending when an adjective intervenes before its possessor.
             const suspectConstruct = construct && node.dependents.some(a => a.role === "adjective" &&
                 node.dependents.some(b => b.role === "possessor" && a.node.start > node.end && a.node.start < b.node.start));
+            if (checkConstructs && slot.word?.bare.endsWith("ة")) {
+                entry.state = construct ? (suspectConstruct ? "ambiguous" : "construct") : "absolute";
+            }
             const ending = suffix === "ي" || suspectConstruct ? null :
                 caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct) ||
                 (predicate ? predicateEnding(word, lexicalFeatures) : null);
@@ -312,7 +315,7 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs) 
                 const { expectedGender, expectedNumber } = node.features;
                 if (expectedGender || expectedNumber) entry.nominal = { gender: expectedGender, number: expectedNumber };
             }
-            if (entry.ending || entry.verb || entry.nominal) evidence.set(slot.index, entry);
+            if (entry.ending || entry.verb || entry.nominal || entry.state) evidence.set(slot.index, entry);
         }
         for (const edge of node.dependents) visit(edge.node, node, edge.role, facts);
     }
@@ -350,12 +353,15 @@ function mayHaveVerbEvidence({ word }) {
         articleWithPrefix.test(word.bare) && word.marks.at(-1).some(mark => shortCaseMarks.has(mark)));
 }
 
-export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal = false, checkVerbs = false } = {}) {
+export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal = false, checkVerbs = false, checkConstructs = false } = {}) {
     if (passage.length < 2) return undefined;
     const hasEndingCue = canUseSyntax(passage, lexicalFeatures, false);
     const needVerbAnalysis = checkVerbs && (checkProposal || passage.some(mayHaveVerbEvidence));
+    const needConstructAnalysis = checkConstructs && passage.some((slot, position) =>
+        slot.word?.bare.endsWith("ة") && Boolean(passage[position + 1]?.word));
     const hasNumbers = passage.some(slot => slot.number);
-    if (!hasNumbers && !hasEndingCue && !needVerbAnalysis && !(checkProposal && canUseSyntax(passage, lexicalFeatures, true))) {
+    if (!hasNumbers && !hasEndingCue && !needVerbAnalysis && !needConstructAnalysis &&
+        !(checkProposal && canUseSyntax(passage, lexicalFeatures, true))) {
         return undefined;
     }
 
@@ -374,9 +380,16 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
         for (const { trees, limited = sentence.limited } of groups) {
             const complete = sentence.status === "complete" && !sentence.limited;
             const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, limited,
-                !limited && checkVerbs));
-            for (const [index, first] of possibilities[0]) {
+                !limited && checkVerbs, checkConstructs));
+            const indices = new Set(possibilities.flatMap(entries => [...entries.keys()]));
+            for (const index of indices) {
+                const first = possibilities[0].get(index) ?? {};
                 const entry = {};
+                const states = possibilities.map(entries => entries.get(index)?.state);
+                if (complete && states.every(state => state === "construct")) entry.state = "construct";
+                else if (complete && states.every(state => state === "absolute")) entry.state = "absolute";
+                else if (states.some(state => state === "construct" || state === "ambiguous")) entry.state = "ambiguous";
+                else if (states.some(state => state === "absolute")) entry.state = "unknown";
                 if (first.ending && possibilities.every(entries => {
                     const ending = entries.get(index)?.ending;
                     return ending?.mark === first.ending.mark && ending.letter === first.ending.letter;
@@ -402,7 +415,7 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
                     const shapes = possibilities.map(entries => entries.get(index)?.nominal);
                     if (shapes.every(Boolean)) entry.nominal = shapes;
                 }
-                if (entry.ending || entry.verb || entry.nominal) evidence.set(index, entry);
+                if (entry.ending || entry.verb || entry.nominal || entry.state) evidence.set(index, entry);
             }
         }
     }
@@ -423,12 +436,29 @@ export function cachePassageSyntaxEvidence(parts, lexicalFeatures) {
     const cache = new WeakMap();
     return function syntaxForPassage(passage, options = {}) {
         const extended = byIndex.get(passage[0]?.index) ?? passage;
-        const key = Number(Boolean(options.checkProposal)) + 2 * Number(Boolean(options.checkVerbs));
+        const key = Number(Boolean(options.checkProposal)) + 2 * Number(Boolean(options.checkVerbs)) +
+            4 * Number(Boolean(options.checkConstructs));
         let results = cache.get(extended);
         if (!results) cache.set(extended, results = new Map());
         if (!results.has(key)) results.set(key, passageSyntaxEvidence(extended, lexicalFeatures, options));
         return results.get(key);
     };
+}
+
+export function findConstructStates(parts) {
+    const lexicalFeatures = cacheLexicalFeatures();
+    const states = new Map();
+    for (const passage of arabicPassages(parts)) {
+        const candidates = passage.filter((slot, position) =>
+            slot.word?.bare.endsWith("ة") && Boolean(passage[position + 1]?.word));
+        if (!candidates.length) continue;
+        const evidence = passageSyntaxEvidence(passage, lexicalFeatures, { checkConstructs: true });
+        for (const { index } of candidates) {
+            const state = evidence?.get(index)?.state;
+            states.set(index, state === "construct" || state === "absolute" ? state : "unknown");
+        }
+    }
+    return states;
 }
 
 export function findSyntaxEndings(parts, lexicalFeatures) {
@@ -475,3 +505,4 @@ export function addCertainSyntaxEnding(word, ending, reading = word) {
     marks[ending.letter] = [...marks[ending.letter].filter(mark => !vowelMark.test(mark)), ending.mark];
     return tashkeelWord(spellingWithMarks(word.bare, marks));
 }
+
