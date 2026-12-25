@@ -26,6 +26,15 @@ export const vowelMark = /^[\u064B-\u0650\u0652]$/u;
 const arabicWord = /^(?:[ء-غف-يٱ][\u064B-\u0652\u0670]*)+$/u;
 const letterWithMarks = /([ء-غف-يٱ])([\u064B-\u0652\u0670]*)/gu;
 
+export function otherAllahLam(bare, position) {
+    // The adjacent lams of Allah represent a single geminate.
+    if (/^(?:[وف])?[بك]?[اٱ]لله$/u.test(bare)) {
+        if (position === bare.length - 3) return position + 1;
+        if (position === bare.length - 2) return position - 1;
+    }
+    return -1;
+}
+
 export function tashkeelWord(text) {
     const pointed = text.normalize("NFC").replace(/\u0640/gu, "");
     if (!arabicWord.test(pointed)) return null;

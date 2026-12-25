@@ -2603,6 +2603,14 @@ textarea:focus,
   mix-blend-mode: difference;
 }
 
+/* Highlight only ink present in the vocalized Arabic word.
+   The source glyph can contain a shadda at a different position. */
+.translit-source-recovered-point::after {
+  color: black;
+  background-color: white;
+  mix-blend-mode: multiply;
+}
+
 .translit-word:hover :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
 .translit-word.is-active :is(.translit-source-recovered-point, .translit-recovered-vowel--point),
 .translit-pair:hover .translit-word :is(.translit-source-recovered-point, .translit-recovered-vowel--point) {

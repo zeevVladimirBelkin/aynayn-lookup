@@ -21,7 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import {
     arabicBaseLetter, arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelContexts,
-    tashkeelWord, vowelMark
+    tashkeelWord, vowelMark, otherAllahLam
 } from "./model.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "./clitics.js";
 import { confidenceFromSupport, endingConfidenceThreshold, markConfidenceThreshold } from "./confidence.js";
@@ -256,6 +256,7 @@ export function applyTashkeelReading(parsedWord, reading, {
             // Do not add a second, redundant fatha from statistical pointing.
             if (mark === "\u064e" && attrs.hasDaggerAlif) continue;
             if (!existing.includes(mark)) {
+                if (mark === "\u0651" && letters[otherAllahLam(reading.bare, index)]?.attributes.shadda) continue;
                 const detail = provenance?.get(index)?.get(mark);
                 pending.push([attrs, mark, detail?.source ?? source, detail?.confidence ?? null]);
             }

@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
+import { arabicPassages, cacheLexicalFeatures, otherAllahLam, prepositionSpelling, tashkeelWord, vowelMark } from "../model.js";
 import { model, stemReadings } from "../model-data.js";
 import { isInflectingNominal, restoreCliticVowels, spellingWithMarks } from "../clitics.js";
 import { contextEvidence, endingPosition } from "../restore.js";
@@ -142,7 +142,9 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
     const ending = endingPosition({ bare: word.bare, marks: proposed });
     const additions = fixedMarks.map((fixed, position) => {
         const fixedVowel = fixed.some(mark => vowelMark.test(mark));
+        const otherLamHasShadda = fixedMarks[otherAllahLam(word.bare, position)]?.includes("\u0651");
         return proposed[position].filter(mark => !fixed.includes(mark) &&
+            !(mark === "\u0651" && otherLamHasShadda) &&
             !(fixedVowel && vowelMark.test(mark)) && !optionalSukun(mark, word.bare[position]));
     });
     const matchesVerb = verb?.patterns.some(pattern => matchesPattern(pattern, additions));
