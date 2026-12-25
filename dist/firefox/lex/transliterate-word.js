@@ -358,6 +358,13 @@ function buildTransliterationSequence(text, options, context = undefined) {
         let base = mark(String(character), baseAttributes, vowelOwner);
         let vowels = marks(attrs.vowels_without_tanwin ??
             (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
+        // A written fatha alongside dagger alif is one long /a:/, not a
+        // separate short vowel plus an independent alef. Keep the dagger
+        // alif token as the vowel carrier; otherwise its rendering can leak
+        // an extra Hebrew alef when the source marks are in canonical order.
+        if (attrs.hasDaggerAlif && attrs.hasFatha) {
+            vowels = vowels.filter(vowel => !vowel.attributes?.fatha);
+        }
         if (baseAttributes?.afterConsonantSukun) {
             vowels = vowels.filter(vowel => !vowel.attributes?.sukoon);
         }

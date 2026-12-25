@@ -252,6 +252,9 @@ export function applyTashkeelReading(parsedWord, reading, {
         const vowels = reading.marks[index].filter(mark => vowelMark.test(mark));
         if (vowels.length && existing.some(mark => vowelMark.test(mark) && !vowels.includes(mark))) return false;
         for (const mark of reading.marks[index]) {
+            // Dagger alif already supplies the long /a:/ on this letter.
+            // Do not add a second, redundant fatha from statistical pointing.
+            if (mark === "\u064e" && attrs.hasDaggerAlif) continue;
             if (!existing.includes(mark)) {
                 const detail = provenance?.get(index)?.get(mark);
                 pending.push([attrs, mark, detail?.source ?? source, detail?.confidence ?? null]);
