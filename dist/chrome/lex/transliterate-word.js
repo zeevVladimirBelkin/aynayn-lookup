@@ -317,7 +317,8 @@ function buildTransliterationSequence(text, options, context = undefined) {
         }
         if (baseAttributes?.marbuta) {
             // Shadda/dagesh may follow the vowel in the rendered sequence.
-            baseAttributes.precedingVowel = Boolean(previous.vowels);
+            const previousGroup = groups.findLast(group => group.attributes === previous);
+            baseAttributes.precedingVowel = Boolean(previous.vowels || previousGroup?.reading?.vowelSpelling);
         }
         const alifHamzaAbove = attrs.alifHamzaAbove;
         if (baseAttributes && (alifHamzaAbove || attrs.hamza || attrs.hamza_above || attrs.hamza_below)) {

@@ -21,6 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 
 import { createEngine } from "./urban-palestinian-program.js";
+import { markConfidenceThreshold } from "../tashkeel/confidence.js";
 
 
 const atom = value => ({ kind: "atom", value: String(value) });
@@ -112,6 +113,7 @@ export function deriveUrbanPalestinianActions({
     for (let position = 0; position < indices.length; position++) {
         const sourceIndex = indices[position];
         const a = characters[sourceIndex].attributes;
+        const beforeTaMarbuta = position === indices.length - 2 && letters.at(-1) === "ة";
         add("token", position, letters[position]);
         add("letter", position, letters[position]);
         if (position === 0) add("first", position);
@@ -127,6 +129,12 @@ export function deriveUrbanPalestinianActions({
                 add("vowel_source", position, string(vowel), string(source));
                 if (typeof modifier.confidence === "number") {
                     add("vowel_confidence", position, string(vowel), number(modifier.confidence));
+                    // Balanced carries corpus support for some Rawi proposals. Use it for imala.
+                    const corpusEvidence = source === "statistical" ||
+                        beforeTaMarbuta && source === "rawi_confirmed";
+                    if (corpusEvidence && modifier.confidence >= markConfidenceThreshold) {
+                        add("high_confidence_vowel", position, string(vowel));
+                    }
                 }
             }
             if (detail.sukoon || mark === "\u0652") {

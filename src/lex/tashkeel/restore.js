@@ -97,20 +97,30 @@ function withSupportedCaseEnding(word, candidate, hasContext, followsPreposition
 function withConfidentMarks(word, reading, candidates, context) {
     const total = candidates.reduce((sum, candidate) => sum + candidate.observations, 0);
     const ending = endingPosition(reading);
-    const marks = reading.marks.map((attached, position) => attached.filter(mark => {
-        if (word.marks[position].includes(mark)) return true;
+    const markConfidence = new Map();
+    const confidenceFor = (position, mark) => {
         let support = 0, contextualSupport = 0;
         for (const [index, candidate] of candidates.entries()) {
             if (!candidate.word.marks[position].includes(mark)) continue;
             support += candidate.observations;
             contextualSupport += context?.observations[index] ?? 0;
         }
-        const threshold = position === ending && vowelMark.test(mark)
-            ? endingConfidenceThreshold : markConfidenceThreshold;
-        return confidenceFromSupport(support, total) >= threshold ||
-            (context && confidenceFromSupport(contextualSupport, context.observedTotal) >= threshold);
-    }));
-    return tashkeelWord(spellingWithMarks(word.bare, marks));
+        return Math.max(confidenceFromSupport(support, total), context
+            ? confidenceFromSupport(contextualSupport, context.observedTotal) : 0);
+    };
+    const marks = reading.marks.map((attached, position) => {
+        const confidences = new Map(attached.map(mark => [mark, confidenceFor(position, mark)]));
+        if (confidences.size) markConfidence.set(position, confidences);
+        return attached.filter(mark => {
+            if (word.marks[position].includes(mark)) return true;
+            const threshold = position === ending && vowelMark.test(mark)
+                ? endingConfidenceThreshold : markConfidenceThreshold;
+            return confidences.get(mark) >= threshold;
+        });
+    });
+    const result = tashkeelWord(spellingWithMarks(word.bare, marks));
+    if (result) result.markConfidence = markConfidence;
+    return result;
 }
 
 function agreedReading(word, candidates, followsPreposition, lexicalFeatures) {
@@ -172,7 +182,10 @@ function readingProvenance(original, unconditional, statistical, final, syntaxEn
                 syntaxEnding?.letter === position && syntaxEnding.mark === mark) {
                 sources.set(mark, { source: "unconditional", confidence: 1 });
             } else if (statistical?.marks[position]?.includes(mark)) {
-                sources.set(mark, { source: "statistical", confidence: null });
+                sources.set(mark, {
+                    source: "statistical",
+                    confidence: statistical.markConfidence?.get(position)?.get(mark) ?? null
+                });
             } else {
                 sources.set(mark, { source: "unconditional", confidence: 1 });
             }

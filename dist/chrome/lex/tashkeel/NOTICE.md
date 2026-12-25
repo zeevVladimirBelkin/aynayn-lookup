@@ -229,6 +229,23 @@ Unconditional only uses the same fixed recovery and certain endings as Balanced,
 without loading Rawi, statistical gap filling, or the optional experimental
 poetry and dictionary-agreement stages.
 
+Each restored mark retains its direct provenance for downstream dialect
+rules:
+
+| Origin category | Token source |
+| --- | --- |
+| Written or recovered by the fixed stage | `original`, `unconditional` |
+| Rawi proposal accepted by the Balanced statistical/morphosyntactic filter | `rawi_confirmed` |
+| Compatible Rawi proposal without corpus confirmation in Higher coverage | `rawi_unfiltered` |
+| Statistical-only proposal or fallback | `statistical` |
+
+Statistical restoration and Balanced corpus confirmation retain measured
+per-mark corpus support when available. Other proposals, including unfiltered
+Rawi output, carry null confidence. Original and unconditionally recovered
+marks carry confidence 1. These fields describe each mark's direct source
+and support. The dependence of later recovery on inferred morphology remains
+partially modelled.
+
 1. **Prepare the first-stage reading.** The window displays the statistical
    AynAyn reading while neural inference runs. For the hybrid reading,
    ordinary AynAyn recovery supplies the fixed marks together with any marks

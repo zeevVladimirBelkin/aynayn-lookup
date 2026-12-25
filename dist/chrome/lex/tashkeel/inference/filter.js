@@ -149,6 +149,7 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
     const matchesInternalMarks = ({ word: candidate }) => additions.every((marks, position) => marks.every(mark =>
         position === ending && vowelMark.test(mark) || candidate.marks[position].includes(mark)));
     const matchesSyntax = !checkedVerb || candidates.some(matchesInternalMarks);
+    const markConfidence = new Map();
     let corroboratingForms;
     let added = false;
     const marks = fixedMarks.map((fixed, position) => {
@@ -165,6 +166,10 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
             const support = candidates.reduce((sum, candidate, index) =>
                 sum + (candidate.word.marks[position].includes(mark) ? observations[index] : 0), 0);
             const confidence = confidenceFromSupport(support, total);
+            if (Number.isFinite(confidence)) {
+                if (!markConfidence.has(position)) markConfidence.set(position, new Map());
+                markConfidence.get(position).set(mark, confidence);
+            }
             if (position === ending && vowel) {
                 return confidence >= endingConfidenceThreshold || position === word.bare.length - 1 &&
                     confidence >= balancedMarkConfidenceThreshold && syntaxChecks.ending(position, mark);
@@ -183,7 +188,10 @@ function mergeProposedMarks(word, proposed, fixedMarks, candidates, context, ver
         added ||= accepted.length > 0;
         return [...fixed, ...accepted];
     });
-    return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
+    if (!added) return null;
+    const reading = tashkeelWord(spellingWithMarks(word.bare, marks));
+    if (reading) reading.markConfidence = markConfidence;
+    return reading;
 }
 
 function confirmUnlistedStem(word, proposed, lexicalFeatures) {
@@ -206,7 +214,7 @@ function confirmUnlistedStem(word, proposed, lexicalFeatures) {
     return added ? tashkeelWord(spellingWithMarks(word.bare, marks)) : null;
 }
 
-function readingProvenance(original, unconditional, statistical, final) {
+function readingProvenance(original, unconditional, final, requireConfirmation, markConfidence) {
     const result = new Map();
     for (const [position, marks] of final.marks.entries()) {
         const sources = new Map();
@@ -215,10 +223,13 @@ function readingProvenance(original, unconditional, statistical, final) {
                 sources.set(mark, { source: "original", confidence: 1 });
             } else if (unconditional?.marks[position]?.includes(mark)) {
                 sources.set(mark, { source: "unconditional", confidence: 1 });
-            } else if (statistical?.marks[position]?.includes(mark)) {
-                sources.set(mark, { source: "statistical", confidence: null });
             } else {
-                sources.set(mark, { source: "unconditional", confidence: 1 });
+                // Any addition outside the fixed stage depends on a Rawi proposal,
+                // including a nominal ending accepted by the grammatical check.
+                sources.set(mark, {
+                    source: requireConfirmation ? "rawi_confirmed" : "rawi_unfiltered",
+                    confidence: markConfidence?.get(position)?.get(mark) ?? null
+                });
             }
         }
         if (sources.size) result.set(position, sources);
@@ -248,7 +259,7 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
             const fixedWord = addCertainSyntaxEnding(fixed[position], evidence?.ending);
             if (fixedWord !== fixed[position]) {
                 readings.set(index, fixedWord);
-                provenance.set(index, readingProvenance(word, fixedWord, null, fixedWord));
+                provenance.set(index, readingProvenance(word, fixedWord, fixedWord, requireConfirmation));
             }
             const proposed = predictions[passageIndex]?.[position];
             if (proposed?.length !== word.bare.length) continue;
@@ -296,7 +307,8 @@ export function filterRawiReadings(passages, parts, predictions, requireConfirma
                 : accepted;
             if (confirmed) {
                 readings.set(index, confirmed);
-                provenance.set(index, readingProvenance(word, fixedWord, accepted, confirmed));
+                provenance.set(index, readingProvenance(word, fixedWord, confirmed, requireConfirmation,
+                    reading?.markConfidence));
             }
         }
     }

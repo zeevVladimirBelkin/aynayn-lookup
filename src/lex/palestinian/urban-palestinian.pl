@@ -110,9 +110,8 @@ front_consonant("م").
 front_consonant("ن").
 front_consonant("ي").
 
-% Maknuune-informed feminine-vowel environments. These are only activated
-% when MSA vowel evidence is original or unconditional and morphology is
-% unambiguous. Construct state is kept separate from the absolute default.
+% Maknuune-informed feminine-vowel environments. Morphological and lexical
+% evidence can establish vowel quality independently of construct state.
 imala_trigger("ب").
 imala_trigger("ت").
 imala_trigger("ث").
@@ -209,12 +208,19 @@ analysis_exists :- analysis(Unused1, Unused2, Unused3, Unused4, Unused5, Unused6
 % source harakat or the unconditional first stage, never a model-only guess.
 reliable_vowel(P, V) :- vowel_source(P, V, "original").
 reliable_vowel(P, V) :- vowel_source(P, V, "unconditional").
+% Statistical marks are admitted only when their calibrated support reaches
+% the same threshold used by the MSA restoration filter.
+reliable_vowel(P, V) :- high_confidence_vowel(P, V).
 computed_vowel(P, V) :- vowel_source(P, V, "statistical").
 computed_vowel(P, V) :- vowel_source(P, V, "predicted").
+computed_vowel(P, V) :- vowel_source(P, V, "rawi_confirmed").
+computed_vowel(P, V) :- vowel_source(P, V, "rawi_unfiltered").
 reliable_sukun(P) :- sukun_source(P, "original").
 reliable_sukun(P) :- sukun_source(P, "unconditional").
 computed_sukun(P) :- sukun_source(P, "statistical").
 computed_sukun(P) :- sukun_source(P, "predicted").
+computed_sukun(P) :- sukun_source(P, "rawi_confirmed").
+computed_sukun(P) :- sukun_source(P, "rawi_unfiltered").
 unambiguous_vowel(P, "a") :- reliable_vowel(P, "a"), not reliable_vowel(P, "i"), not reliable_vowel(P, "u").
 unambiguous_vowel(P, "i") :- reliable_vowel(P, "i"), not reliable_vowel(P, "a"), not reliable_vowel(P, "u").
 unambiguous_vowel(P, "u") :- reliable_vowel(P, "u"), not reliable_vowel(P, "a"), not reliable_vowel(P, "i").
@@ -461,24 +467,20 @@ front_r(Last, Prev) :-
     feature(Yud, no_shadda), feature(Yud, no_sounding_vowel),
     feature(Yud, no_hamza).
 
-feminine_imala_action(Prev, "a") :-
+lexical_feminine_imala(Prev) :-
     stem(Stem), imala_stem(Stem), not imala_exception(Stem),
     last(Last), token(Last, "ة"), previous(Last, Prev),
-    feature(Prev, single_fatha),
-    previous(Last, Before), token(Before, Letter), not token(Before, "ر").
-feminine_imala_action(Prev, "i") :-
+    not token(Prev, "ر").
+lexical_feminine_imala(Prev) :-
     stem(Stem), imala_stem(Stem), not imala_exception(Stem),
-    last(Last), token(Last, "ة"), previous(Last, Prev),
-    feature(Prev, single_kasrah),
-    previous(Last, Before), token(Before, Letter), not token(Before, "ر").
-feminine_imala_action(Prev, "a") :-
-    stem(Stem), imala_stem(Stem), not imala_exception(Stem),
-    last(Last), token(Last, "ة"), previous(Last, Prev),
-    feature(Prev, single_fatha), front_r(Last, Prev).
-feminine_imala_action(Prev, "i") :-
-    stem(Stem), imala_stem(Stem), not imala_exception(Stem),
-    last(Last), token(Last, "ة"), previous(Last, Prev),
-    feature(Prev, single_kasrah), front_r(Last, Prev).
+    last(Last), token(Last, "ة"), front_r(Last, Prev).
+
+feminine_suffix_vowel(P, "a") :- feature(P, single_fatha).
+feminine_suffix_vowel(P, "i") :- feature(P, single_kasrah).
+feminine_suffix_vowel(P, "") :- feature(P, unknown_vowel).
+
+feminine_imala_action(Prev, From) :-
+    lexical_feminine_imala(Prev), feminine_suffix_vowel(Prev, From).
 feminine_imala_action(Prev, "a") :-
     regular_feminine, stem(Stem), not imala_exception(Stem),
     last(Last), token(Last, "ة"), previous(Last, Prev),
@@ -502,6 +504,9 @@ feminine_imala_action(Prev, "i") :-
 vowel_action(Prev, "e", "feminine-imala", From, false) :-
     feminine_imala_action(Prev, UnusedFrom), vowel(Prev, From),
     unambiguous_vowel(Prev, From), not feminine_lexical_override.
+vowel_action(Prev, "e", "feminine-imala", From, false) :-
+    lexical_feminine_imala(Prev), feminine_suffix_vowel(Prev, From),
+    not feminine_lexical_override.
 
 special_feminine_ara :-
     regular_feminine_ending,
@@ -524,13 +529,13 @@ candidate_vowel(P, "a", "R12") :-
     special_feminine_ura,
     last(Last), previous(Last, P), not feminine_lexical_override.
 candidate_vowel(P, "e", "R09") :-
-    confirmed_regular_feminine_ending, absolute_state, not special_feminine_ara,
+    regular_feminine_ending, not special_feminine_ara,
     not special_feminine_ura, not feminine_lexical_override,
     stem(Stem), not imala_exception(Stem),
     last(Last), token(Last, "ة"), previous(Last, P),
     token(P, Letter), imala_trigger(Letter).
 candidate_vowel(P, "a", "R10") :-
-    confirmed_regular_feminine_ending, absolute_state, not special_feminine_ara,
+    regular_feminine_ending, not special_feminine_ara,
     not special_feminine_ura, not feminine_lexical_override,
     stem(Stem), not imala_exception(Stem),
     last(Last), token(Last, "ة"), previous(Last, P),
@@ -540,6 +545,10 @@ feminine_lexical_override :-
 
 vowel_action(P, To, Rule, From, false) :-
     candidate_vowel(P, To, Rule), vowel(P, From), unambiguous_vowel(P, From).
+% A confirmed regular feminine formation supplies independent evidence for
+% imala when the source vowel is unwritten or only proposed by the vocalizer.
+vowel_action(P, "e", "R09", From, false) :-
+    candidate_vowel(P, "e", "R09"), regular_feminine, feminine_suffix_vowel(P, From).
 
 vowel_action(P, "e", "definite-article", "a", false) :-
     article(unprefixed, P), feature(P, single_fatha).
