@@ -18,14 +18,13 @@
 % the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 % Zeev Belkin. All Rights Reserved.
 %
-﻿% Urban Palestinian pronunciation rules for AynAyn.
+% Urban Palestinian pronunciation rules for AynAyn.
 % Lexical facts are deliberately conservative; the runtime supplies token,
 % point, article and morphology facts from the existing MSA analysis.
 % Maknuune-derived suffix forms are listed below under its CC BY-SA notice.
 
 % Core inherited consonant reflexes and learned-form exceptions.
 consonant_reflex("ق", "ق", "ʾ").
-consonant_reflex("ث", "ت", "t").
 consonant_reflex("ذ", "د", "d").
 consonant_reflex("ظ", "ظ", "ḍ").
 inherited_stem("قلب").
@@ -47,9 +46,11 @@ inherited_stem("هذا").
 inherited_stem("هذه").
 inherited_stem("ظل").
 consonant_exception("ثقافة", "ث", "س", "s").
+consonant_exception("كثير", "ث", "ت", "t").
 consonant_exception("ذكي", "ذ", "ز", "z").
 consonant_exception("نظام", "ظ", "ظ", "ẓ").
 consonant_exception("ظروف", "ظ", "ظ", "ẓ").
+consonant_exception_for(Stem, Letter) :- consonant_exception(Stem, Letter, Output, Latin).
 
 % Diphthong and monophthong inventories.
 diphthong_stem("بيت").
@@ -232,19 +233,20 @@ invalid_absolute_state_analysis :-
     not valid_absolute_state_analysis(Id).
 absolute_state :- syntax_absolute_state.
 absolute_state :- analysis_exists, not invalid_absolute_state_analysis,
-    not syntax_construct_state, not syntax_ambiguous_state.
-any_construct_state :- analysis_state(Id, "construct").
-absolute_state :- analysis_exists, not any_construct_state,
     not syntax_construct_state, not syntax_ambiguous_state, not syntax_unknown_state.
-absolute_state :- no_analyses, not syntax_construct_state,
-    not syntax_ambiguous_state, not syntax_unknown_state.
-
 valid_construct_state_analysis(Id) :- analysis_state(Id, "construct").
 invalid_construct_state_analysis :-
     analysis(Id, Unused12, Unused13, Unused14, Unused15, Unused16, Unused17, Unused18, Unused19, Unused20, Unused21, Unused22),
     not valid_construct_state_analysis(Id).
-construct_state :- analysis_exists, not invalid_construct_state_analysis.
+construct_state :- analysis_exists, not invalid_construct_state_analysis,
+    not syntax_absolute_state, not syntax_ambiguous_state, not syntax_unknown_state.
 construct_state :- syntax_construct_state.
+ta_marbuta_state(P, "never") :-
+    last(P), token(P, "ة"), ta_marbuta_system("invariant-h").
+ta_marbuta_state(P, "pronounced") :-
+    last(P), token(P, "ة"), ta_marbuta_system("alternating"), construct_state.
+ta_marbuta_state(P, "silent") :-
+    last(P), token(P, "ة"), ta_marbuta_system("alternating"), absolute_state.
 
 lemma_candidate(Lemma) :- analysis_lemma(Id, Lemma).
 invalid_lemma_analysis(Lemma) :-
@@ -253,8 +255,7 @@ invalid_lemma_analysis(Lemma) :-
 confirmed_lemma(Lemma) :- lemma_candidate(Lemma), not invalid_lemma_analysis(Lemma).
 stem_candidate(Stem) :- analysis_stem(Id, Stem).
 invalid_stem_analysis(Stem) :-
-    stem_candidate(Stem), analysis(Id, Unused72, Unused73, Unused74, Unused75, Unused76, Unused77, Unused78, Unused79, Unused80, Unused81, Unused82),
-    not analysis_stem(Id, Stem).
+    stem_candidate(Stem), stem_candidate(OtherStem), OtherStem \= Stem.
 confirmed_stem(Stem) :- stem_candidate(Stem), not invalid_stem_analysis(Stem).
 stem(Stem) :- confirmed_stem(Stem).
 
@@ -338,7 +339,14 @@ common_article_noun("قمر").
 % the resulting actions to the cloned pronunciation tokens.
 consonant_action(P, Letter, Latin, "urban-consonant-reflex") :-
     token(P, Letter), stem_position(Relative, P), stem(Stem), inherited_stem(Stem),
-    consonant_reflex(Letter, Unused84, Latin).
+    consonant_reflex(Letter, Unused84, Latin),
+    not consonant_exception_for(Stem, Letter).
+consonant_action(P, Output, Latin, "urban-consonant-reflex") :-
+    token(P, Letter), stem_position(Relative, P), word(Word),
+    consonant_exception(Word, Letter, Output, Latin).
+consonant_action(P, Output, Latin, "urban-consonant-reflex") :-
+    token(P, Letter), stem_position(Relative, P), base_stem(Stem),
+    consonant_exception(Stem, Letter, Output, Latin).
 consonant_action(P, Output, Latin, "urban-consonant-reflex") :-
     token(P, Letter), stem_position(Relative, P), stem(Stem),
     consonant_exception(Stem, Letter, Output, Latin).
@@ -516,8 +524,8 @@ special_feminine_ura :-
     regular_feminine_ending,
     last(Last), token(Last, "ة"), previous(Last, R), token(R, "ر"),
     previous(R, Waw), token(Waw, "و"), confirmed_mater(Waw).
-silent_ta_marbuta(P) :-
-    last(P), token(P, "ة"), regular_feminine_ending, absolute_state.
+% Tāʾ marbūṭa is retained by default. Do not infer deletion from absolute state.
+% Any dialect-specific idafa exception must be lexical and independently evidenced.
 
 candidate_vowel(P, "a", "R13") :-
     stem(Stem), feminine_lexical_vowel(Stem, "a"),
@@ -786,6 +794,7 @@ masculine_possessive_form("هويله").
 masculine_possessive_form("وبره").
 masculine_possessive_form("وجهه").
 masculine_possessive_form("وطنه").
+masculine_possessive_form("وحده").
 masculine_possessive_form("يطسه").
 masculine_possessive_form("يطلعه").
 masculine_possessive_form("يومه").

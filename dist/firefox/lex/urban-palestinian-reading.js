@@ -28,7 +28,8 @@ function resolveUrbanPalestinianReading(characters, analysis, {
     jimAsZh = false,
     shortOStyle = 'holamHaser',
     suffixHolamMale = true,
-    constructState
+    constructState,
+    taMarbutaSystem = 'alternating'
 } = {}) {
     const readings = new Map();
     const indices = characters.map((character, index) =>
@@ -68,18 +69,29 @@ function resolveUrbanPalestinianReading(characters, analysis, {
         characters, indices, letters, baseStem, baseStemStart: stemStart,
         fallbackStem: fallbackArticleCandidate ? candidateStem : null,
         fallbackArticleCandidate, analysis, article,
-        word: letters.join(''), readings, jimAsZh, constructState
+        word: letters.join(''), readings, jimAsZh, constructState, taMarbutaSystem
     });
     readings.candidateVowels = actions.candidateVowels;
-    for (const index of actions.silentTaMarbuta) {
-        update(index, { kind: 'ta-marbuta-silent', changes: [{
-            kind: 'consonant', rule: 'R07-ta-marbuta-absolute', from: 't', to: ''
-        }] });
+    if (letters.at(-1) === 'ة') {
+        const index = indices.at(-1);
+        const state = actions.taMarbutaStates.find(action => action.index === index)?.state ?? 'unknown';
+        const change = state === 'silent'
+            ? { kind: 'consonant', rule: 'R07-ta-marbuta-absolute', from: 't', to: '' }
+            : state === 'pronounced'
+                ? { kind: 'consonant', rule: 'R08-ta-marbuta-construct', from: 't', to: 't' }
+                : state === 'never'
+                    ? { kind: 'consonant', rule: 'R07-ta-marbuta-invariant-h', from: 't', to: 'h' }
+                    : null;
+        update(index, {
+            taMarbutaState: state,
+            changes: [...(readings.get(index)?.changes || []), ...(change ? [change] : [])]
+        });
     }
 
     const consonantSpellings = {
         'ق': heb.alef,
         'ث': heb.tab + heb.dagesh,
+        'ت': heb.tab + heb.dagesh,
         'ذ': heb.daleth + heb.dagesh,
         'ظ': heb.tsadi + heb.upperDot,
         'س': heb.samekh,

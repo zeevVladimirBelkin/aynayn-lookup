@@ -61,7 +61,7 @@ function stringBinding(bindings, name) {
 export function deriveUrbanPalestinianActions({
     characters, indices, letters, baseStem, baseStemStart, fallbackStem,
     fallbackArticleCandidate = false, analysis, article,
-    word, readings, jimAsZh = false, constructState
+    word, readings, jimAsZh = false, constructState, taMarbutaSystem = "alternating"
 }) {
     const facts = [];
     const add = (predicate, ...args) => facts.push({
@@ -72,10 +72,16 @@ export function deriveUrbanPalestinianActions({
     const candidates = analysis.analyses || [];
 
     add("word", word);
+    add("ta_marbuta_system", taMarbutaSystem === "invariant-h" ? "invariant-h" : "alternating");
     if (constructState === "construct") add("syntax_construct_state");
     else if (constructState === "absolute") add("syntax_absolute_state");
     else if (constructState === "ambiguous") add("syntax_ambiguous_state");
     else if (constructState === "unknown") add("syntax_unknown_state");
+    const hasResolvedMorphState = candidates.length && candidates.every(({ grammar = {} }) =>
+        ["construct", "definite", "indefinite"].includes(grammar.state));
+    if (letters.at(-1) === "ة" && constructState == null && !hasResolvedMorphState) {
+        add("syntax_unknown_state");
+    }
     add("base_stem", baseStem);
     if (baseStem.endsWith("ه")) add("base_stem_without_suffix", baseStem.slice(0, -1));
     if (fallbackStem) {
@@ -202,7 +208,7 @@ export function deriveUrbanPalestinianActions({
     if (fallbackArticleCandidate) add("article_assimilation_allowed");
     if (jimAsZh) add("option", atom("jim_as_zh"));
 
-    const engine = createEngine();
+    const engine = createEngine({ maxProofsPerFact: 4096 });
     engine.applyChanges({ insert: facts });
     const query = goal => engine.query(goal).map(result => result.bindings);
 
@@ -234,6 +240,9 @@ export function deriveUrbanPalestinianActions({
         articleInitial: query("article_initial(P)").map(b => position(b, "P")),
         articleAssimilation: query("article_assimilation(P)").map(b => position(b, "P")),
         silentTaMarbuta: query("silent_ta_marbuta(P)").map(b => position(b, "P")),
+        taMarbutaStates: query("ta_marbuta_state(P, State)").map(b => ({
+            index: position(b, "P"), state: stringBinding(b, "State")
+        })),
         candidateVowels: query("candidate_vowel(P, Vowel, Rule)").map(b => ({
             index: position(b, "P"), vowel: stringBinding(b, "Vowel"), rule: stringBinding(b, "Rule")
         })),

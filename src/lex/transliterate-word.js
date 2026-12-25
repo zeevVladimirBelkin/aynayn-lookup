@@ -59,6 +59,7 @@ const DEFAULT_TRANSLITERATION_OPTIONS = Object.freeze({
     urbanPalestinianJimAsZh: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianJimAsZh,
     urbanPalestinianShortO: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianShortO,
     urbanPalestinianSuffixHolamMale: AynAyn.DEFAULT_PREFERENCES.urbanPalestinianSuffixHolamMale,
+    taMarbutaSystem: "alternating",
     use4AlifHamzaBelow:
     AynAyn.DEFAULT_PREFERENCES.use4AlifHamzaBelow
 });
@@ -131,6 +132,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             jimAsZh: options.urbanPalestinianJimAsZh,
             shortOStyle: options.urbanPalestinianShortO,
             suffixHolamMale: options.urbanPalestinianSuffixHolamMale !== false,
+            taMarbutaSystem: options.taMarbutaSystem,
             constructState: context?.constructState
         }) ?? {} : {};
     function neighbour(index, step, distance = 1) {
@@ -308,6 +310,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         if (baseAttributes) {
             if (reading?.baseSpelling) baseAttributes.h = reading.baseSpelling;
             if (reading?.reconstructedHamza) baseAttributes.reconstructedHamza = true;
+            if (reading?.taMarbutaState) baseAttributes.taMarbutaState = reading.taMarbutaState;
             baseAttributes.articleAlif = articleAlif;
             baseAttributes.tanwinCarrier = silentTanwinCarrier;
             baseAttributes.lengtheningMaksura = lengtheningMaksura;
@@ -792,7 +795,13 @@ function renderHebrewSequence(readingSequence, onRecoveredModifier) {
             return [suppressComments ? '' : annotation(heb.yud), heb.alef + (attrs.afterConsonantSukun ? '' : heb.shva)];
         }
         if (attrs.marbuta && (attrs.precedingVowel || previous?.alif || previous?.vowel)) {
-            return attrs.h.substring(1);
+            const taMarbuta = attrs.h.substring(1);
+            if (attrs.taMarbutaState === 'never') return heb.hey;
+            if (attrs.taMarbutaState === 'pronounced') return taMarbuta.replace('|', '');
+            if (attrs.taMarbutaState === 'silent') {
+                return suppressComments ? '' : annotation(taMarbuta.replace('|', ''));
+            }
+            return taMarbuta;
         }
         if (previous) {
             if (previous.hamza_below && attrs.kasrah) return '';

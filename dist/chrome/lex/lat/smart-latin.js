@@ -121,6 +121,11 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         else if (base.hamzaConsonant || attrs.alif_madda) consonant = "ʾ";
         else if (reading?.kind === "vowel-carrier") consonant = "";
         else consonant = letters[currentBase] ?? consonant ?? literal(currentBase);
+        const silentTaMarbuta = base.marbuta && reading?.taMarbutaState === "silent";
+        const invariantHTaMarbuta = base.marbuta && reading?.taMarbutaState === "never";
+        if (base.marbuta && reading?.taMarbutaState === "pronounced") consonant = "t";
+        else if (silentTaMarbuta || invariantHTaMarbuta) consonant = "";
+        else if (base.marbuta) consonant = "ẗ";
         if (reading?.beforeSpelling) annotate(sourceSpelling(group));
 
         // The source seat remains an orthographic annotation, with its ISO hamza.
@@ -178,6 +183,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         }
         if (!emittedQualities.size && attrs.alif_madda) append("ā", true, attrs);
         appendTanwin(group);
+        if (silentTaMarbuta && !suppress) annotate("ẗ");
         tail();
     }
     function appendTanwin(group) {
