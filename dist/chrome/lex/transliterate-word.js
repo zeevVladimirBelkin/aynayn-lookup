@@ -826,7 +826,7 @@ function renderHebrewSequence(readingSequence, onRecoveredModifier) {
                 // annotation, without the uncertainty separator or vowel.
                 return annotation(taMarbuta.replace('|', '').replace(heb.patah, '').replace(heb.dagesh, ''));
             }
-            return suppressComments ? taMarbuta.replace('|', '') : taMarbuta;
+            return urbanReadings && suppressComments ? taMarbuta.replace('|', '') : taMarbuta;
         }
         if (previous) {
             if (previous.hamza_below && attrs.kasrah) return '';
