@@ -189,7 +189,6 @@ import {
     }
     for (const { choice, panel, description } of choicePanels.get(select) || []) {
       const inactive = choice.value !== select.value;
-      // Keep inactive panels in layout to reserve the tallest profile's height.
       panel.inert = inactive;
       if (!inactive && description) select.setAttribute("aria-describedby", description.id);
       else if (!inactive && !select.closest("label")?.querySelector(".option-description")) {
@@ -413,6 +412,21 @@ import {
       const list = document.createElement("div");
       list.className = "option-list";
       for (const item of subtab.items) list.appendChild(buildStandardOption(item));
+      const profile = list.querySelector("#arabicReadingProfile");
+      if (profile) {
+        const entries = choicePanels.get(profile);
+        const spacer = document.createElement("div");
+        spacer.setAttribute("aria-hidden", "true");
+        list.appendChild(spacer);
+        const updateSpacer = () => {
+          const heights = entries.map(({ panel: choicePanel }) => choicePanel.getBoundingClientRect().height);
+          const activeIndex = entries.findIndex(({ choice }) => choice.value === profile.value);
+          spacer.style.height = Math.max(0, ...heights.map(height => height - (heights[activeIndex] || 0))) + "px";
+        };
+        const observer = new ResizeObserver(updateSpacer);
+        for (const { panel: choicePanel } of entries) observer.observe(choicePanel);
+        profile.addEventListener("change", updateSpacer);
+      }
       panel.appendChild(list);
       if (subtab.action === "history") attachHistoryOptions(panel);
       if (subtab.action === "reset" && resetButton) {

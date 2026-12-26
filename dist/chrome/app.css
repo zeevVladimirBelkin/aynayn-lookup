@@ -1204,8 +1204,6 @@ textarea:focus,
   max-width: 260px;
 }
 
-/* All choices share one grid cell; the tallest one determines its height
-   at the current width, including text wrapping and additional options. */
 .option-choice-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1221,6 +1219,17 @@ textarea:focus,
 
 .option-choice-panel[inert] {
   visibility: hidden;
+}
+
+/* Reserve unused profile height at the end of the options list. */
+.option-with-suboptions:has(#arabicReadingProfile) .option-choice-panels {
+  display: block;
+  position: relative;
+}
+
+.option-with-suboptions:has(#arabicReadingProfile) .option-choice-panel[inert] {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 .translit-target-row {
