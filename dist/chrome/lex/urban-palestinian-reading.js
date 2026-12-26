@@ -195,6 +195,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
         })[action.quality];
         if (spelling) vowel(action.owner, action.quality, spelling,
             'unstressed-final-vowel', false, action.from);
+        if (action.quality === 'i') update(action.carrier, { commentSpelling: heb.yud });
     }
 
     for (const action of actions.consumes) {

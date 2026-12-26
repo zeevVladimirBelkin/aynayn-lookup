@@ -212,10 +212,13 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const attrs = character.attributes;
         const reading = urbanReadings?.get(index) || hejaziReadings?.get(index);
         if (reading?.kind === "dialect-consumed") {
+            const comment = !suppressComments && reading.commentSpelling;
+            const tokens = reading.annotationSpelling ? [literal(reading.annotationSpelling)] : marks(attrs.tail, attrs);
+            if (comment) tokens.unshift(literal(comment));
             groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
-                tokens: reading.annotationSpelling ? [literal(reading.annotationSpelling)] : marks(attrs.tail, attrs),
+                tokens,
                 silent: true, consonantSukun: false,
-                bracketed: !suppressComments && reading.bracketed === true,
+                bracketed: Boolean(comment || !suppressComments && reading.bracketed === true),
                 tanwin: [], tail: marks(attrs.nol, attrs) });
             continue;
         }
@@ -583,7 +586,7 @@ function renderHebrewSequence(readingSequence, onRecoveredModifier) {
     if (readingSequence.segments) return readingSequence.segments.reduce((text, segment) =>
         text + (typeof segment === 'string' ? segment : renderHebrewSequence(segment,
             onRecoveredModifier && (index => onRecoveredModifier(text.length + index)))), '');
-    const { sequence, arabicWord, canInferMissingVowels, hejaziReadings,
+    const { sequence, groups, arabicWord, canInferMissingVowels, hejaziReadings, urbanReadings,
         wawDaggerAlifOwners, alifLengtheningOwners, maddaOwners } = readingSequence;
     const { suppressComments, dontUseSofiyot, use4AlifHamzaBelow,
         useHatafPatah4AlifHamzaAbove, useHatafQamatz4WawHamzaAbove, useShvaForHamzaOnly } = options;
@@ -925,7 +928,10 @@ function renderHebrewSequence(readingSequence, onRecoveredModifier) {
     const serialized = serialize(output);
     let res = serialized.text;
 
-    if (res.length>1) res=makeSofit(res,dontUseSofiyot, Boolean(hejaziReadings));
+    if (res.length > 1) {
+        const bracketedComment = urbanReadings && groups.some(group => group.bracketed && group.reading?.commentSpelling);
+        res = makeSofit(res, dontUseSofiyot, Boolean(hejaziReadings || bracketedComment));
+    }
     function cleanSpelling(spelling, points) {
         if (!arabicWord) return spelling;
         spelling = spelling.replace(rx02, rp02);

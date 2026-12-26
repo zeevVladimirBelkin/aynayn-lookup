@@ -91,7 +91,11 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         const source = String(group.source).normalize("NFKC");
         const modifiers = attrs.modifiers || [];
         const tail = () => append(literal(group.tail?.map(item => item.character).join("")));
-        if (reading?.kind === "dialect-consumed") { tail(); continue; }
+        if (reading?.kind === "dialect-consumed") {
+            if (reading.commentSpelling) annotate(sourceSpelling(group));
+            tail();
+            continue;
+        }
         if (reading?.kind === "silent") {
             annotate(sourceSpelling(group));
             appendTanwin(group);
