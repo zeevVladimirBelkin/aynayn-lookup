@@ -81,7 +81,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
             : state === 'pronounced'
                 ? { kind: 'consonant', rule: 'R08-ta-marbuta-construct', from: 't', to: 't' }
                 : state === 'never'
-                    ? { kind: 'consonant', rule: 'R07-ta-marbuta-invariant-h', from: 't', to: 'h' }
+                    ? { kind: 'consonant', rule: 'R07-ta-marbuta-invariant-h', from: 't', to: '' }
                     : null;
         update(index, {
             taMarbutaState: state,

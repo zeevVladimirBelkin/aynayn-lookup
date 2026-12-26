@@ -211,12 +211,6 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const character = characters[index];
         const attrs = character.attributes;
         const reading = urbanReadings?.get(index) || hejaziReadings?.get(index);
-        if (reading?.kind === "ta-marbuta-silent") {
-            groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
-                tokens: [], silent: true, consonantSukun: false,
-                bracketed: false, tanwin: [], tail: [] });
-            continue;
-        }
         if (reading?.kind === "dialect-consumed") {
             groups.push({ sourceIndex: index, source: sourceCharacters[index], attributes: attrs, reading,
                 tokens: reading.annotationSpelling ? [literal(reading.annotationSpelling)] : marks(attrs.tail, attrs),
@@ -820,12 +814,16 @@ function renderHebrewSequence(readingSequence, onRecoveredModifier) {
         }
         if (attrs.marbuta && (attrs.precedingVowel || previous?.alif || previous?.vowel)) {
             const taMarbuta = attrs.h.substring(1);
-            if (attrs.taMarbutaState === 'never') return dialectSpelling(heb.hey);
+            if (attrs.taMarbutaState === 'never' || attrs.taMarbutaState === 'silent' && suppressComments) {
+                return dialectSpelling(heb.hey);
+            }
             if (attrs.taMarbutaState === 'pronounced') return taMarbuta.replace('|', '');
             if (attrs.taMarbutaState === 'silent') {
-                return suppressComments ? '' : annotation(taMarbuta.replace('|', ''));
+                // The consonant is known to be silent: preserve it as an
+                // annotation, without the uncertainty separator or vowel.
+                return annotation(taMarbuta.replace('|', '').replace(heb.patah, '').replace(heb.dagesh, ''));
             }
-            return taMarbuta;
+            return suppressComments ? taMarbuta.replace('|', '') : taMarbuta;
         }
         if (previous) {
             if (previous.hamza_below && attrs.kasrah) return '';

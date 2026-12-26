@@ -121,11 +121,11 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         else if (base.hamzaConsonant || attrs.alif_madda) consonant = "ʾ";
         else if (reading?.kind === "vowel-carrier") consonant = "";
         else consonant = letters[currentBase] ?? consonant ?? literal(currentBase);
-        const silentTaMarbuta = base.marbuta && reading?.taMarbutaState === "silent";
-        const invariantHTaMarbuta = base.marbuta && reading?.taMarbutaState === "never";
+        const silentTaMarbuta = base.marbuta &&
+            (reading?.taMarbutaState === "silent" || reading?.taMarbutaState === "never");
         if (base.marbuta && reading?.taMarbutaState === "pronounced") consonant = "t";
-        else if (silentTaMarbuta || invariantHTaMarbuta) consonant = "";
-        else if (base.marbuta) consonant = "ẗ";
+        else if (silentTaMarbuta) consonant = "";
+        else if (base.marbuta) consonant = "\u1e97";
         if (reading?.beforeSpelling) annotate(sourceSpelling(group));
 
         // The source seat remains an orthographic annotation, with its ISO hamza.
