@@ -2519,7 +2519,8 @@ textarea:focus,
   padding: 10px 12px;
   font-size: 26px;
   line-height: 1.5;
-  overflow-x: hidden;
+  /* Keep vertical scrolling on the iframe document. */
+  overflow-x: clip;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
