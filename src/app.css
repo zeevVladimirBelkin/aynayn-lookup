@@ -2575,7 +2575,7 @@ textarea:focus,
   position: relative;
 }
 
-/* Compare native glyphs to isolate the ink of recovered marks. */
+/* Compare native glyphs to isolate the ink of highlighted letters and marks. */
 :is(.translit-source-recovered-point, .translit-recovered-vowel--point) {
   position: absolute;
   inset: -0.4em;
@@ -2584,8 +2584,15 @@ textarea:focus,
   filter: var(--recovered-point-filter, url("#aynayn-harakat-red"));
 }
 
-:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::before,
-:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::after {
+.translit-unchanged-points {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  mix-blend-mode: difference;
+}
+
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point, .translit-unchanged-points)::before,
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point, .translit-unchanged-points)::after {
   position: absolute;
   inset: 0;
   padding: 0.4em;
@@ -2594,11 +2601,11 @@ textarea:focus,
   text-align: start;
 }
 
-:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::before {
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point, .translit-unchanged-points)::before {
   content: attr(data-pointed);
 }
 
-:is(.translit-source-recovered-point, .translit-recovered-vowel--point)::after {
+:is(.translit-source-recovered-point, .translit-recovered-vowel--point, .translit-unchanged-points):where([data-source])::after {
   content: attr(data-source);
   mix-blend-mode: difference;
 }

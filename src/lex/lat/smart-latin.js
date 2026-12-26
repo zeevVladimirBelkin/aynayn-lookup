@@ -55,7 +55,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
     if (sequence.segments) return sequence.segments.reduce((text, segment) =>
         text + (typeof segment === "string" ? segment : renderLatinSequence(segment, preferences,
             onRecoveredModifier && (index => onRecoveredModifier(text.length + index)))), "");
-    const { groups, arabicWord, alifLengtheningOwners, wawDaggerAlifOwners } = sequence;
+    const { groups, arabicWord, urbanReadings, alifLengtheningOwners, wawDaggerAlifOwners } = sequence;
     const suppress = preferences.suppressComments === true;
     const vowelLengths = new Map();
     if (arabicWord) {
@@ -78,12 +78,12 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
     const prolongedOwners = new Set();
     const alifMaddaOwners = new Set(groups.filter(group => group.source.attributes.alif_madda)
         .map(group => group.attributes));
-    const append = (text, vowel = false, owner = null, recoveredModifier = false) => {
+    const append = (text, vowel = false, owner = null, highlighted = false) => {
         if (!text) return;
         const prolonged = vowel && sequence.maddaOwners.has(owner) &&
             !alifMaddaOwners.has(owner) && !prolongedOwners.has(owner);
         if (prolonged) prolongedOwners.add(owner);
-        output.push({ text: text + (prolonged ? "\u0302" : ""), vowel, prolonged, recoveredModifier });
+        output.push({ text: text + (prolonged ? "\u0302" : ""), vowel, prolonged, highlighted });
     };
     for (let index = 0; index < groups.length; index++) {
         const group = groups[index], attrs = group.attributes, base = group.baseAttributes || {};
@@ -152,11 +152,15 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
             consonant = preferences.replaceShadda ? consonant + consonant : consonant + "\u0304";
         }
         if (base.reconstructedHamza) annotate(consonant, true, true);
-        else append(consonant);
+        else append(consonant, false, null, urbanReadings &&
+            (reading?.baseSpelling || reading?.taMarbutaState === "pronounced"));
         const emittedQualities = new Set();
         if (reading?.vowelQuality && !group.nextShuruk) {
+            const highlighted = reading.recoveredModifier || urbanReadings &&
+                (reading.vowelFrom !== reading.vowelQuality || modifiers.some(modifier =>
+                    modifier.attributes?.recoveredModifier && smartArabicVowels[modifier.character] === reading.vowelQuality));
             append(reading.longVowel || length ? longVowels[reading.vowelQuality] : reading.vowelQuality,
-                true, attrs, reading.recoveredModifier);
+                true, attrs, highlighted);
             emittedQualities.add(reading.vowelQuality);
         }
         for (const modifier of modifiers) {
@@ -170,7 +174,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
                 if (reading?.changes && reading.vowelQuality) continue;
                 if (!emittedQualities.has(quality)) {
                     append(length === quality ? longVowels[length] : quality, true, attrs,
-                        mark.recoveredModifier || quality === "a" && recoveredLongA);
+                        mark.recoveredModifier || modifier.source === "dialect" || quality === "a" && recoveredLongA);
                 }
                 emittedQualities.add(quality);
             } else if (Object.hasOwn(smartArabicVowels, modifier.character)) {
@@ -196,7 +200,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
                 const vowel = output.findLast(item => item.vowel);
                 if (vowel) {
                     vowel.text = text + (vowel.prolonged ? "\u0302" : "");
-                    vowel.recoveredModifier = false;
+                    vowel.highlighted = false;
                     continue;
                 }
             }
@@ -206,7 +210,10 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
     }
     let spelling = "";
     for (const item of output) {
-        if (item.recoveredModifier && onRecoveredModifier) onRecoveredModifier(spelling.normalize("NFC").length);
+        if (item.highlighted && onRecoveredModifier) {
+            const offset = spelling.normalize("NFC").length;
+            for (const match of item.text.normalize("NFC").matchAll(/\P{M}/gu)) onRecoveredModifier(offset + match.index);
+        }
         spelling += item.annotation ? suppress ? item.retain ? item.text : "" :
             (item.reconstructed ? "{" : "[") + item.text + (item.reconstructed ? "}" : "]") : item.text;
     }

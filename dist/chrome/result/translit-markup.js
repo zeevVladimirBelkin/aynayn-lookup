@@ -69,24 +69,25 @@ export function buildTranslitPunctuationMarkup(text, offset, boundaries) {
     return markup + AynAyn.escapeHtml(text.slice(start));
   }
 
-function recoveredPointOverlay(pointed, source, className) {
+function recoveredPointOverlay(pointed, source, className, content = '') {
   return '<span class="' + className + '" aria-hidden="true" data-pointed="' +
-    AynAyn.escapeHtml(pointed) + '" data-source="' + AynAyn.escapeHtml(source) + '"></span>';
+    AynAyn.escapeHtml(pointed) + '"' + (source === null ? '' : ' data-source="' + AynAyn.escapeHtml(source) + '"') +
+    '>' + content + '</span>';
 }
 
-function renderWordText(text, liftShadda, recoveredModifiers) {
+function renderWordText(text, liftShadda, highlightedPositions) {
   const escapeText = value => {
     const escaped = AynAyn.escapeHtml(value);
     // The lifted shadda is specific to the Hebrew transliteration.
     return liftShadda ? escaped.replace(/\u0651/g, '<span class="lift-shadda">\u0651</span>') : escaped;
   };
-  if (!recoveredModifiers?.length) return escapeText(text);
+  if (!highlightedPositions?.length) return escapeText(text);
 
-  const points = new Set(recoveredModifiers);
+  const points = new Set(highlightedPositions);
+  const accentText = value => '<span class="translit-recovered-vowel">' + escapeText(value) + '</span>';
   return Array.from(text.matchAll(/\P{M}\p{M}*|\p{M}+/gu), ({ 0: cluster, index }) => {
     if (!liftShadda) {
-      return points.has(index) ? '<span class="translit-recovered-vowel">' + escapeText(cluster) + '</span>'
-        : escapeText(cluster);
+      return points.has(index) ? accentText(cluster) : escapeText(cluster);
     }
 
     const withoutShadda = cluster.replace(/\u0651/g, '');
@@ -100,11 +101,18 @@ function renderWordText(text, liftShadda, recoveredModifiers) {
         part === '\u0651' ? renderShadda(offset) : escapeText(part)).join('');
     }
 
-    // Shape the vowel together with its Hebrew letter. Keep the separately
-    // lifted shadda outside that cluster so it cannot change the vowel anchor.
+    const shaddas = Array.from(cluster.matchAll(/\u0651/g), match => renderShadda(match.index)).join('');
+    const base = points.has(index) ? /^\P{M}/u.exec(withoutShadda)?.[0] : null;
+    if (base && !source) return accentText(withoutShadda) + shaddas;
+
+    // Compare glyphs with their base letter so the marks keep their anchors.
+    // For a highlighted consonant, mask only the unhighlighted marks.
+    const accent = base
+      ? recoveredPointOverlay(withoutShadda, null, 'translit-recovered-vowel--point',
+        recoveredPointOverlay(base + source, base, 'translit-unchanged-points'))
+      : recoveredPointOverlay(withoutShadda, source, 'translit-recovered-vowel--point');
     return '<span class="translit-pointed-letter" dir="rtl">' + escapeText(withoutShadda) +
-      recoveredPointOverlay(withoutShadda, source, 'translit-recovered-vowel--point') +
-      '</span>' + Array.from(cluster.matchAll(/\u0651/g), match => renderShadda(match.index)).join('');
+      accent + '</span>' + shaddas;
   }).join("");
 }
 

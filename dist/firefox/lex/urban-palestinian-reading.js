@@ -60,6 +60,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
     const vowel = (index, quality, spelling, rule, long = false, from = 'a') => update(index, {
         vowelQuality: quality,
         vowelSpelling: spelling,
+        vowelFrom: from,
         longVowel: long,
         changes: [...(readings.get(index)?.changes || []), {
             kind: 'vowel', rule, from, to: quality, long
@@ -116,7 +117,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
     }
 
     for (const index of actions.lexicalLongI) {
-        characters[index].attributes.addModifierCharacter(ar.kasrah);
+        characters[index].attributes.addModifierCharacter(ar.kasrah, true, false, 'dialect');
         update(index, { changes: [{
             kind: 'vowel', rule: 'lexical-long-i', from: '', to: 'ī'
         }] });
