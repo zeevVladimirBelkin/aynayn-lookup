@@ -22,6 +22,7 @@ Zeev Belkin. All Rights Reserved.
 import { transliterate2 } from "../lex/alifAlef.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
 import { prepareCjkTransliteration, resolveCjkLanguage } from "../lex/cjk.js";
+import { getChineseDictionaryRevision } from "../lex/zh/chinese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 
 const contextText = entry => entry.wordContext?.text || entry.text;
@@ -35,6 +36,7 @@ export class HistoryTransliterationSearch {
     this.preferences = {};
     this.preferencesKey = "";
     this.generation = 0;
+    this.chineseRevision = getChineseDictionaryRevision();
   }
 
   setPreferences(preferences) {
@@ -44,6 +46,7 @@ export class HistoryTransliterationSearch {
     this.preferencesKey = key;
     this.cache.clear();
     this.prepared.clear();
+    this.chineseRevision = getChineseDictionaryRevision();
     this.generation++;
     return true;
   }
@@ -70,8 +73,11 @@ export class HistoryTransliterationSearch {
   prepare(text, target) {
     if (target !== "latin") return;
     const jobs = [];
-    if (this.preferences.translitJapanese !== false && resolveCjkLanguage(text, this.preferences) === "ja")
+    const cjkLanguage = resolveCjkLanguage(text, this.preferences);
+    if (this.preferences.translitJapanese !== false && cjkLanguage === "ja")
       jobs.push(["japanese", prepareCjkTransliteration]);
+    if (this.preferences.translitChinese !== false && cjkLanguage === "zh" && /\p{Script=Han}/u.test(text))
+      jobs.push(["chinese", prepareCjkTransliteration]);
     if (this.preferences.translitDevanagari !== false && this.preferences.devanagariReading === true &&
         /[\p{Script=Devanagari}\p{Script=Brahmi}]/u.test(text))
       jobs.push(["hindi", prepareHindiTransliteration]);
@@ -82,10 +88,21 @@ export class HistoryTransliterationSearch {
       // The dictionaries are local and lazy-loaded. Base readings are
       // available immediately; refresh the search when the dictionary arrives.
       prepare(text, this.preferences).then(ok => {
-        if (generation !== this.generation || !ok) return;
+        if (generation !== this.generation) return;
+        if (key === "chinese") {
+          // Recheck on later searches: the manually installed version may
+          // have changed since the previous search, including deletion.
+          this.prepared.delete(key);
+          const revision = getChineseDictionaryRevision();
+          if (revision === this.chineseRevision) return;
+          this.chineseRevision = revision;
+        }
+        if (!ok) return;
         for (const values of this.cache.values()) values.delete("latin");
         this.onPrepared();
-      }).catch(() => {});
+      }).catch(() => {
+        if (key === "chinese" && generation === this.generation) this.prepared.delete(key);
+      });
     }
   }
 

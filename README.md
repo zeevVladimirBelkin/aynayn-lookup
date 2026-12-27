@@ -135,14 +135,20 @@ Kontsevich (Cyrillic).
 
 **Use ɨ for ㅡ in Latin output** is off by default. Kontsevich writes `ㅡ` as `ы`.
 
-### Bopomofo (Zhuyin)
+### Chinese Pinyin and Bopomofo
 
-Enabled by default under **Options → Translit → Other scripts → Bopomofo (Zhuyin)**.
-Standard Mandarin Zhuyin syllables are converted to Hanyu Pinyin with tone marks,
-for example ㄋㄧˇ ㄏㄠˇ → `nǐ hǎo`. Unmarked syllables receive the first tone;
-neutral tone has no mark in Pinyin. Contiguous syllables are separated by spaces.
-This rule-based conversion requires neither downloads nor a dictionary, and does
-not romanize Chinese characters.
+Chinese transliteration is available under **Options > Translit > CJK > Chinese**.
+It offers character-by-character readings, contextual phonetic readings, or both separated
+by a colon (the default). Character readings are joined into words by default;
+turn off **Join character readings into words** to separate individual readings
+with hyphens. Contextual readings use phrase dictionaries and automatically apply Mandarin
+tone sandhi for yi/bu and third-tone sequences.
+
+The optional **Show Bopomofo alongside Chinese characters** setting (off by default) adds each
+character's Zhuyin reading beside the source in the combined result view. Existing
+Bopomofo (Zhuyin) input is also converted to tone-marked Hanyu Pinyin offline.
+Unmarked Zhuyin syllables are treated as first tone; the neutral tone uses the
+Zhuyin neutral-tone dot.
 
 ## Lookup history and notes
 
@@ -287,6 +293,8 @@ Build first, then load the matching directory.
 ## Third-party libraries and data
 
 The following bundled libraries and data retain their upstream licenses.
+
+The optional **Extended Chinese Pinyin Dictionary** is available under Options / Downloads. It is manually downloaded and verified by the same resource manager as the Sanskrit index; once installed, it is used for contextual Pinyin readings and for fallback segmentation on platforms without Intl.Segmenter. In current browsers, Chinese clickable words use Intl.Segmenter to avoid grouping multiword pronunciation phrases. The CJK options provide character-by-character, phonetic, and combined Pinyin output, optional hyphen-separated character readings, an optional Bopomofo annotation, with tone sandhi applied automatically in phonetic readings (including yi/bu and supported third-tone pairs). The open Chinese result is refreshed when the installed dictionary changes. Without the extra dictionary, the built-in Pinyin dictionary remains available. See the [dictionary provenance and MIT notices](https://github.com/zeevVladimirBelkin/aynayn-helper-site/tree/main/docs/data/pinyin-pro).
 
 | Component | Use and imported sources | License and notices |
 | --- | --- | --- |

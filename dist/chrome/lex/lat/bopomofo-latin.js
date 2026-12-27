@@ -68,6 +68,29 @@ const BOPOMOFO = /\p{Script=Bopomofo}/u;
 const MEDIAL = /[ㄧㄨㄩ]/u;
 const FINAL = /[ㄚ-ㄦ]/u;
 
+const PINYIN_INITIALS = ["zh", "ch", "sh", "b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "r", "z", "c", "s"];
+const ZHUYIN_INITIALS = {
+  b:"\u3105", p:"\u3106", m:"\u3107", f:"\u3108", d:"\u3109", t:"\u310a", n:"\u310b", l:"\u310c",
+  g:"\u310d", k:"\u310e", h:"\u310f", j:"\u3110", q:"\u3111", x:"\u3112", zh:"\u3113", ch:"\u3114",
+  sh:"\u3115", r:"\u3116", z:"\u3117", c:"\u3118", s:"\u3119"
+};
+const ZHUYIN_FINALS = {
+  a:"\u311a", o:"\u311b", e:"\u311c", "\u00ea":"\u311d", ai:"\u311e", ei:"\u311f", ao:"\u3120", ou:"\u3121",
+  an:"\u3122", en:"\u3123", ang:"\u3124", eng:"\u3125", er:"\u3126", i:"\u3127",
+  ia:"\u3127\u311a", io:"\u3127\u311b", ie:"\u3127\u311d", iai:"\u3127\u311e", iao:"\u3127\u3120",
+  iu:"\u3127\u3121", ian:"\u3127\u3122", in:"\u3127\u3123", iang:"\u3127\u3124", ing:"\u3127\u3125",
+  u:"\u3128", ua:"\u3128\u311a", uo:"\u3128\u311b", uai:"\u3128\u311e", ui:"\u3128\u311f",
+  uan:"\u3128\u3122", un:"\u3128\u3123", uang:"\u3128\u3124", ong:"\u3128\u3125",
+  "\u00fc":"\u3129", "\u00fce":"\u3129\u311d", "\u00fcan":"\u3129\u3122", "\u00fcn":"\u3129\u3123", iong:"\u3129\u3125"
+};
+const ZERO_INITIAL_ZHUYIN = {
+  yi:"\u3127", ya:"\u3127\u311a", yo:"\u3127\u311b", ye:"\u3127\u311d", yai:"\u3127\u311e", yao:"\u3127\u3120",
+  you:"\u3127\u3121", yan:"\u3127\u3122", yin:"\u3127\u3123", yang:"\u3127\u3124", ying:"\u3127\u3125",
+  wu:"\u3128", wa:"\u3128\u311a", wo:"\u3128\u311b", wai:"\u3128\u311e", wei:"\u3128\u311f",
+  wan:"\u3128\u3122", wen:"\u3128\u3123", wang:"\u3128\u3124", weng:"\u3128\u3125",
+  yu:"\u3129", yue:"\u3129\u311d", yuan:"\u3129\u3122", yun:"\u3129\u3123", yong:"\u3129\u3125"
+};
+
 function pinyinSyllable(initial, final) {
   if (!initial) return final && (ZERO_INITIAL[final] || final);
   if (!final) return APICAL.has(initial) ? initial + "i" : null;
@@ -130,6 +153,24 @@ function transliterateRun(run) {
     output.push({ text: valid ? withTone(syllable, tone) : run.slice(start, i), converted: Boolean(valid) });
   }
   return output.map((item, index) => (index && item.converted && output[index - 1].converted ? " " : "") + item.text).join("");
+}
+
+export function pinyinToBopomofo(pinyin) {
+  if (typeof pinyin !== "string" || !pinyin) return null;
+  const decomposed = pinyin.toLowerCase().normalize("NFD");
+  const toneMark = decomposed.match(/[\u0304\u0301\u030c\u0300]/u)?.[0];
+  const tone = toneMark ? ({ "\u0304": "", "\u0301": "\u02ca", "\u030c": "\u02c7", "\u0300": "\u02cb" })[toneMark] : "\u02d9";
+  const plain = decomposed.replace(/[\u0304\u0301\u030c\u0300]/gu, "").normalize("NFC");
+  if (Object.hasOwn(ZERO_INITIAL_ZHUYIN, plain)) return ZERO_INITIAL_ZHUYIN[plain] + tone;
+  const initial = PINYIN_INITIALS.find(value => plain.startsWith(value)) || "";
+  let final = plain.slice(initial.length);
+  if (initial && /^[jqx]$/u.test(initial) && final.startsWith("u")) final = "\u00fc" + final.slice(1);
+  const zhuyinInitial = ZHUYIN_INITIALS[initial] || "";
+  const zhuyinFinal = ZHUYIN_FINALS[final];
+  const apical = /^[zcsr]h?$/u.test(initial) && final === "i";
+  if (!zhuyinFinal && !apical) return null;
+  const syllable = zhuyinInitial + (apical ? "" : zhuyinFinal);
+  return tone === "\u02d9" ? tone + syllable : syllable + tone;
 }
 
 export function transliterateBopomofo(text, preferences = {}) {

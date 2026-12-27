@@ -229,6 +229,8 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
           "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
           (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +
+          (part.bopomofo ? buildTranslitWordMarkup(clickablePart, part.bopomofo, "translit-word--bopomofo", false, "ltr", "zh-TW") +
+            "<span class=\"translit-pair-separator\">, </span>" : "") +
           buildTranslitWordMarkup(clickablePart, trans, "translit-word--transliterated", !latin, latin ? "ltr" : "", "", part.recoveredModifiers) +
           ")</span>";
         const nextPart = displayParts[index + 1];

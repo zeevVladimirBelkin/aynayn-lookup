@@ -160,7 +160,7 @@ export class TranslitPane extends ResultComponent {
 
   // Rebuild only local clickable boundaries. Unchanged source spans retain
   // their existing readings and metadata (including mixed Semitic text).
-  resegmentCjk(language, preferences) {
+  resegmentCjk(language, preferences, { preserveLanguage = false } = {}) {
     const model = this.model;
     const source = model.parts.map(part => part.src).join("");
     const segments = segmentSourceParts(source, false, { ...preferences, cjkLanguage: language });
@@ -188,7 +188,8 @@ export class TranslitPane extends ResultComponent {
       return { ...segment, id, trans: segment.src };
     });
     this.clearActivePartState();
-    this.model = { ...model, cjkLanguage: language, parts, tashkeelReadings, wordCount: parts.filter(part => part.isword).length };
+    this.model = { ...model, cjkLanguage: preserveLanguage ? model.cjkLanguage : language,
+      parts, tashkeelReadings, wordCount: parts.filter(part => part.isword).length };
     this.activePartId = activePartId;
     const scroller = this.frameDocument()?.scrollingElement;
     const top = scroller?.scrollTop, left = scroller?.scrollLeft;

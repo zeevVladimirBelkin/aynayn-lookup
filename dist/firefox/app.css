@@ -2666,7 +2666,8 @@ textarea:focus,
 }
 
 .translit-word--transliterated,
-.translit-word--kana {
+.translit-word--kana,
+.translit-word--bopomofo {
   white-space: nowrap;
 }
 

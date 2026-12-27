@@ -27,6 +27,7 @@ import { openServiceInBrowserTab } from "../service-tab-open.js";
 import { bindManualLookup } from "../manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
 import { prepareCjkTransliteration, prepareCjkSegmentation, resolveCjkLanguage } from "../lex/cjk.js";
+import { getChineseDictionaryRevision } from "../lex/zh/chinese.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { tashkeelWord, vowelMark } from "../lex/tashkeel/model.js";
 import { MIN_BROWSER_ZOOM, MAX_BROWSER_ZOOM, BROWSER_ZOOM_STEP, TRANSLIT_FONT_SIZE_STEP } from "./constants.js";
@@ -106,6 +107,8 @@ export class LookupController extends ResultComponent {
     self.cjkLanguageControl = self.document.getElementById("cjk-language-control");
     self.cjkLanguageButtons = ["ja", "zh"].map(language => [language, self.document.getElementById("cjk-language-" + language)]);
     self.cjkSwitchRequest = null;
+    self.chineseDisplayRevision = 0;
+    self.chineseDictionarySync = false;
     self.zoomInButton = self.document.getElementById("zoom-in");
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.translitZoomInButton = self.document.getElementById("translit-zoom-in");
@@ -165,6 +168,32 @@ export class LookupController extends ResultComponent {
       if (indicator) indicator.hidden = !busy || !self.lookupProgress?.hidden;
     }).catch(() => {});
     void self.resourceAnalysis?.requirement.sync();
+    void self.syncChineseDictionary();
+  }
+
+  async syncChineseDictionary() {
+    const model = this.translit?.model;
+    if (this.disposed || this.pendingLookup || this.cjkSwitchRequest ||
+        this.chineseDictionarySync || !model) return;
+    const source = model.wordContext?.text || model.input;
+    const language = model.cjkLanguage || resolveCjkLanguage(source);
+    if (language !== "zh" || !/\p{Script=Han}/u.test(source)) return;
+    this.chineseDictionarySync = true;
+    try {
+      // Only check the installed local version, never initiate a download.
+      await prepareCjkSegmentation(source, { ...this.preferences, cjkLanguage: "zh" });
+      if (this.disposed || this.pendingLookup || this.cjkSwitchRequest || this.translit.model !== model) return;
+      const revision = getChineseDictionaryRevision();
+      if (revision === this.chineseDisplayRevision) return;
+      // Refresh the local text without re-running online providers, recording
+      // a lookup, or changing an automatic CJK choice into a manual one.
+      if (this.translit.resegmentCjk("zh", this.preferences, { preserveLanguage: true }))
+        this.chineseDisplayRevision = revision;
+    } catch {
+      // A subsequent check may recover from a temporary storage error.
+    } finally {
+      this.chineseDictionarySync = false;
+    }
   }
 
   refreshResourceAnalysis(analysis) {
@@ -848,6 +877,7 @@ export class LookupController extends ResultComponent {
       const displayModel = options?.cjkLanguage ? { ...baseDisplayModel, cjkLanguage: options.cjkLanguage } : baseDisplayModel;
       self.translit.model = displayModel;
       self.translit.setResultContent(prepareTransliteratedContent(displayModel, true, self.preferences));
+      self.chineseDisplayRevision = getChineseDictionaryRevision();
       const part = contextModel?.parts[lookup.wordContext?.partIndex];
       if (!lookup.wordContext?.sandhiInput && part?.isword && AynAyn.normalizeText(part.src) === model.input) {
         self.translit.markActivePart(part.id, true);
@@ -1091,6 +1121,7 @@ export class LookupController extends ResultComponent {
       if (this.disposed || this.cjkSwitchRequest !== request || this.translit.model !== model) return;
       if (!ready) this.setStatus("Japanese dictionary could not be loaded; unknown kanji will be preserved.");
       if (!this.translit.resegmentCjk(language, this.preferences)) this.setStatus("Unable to update CJK word boundaries.");
+      else this.chineseDisplayRevision = getChineseDictionaryRevision();
     } catch {
       if (this.cjkSwitchRequest === request) this.setStatus("Unable to switch CJK reading language.");
     } finally {
@@ -1584,6 +1615,7 @@ export class LookupController extends ResultComponent {
       void self.openHistorySource(self.activeLookupRecord?.source?.url);
     });
     self.listen(self.window, "focus", function () {
+      void self.syncChineseDictionary();
       self.refreshPreferencesAndHistory().catch(function () {
         return null;
       });

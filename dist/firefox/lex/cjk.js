@@ -22,7 +22,7 @@ Zeev Belkin. All Rights Reserved.
 
 import { calcTextMetrics } from "../legacy/tables.js";
 import { segmentJapaneseText, prepareJapaneseTransliteration, transliterateJapaneseParts } from "./ja/japanese.js";
-import { segmentChineseText, transliterateChineseParts } from "./zh/chinese.js";
+import { segmentChineseText, transliterateChineseParts, prepareChineseDictionary } from "./zh/chinese.js";
 import { transliterateBopomofo } from "./lat/bopomofo-latin.js";
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}]/gu;
 
@@ -35,11 +35,13 @@ export function resolveCjkLanguage(text, preferences = {}) {
   return calcTextMetrics(cjk).prev === "kana" ? "ja" : "zh";
 }
 export function prepareCjkTransliteration(text, preferences = {}) {
-  return resolveCjkLanguage(text, preferences) === "ja"
-    ? prepareJapaneseTransliteration(text, preferences) : Promise.resolve(true);
+  const language = resolveCjkLanguage(text, preferences);
+  if (language === "ja") return prepareJapaneseTransliteration(text, preferences);
+  if (language === "zh" && preferences.translitChinese !== false) return prepareChineseDictionary(text);
+  return Promise.resolve(true);
 }
 export function prepareCjkSegmentation(text, preferences = {}) {
-  return prepareCjkTransliteration(text, { ...preferences, translitJapanese: true });
+  return prepareCjkTransliteration(text, { ...preferences, translitJapanese: true, translitChinese: true });
 }
 export function segmentCjkText(source, originalSegments, preferences = {}, context = source) {
   const language = resolveCjkLanguage(context, preferences);
@@ -65,5 +67,10 @@ export function transliterateCjkParts(parts, preferences = {}, context) {
   return changed ? result : display;
 }
 export function transliterateCjk(text, preferences = {}) {
-  return transliterateCjkParts([{ src: text, trans: text }], preferences)[0].trans;
+  if (resolveCjkLanguage(text, preferences) !== "zh")
+    return transliterateCjkParts([{ src: text, trans: text }], preferences)[0].trans;
+  const segments = segmentChineseText(text, [{ text, isword: true }]);
+  const parts = segments.map(part => ({ src: part.text, trans: part.text, isword: part.isword }));
+  const display = transliterateCjkParts(parts, preferences);
+  return display.map((part, index) => (index > 0 && part.spaceBefore ? " " : "") + part.trans).join("");
 }

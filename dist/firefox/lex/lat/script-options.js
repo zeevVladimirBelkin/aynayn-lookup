@@ -125,7 +125,18 @@ export const KOREAN_SCRIPT_OPTION = {
 };
 
 export const CJK_SCRIPT_OPTIONS = [
-  { id: "translitChinese", label: "Chinese → Pinyin", description: "Read Chinese characters and Bopomofo (Zhuyin) as tone-marked Hanyu Pinyin.",
+  { id: "translitChinese", label: "Chinese \u2192 Pinyin", description: "Read Chinese characters as character-based or contextual Pinyin, with optional Bopomofo.",
+    suboptionsLabel: "Output",
+    suboptions: [
+      { id: "chineseTransliterationMode", kind: "select", label: "Output",
+        options: [
+          { value: "character", label: "Character-by-character" },
+          { value: "phonetic", label: "Phonetic" },
+          { value: "both", label: "Character-by-character + phonetic" }
+        ] },
+      { id: "chineseJoinCharacters", label: "Join character readings into words", description: "When disabled, character-based readings are separated by hyphens." },
+      { id: "chineseShowBopomofo", label: "Show Bopomofo alongside Chinese characters", description: "Display each character's Zhuyin reading alongside the Pinyin in combined view." }
+    ],
     references: [{ title: "pinyin-pro", url: "https://pinyin-pro.cn/en/" }] },
   {
     id: "translitJapanese",

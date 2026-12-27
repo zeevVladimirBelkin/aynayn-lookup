@@ -222,6 +222,12 @@ Zeev Belkin. All Rights Reserved.
     translitKorean: true,
     // Read Mandarin Han characters and Zhuyin syllables as tone-marked Hanyu Pinyin.
     translitChinese: true,
+    // Show character-based and contextual Pinyin together by default.
+    chineseTransliterationMode: "both",
+    // Join character-based readings into words; otherwise separate them with hyphens.
+    chineseJoinCharacters: true,
+    // Add character-based Zhuyin alongside the source in combined view.
+    chineseShowBopomofo: false,
     // Show Yale spelling, a phonetic reading, or both.
     koreanTransliterationMode: "both",
     // Choose McCune–Reischauer, Revised Romanization, or Kontsevich for the reading.

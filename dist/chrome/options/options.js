@@ -902,6 +902,7 @@ import {
     syncEthiopicControls();
     syncKoreanControls();
     syncJapaneseControls();
+    syncChineseControls();
     syncDevanagariControls();
     syncLatinControls();
     syncArabicTashkeelControls();
@@ -1031,6 +1032,20 @@ import {
     if (!master || !mode) return;
     mode.disabled = !master.checked;
     mode.parentNode.classList.toggle("option-item--disabled", mode.disabled);
+  }
+
+  function syncChineseControls() {
+    const master = form.elements.namedItem("translitChinese");
+    const mode = form.elements.namedItem("chineseTransliterationMode");
+    if (!master || !mode) return;
+    const characterOnly = mode.value === "character";
+    const phoneticOnly = mode.value === "phonetic";
+    for (const id of ["chineseTransliterationMode", "chineseJoinCharacters", "chineseShowBopomofo"]) {
+      const control = form.elements.namedItem(id);
+      if (!control) continue;
+      control.disabled = !master.checked || (id === "chineseJoinCharacters" && phoneticOnly);
+      control.parentNode.classList.toggle("option-item--disabled", control.disabled);
+    }
   }
 
   function syncDevanagariControls() {
@@ -1197,6 +1212,7 @@ import {
       syncEthiopicControls();
       syncKoreanControls();
       syncJapaneseControls();
+      syncChineseControls();
       syncDevanagariControls();
       syncLatinControls();
       syncArabicTashkeelControls();

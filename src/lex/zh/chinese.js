@@ -20,13 +20,75 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-import { addDict, pinyin, segment } from "./vendor/pinyin-pro/index.mjs";
+import { addDict, removeDict, pinyin, segment } from "./vendor/pinyin-pro/index.mjs";
+import { pinyinToBopomofo } from "../lat/bopomofo-latin.js";
+import { CHINESE_RESOURCE, resourceCommand } from "../../resources.js";
 const HAN = /\p{Script=Han}/u;
 const HAN_RUNS = /\p{Script=Han}+/gu;
 
-// Future dictionary downloads can register phrase readings for both APIs.
+// A single named dictionary augments both the reading and segmentation APIs.
 export function installChineseDictionary(dictionary, name) {
   addDict(dictionary, name);
+}
+
+const RESOURCE_DICT_NAME = "aynayn-extended-chinese";
+let installedKey = null;
+let preparation;
+let dictionaryRevision = 0;
+
+export function getChineseDictionaryRevision() { return dictionaryRevision; }
+
+function clearInstalledDictionary() {
+  if (installedKey === null) return;
+  removeDict(RESOURCE_DICT_NAME);
+  installedKey = null;
+  dictionaryRevision++;
+}
+
+export function prepareChineseDictionary(text) {
+  if (!HAN.test(text)) return Promise.resolve(true);
+  // Only read local installed data. The Downloads panel is the sole way
+  // to initiate a transfer; automaticDownloads/Updates do not apply yet.
+  preparation ??= (async () => {
+    try {
+      const key = await resourceCommand("installedKey", CHINESE_RESOURCE);
+      if (key === installedKey) return true;
+      clearInstalledDictionary();
+      if (!key) return true;
+      const dictionary = await resourceCommand("load", CHINESE_RESOURCE);
+      // A deletion or update may have completed during decoding/messaging.
+      if (await resourceCommand("installedKey", CHINESE_RESOURCE) !== key) return true;
+      if (!dictionary || typeof dictionary !== "object" || Array.isArray(dictionary) ||
+          !Object.keys(dictionary).length) return true;
+      try {
+        installChineseDictionary(dictionary, RESOURCE_DICT_NAME);
+        installedKey = key;
+        dictionaryRevision++;
+      } catch (error) {
+        removeDict(RESOURCE_DICT_NAME);
+        throw error;
+      }
+    } catch {
+      // The bundled dictionary stays available even if storage is unavailable.
+    }
+    return true;
+  })().finally(() => { preparation = undefined; });
+  return preparation;
+}
+
+let chineseWordSegmenter;
+
+function chineseWords(text) {
+  // Pinyin phrases are pronunciation units, not necessarily lexical words.
+  // ICU gives finer clickable boundaries even with only the bundled data;
+  // the complete Han run still goes to pinyin() below for contextual readings.
+  if (chineseWordSegmenter === undefined) {
+    try { chineseWordSegmenter = new Intl.Segmenter("zh", { granularity: "word" }); }
+    catch { chineseWordSegmenter = null; }
+  }
+  return chineseWordSegmenter
+    ? Array.from(chineseWordSegmenter.segment(text), word => word.segment)
+    : segment(text).map(word => word.origin);
 }
 
 export function segmentChineseText(source, originalSegments) {
@@ -46,9 +108,9 @@ export function segmentChineseText(source, originalSegments) {
   for (const match of source.matchAll(HAN_RUNS)) {
     advance(match.index, true);
     const end = match.index + match[0].length;
-    const words = segment(match[0]);
-    if (words.length && words.map(word => word.origin).join("") === match[0]) {
-      result.push(...words.map(word => ({ text: word.origin, isword: true })));
+    const words = chineseWords(match[0]);
+    if (words.length && words.join("") === match[0]) {
+      result.push(...words.map(word => ({ text: word, isword: true })));
       advance(end, false);
     } else advance(end, true);
   }
@@ -58,8 +120,12 @@ export function segmentChineseText(source, originalSegments) {
 
 function sourceReadings(source) {
   const readings = new Map();
+  // Contextual phonetic readings always apply Mandarin tone sandhi.
+  const toneSandhi = { yi: true, bu: true, thirdTone: true };
   for (const match of source.matchAll(HAN_RUNS)) {
-    const items = pinyin(match[0], { type: "all" });
+    // Phonetic mode reads the complete Han run so phrase dictionaries and
+    // tone sandhi can use context across segmented word boundaries.
+    const items = pinyin(match[0], { type: "all", toneSandhi });
     let offset = match.index;
     if (items.map(item => item.origin).join("") !== match[0]) continue;
     for (const item of items) {
@@ -70,12 +136,29 @@ function sourceReadings(source) {
   return readings;
 }
 
+function sourceCharacterReadings(source) {
+  const readings = new Map();
+  for (const match of source.matchAll(HAN_RUNS)) {
+    let offset = match.index;
+    for (const character of match[0]) {
+      // Deliberately look up each character in isolation: this is the
+      // character-based spelling, not a contextual word pronunciation.
+      const item = pinyin(character, { type: "all", toneSandhi: false })[0];
+      readings.set(offset, item?.isZh ? item.result : character);
+      offset += character.length;
+    }
+  }
+  return readings;
+}
+
 export function transliterateChineseParts(parts, preferences = {}, context) {
   if (preferences.translitChinese === false) return parts;
   const sourceParts = context?.parts || parts;
   const source = sourceParts.map(part => part.src).join("");
   if (!HAN.test(source)) return parts;
-  const readings = sourceReadings(source);
+  const characterReadings = sourceCharacterReadings(source);
+  const mode = preferences.chineseTransliterationMode || "both";
+  const phoneticReadings = mode === "character" ? null : sourceReadings(source);
   const starts = [];
   let offset = 0;
   for (const part of sourceParts) { starts.push(offset); offset += part.src.length; }
@@ -84,32 +167,45 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
     const sourceIndex = context ? context.partIndex : index;
     if (part.src !== sourceParts[sourceIndex]?.src || !HAN.test(part.src)) return part;
     const start = starts[sourceIndex];
-    const replacements = Array.from(part.src.matchAll(HAN_RUNS), match => {
-      let offset = start + match.index;
-      const syllables = [];
-      for (const character of match[0]) {
-        syllables.push(readings.get(offset) ?? character);
-        offset += character.length;
+    const readRun = (run, runStart) => {
+      const characterSyllables = [];
+      const phoneticSyllables = [];
+      let position = runStart;
+      for (const character of run) {
+        characterSyllables.push(characterReadings.get(position) ?? character);
+        if (phoneticReadings) phoneticSyllables.push(phoneticReadings.get(position) ?? character);
+        position += character.length;
       }
-      return { source: match[0], text: syllables.join(" ") };
+      const orthographic = characterSyllables.join(preferences.chineseJoinCharacters === false ? "-" : "");
+      const phonetic = phoneticReadings ? phoneticSyllables.join("") : orthographic;
+      const trans = mode === "character" ? orthographic : mode === "phonetic" ? phonetic :
+        orthographic === phonetic ? orthographic : orthographic + ":" + phonetic;
+      return { trans, characterSyllables };
+    };
+    const runs = Array.from(part.src.matchAll(HAN_RUNS), match => ({
+      source: match[0], start: start + match.index, ...readRun(match[0], start + match.index)
+    }));
+    const pureHan = /^\p{Script=Han}+$/u.test(part.src);
+    const trans = pureHan ? runs[0].trans : part.trans.replace(HAN_RUNS, run => {
+      const replacement = runs.find(item => item.source === run);
+      return replacement?.trans || run;
     });
-    let next = 0;
-    const trans = /^\p{Script=Han}+$/u.test(part.src) ? replacements[0].text : part.trans.replace(HAN_RUNS, run => {
-      const replacement = replacements[next];
-      if (replacement?.source !== run) return run;
-      next++;
-      return replacement.text;
-    });
+    const bopomofo = preferences.chineseShowBopomofo && pureHan
+      ? runs[0].characterSyllables.map(pinyinToBopomofo)
+      : null;
+    const bopomofoText = bopomofo && bopomofo.every(Boolean) ? bopomofo.join(" ") : undefined;
     const previous = sourceParts[sourceIndex - 1]?.src || "";
-    const spaceBefore = !context && /^\p{Script=Han}/u.test(part.src) &&
-      /\p{Script=Han}$/u.test(previous);
-    if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore) return part;
+    const spaceBefore = !context && /^\p{Script=Han}/u.test(part.src) && /\p{Script=Han}$/u.test(previous);
+    if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore && part.bopomofo === bopomofoText) return part;
     changed = true;
-    return { ...part, trans, spaceBefore };
+    return { ...part, trans, spaceBefore, bopomofo: bopomofoText };
   });
   return changed ? display : parts;
 }
 
 export function transliterateChinese(text, preferences = {}) {
-  return transliterateChineseParts([{ src: text, trans: text }], preferences)[0].trans;
+  const segments = segmentChineseText(text, [{ text, isword: true }]);
+  const parts = segments.map(part => ({ src: part.text, trans: part.text, isword: part.isword }));
+  const display = transliterateChineseParts(parts, preferences);
+  return display.map((part, index) => (index > 0 && part.spaceBefore ? " " : "") + part.trans).join("");
 }
