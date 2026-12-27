@@ -49,7 +49,8 @@ import { AynAyn } from "../common-module.js";
         // Every Japanese input is a translator request, not a dictionary-presence lookup.
         probe: { type: "always" },
         frameOptions: {
-          loadingReadySelectors: [".tr-line", "[x-ref='romaji'], [x-ref='kana']"],
+          // This result line contains the Japanese text and its inline readings.
+          loadingReadySelectors: [".tr-line"],
           loadingReadyWaitMs: 45000
         },
         scrollRule: {
