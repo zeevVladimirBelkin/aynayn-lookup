@@ -400,8 +400,8 @@ import { englishWordlist } from "./wordlists/english.js";
     return AynAyn.uniqueStrings(matches);
   }
 
-  function wordCount(text) {
-    const segments = AynAyn.segmentText(text);
+  function wordCount(text, preferences = {}) {
+    const segments = AynAyn.segmentText(text, undefined, preferences);
     if (segments === null) {
       return (String(text || "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) || []).length;
     }

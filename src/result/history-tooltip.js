@@ -21,7 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "../common-module.js";
 import { segmentSourceParts } from "../lex/alifAlef.js";
-import { prepareJapaneseSegmentation } from "../lex/ja/japanese.js";
+import { prepareCjkSegmentation } from "../lex/cjk.js";
 import { ResultComponent } from "./component.js";
 
 export class HistoryTooltip extends ResultComponent {
@@ -132,7 +132,7 @@ export class HistoryTooltip extends ResultComponent {
 
   async show(request) {
     const { trigger, text, wordContext, url, title } = request;
-    if (wordContext) await prepareJapaneseSegmentation(wordContext.text);
+    if (wordContext) await prepareCjkSegmentation(wordContext.text);
     if (this.request !== request || !trigger.isConnected) return;
 
     const content = url ? this.sourceContent(url, title) : this.wordContent(text, wordContext);

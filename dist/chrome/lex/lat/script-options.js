@@ -125,7 +125,8 @@ export const KOREAN_SCRIPT_OPTION = {
 };
 
 export const CJK_SCRIPT_OPTIONS = [
-  { id: "translitBopomofo", label: "Bopomofo (Zhuyin)", standard: "Hanyu Pinyin" },
+  { id: "translitChinese", label: "Chinese → Pinyin", description: "Read Chinese characters and Bopomofo (Zhuyin) as tone-marked Hanyu Pinyin.",
+    references: [{ title: "pinyin-pro", url: "https://pinyin-pro.cn/en/" }] },
   {
     id: "translitJapanese",
     label: "Japanese → Latin",

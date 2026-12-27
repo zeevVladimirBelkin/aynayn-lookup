@@ -133,7 +133,7 @@ function transliterateRun(run) {
 }
 
 export function transliterateBopomofo(text, preferences = {}) {
-  if (preferences.translitBopomofo === false) return text;
+  if (preferences.translitChinese === false) return text;
   return text.replace(/[\p{Script=Bopomofo}ˉˊˇˋ˙]+/gu,
     run => BOPOMOFO.test(run) ? transliterateRun(run) : run);
 }

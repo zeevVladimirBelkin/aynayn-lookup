@@ -69,6 +69,13 @@ Zeev Belkin. All Rights Reserved.
 
     delete supplied[LEGACY_ACADEMIC_PREFERENCE];
 
+    // Existing releases offered a separate Zhuyin switch. Preserve that
+    // choice when upgrading, unless the unified Chinese switch is explicit.
+    if (!Object.hasOwn(supplied, "translitChinese") && Object.hasOwn(supplied, "translitBopomofo")) {
+      supplied.translitChinese = supplied.translitBopomofo !== false;
+    }
+    delete supplied.translitBopomofo;
+
     supplied.arabicReadingProfile = AynAyn.resolveArabicReadingProfile(supplied);
     for (const profile of AynAyn.ARABIC_READING_PROFILES) {
       if (profile.legacyPreference) delete supplied[profile.legacyPreference];
@@ -148,13 +155,13 @@ Zeev Belkin. All Rights Reserved.
   }
 
   let wordSegmenter;
-  let japaneseWordSegmenter;
+  let cjkWordSegmenter;
 
   function setJapaneseWordSegmenter(segmenter) {
-    japaneseWordSegmenter = segmenter;
+    cjkWordSegmenter = segmenter;
   }
 
-  function segmentText(text, fallbackSegmenter = undefined) {
+  function segmentText(text, fallbackSegmenter = undefined, preferences = {}, cjkContext = undefined) {
     const input = String(text || "");
     if (!input) {
       return [];
@@ -186,11 +193,11 @@ Zeev Belkin. All Rights Reserved.
       const result = [];
       let offset = 0;
       for (const match of runs) {
-        if (match.index > offset) result.push(...segmentText(input.slice(offset, match.index), fallbackSegmenter));
+        if (match.index > offset) result.push(...segmentText(input.slice(offset, match.index), fallbackSegmenter, preferences, cjkContext || input));
         result.push({ text: match[0], isword: true });
         offset = match.index + match[0].length;
       }
-      if (offset < input.length) result.push(...segmentText(input.slice(offset), fallbackSegmenter));
+      if (offset < input.length) result.push(...segmentText(input.slice(offset), fallbackSegmenter, preferences, cjkContext || input));
       return result;
     }
 
@@ -200,7 +207,7 @@ Zeev Belkin. All Rights Reserved.
         isword: Boolean(segment.isWordLike)
       };
     }) : fallbackSegmenter(input);
-    const segments = japaneseWordSegmenter ? japaneseWordSegmenter(input, originalSegments) : originalSegments;
+    const segments = cjkWordSegmenter ? cjkWordSegmenter(input, originalSegments, preferences, cjkContext) : originalSegments;
     const joined = [];
     const numeral = /^[\u1369-\u137c]+$/u;
     // A fallback tokenizer can group spaces/punctuation with a numeral.

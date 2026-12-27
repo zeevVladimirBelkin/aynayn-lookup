@@ -23,9 +23,8 @@ import { preprocessInputText } from "../../input-preprocessor.js";
 import { transliterateIndic, indicNumeralValue, isIndicNumeralText } from "./indic-latin.js";
 import { transliterateEuropean, greekNumeralValue, isGreekNumeralText } from "./european-latin.js";
 import { transliterateThai } from "./thai-latin.js";
-import { transliterateJapanese, transliterateJapaneseParts } from "../ja/japanese.js";
+import { transliterateCjk, transliterateCjkParts } from "../cjk.js";
 import { transliterateKorean } from "./korean-latin.js";
-import { transliterateBopomofo } from "./bopomofo-latin.js";
 import { transliterateEthiopic } from "./ethiopic-latin.js";
 import { convertGeezNumber, convertGeezNumerals, isGeezNumeralText } from "../geez-numerals.js";
 
@@ -39,9 +38,9 @@ export function joinTransliteratedParts(parts) {
 
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
-  const japanese = transliterateJapanese(thai, preferences);
-  const korean = transliterateKorean(japanese, preferences);
-  return transliterateBopomofo(transliterateEuropean(transliterateIndic(korean, preferences), preferences), preferences);
+  const cjk = transliterateCjk(thai, preferences);
+  const korean = transliterateKorean(cjk, preferences);
+  return transliterateEuropean(transliterateIndic(korean, preferences), preferences);
 }
 
 function transliterateIndependentScripts(text, preferences) {
@@ -95,9 +94,9 @@ export function transliterateForTarget(source, hebrewResult, target, preferences
   if (preferences.smartLatin === false) return transliterateLatin(source, preferences);
   // Assemble the reading before Japanese conversion so kana at an ICU word
   // boundary can still form a doubled consonant or a syllabic-n apostrophe.
-  const smartPreferences = { ...preferences, translitJapanese: false, translitBopomofo: false };
+  const smartPreferences = { ...preferences, translitJapanese: false, translitChinese: false };
   const result = smartLatinParts(source, smartPreferences).map(part => part.trans).join("");
-  return transliterateBopomofo(transliterateJapanese(result, preferences), preferences);
+  return transliterateCjk(result, preferences);
 }
 
 function smartLatinParts(source, preferences, wordContext = undefined) {
@@ -115,7 +114,7 @@ function smartLatinParts(source, preferences, wordContext = undefined) {
 }
 
 export function transliteratePartsForTarget(parts, target, preferences = {}, wordContext = undefined) {
-  const scriptPreferences = { ...preferences, translitJapanese: false };
+  const scriptPreferences = { ...preferences, translitJapanese: false, translitChinese: false };
   const smart = target === "latin" && preferences.smartLatin !== false;
   const smartParts = smart ? smartLatinParts(parts.map(part => part.src).join(""), scriptPreferences, wordContext) : [];
   const smartByOffset = new Map();
@@ -168,14 +167,14 @@ export function transliteratePartsForTarget(parts, target, preferences = {}, wor
       changed = true;
     }
   }
-  let japaneseContext;
-  if (preferences.translitJapanese !== false && typeof wordContext?.text === "string" &&
+  let cjkContext;
+  if (typeof wordContext?.text === "string" &&
       Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0 && parts.length === 1 &&
       /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(parts[0].src)) {
     const contextParts = transliterate2(wordContext.text, preferences).textParts;
     if (contextParts[wordContext.partIndex]?.src === parts[0].src) {
-      japaneseContext = { parts: contextParts, partIndex: wordContext.partIndex };
+      cjkContext = { parts: contextParts, partIndex: wordContext.partIndex };
     }
   }
-  return transliterateJapaneseParts(changed ? display : parts, preferences, japaneseContext);
+  return transliterateCjkParts(changed ? display : parts, preferences, cjkContext);
 }

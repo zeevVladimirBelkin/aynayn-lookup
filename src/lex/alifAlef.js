@@ -238,7 +238,7 @@ function isArabPreposition(word) {
 
 
 function sheepsAndGoatsNG(
-    text,handleSheep,handleGoat,isASheep,shouldSkip
+    text,handleSheep,handleGoat,isASheep,shouldSkip,preferences
 ) {
     var segments=AynAyn.segmentText(text, function(input) {
         const fallback=[];
@@ -247,7 +247,7 @@ function sheepsAndGoatsNG(
             s => fallback.push({ text:s, isword:false }),
             isASheep,shouldSkip);
         return fallback;
-    });
+    }, preferences);
     if (segments===null) {
         return sheepsAndGoats(
             text,handleSheep,handleGoat,isASheep,shouldSkip
@@ -260,7 +260,7 @@ function sheepsAndGoatsNG(
 }
 
 
-function segmentSourceParts(sourceText, withTransliteration = false) {
+function segmentSourceParts(sourceText, withTransliteration = false, preferences = {}) {
     const parts = [];
     sheepsAndGoatsNG(
         sourceText,
@@ -288,7 +288,7 @@ function segmentSourceParts(sourceText, withTransliteration = false) {
         },
         function(c) { //skip
             return signsToSkip(c);
-        }
+        }, preferences
     );
     // concatenate -- handle Hebrew abbreviations
     var concatenated=[];
@@ -319,7 +319,7 @@ function prepareTextParts(text, options, wordContext, wordRenderer) {
     options=options||{};
     const contextualWord = typeof wordContext?.text === 'string' && Number.isInteger(wordContext.partIndex) && wordContext.partIndex >= 0;
     const sourceText = preprocessInputText(contextualWord ? wordContext.text : text);
-    var rv={textParts:segmentSourceParts(sourceText, Boolean(wordRenderer)),nwords:0};
+    var rv={textParts:segmentSourceParts(sourceText, Boolean(wordRenderer), options),nwords:0};
     var prevWord = false;
     let selectedPartIndex = null;
     if (contextualWord) {

@@ -220,8 +220,8 @@ Zeev Belkin. All Rights Reserved.
     japaneseTransliterationMode: "both",
     // Transliterate Hangul independently of the Semitic target.
     translitKorean: true,
-    // Convert Mandarin Zhuyin syllables to tone-marked Hanyu Pinyin.
-    translitBopomofo: true,
+    // Read Mandarin Han characters and Zhuyin syllables as tone-marked Hanyu Pinyin.
+    translitChinese: true,
     // Show Yale spelling, a phonetic reading, or both.
     koreanTransliterationMode: "both",
     // Choose McCune–Reischauer, Revised Romanization, or Kontsevich for the reading.

@@ -291,6 +291,7 @@ The following bundled libraries and data retain their upstream licenses.
 | Component | Use and imported sources | License and notices |
 | --- | --- | --- |
 | kuromoji-es | Japanese tokenizer in `src/lex/ja/vendor/kuromoji/`. | [Apache License 2.0](src/lex/ja/vendor/kuromoji/LICENSE-2.0.txt). |
+| pinyin-pro 3.29.5 | Offline Mandarin readings and phrase segmentation; unmodified npm ESM sources and built-in lexical data in src/lex/zh/vendor/pinyin-pro/. [Upstream](https://github.com/zh-lx/pinyin-pro). | [MIT](src/lex/zh/vendor/pinyin-pro/LICENSE). |
 | WanaKana 5.3.1 | Kana-to-romaji conversion in `src/lex/ja/vendor/wanakana/`. | [MIT](src/lex/ja/vendor/wanakana/LICENSE-MIT.txt). |
 | doublearray-es | Double-array trie used by Kuromoji in `src/lex/ja/vendor/doublearray/`. | [MIT](src/lex/ja/vendor/doublearray/LICENSE-MIT.txt). |
 | IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |

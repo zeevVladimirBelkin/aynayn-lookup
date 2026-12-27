@@ -2345,6 +2345,33 @@ textarea:focus,
   border-color: #547ca7;
 }
 
+#cjk-language-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+#cjk-language-control[hidden] { display: none; }
+#cjk-language-control button {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-width: 47px;
+  height: 28px;
+  padding: 1px 3px;
+  white-space: nowrap;
+  line-height: 1;
+}
+#cjk-language-control button:first-child { border-radius: 4px 0 0 4px; }
+#cjk-language-control button:last-child { border-radius: 0 4px 4px 0; margin-left: -1px; }
+#cjk-language-control button span { font-size: 13px; }
+#cjk-language-control button small { font-size: 9px; margin-top: 1px; }
+#cjk-language-control button[aria-pressed="true"] {
+  position: relative;
+  border-color: #547ca7;
+  box-shadow: inset 0 1px 3px #8495b6;
+}
+#cjk-language-control button:focus-visible { position: relative; z-index: 1; }
+
 #toggle-tashkeel {
   padding-inline: 2px;
   font-size: 17px;

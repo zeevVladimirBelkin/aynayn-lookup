@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { segmentJapaneseText } from "./lex/ja/japanese.js";
+import { segmentCjkText } from "./lex/cjk.js";
 import { preprocessInputText } from "./input-preprocessor.js";
 import "./pref_defaults.js";
 import "./common.js";
@@ -27,5 +27,5 @@ import "./common.js";
 export const AynAyn = globalThis.AynAyn;
 export const setInputPreprocessor = AynAyn.setInputPreprocessor;
 AynAyn.setInputPreprocessor(preprocessInputText);
-AynAyn.setJapaneseWordSegmenter(segmentJapaneseText);
+AynAyn.setJapaneseWordSegmenter(segmentCjkText);
 export const DEFAULT_PREFERENCES = AynAyn.DEFAULT_PREFERENCES;

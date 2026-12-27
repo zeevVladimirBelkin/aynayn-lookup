@@ -21,7 +21,7 @@ Zeev Belkin. All Rights Reserved.
 */
 import { transliterate2 } from "../lex/alifAlef.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
-import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
+import { prepareCjkTransliteration, resolveCjkLanguage } from "../lex/cjk.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 
 const contextText = entry => entry.wordContext?.text || entry.text;
@@ -70,8 +70,8 @@ export class HistoryTransliterationSearch {
   prepare(text, target) {
     if (target !== "latin") return;
     const jobs = [];
-    if (this.preferences.translitJapanese !== false && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text))
-      jobs.push(["japanese", prepareJapaneseTransliteration]);
+    if (this.preferences.translitJapanese !== false && resolveCjkLanguage(text, this.preferences) === "ja")
+      jobs.push(["japanese", prepareCjkTransliteration]);
     if (this.preferences.translitDevanagari !== false && this.preferences.devanagariReading === true &&
         /[\p{Script=Devanagari}\p{Script=Brahmi}]/u.test(text))
       jobs.push(["hindi", prepareHindiTransliteration]);

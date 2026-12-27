@@ -24,6 +24,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const root = __dirname;
 const packages = [
+  ["pinyin-pro", "dist/esm", "lex/zh/vendor/pinyin-pro", ["index.mjs", "common", "core", "data"]],
   ["vidyut-sandhi-js", "dist", "lex/devanagari/vendor/vidyut-sandhi", ["index.js", "rules.csv", "LICENSE", "NOTICE.md"]],
   ["sanskrit-parser-js", "dist", "lex/devanagari/vendor/sanskrit-parser", ["index.js", "LICENSE", "NOTICE.md"]],
   ["web-resource-manager", "src", "vendor/web-resource-manager", ["index.js", "manager.js", "manifest.js", "storage.js"]]
@@ -46,8 +47,8 @@ for (const [name, source, destination, files] of packages) {
   const previous = path.join(stage, "previous");
   fs.mkdirSync(replacement);
   try {
-    for (const file of files) fs.copyFileSync(path.join(pkg, source, file), path.join(replacement, file));
-    if (source === "src") fs.copyFileSync(path.join(pkg, "LICENSE"), path.join(replacement, "LICENSE"));
+    for (const file of files) fs.cpSync(path.join(pkg, source, file), path.join(replacement, file), { recursive: true });
+    if (source === "src" || source === "dist/esm") fs.copyFileSync(path.join(pkg, "LICENSE"), path.join(replacement, "LICENSE"));
     if (fs.existsSync(target)) fs.renameSync(target, previous);
     try { fs.renameSync(replacement, target); }
     catch (error) {

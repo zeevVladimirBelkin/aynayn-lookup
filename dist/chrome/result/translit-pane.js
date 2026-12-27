@@ -19,7 +19,8 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
+import { prepareCjkTransliteration } from "../lex/cjk.js";
+import { segmentSourceParts } from "../lex/alifAlef.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { refreshTashkeelParts } from "../lex/tashkeel/refresh.js";
 import { prepareArabicReading } from "../lex/tashkeel/inference/prepare.js";
@@ -157,11 +158,51 @@ export class TranslitPane extends ResultComponent {
     }
   }
 
+  // Rebuild only local clickable boundaries. Unchanged source spans retain
+  // their existing readings and metadata (including mixed Semitic text).
+  resegmentCjk(language, preferences) {
+    const model = this.model;
+    const source = model.parts.map(part => part.src).join("");
+    const segments = segmentSourceParts(source, false, { ...preferences, cjkLanguage: language });
+    if (segments.map(part => part.src).join("") !== source) return false;
+    const spans = new Map();
+    let offset = 0;
+    for (const part of model.parts) {
+      spans.set(offset, part);
+      offset += part.src.length;
+    }
+    let activePartId = null;
+    const oldReadings = model.tashkeelReadings;
+    const tashkeelReadings = oldReadings ? new Map() : oldReadings;
+    if (oldReadings?.provenance) tashkeelReadings.provenance = new Map();
+    offset = 0;
+    const parts = segments.map((segment, id) => {
+      const old = spans.get(offset);
+      offset += segment.src.length;
+      if (old?.src === segment.src && old.isword === segment.isword) {
+        if (old.id === this.activePartId) activePartId = id;
+        if (oldReadings?.has(old.id)) tashkeelReadings.set(id, oldReadings.get(old.id));
+        if (oldReadings?.provenance?.has(old.id)) tashkeelReadings.provenance.set(id, oldReadings.provenance.get(old.id));
+        return { ...old, id };
+      }
+      return { ...segment, id, trans: segment.src };
+    });
+    this.clearActivePartState();
+    this.model = { ...model, cjkLanguage: language, parts, tashkeelReadings, wordCount: parts.filter(part => part.isword).length };
+    this.activePartId = activePartId;
+    const scroller = this.frameDocument()?.scrollingElement;
+    const top = scroller?.scrollTop, left = scroller?.scrollLeft;
+    this.setResultContent(prepareTransliteratedContent(this.model, true, preferences));
+    if (scroller) { scroller.scrollTop = top; scroller.scrollLeft = left; }
+    return true;
+  }
+
   async refreshTranslitPaneForDisplayMode(harakatChanged = false, readingChanged = false) {
     const self = this;
     const previousModel = self.model;
     if (!previousModel) return;
-    const selectedPreferences = self.getPreferences();
+    const basePreferences = self.getPreferences();
+    const selectedPreferences = previousModel.cjkLanguage ? { ...basePreferences, cjkLanguage: previousModel.cjkLanguage } : basePreferences;
     // A pronunciation change must rebuild the cached Hebrew rendition as well
     // as Smart Latin. Reuse the current MSA tashkeel predictions, if available.
     const model = harakatChanged ? refreshTashkeelParts(previousModel, selectedPreferences) :
@@ -175,13 +216,13 @@ export class TranslitPane extends ResultComponent {
     const preparations = [prepareArabicReading(model, selectedPreferences)];
     if (normalizeTranslitDisplayMode(selectedPreferences?.translitDisplayMode) !== "original") {
       preparations.push(
-        prepareJapaneseTransliteration(model.input, selectedPreferences),
+        prepareCjkTransliteration(model.wordContext?.text || model.input, selectedPreferences),
         prepareHindiTransliteration(model.input, selectedPreferences)
       );
     }
     const [displayModel] = await Promise.all(preparations);
     const currentPreferences = self.getPreferences();
-    if (model === self.model && !translitDisplayModeChanged(selectedPreferences, currentPreferences)) {
+    if (model === self.model && !translitDisplayModeChanged(basePreferences, currentPreferences)) {
       self.model = displayModel;
       self.setResultContent(prepareTransliteratedContent(displayModel, true, currentPreferences));
       self.onDisplayRefreshed();

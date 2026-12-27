@@ -26,7 +26,7 @@ import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
 import { bindManualLookup } from "../manual-lookup-dialog.js";
 import { transliteratePartsForTarget, joinTransliteratedParts } from "../lex/lat/latin.js";
-import { prepareJapaneseTransliteration } from "../lex/ja/japanese.js";
+import { prepareCjkTransliteration, prepareCjkSegmentation, resolveCjkLanguage } from "../lex/cjk.js";
 import { prepareHindiTransliteration } from "../lex/hi/hindi.js";
 import { tashkeelWord, vowelMark } from "../lex/tashkeel/model.js";
 import { MIN_BROWSER_ZOOM, MAX_BROWSER_ZOOM, BROWSER_ZOOM_STEP, TRANSLIT_FONT_SIZE_STEP } from "./constants.js";
@@ -103,6 +103,9 @@ export class LookupController extends ResultComponent {
     self.onlineSourcesToggle = self.document.getElementById("toggle-online-sources");
     self.primaryGoogleAiToggle = self.document.getElementById("toggle-primary-google-ai");
     self.tashkeelToggle = self.document.getElementById("toggle-tashkeel");
+    self.cjkLanguageControl = self.document.getElementById("cjk-language-control");
+    self.cjkLanguageButtons = ["ja", "zh"].map(language => [language, self.document.getElementById("cjk-language-" + language)]);
+    self.cjkSwitchRequest = null;
     self.zoomInButton = self.document.getElementById("zoom-in");
     self.zoomOutButton = self.document.getElementById("zoom-out");
     self.translitZoomInButton = self.document.getElementById("translit-zoom-in");
@@ -349,6 +352,7 @@ export class LookupController extends ResultComponent {
     }
     return self.saveAndApplyLookup(lookupForm, sourceDescription, {
       preserveTranslitPane: true,
+      cjkLanguage: model.cjkLanguage,
       enableOnlineSources: !self.preferences.translate,
       contextLanguageInfo: self.contextLanguageInfo,
       sourceUrl: self.activeLookupRecord?.source?.url,
@@ -840,7 +844,8 @@ export class LookupController extends ResultComponent {
     self.renderVariants(model);
     if (!preserveTranslitPane) {
       self.translit.clearActivePartState();
-      const displayModel = contextModel || model;
+      const baseDisplayModel = contextModel || model;
+      const displayModel = options?.cjkLanguage ? { ...baseDisplayModel, cjkLanguage: options.cjkLanguage } : baseDisplayModel;
       self.translit.model = displayModel;
       self.translit.setResultContent(prepareTransliteratedContent(displayModel, true, self.preferences));
       const part = contextModel?.parts[lookup.wordContext?.partIndex];
@@ -866,6 +871,7 @@ export class LookupController extends ResultComponent {
         self.translit.markActivePart(sourcePart.id, !preserveTranslitPane);
       }
     }
+    self.updateCjkLanguageControl();
     self.renderHistory();
 
     let onDictionaryMiss = null;
@@ -934,6 +940,8 @@ export class LookupController extends ResultComponent {
       enablingOnlineSources: enableOnlineSources && !self.preferences.translate
     };
     self.pendingLookup = pendingLookup;
+    self.cjkSwitchRequest = null;
+    self.updateCjkLanguageControl();
     if (!options.preserveSandhiSuggestions) {
       self.sandhi.clearSandhiSuggestions();
       self.morphology.clearSandhiSuggestions();
@@ -955,24 +963,25 @@ export class LookupController extends ResultComponent {
       }
 
       const wordContext = lookup.wordContext;
+      const lookupPreferences = options.cjkLanguage ? { ...self.preferences, cjkLanguage: options.cjkLanguage } : self.preferences;
       const restoreContext = !(options.preserveTranslitPane && self.translit.model) &&
         wordContext?.text && AynAyn.normalizeText(wordContext.text) !== normalized;
       const contextModel = restoreContext
-        ? await AynAynProviders.buildModelWithLanguageDetection(wordContext.text, self.preferences)
+        ? await AynAynProviders.buildModelWithLanguageDetection(wordContext.text, lookupPreferences)
         : null;
       if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
       const inheritedContextLanguageInfo = options.contextLanguageInfo || contextModel?.languageInfo || null;
       const model =
         await AynAynProviders.buildModelWithLanguageDetection(
           normalized,
-          self.preferences,
+          lookupPreferences,
           inheritedContextLanguageInfo,
           wordContext?.sandhiInput ? null : wordContext
         );
       if (self.disposed || progressRunId !== self.lookupProgressRunId) return;
       if (normalizeTranslitDisplayMode(self.preferences?.translitDisplayMode) !== "original") {
         await Promise.all([
-          prepareJapaneseTransliteration(contextModel?.input || model.input, self.preferences),
+          prepareCjkTransliteration(contextModel?.input || wordContext?.text || model.input, lookupPreferences),
           prepareHindiTransliteration(contextModel?.input || model.input, self.preferences)
         ]);
       }
@@ -996,6 +1005,7 @@ export class LookupController extends ResultComponent {
     } finally {
       if (self.pendingLookup === pendingLookup) {
         self.pendingLookup = null;
+        self.updateCjkLanguageControl();
       }
       if (!progressIsManagedBySourceChecks) {
         self.finishLookupProgress(progressRunId);
@@ -1049,7 +1059,50 @@ export class LookupController extends ResultComponent {
     self.window.close();
   }
 
+  updateCjkLanguageControl() {
+    if (!this.cjkLanguageControl) return;
+    const model = this.translit?.model;
+    const source = model?.input || "";
+    const visible = this.isLookupPanelActive() && /\p{Script=Han}/u.test(source);
+    this.cjkLanguageControl.hidden = !visible;
+    const detected = resolveCjkLanguage(source);
+    const language = model?.cjkLanguage || detected;
+    this.cjkLanguageControl.setAttribute("aria-busy", String(Boolean(this.cjkSwitchRequest)));
+    for (const [value, button] of this.cjkLanguageButtons) {
+      if (!button) continue;
+      button.disabled = !visible || Boolean(this.pendingLookup || this.cjkSwitchRequest);
+      button.setAttribute("aria-pressed", String(value === language));
+      const label = value === "ja" ? "Japanese" : "Chinese";
+      button.title = label + (value === language ? (model?.cjkLanguage ? " (manual selection)" : " (selected)") : " — switch reading language") +
+        "\nAuto-detected: " + (detected === "ja" ? "Japanese" : "Chinese");
+    }
+  }
+
+  async switchCjkLanguage(language) {
+    const model = this.translit?.model;
+    if (this.disposed || this.pendingLookup || this.cjkSwitchRequest || !model ||
+        !/\p{Script=Han}/u.test(model.input) || !["ja", "zh"].includes(language) ||
+        language === (model.cjkLanguage || resolveCjkLanguage(model.input))) return;
+    const request = {};
+    this.cjkSwitchRequest = request;
+    this.updateCjkLanguageControl();
+    try {
+      const ready = await prepareCjkSegmentation(model.input, { ...this.preferences, cjkLanguage: language });
+      if (this.disposed || this.cjkSwitchRequest !== request || this.translit.model !== model) return;
+      if (!ready) this.setStatus("Japanese dictionary could not be loaded; unknown kanji will be preserved.");
+      if (!this.translit.resegmentCjk(language, this.preferences)) this.setStatus("Unable to update CJK word boundaries.");
+    } catch {
+      if (this.cjkSwitchRequest === request) this.setStatus("Unable to switch CJK reading language.");
+    } finally {
+      if (this.cjkSwitchRequest === request) {
+        this.cjkSwitchRequest = null;
+        this.updateCjkLanguageControl();
+      }
+    }
+  }
+
   updateTashkeelToggleVisibility() {
+    this.updateCjkLanguageControl();
     if (!this.tashkeelToggle) return;
     const hasUnvocalizedWord = this.isLookupPanelActive() && this.translit?.model?.parts.some(({ isword, src }) => {
       const word = isword ? tashkeelWord(src) : null;
@@ -1171,6 +1224,7 @@ export class LookupController extends ResultComponent {
         this.activeSourceDescription,
         {
           remember: false,
+          cjkLanguage: this.translit.model?.cjkLanguage,
           preserveTranslitPane: this.activeLookupPreservesTranslitPane,
           contextLanguageInfo: this.contextLanguageInfo
         }
@@ -1474,6 +1528,9 @@ export class LookupController extends ResultComponent {
 
     if (self.tashkeelToggle) {
       self.listen(self.tashkeelToggle, "click", self.toggleTashkeel);
+    }
+    for (const [language, button] of self.cjkLanguageButtons) {
+      if (button) self.listen(button, "click", () => void self.switchCjkLanguage(language));
     }
 
     if (self.translitZoomInButton) {

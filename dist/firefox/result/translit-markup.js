@@ -156,6 +156,7 @@ function buildOriginalWordMarkup(clickablePart, part, modifierClass, direction) 
 }
 
 export function prepareTransliteratedContent(model, includePaneId = true, displayPreferences = {}) {
+    if (model.cjkLanguage) displayPreferences = { ...displayPreferences, cjkLanguage: model.cjkLanguage };
     if (model.tashkeelReadings) displayPreferences = {
       ...displayPreferences, tashkeelReadings: model.tashkeelReadings
     };

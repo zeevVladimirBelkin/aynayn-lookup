@@ -44,7 +44,7 @@ import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/devanagari/devanagari-lookup.js";
-import { prepareJapaneseSegmentation } from "../lex/ja/japanese.js";
+import { prepareCjkSegmentation } from "../lex/cjk.js";
 import {
   hebrewLookupVariants, prepareSemiticLookup, squareScriptDictionaryVariants, syriacDictionaryVariants
 } from "../lex/semitic/lookup-variants.js";
@@ -1146,7 +1146,7 @@ import {
     const legacy = ensureLegacyCore();
     const normalizedInput = AynAyn.normalizeText(input);
     const lookupInput = lookupInputFor(normalizedInput, preferences);
-    const wordCount = providerUtils.wordCount(normalizedInput);
+    const wordCount = providerUtils.wordCount(normalizedInput, preferences);
     const metrics = legacy.calcTextMetrics(normalizedInput);
     const script = providerUtils.detectScript(metrics);
     const languageInfo = script === "arab"
@@ -1306,7 +1306,7 @@ import {
     const lookupInput = lookupInputFor(normalizedInput, preferences);
     const dictionaryPreparation = Promise.all([
       prepareDevanagariLookup(lookupInput),
-      prepareJapaneseSegmentation(lookupInput + "\n" + (typeof wordContext?.text === "string" ? wordContext.text : "")),
+      prepareCjkSegmentation(typeof wordContext?.text === "string" ? wordContext.text : lookupInput, preferences),
       prepareSemiticLookup(lookupInput, preferences.translateSyriacAsHebrew, PURE_DICTIONARY_MAX_WORDS)
     ]);
     let languageDetection = null;
