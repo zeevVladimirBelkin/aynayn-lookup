@@ -126,7 +126,8 @@ export async function handleResource(message) {
     const storage = m.storage;
     const record = await storage.get(resourceKey(id)) ?? {};
     if (action === "loadOnDemand") {
-      if (m.jobs.has(id) || !await m.allowed(!!record.active)) return null;
+      const active = record.active && m.supported(record.active.descriptor);
+      if (m.jobs.has(id) || !await m.allowed(Boolean(active))) return null;
       const descriptor = await m.descriptor(id);
       const targetKey = descriptorKey(descriptor);
       if (descriptorKey(record.active?.descriptor) === targetKey ||

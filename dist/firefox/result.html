@@ -69,7 +69,13 @@ Zeev Belkin. All Rights Reserved.
                 <div class="user-note-actions"><button id="user-note-save" type="button" disabled>Save</button><button id="user-note-reset" type="button" disabled>Reset</button></div>
               </aside>
               <div id="user-notes-splitter" role="separator" aria-label="Resize notes" aria-orientation="vertical" tabindex="0" hidden></div>
-              <iframe id="result-frame" class="translit-frame" data-local-page="translitFrame.html" title="Transliteration result"></iframe>
+              <div class="translit-content">
+                <section id="chinese-dictionary-download" class="chinese-dictionary-download" aria-labelledby="chinese-dictionary-download-label" hidden>
+                  <span id="chinese-dictionary-download-label">Chinese</span>
+                  <div id="chinese-dictionary-download-content"></div>
+                </section>
+                <iframe id="result-frame" class="translit-frame" data-local-page="translitFrame.html" title="Transliteration result"></iframe>
+              </div>
             </section>
 
             <div id="pane-splitter" class="splitter-bar" role="separator" aria-label="Resize transliteration and browser panes" aria-controls="translit-pane dict-vbox" aria-orientation="horizontal" aria-valuemin="96" aria-valuenow="158" tabindex="0">

@@ -135,6 +135,12 @@ export const CJK_SCRIPT_OPTIONS = [
           { value: "both", label: "Character-by-character + phonetic" }
         ] },
       { id: "chineseJoinCharacters", label: "Join character readings into words", description: "When disabled, character-based readings are separated by hyphens." },
+      { id: "chineseAdditionalTransliteration", kind: "select", label: "Additional transliteration",
+        description: "Append a contextual reading after the selected Pinyin output.",
+        options: [
+          { value: "none", label: "None" },
+          { value: "palladius", label: "Palladius (Cyrillic)" }
+        ] },
       { id: "chineseShowBopomofo", label: "Show Bopomofo alongside Chinese characters", description: "Display each character's Zhuyin reading alongside the Pinyin in combined view." }
     ],
     references: [{ title: "pinyin-pro", url: "https://pinyin-pro.cn/en/" }] },

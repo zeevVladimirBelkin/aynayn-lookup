@@ -25,8 +25,8 @@ import { resourceCommand } from "./resources.js";
 // for installed-version changes. Poll sync() while the consumer is active.
 export class ResourceRequirement {
   constructor({ id, command = resourceCommand, isCurrent = () => true,
-    onPrompt = () => {}, onChange = () => {} }) {
-    Object.assign(this, {id, command, isCurrent, onPrompt, onChange});
+    onPrompt = () => {}, onChange = () => {}, autoAfterRemoval = true }) {
+    Object.assign(this, {id, command, isCurrent, onPrompt, onChange, autoAfterRemoval});
     this.key = undefined;
     this.allowed = undefined;
     this.disposed = false;
@@ -40,7 +40,7 @@ export class ResourceRequirement {
   render(state = this.state) {
     if (!this.current() || !state) return;
     const busy = state.busy || Boolean(this.manualJob || this.automaticJob);
-    const show = !this.key && (!state.allowed || state.held || busy || this.error);
+    const show = !this.key && (!state.allowed || state.held || busy || this.error || this.removed);
     this.onPrompt(show ? {
       busy, loaded: state.loaded, total: state.total, error: this.error
     } : null, this.download);
@@ -57,9 +57,15 @@ export class ResourceRequirement {
       this.key = state.installedKey;
       this.allowed = state.allowed;
       this.state = state;
-      if (this.key) this.error = null;
+      if (this.key) {
+        this.error = null;
+        this.removed = false;
+      } else if (previous && !this.autoAfterRemoval) {
+        // Do not immediately undo an explicit removal in the active consumer.
+        this.removed = true;
+      }
       if (changed) this.onChange(this.key, previous);
-      if (state.allowed && !state.busy &&
+      if (state.allowed && !state.busy && !this.removed &&
           (changed || becameAllowed) && !this.manualJob && !this.automaticJob)
         this.startAutomatic();
       this.render();
@@ -71,7 +77,7 @@ export class ResourceRequirement {
 
   startAutomatic() {
     if (!this.current() || this.automaticJob) return;
-    this.automaticJob = Promise.resolve().then(() => this.command("loadOnDemand", this.id))
+    this.automaticJob = Promise.resolve().then(() => this.current() && this.command("loadOnDemand", this.id))
       .catch(error => { if (!this.key) this.error = error.message || "Download failed"; })
       .finally(() => {
         this.automaticJob = null;

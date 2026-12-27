@@ -26,7 +26,6 @@ export class ResultLayout extends ResultComponent {
   constructor({ document = globalThis.document, getServices } = {}) {
     super(document);
     const self = this;
-    self.resultFrame = self.document.getElementById("result-frame");
     self.lookupPanel = self.document.getElementById("lookup-panel");
     self.serviceStrip = self.document.getElementById("service-strip");
     self.tabCaptionsBox = self.document.getElementById("tabCaptionsBox");
@@ -216,10 +215,7 @@ export class ResultLayout extends ResultComponent {
       self.translitPane.style.width = widthValue;
       self.translitPane.style.maxWidth = widthValue;
     }
-    if (self.resultFrame) {
-      self.resultFrame.style.width = widthValue;
-      self.resultFrame.style.maxWidth = widthValue;
-    }
+    // The result iframe sizes itself to the space left beside the notes panel.
     if (self.dictVBox) {
       self.dictVBox.style.width = widthValue;
       self.dictVBox.style.maxWidth = widthValue;

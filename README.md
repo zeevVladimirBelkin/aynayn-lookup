@@ -150,6 +150,22 @@ Bopomofo (Zhuyin) input is also converted to tone-marked Hanyu Pinyin offline.
 Unmarked Zhuyin syllables are treated as first tone; the neutral tone uses the
 Zhuyin neutral-tone dot.
 
+The **Additional transliteration** dropdown defaults to None. Select **Palladius
+(Cyrillic)** to append a contextual Russian practical transcription after the
+selected Pinyin output, including in character-based mode. It is computed from
+individual syllables, without tone marks, and preserves word boundaries and
+syllable separators (e.g. chang'an → чанъань). The common practical spelling
+хуэй is used for hui; conventional geographical and personal-name spellings
+are not separately looked up. See [Palladius transcription](https://ru.wikipedia.org/wiki/Транскрипционная_система_Палладия).
+
+The downloadable unified Chinese dictionary also includes 414,552 name entries
+marked with `isName`. These entries are used to preserve known names as clickable
+units and expose name metadata on result parts; they do not contain guessed Pinyin,
+so pronunciation still comes from pinyin-pro. Entries that collide with the ordinary
+Pinyin dictionary are excluded to reduce false positives. The name list is derived
+from the Apache-2.0 [Chinese-Names-Corpus](https://github.com/wainshine/Chinese-Names-Corpus);
+its license and attribution are preserved with the resource.
+
 ## Lookup history and notes
 
 The **History** control in the result window restores earlier lookups,
@@ -294,12 +310,12 @@ Build first, then load the matching directory.
 
 The following bundled libraries and data retain their upstream licenses.
 
-The optional **Extended Chinese Pinyin Dictionary** is available under Options / Downloads. It is manually downloaded and verified by the same resource manager as the Sanskrit index; once installed, it is used for contextual Pinyin readings and for fallback segmentation on platforms without Intl.Segmenter. In current browsers, Chinese clickable words use Intl.Segmenter to avoid grouping multiword pronunciation phrases. The CJK options provide character-by-character, phonetic, and combined Pinyin output, optional hyphen-separated character readings, an optional Bopomofo annotation, with tone sandhi applied automatically in phonetic readings (including yi/bu and supported third-tone pairs). The open Chinese result is refreshed when the installed dictionary changes. Without the extra dictionary, the built-in Pinyin dictionary remains available. See the [dictionary provenance and MIT notices](https://github.com/zeevVladimirBelkin/aynayn-helper-site/tree/main/docs/data/pinyin-pro).
+The optional **Extended Chinese Pinyin and Names Dictionary** is available under Options / Downloads. It is downloaded on demand when Chinese transliteration is enabled and the current result uses Chinese readings (detected or selected manually). Automatic downloads follow the Downloads policy, including data-saving mode. When automatic transfer is deferred, the result offers a manual download above the transliteration; the dictionary can also be managed in Downloads. It is verified by the same resource manager as the Sanskrit index; once installed, it is used for contextual Pinyin readings and for fallback segmentation on platforms without Intl.Segmenter. In current browsers, Chinese clickable words use Intl.Segmenter to avoid grouping multiword pronunciation phrases. The CJK options provide character-by-character, phonetic, and combined Pinyin output, optional hyphen-separated character readings, an optional Bopomofo annotation, with tone sandhi applied automatically in phonetic readings (including yi/bu and supported third-tone pairs). The open Chinese result is refreshed when the installed dictionary changes. Without the extra dictionary, the built-in Pinyin dictionary remains available. See the [dictionary provenance and MIT notices](https://github.com/zeevVladimirBelkin/aynayn-helper-site/tree/main/docs/data/pinyin-pro).
 
 | Component | Use and imported sources | License and notices |
 | --- | --- | --- |
 | kuromoji-es | Japanese tokenizer in `src/lex/ja/vendor/kuromoji/`. | [Apache License 2.0](src/lex/ja/vendor/kuromoji/LICENSE-2.0.txt). |
-| pinyin-pro 3.29.5 | Offline Mandarin readings and phrase segmentation; unmodified npm ESM sources and built-in lexical data in src/lex/zh/vendor/pinyin-pro/. [Upstream](https://github.com/zh-lx/pinyin-pro). | [MIT](src/lex/zh/vendor/pinyin-pro/LICENSE). |
+| pinyin-pro 3.29.5 | Offline Mandarin readings and phrase segmentation; npm ESM sources and built-in lexical data in src/lex/zh/vendor/pinyin-pro/, with local adaptations for explicit name-reading priority and name metadata in Pinyin results. [Upstream](https://github.com/zh-lx/pinyin-pro). | [MIT](src/lex/zh/vendor/pinyin-pro/LICENSE). |
 | WanaKana 5.3.1 | Kana-to-romaji conversion in `src/lex/ja/vendor/wanakana/`. | [MIT](src/lex/ja/vendor/wanakana/LICENSE-MIT.txt). |
 | doublearray-es | Double-array trie used by Kuromoji in `src/lex/ja/vendor/doublearray/`. | [MIT](src/lex/ja/vendor/doublearray/LICENSE-MIT.txt). |
 | IPADIC 2.7.0-20070801 | Japanese dictionary data in `src/lex/ja/vendor/kuromoji/dict/`, stored as eleven uncompressed `.dat` files. | [NAIST/ICOT dictionary license and redistribution notices](src/lex/ja/vendor/kuromoji/NOTICE.md). |

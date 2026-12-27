@@ -2669,10 +2669,13 @@ textarea:focus,
   margin-inline-start: 0.12em;
 }
 
-.translit-word--transliterated,
-.translit-word--kana,
-.translit-word--bopomofo {
-  white-space: nowrap;
+/* Keep a reading together when it fits, and wrap it if it is too wide. */
+.translit-result :is(nobr:not(.translit-vocalized-word), .translit-word--transliterated, .translit-word--kana) {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .translit-word--bopomofo {
@@ -2759,7 +2762,22 @@ textarea:focus,
 }
 
 .translit-pane { display: flex; }
-.translit-pane > .translit-frame { flex: 1; min-width: 0; width: 0; }
+.translit-content { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; width: 0; }
+.translit-content > .translit-frame { flex: 1; height: 0; }
+.chinese-dictionary-download:not([hidden]) {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  border-bottom: 1px solid #c5ccd6;
+}
+#chinese-dictionary-download-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 4px 7px;
+  background: #eae6e6;
+}
+#chinese-dictionary-download-content { flex: 1; min-width: 0; padding: 4px 10px; overflow-wrap: anywhere; }
 #user-notes-panel { display: flex; flex-direction: column; width: var(--notes-width, 40%); max-width: 70%; min-width: 100px; padding: 3px; box-sizing: border-box; }
 #user-notes-panel[hidden], #user-notes-splitter[hidden] { display: none; }
 #user-note-text { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; resize: none; font: inherit; }

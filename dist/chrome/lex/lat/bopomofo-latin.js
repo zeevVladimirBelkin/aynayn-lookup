@@ -19,6 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
+import { appendChineseAdditionalReading } from "../zh/additional-transliteration.js";
 // Standard Mandarin Zhuyin syllables: initial + medial + final.
 const INITIALS = Object.fromEntries(Array.from("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ",
   (letter, index) => [letter, "b p m f d t n l g k h j q x zh ch sh r z c s".split(" ")[index]]));
@@ -109,7 +110,7 @@ function withTone(syllable, tone) {
   return (syllable.slice(0, index + 1) + mark + syllable.slice(index + 1)).normalize("NFC");
 }
 
-function transliterateRun(run) {
+function transliterateRun(run, preferences) {
   const output = [];
   let i = 0;
   while (i < run.length) {
@@ -152,7 +153,9 @@ function transliterateRun(run) {
     const valid = syllable && (!finalText || Object.hasOwn(FINALS, finalText));
     output.push({ text: valid ? withTone(syllable, tone) : run.slice(start, i), converted: Boolean(valid) });
   }
-  return output.map((item, index) => (index && item.converted && output[index - 1].converted ? " " : "") + item.text).join("");
+  const pinyin = output.map((item, index) => (index && item.converted && output[index - 1].converted ? " " : "") + item.text).join("");
+  return output.every(item => item.converted)
+    ? appendChineseAdditionalReading(pinyin, output.map(item => item.text), preferences) : pinyin;
 }
 
 export function pinyinToBopomofo(pinyin) {
@@ -176,5 +179,5 @@ export function pinyinToBopomofo(pinyin) {
 export function transliterateBopomofo(text, preferences = {}) {
   if (preferences.translitChinese === false) return text;
   return text.replace(/[\p{Script=Bopomofo}ˉˊˇˋ˙]+/gu,
-    run => BOPOMOFO.test(run) ? transliterateRun(run) : run);
+    run => BOPOMOFO.test(run) ? transliterateRun(run, preferences) : run);
 }

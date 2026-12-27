@@ -226,6 +226,8 @@ Zeev Belkin. All Rights Reserved.
     chineseTransliterationMode: "both",
     // Join character-based readings into words; otherwise separate them with hyphens.
     chineseJoinCharacters: true,
+    // Optional practical reading follows the selected Pinyin output.
+    chineseAdditionalTransliteration: "none",
     // Add character-based Zhuyin alongside the source in combined view.
     chineseShowBopomofo: false,
     // Show Yale spelling, a phonetic reading, or both.

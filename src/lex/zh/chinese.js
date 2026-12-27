@@ -22,13 +22,49 @@ Zeev Belkin. All Rights Reserved.
 
 import { addDict, removeDict, pinyin, segment } from "./vendor/pinyin-pro/index.mjs";
 import { pinyinToBopomofo } from "../lat/bopomofo-latin.js";
+import { appendChineseAdditionalReading, hasChineseAdditionalReading } from "./additional-transliteration.js";
 import { CHINESE_RESOURCE, resourceCommand } from "../../resources.js";
 const HAN = /\p{Script=Han}/u;
 const HAN_RUNS = /\p{Script=Han}+/gu;
 
-// A single named dictionary augments both the reading and segmentation APIs.
+// The resource is a unified lexicon: ordinary entries carry Pinyin while
+// name-only entries carry isName metadata. Keep the metadata index separate
+// from pinyin-pro's pronunciation trie so name recognition never invents a
+// pronunciation for an entry that has none.
+const nameDictionaries = new Map();
+let chineseNameSet = new Set();
+let maxChineseNameLength = 0;
+
+function rebuildChineseNameIndex() {
+  chineseNameSet = new Set();
+  maxChineseNameLength = 0;
+  for (const names of nameDictionaries.values()) {
+    for (const name of names) {
+      chineseNameSet.add(name);
+      maxChineseNameLength = Math.max(maxChineseNameLength, Array.from(name).length);
+    }
+  }
+}
+
 export function installChineseDictionary(dictionary, name) {
-  addDict(dictionary, name);
+  const pinyinDictionary = Object.create(null);
+  const names = new Set();
+  for (const [word, entry] of Object.entries(dictionary || {})) {
+    if (Array.isArray(entry) || typeof entry === "string") {
+      pinyinDictionary[word] = entry;
+      continue;
+    }
+    if (!entry || typeof entry !== "object") continue;
+    if (entry.isName === true) names.add(word);
+    if (typeof entry.pinyin === "string" && entry.pinyin.trim()) {
+      pinyinDictionary[word] = [entry.pinyin, entry.probability, entry.pos || "", entry.isName === true];
+    }
+  }
+  if (nameDictionaries.has(name || "default")) removeDict(name);
+  if (Object.keys(pinyinDictionary).length) addDict(pinyinDictionary, name);
+  else addDict({}, name);
+  nameDictionaries.set(name || "default", names);
+  rebuildChineseNameIndex();
 }
 
 const RESOURCE_DICT_NAME = "aynayn-extended-chinese";
@@ -41,14 +77,16 @@ export function getChineseDictionaryRevision() { return dictionaryRevision; }
 function clearInstalledDictionary() {
   if (installedKey === null) return;
   removeDict(RESOURCE_DICT_NAME);
+  nameDictionaries.delete(RESOURCE_DICT_NAME);
+  rebuildChineseNameIndex();
   installedKey = null;
   dictionaryRevision++;
 }
 
 export function prepareChineseDictionary(text) {
   if (!HAN.test(text)) return Promise.resolve(true);
-  // Only read local installed data. The Downloads panel is the sole way
-  // to initiate a transfer; automaticDownloads/Updates do not apply yet.
+  // Only read local installed data. The active result controller owns
+  // on-demand transfers, so history searches and segmentation stay local.
   preparation ??= (async () => {
     try {
       const key = await resourceCommand("installedKey", CHINESE_RESOURCE);
@@ -78,10 +116,9 @@ export function prepareChineseDictionary(text) {
 
 let chineseWordSegmenter;
 
-function chineseWords(text) {
+function segmentOrdinaryChinese(text) {
   // Pinyin phrases are pronunciation units, not necessarily lexical words.
-  // ICU gives finer clickable boundaries even with only the bundled data;
-  // the complete Han run still goes to pinyin() below for contextual readings.
+  // ICU gives finer clickable boundaries; pinyin-pro remains the fallback.
   if (chineseWordSegmenter === undefined) {
     try { chineseWordSegmenter = new Intl.Segmenter("zh", { granularity: "word" }); }
     catch { chineseWordSegmenter = null; }
@@ -89,6 +126,40 @@ function chineseWords(text) {
   return chineseWordSegmenter
     ? Array.from(chineseWordSegmenter.segment(text), word => word.segment)
     : segment(text).map(word => word.origin);
+}
+
+function chineseWords(text) {
+  if (!chineseNameSet.size) return segmentOrdinaryChinese(text);
+  const characters = Array.from(text);
+  // Require a name to align with lexical boundaries from pinyin-pro. This
+  // avoids extracting a name that merely occurs inside a longer known word.
+  const boundaries = new Set([0]);
+  let boundaryOffset = 0;
+  for (const word of segment(text)) {
+    boundaryOffset += word.origin.length;
+    boundaries.add(boundaryOffset);
+  }
+  const words = [];
+  let cursor = 0, ordinaryStart = 0;
+  const flushOrdinary = end => {
+    if (end > ordinaryStart) words.push(...segmentOrdinaryChinese(characters.slice(ordinaryStart, end).join("")));
+  };
+  while (cursor < characters.length) {
+    let matched = "";
+    const limit = Math.min(maxChineseNameLength, characters.length - cursor);
+    if (boundaries.has(cursor)) for (let length = limit; length >= 2; length--) {
+      if (!boundaries.has(cursor + length)) continue;
+      const candidate = characters.slice(cursor, cursor + length).join("");
+      if (chineseNameSet.has(candidate)) { matched = candidate; break; }
+    }
+    if (!matched) { cursor++; continue; }
+    flushOrdinary(cursor);
+    words.push(matched);
+    cursor += Array.from(matched).length;
+    ordinaryStart = cursor;
+  }
+  flushOrdinary(characters.length);
+  return words;
 }
 
 export function segmentChineseText(source, originalSegments) {
@@ -158,7 +229,8 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
   if (!HAN.test(source)) return parts;
   const characterReadings = sourceCharacterReadings(source);
   const mode = preferences.chineseTransliterationMode || "both";
-  const phoneticReadings = mode === "character" ? null : sourceReadings(source);
+  // The additional practical reading is contextual even in character-only Pinyin mode.
+  const phoneticReadings = mode === "character" && !hasChineseAdditionalReading(preferences) ? null : sourceReadings(source);
   const starts = [];
   let offset = 0;
   for (const part of sourceParts) { starts.push(offset); offset += part.src.length; }
@@ -180,7 +252,7 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
       const phonetic = phoneticReadings ? phoneticSyllables.join("") : orthographic;
       const trans = mode === "character" ? orthographic : mode === "phonetic" ? phonetic :
         orthographic === phonetic ? orthographic : orthographic + ":" + phonetic;
-      return { trans, characterSyllables };
+      return { trans: appendChineseAdditionalReading(trans, phoneticSyllables, preferences), characterSyllables };
     };
     const runs = Array.from(part.src.matchAll(HAN_RUNS), match => ({
       source: match[0], start: start + match.index, ...readRun(match[0], start + match.index)
@@ -196,9 +268,14 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
     const bopomofoText = bopomofo && bopomofo.every(Boolean) ? bopomofo.join(" ") : undefined;
     const previous = sourceParts[sourceIndex - 1]?.src || "";
     const spaceBefore = !context && /^\p{Script=Han}/u.test(part.src) && /\p{Script=Han}$/u.test(previous);
-    if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore && part.bopomofo === bopomofoText) return part;
+    const isName = chineseNameSet.has(part.src);
+    if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore && part.bopomofo === bopomofoText &&
+        Boolean(part.isName) === isName) return part;
     changed = true;
-    return { ...part, trans, spaceBefore, bopomofo: bopomofoText };
+    const result = { ...part, trans, spaceBefore, bopomofo: bopomofoText };
+    if (isName) result.isName = true;
+    else delete result.isName;
+    return result;
   });
   return changed ? display : parts;
 }

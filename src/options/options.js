@@ -1040,7 +1040,7 @@ import {
     if (!master || !mode) return;
     const characterOnly = mode.value === "character";
     const phoneticOnly = mode.value === "phonetic";
-    for (const id of ["chineseTransliterationMode", "chineseJoinCharacters", "chineseShowBopomofo"]) {
+    for (const id of ["chineseTransliterationMode", "chineseJoinCharacters", "chineseAdditionalTransliteration", "chineseShowBopomofo"]) {
       const control = form.elements.namedItem(id);
       if (!control) continue;
       control.disabled = !master.checked || (id === "chineseJoinCharacters" && phoneticOnly);

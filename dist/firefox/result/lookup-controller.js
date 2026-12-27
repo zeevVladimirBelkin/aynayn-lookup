@@ -19,8 +19,8 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { resourceCommand, SANDHI_RESOURCE } from "../resources.js";
-import { ResourceRequirement } from "../resource-download.js";
+import { resourceCommand, SANDHI_RESOURCE, CHINESE_RESOURCE } from "../resources.js";
+import { ResourceRequirement, ResourceDownloadPrompt } from "../resource-download.js";
 import { AynAyn } from "../common-module.js";
 import * as AynAynProviders from "../providers/providers.js";
 import { openServiceInBrowserTab } from "../service-tab-open.js";
@@ -132,6 +132,13 @@ export class LookupController extends ResultComponent {
   mountComponents() {
     const self = this;
     const document = self.document;
+    const chineseDownloadPanel = document.getElementById("chinese-dictionary-download");
+    self.chineseDownloadPrompt = new ResourceDownloadPrompt({
+      document, container: document.getElementById("chinese-dictionary-download-content"),
+      resourceName: "Extended Chinese Pinyin and Names Dictionary",
+      resourceType: "Chinese dictionary", downloadLabel: "Download the extended Chinese dictionary",
+      onVisibility: visible => { if (chineseDownloadPanel) chineseDownloadPanel.hidden = !visible; }
+    });
     self.historyTooltip = new HistoryTooltip(document, self.historyList);
     self.translit = new TranslitPane({ document, getPreferences: () => self.preferences,
       onWordLookup: self.lookupTranslitPart,
@@ -168,7 +175,40 @@ export class LookupController extends ResultComponent {
       if (indicator) indicator.hidden = !busy || !self.lookupProgress?.hidden;
     }).catch(() => {});
     void self.resourceAnalysis?.requirement.sync();
+    self.syncChineseResource();
     void self.syncChineseDictionary();
+  }
+
+  needsChineseResource() {
+    const model = this.translit?.model;
+    return Boolean(!this.disposed && !this.pendingLookup && !this.cjkSwitchRequest &&
+      this.preferences && this.preferences.translitChinese !== false && model &&
+      /\p{Script=Han}/u.test(model.input) &&
+      (model.cjkLanguage || resolveCjkLanguage(model.input)) === "zh");
+  }
+
+  clearChineseResource() {
+    this.chineseRequirement?.dispose();
+    this.chineseRequirement = null;
+    this.chineseDownloadPrompt?.render(null);
+  }
+
+  syncChineseResource() {
+    if (!this.needsChineseResource()) {
+      this.clearChineseResource();
+      return;
+    }
+    if (!this.chineseRequirement) {
+      const requirement = new ResourceRequirement({
+        id: CHINESE_RESOURCE,
+        autoAfterRemoval: false,
+        isCurrent: () => this.chineseRequirement === requirement && this.needsChineseResource(),
+        onPrompt: (state, download) => this.chineseDownloadPrompt?.render(state, download),
+        onChange: () => void this.syncChineseDictionary()
+      });
+      this.chineseRequirement = requirement;
+    }
+    void this.chineseRequirement.sync();
   }
 
   async syncChineseDictionary() {
@@ -828,6 +868,7 @@ export class LookupController extends ResultComponent {
 
   clearLookupView(message) {
     const self = this;
+    self.clearChineseResource();
     self.resourceAnalysis?.requirement.dispose();
     self.resourceAnalysis = null;
     self.sandhi.clearSandhiSuggestions();
@@ -1090,6 +1131,7 @@ export class LookupController extends ResultComponent {
   }
 
   updateCjkLanguageControl() {
+    this.syncChineseResource();
     if (!this.cjkLanguageControl) return;
     const model = this.translit?.model;
     const source = model?.input || "";
@@ -1144,6 +1186,7 @@ export class LookupController extends ResultComponent {
 
   setPreferences(preferences) {
     this.preferences = preferences;
+    this.syncChineseResource();
     this.updateScriptDetectionDiagnostics();
     if (this.historyTransliterationSearch.setPreferences(preferences) &&
         this.historyTransliterations?.checked && this.historySearch?.value) {
@@ -1724,6 +1767,7 @@ export class LookupController extends ResultComponent {
   }
   dispose() {
     clearInterval(this.resourceProgressTimer);
+    this.clearChineseResource();
     this.resourceAnalysis?.requirement.dispose();
     this.lookupProgressRunId += 1;
     this.historyTooltip?.dispose();
