@@ -139,7 +139,9 @@ export const CJK_SCRIPT_OPTIONS = [
         description: "Append a contextual reading after the selected Pinyin output.",
         options: [
           { value: "none", label: "None" },
-          { value: "palladius", label: "Palladius (Cyrillic)" }
+          { value: "palladius", label: "Palladius (Cyrillic)" },
+          { value: "hangulCK", label: "Choe–Kim C-K (Hangul)" },
+          { value: "hangul1986", label: "Korean standard 1986 (Hangul)" }
         ] },
       { id: "chineseShowBopomofo", label: "Show Bopomofo alongside Chinese characters", description: "Display each character's Zhuyin reading alongside the Pinyin in combined view." }
     ],

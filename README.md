@@ -158,6 +158,15 @@ syllable separators (e.g. chang'an → чанъань). The common practical spe
 хуэй is used for hui; conventional geographical and personal-name spellings
 are not separately looked up. See [Palladius transcription](https://ru.wikipedia.org/wiki/Транскрипционная_система_Палладия).
 
+The same dropdown offers **Choe–Kim C-K (Hangul)** (1985) and **Korean standard
+1986 (Hangul)** (original Ministry of Education notice 85-11, table 5 and
+section 7). Both convert the contextual Pinyin syllables to modern Hangul
+without tones; e.g. zhōngguó → 종꾸어 / 중궈. The C-K rules distinguish tense
+stops and separate some medial vowels. Rare syllabic interjections and explicit
+erhua use practical approximations; conventional Sino-Korean names are not
+substituted. References: [C-K syllable chart](https://ftpmirror.your.org/pub/wikimedia/images/wikipedia/ko/0/07/CKSystemChineseA4.pdf),
+[1986 transcription rules](https://ko.wikisource.org/wiki/외래어_표기법_(제85-11호)).
+
 The downloadable unified Chinese dictionary also includes 414,552 name entries
 marked with `isName`. These entries are used to preserve known names as clickable
 units and expose name metadata on result parts; they do not contain guessed Pinyin,

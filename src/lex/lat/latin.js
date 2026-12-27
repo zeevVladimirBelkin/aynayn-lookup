@@ -38,9 +38,10 @@ export function joinTransliteratedParts(parts) {
 
 export function transliterateOtherScripts(text, preferences = {}) {
   const thai = preferences.translitThai === false ? text : transliterateThai(text);
-  const cjk = transliterateCjk(thai, preferences);
-  const korean = transliterateKorean(cjk, preferences);
-  return transliterateEuropean(transliterateIndic(korean, preferences), preferences);
+  // Romanize source Hangul before CJK adds optional Hangul readings.
+  const korean = transliterateKorean(thai, preferences);
+  const cjk = transliterateCjk(korean, preferences);
+  return transliterateEuropean(transliterateIndic(cjk, preferences), preferences);
 }
 
 function transliterateIndependentScripts(text, preferences) {
