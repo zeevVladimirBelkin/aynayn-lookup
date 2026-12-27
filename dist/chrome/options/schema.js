@@ -20,7 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { AynAyn } from "../common-module.js";
-import { INDIAN_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
+import { INDIAN_SCRIPT_OPTIONS, CJK_SCRIPT_OPTIONS, OTHER_SCRIPT_OPTIONS, ETHIOPIC_SCRIPT_OPTION, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION } from "../lex/lat/script-options.js";
 import { CDSL_DICTIONARY_OPTIONS } from "../providers/cdsl.js";
 import { HAWRAMANI_DICTIONARIES } from "../providers/hawramani.js";
 
@@ -436,9 +436,14 @@ export const TABS = [
             items: INDIAN_SCRIPT_OPTIONS
           },
           {
+            id: "cjk",
+            label: "CJK",
+            note: "Transliterate Chinese, Japanese and Korean scripts.",
+            items: CJK_SCRIPT_OPTIONS
+          },
+          {
             id: "other",
             label: "Other scripts",
-            note: "Transliterate the checked scripts. Korean also offers Cyrillic output.",
             items: OTHER_SCRIPT_OPTIONS
           }
         ]

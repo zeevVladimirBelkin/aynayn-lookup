@@ -124,11 +124,8 @@ export const KOREAN_SCRIPT_OPTION = {
   ]
 };
 
-export const OTHER_SCRIPT_OPTIONS = [
-  { id: "translitArmenian", label: "Armenian", standard: "ISO 9985:2026" },
-  { id: "translitGeorgian", label: "Georgian", standard: "ISO 9984:2026" },
-  { id: "translitGreek", label: "Greek", standard: "ISO 843:1997 (Type 1)" },
-  { id: "translitThai", label: "Thai", standard: "ISO 11940-2:2007" },
+export const CJK_SCRIPT_OPTIONS = [
+  { id: "translitBopomofo", label: "Bopomofo (Zhuyin)", standard: "Hanyu Pinyin" },
   {
     id: "translitJapanese",
     label: "Japanese → Latin",
@@ -149,8 +146,15 @@ export const OTHER_SCRIPT_OPTIONS = [
       { title: "WanaKana", url: "https://github.com/WaniKani/WanaKana" }
     ]
   },
-  KOREAN_SCRIPT_OPTION,
-  { id: "translitBopomofo", label: "Bopomofo (Zhuyin)", standard: "Hanyu Pinyin" }
+  KOREAN_SCRIPT_OPTION
+];
+export const CJK_SCRIPT_PREFERENCE_IDS = CJK_SCRIPT_OPTIONS.map(option => option.id);
+
+export const OTHER_SCRIPT_OPTIONS = [
+  { id: "translitArmenian", label: "Armenian", standard: "ISO 9985:2026" },
+  { id: "translitGeorgian", label: "Georgian", standard: "ISO 9984:2026" },
+  { id: "translitGreek", label: "Greek", standard: "ISO 843:1997 (Type 1)" },
+  { id: "translitThai", label: "Thai", standard: "ISO 11940-2:2007" }
 ];
 export const OTHER_SCRIPT_PREFERENCE_IDS = OTHER_SCRIPT_OPTIONS.map(option => option.id);
 export const ETHIOPIC_SCRIPT_OPTION = {
@@ -173,6 +177,8 @@ export const ETHIOPIC_PRONUNCIATION_OPTION = {
 export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
   ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
   ...INDIAN_SCRIPT_PREFERENCE_IDS,
+  ...CJK_SCRIPT_PREFERENCE_IDS,
+  ...CJK_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? []),
   ...OTHER_SCRIPT_PREFERENCE_IDS,
   ...OTHER_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? []),
   ...DEVANAGARI_READING_OPTIONS.filter(option => option.kind !== 'details').map(option => option.id),
