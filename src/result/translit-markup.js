@@ -24,6 +24,8 @@ import { transliteratePartsForTarget } from "../lex/lat/latin.js";
 import { isGeezNumeralText } from "../lex/geez-numerals.js";
 
 const HANGUL_WORD = /^(?=\p{Script=Hangul})[\p{Script=Hangul}\p{M}]+$/u;
+const HAN_WORD = /^(?=\p{Script=Han})[\p{Script=Han}\p{M}]+$/u;
+const BOPOMOFO_WORD = /^(?=.*\p{Script=Bopomofo})[\p{Script=Bopomofo}\p{M}\p{Zs}\u02c9\u02ca\u02c7\u02cb\u02d9]+$/u;
 
 export function normalizeTranslitDisplayMode(value) {
     return value === "original" || value === "combined" ? value : "translit";
@@ -125,7 +127,8 @@ function wrapWordMarkup(tag, clickablePart, content, modifierClass, direction, l
 }
 
 export function buildTranslitWordMarkup(clickablePart, text, modifierClass, liftShadda = false, direction = "", language = "", recoveredModifiers) {
-  const tag = HANGUL_WORD.test(text) || recoveredModifiers?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
+  const tag = HAN_WORD.test(text) || HANGUL_WORD.test(text) || BOPOMOFO_WORD.test(text) ||
+    recoveredModifiers?.length || liftShadda && /\u0651/u.test(text) ? "nobr" : "span";
   return wrapWordMarkup(tag, clickablePart, renderWordText(text, liftShadda, recoveredModifiers), modifierClass, direction, language);
 }
 
@@ -226,7 +229,9 @@ export function prepareTransliteratedContent(model, includePaneId = true, displa
 
         markup += "<span class=\"translit-pair\">" +
           buildOriginalWordMarkup(clickablePart, part, "translit-word--original", latin ? "auto" : "") +
-          "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>" +
+          (HAN_WORD.test(part.src) || BOPOMOFO_WORD.test(part.src)
+            ? "<wbr><span class=\"translit-pair-separator translit-pair-opening\" aria-hidden=\"true\">(</span>"
+            : "<span class=\"translit-pair-separator\" aria-hidden=\"true\">&nbsp;(</span>") +
           (part.kana ? buildTranslitWordMarkup(clickablePart, part.kana, "translit-word--kana", false, "ltr", "ja") +
             "<span class=\"translit-pair-separator\">, </span>" : "") +
           (part.bopomofo ? buildTranslitWordMarkup(clickablePart, part.bopomofo, "translit-word--bopomofo", false, "ltr", "zh-TW") +

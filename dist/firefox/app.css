@@ -2665,10 +2665,19 @@ textarea:focus,
   color: var(--muted);
 }
 
+.translit-pair-opening {
+  margin-inline-start: 0.12em;
+}
+
 .translit-word--transliterated,
 .translit-word--kana,
 .translit-word--bopomofo {
   white-space: nowrap;
+}
+
+.translit-word--bopomofo {
+  font-size: 0.82em;
+  letter-spacing: -0.065em;
 }
 
 @media (max-width: 920px) {
