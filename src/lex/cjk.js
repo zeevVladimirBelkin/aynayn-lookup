@@ -21,24 +21,114 @@ Zeev Belkin. All Rights Reserved.
 */
 
 import { calcTextMetrics } from "../legacy/tables.js";
-import { segmentJapaneseText, prepareJapaneseTransliteration, transliterateJapaneseParts } from "./ja/japanese.js";
-import { segmentChineseText, transliterateChineseParts, prepareChineseDictionary } from "./zh/chinese.js";
+import {
+  segmentJapaneseText, prepareJapaneseTransliteration, transliterateJapaneseParts, getJapaneseLexicalEvidence
+} from "./ja/japanese.js";
+import {
+  segmentChineseText, transliterateChineseParts, prepareChineseDictionary,
+  getChineseLexicalEvidence, getChineseDictionaryRevision, hasExtendedChineseDictionary
+} from "./zh/chinese.js";
 import { transliterateBopomofo } from "./lat/bopomofo-latin.js";
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bopomofo}]/gu;
 
-// Reuse the Han detector, scoped to CJK characters. cjkLanguage is a
-// transient override reserved for the future per-lookup toggle.
+const HAN_ONLY = /^\p{Script=Han}+$/u;
+// Calibrated on the UD Japanese-GSD / Chinese-GSDSimp development split for
+// the pinned pinyin-pro-complete dictionary (version 3.29.5-0785234-names1).
+const CHINESE_FREQUENCY_LOG10_THRESHOLD = -9.3;
+const lexicalDetectionCache = new Map();
+const CACHE_LIMIT = 128;
+
+function cacheLexicalDetection(key, value) {
+  lexicalDetectionCache.delete(key);
+  lexicalDetectionCache.set(key, value);
+  while (lexicalDetectionCache.size > CACHE_LIMIT) lexicalDetectionCache.delete(lexicalDetectionCache.keys().next().value);
+}
+
+function detectHanLanguage(text) {
+  const metrics = calcTextMetrics(text);
+  const chinese = getChineseLexicalEvidence(text);
+  const japanese = getJapaneseLexicalEvidence(text);
+  const japaneseCharacterScore = metrics.hanEvidence.japaneseScore;
+  // Only explicitly tagged Chinese-origin names contribute; generic name
+  // records are excluded from both ordinary-word and name coverage.
+  const chineseWordScore = Math.min(1, chinese.wordCoverage + chinese.nameCoverage * 0.12);
+  const japaneseWordScore = japanese.wordCoverage;
+  const chineseScore = (1 - japaneseCharacterScore) * 0.45 + chineseWordScore * 0.55;
+  const japaneseScore = japaneseCharacterScore * 0.45 + japaneseWordScore * 0.55;
+  const difference = japaneseScore - chineseScore;
+  let language = metrics.prev === "kana" ? "ja" : "zh";
+  let reason = "character-profile";
+  let confidence = Math.min(1, Math.abs(difference));
+  const hasComparableLexicalSupport = japanese.available && japaneseWordScore >= 0.75 &&
+    chinese.wordCoverage >= 0.75 && chinese.frequencyCoverage >= 0.75 &&
+    Number.isFinite(chinese.averageLogProbability);
+  if (hasComparableLexicalSupport) {
+    // When both dictionaries accept the word, Chinese corpus frequency
+    // provides the useful distinction that lexical coverage alone cannot.
+    language = chinese.averageLogProbability >= CHINESE_FREQUENCY_LOG10_THRESHOLD ? "zh" : "ja";
+    reason = "chinese-dictionary-frequency";
+    confidence = Math.min(1, Math.abs(chinese.averageLogProbability - CHINESE_FREQUENCY_LOG10_THRESHOLD) / 1.5);
+  } else if (japanese.available && japaneseWordScore >= 0.3 && difference >= 0.08) {
+    language = "ja";
+    reason = "japanese-lexical-coverage";
+  } else if (chineseWordScore >= 0.3 && difference <= -0.08) {
+    language = "zh";
+    reason = "chinese-lexical-coverage";
+  }
+  return {
+    language,
+    reason,
+    confidence,
+    chinese: { ...chinese, score: chineseScore },
+    japanese: { ...japanese, score: japaneseScore },
+    japaneseCharacterScore,
+    chineseFrequencyThreshold: CHINESE_FREQUENCY_LOG10_THRESHOLD,
+    dictionaryRevision: getChineseDictionaryRevision()
+  };
+}
+
+export function getCjkLanguageEvidence(text) {
+  const cjk = (text.match(CJK) || []).join("");
+  if (!cjk || !HAN_ONLY.test(cjk)) return null;
+  const cached = lexicalDetectionCache.get(cjk);
+  return cached?.dictionaryRevision === getChineseDictionaryRevision() ? cached : null;
+}
+
 export function resolveCjkLanguage(text, preferences = {}) {
   const cjk = (text.match(CJK) || []).join("");
   if (!cjk) return null;
   if (preferences.cjkLanguage === "zh" || preferences.cjkLanguage === "ja") return preferences.cjkLanguage;
+  if (!HAN_ONLY.test(cjk)) {
+    if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(cjk)) return "ja";
+    if (/\p{Script=Bopomofo}/u.test(cjk)) return "zh";
+  } else {
+    const evidence = getCjkLanguageEvidence(cjk);
+    if (evidence) return evidence.language;
+  }
   return calcTextMetrics(cjk).prev === "kana" ? "ja" : "zh";
 }
-export function prepareCjkTransliteration(text, preferences = {}) {
-  const language = resolveCjkLanguage(text, preferences);
-  if (language === "ja") return prepareJapaneseTransliteration(text, preferences);
-  if (language === "zh" && preferences.translitChinese !== false) return prepareChineseDictionary(text);
-  return Promise.resolve(true);
+
+export async function prepareCjkTransliteration(text, preferences = {}) {
+  const cjk = (text.match(CJK) || []).join("");
+  if (!cjk) return true;
+  const override = preferences.cjkLanguage;
+  if (override === "ja") return prepareJapaneseTransliteration(text, { ...preferences, translitJapanese: true });
+  if (override === "zh") return preferences.translitChinese === false ? true : prepareChineseDictionary(text);
+  if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(cjk))
+    return prepareJapaneseTransliteration(text, { ...preferences, translitJapanese: true });
+  if (/\p{Script=Bopomofo}/u.test(cjk)) return prepareChineseDictionary(text);
+  if (!HAN_ONLY.test(cjk)) return true;
+
+  // The extended Chinese lexicon is loaded locally and never downloaded here.
+  // When present, compare its lexical segmentation with IPADIC's Japanese
+  // segmentation before choosing a reading for otherwise ambiguous Han text.
+  const chineseReady = preferences.translitChinese === false ? true : await prepareChineseDictionary(text);
+  if (!chineseReady || !hasExtendedChineseDictionary()) return chineseReady;
+  await prepareJapaneseTransliteration(text, { ...preferences, translitJapanese: true });
+  // Chinese detection remains useful when the optional Japanese tokenizer
+  // cannot initialize; in that case its lexical evidence is simply unavailable.
+  cacheLexicalDetection(cjk, detectHanLanguage(cjk));
+  return chineseReady;
 }
 export function prepareCjkSegmentation(text, preferences = {}) {
   return prepareCjkTransliteration(text, { ...preferences, translitJapanese: true, translitChinese: true });

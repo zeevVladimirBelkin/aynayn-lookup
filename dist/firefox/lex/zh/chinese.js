@@ -32,38 +32,50 @@ const HAN_RUNS = /\p{Script=Han}+/gu;
 // from pinyin-pro's pronunciation trie so name recognition never invents a
 // pronunciation for an entry that has none.
 const nameDictionaries = new Map();
+const probabilityDictionaries = new Map();
+let chineseWordProbabilities = new Map();
+let dictionaryNameSet = new Set();
 let chineseNameSet = new Set();
 let maxChineseNameLength = 0;
 
 function rebuildChineseNameIndex() {
+  dictionaryNameSet = new Set();
   chineseNameSet = new Set();
+  chineseWordProbabilities = new Map();
   maxChineseNameLength = 0;
   for (const names of nameDictionaries.values()) {
-    for (const name of names) {
-      chineseNameSet.add(name);
+    for (const [name, isChineseName] of names) {
+      dictionaryNameSet.add(name);
+      if (isChineseName) chineseNameSet.add(name);
       maxChineseNameLength = Math.max(maxChineseNameLength, Array.from(name).length);
     }
   }
+  for (const probabilities of probabilityDictionaries.values())
+    for (const [word, probability] of probabilities) chineseWordProbabilities.set(word, probability);
 }
 
 export function installChineseDictionary(dictionary, name) {
   const pinyinDictionary = Object.create(null);
-  const names = new Set();
+  const names = new Map();
+  const probabilities = new Map();
   for (const [word, entry] of Object.entries(dictionary || {})) {
     if (Array.isArray(entry) || typeof entry === "string") {
       pinyinDictionary[word] = entry;
+      if (Array.isArray(entry) && Number.isFinite(entry[1]) && entry[1] > 0) probabilities.set(word, entry[1]);
       continue;
     }
     if (!entry || typeof entry !== "object") continue;
-    if (entry.isName === true) names.add(word);
+    if (entry.isName === true) names.set(word, entry.isChineseName === true);
     if (typeof entry.pinyin === "string" && entry.pinyin.trim()) {
       pinyinDictionary[word] = [entry.pinyin, entry.probability, entry.pos || "", entry.isName === true];
+      if (Number.isFinite(entry.probability) && entry.probability > 0) probabilities.set(word, entry.probability);
     }
   }
   if (nameDictionaries.has(name || "default")) removeDict(name);
   if (Object.keys(pinyinDictionary).length) addDict(pinyinDictionary, name);
   else addDict({}, name);
   nameDictionaries.set(name || "default", names);
+  probabilityDictionaries.set(name || "default", probabilities);
   rebuildChineseNameIndex();
 }
 
@@ -73,11 +85,13 @@ let preparation;
 let dictionaryRevision = 0;
 
 export function getChineseDictionaryRevision() { return dictionaryRevision; }
+export function hasExtendedChineseDictionary() { return nameDictionaries.size > 0; }
 
 function clearInstalledDictionary() {
   if (installedKey === null) return;
   removeDict(RESOURCE_DICT_NAME);
   nameDictionaries.delete(RESOURCE_DICT_NAME);
+  probabilityDictionaries.delete(RESOURCE_DICT_NAME);
   rebuildChineseNameIndex();
   installedKey = null;
   dictionaryRevision++;
@@ -129,7 +143,7 @@ function segmentOrdinaryChinese(text) {
 }
 
 function chineseWords(text) {
-  if (!chineseNameSet.size) return segmentOrdinaryChinese(text);
+  if (!dictionaryNameSet.size) return segmentOrdinaryChinese(text);
   const characters = Array.from(text);
   // Require a name to align with lexical boundaries from pinyin-pro. This
   // avoids extracting a name that merely occurs inside a longer known word.
@@ -150,7 +164,7 @@ function chineseWords(text) {
     if (boundaries.has(cursor)) for (let length = limit; length >= 2; length--) {
       if (!boundaries.has(cursor + length)) continue;
       const candidate = characters.slice(cursor, cursor + length).join("");
-      if (chineseNameSet.has(candidate)) { matched = candidate; break; }
+      if (dictionaryNameSet.has(candidate)) { matched = candidate; break; }
     }
     if (!matched) { cursor++; continue; }
     flushOrdinary(cursor);
@@ -160,6 +174,57 @@ function chineseWords(text) {
   }
   flushOrdinary(characters.length);
   return words;
+}
+
+// Lexical evidence is deliberately independent of transliteration output.
+// Multi-character dictionary entries are stronger language evidence than
+// isolated Han readings. Names contribute only when explicitly marked as
+// Chinese-origin personal names; generic isName entries are excluded.
+export function getChineseLexicalEvidence(source) {
+  let hanCharacters = 0, wordCharacters = 0, nameCharacters = 0;
+  let logProbabilityTotal = 0, frequencyWordCount = 0, frequencyWordCharacters = 0;
+  for (const match of source.matchAll(HAN_RUNS)) {
+    const run = match[0];
+    const runLength = Array.from(run).length;
+    hanCharacters += runLength;
+    for (const word of segment(run)) {
+      const length = Array.from(word.origin).length;
+      if (length < 2 || dictionaryNameSet.has(word.origin)) continue;
+      wordCharacters += length;
+      const probability = chineseWordProbabilities.get(word.origin);
+      if (Number.isFinite(probability) && probability > 0) {
+        logProbabilityTotal += Math.log10(probability);
+        frequencyWordCount++;
+        frequencyWordCharacters += length;
+      }
+    }
+    // Name-only entries are not always present in pinyin-pro's trie. Exclude
+    // every marked name from ordinary-word coverage, but score only names
+    // explicitly tagged as Chinese-origin in the dictionary metadata.
+    if (dictionaryNameSet.size) {
+      const characters = Array.from(run);
+      for (let offset = 0; offset < characters.length;) {
+        let matched = "";
+        for (let length = Math.min(maxChineseNameLength, characters.length - offset); length >= 2; length--) {
+          const candidate = characters.slice(offset, offset + length).join("");
+          if (dictionaryNameSet.has(candidate)) { matched = candidate; break; }
+        }
+        if (matched) {
+          if (chineseNameSet.has(matched)) nameCharacters += Array.from(matched).length;
+          offset += Array.from(matched).length;
+        } else offset++;
+      }
+    }
+  }
+  const denominator = Math.max(1, hanCharacters);
+  const wordCoverage = Math.min(1, wordCharacters / denominator);
+  const nameCoverage = Math.min(1, nameCharacters / denominator);
+  return {
+    hanCharacters, wordCharacters, nameCharacters, wordCoverage, nameCoverage,
+    averageLogProbability: frequencyWordCount ? logProbabilityTotal / frequencyWordCount : null,
+    frequencyWordCount,
+    frequencyCoverage: wordCharacters ? Math.min(1, frequencyWordCharacters / wordCharacters) : 0
+  };
 }
 
 export function segmentChineseText(source, originalSegments) {
@@ -275,7 +340,7 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
     const bopomofoText = bopomofo && bopomofo.every(Boolean) ? bopomofo.join(" ") : undefined;
     const previous = sourceParts[sourceIndex - 1]?.src || "";
     const spaceBefore = !context && /^\p{Script=Han}/u.test(part.src) && /\p{Script=Han}$/u.test(previous);
-    const isName = chineseNameSet.has(part.src);
+    const isName = dictionaryNameSet.has(part.src);
     if (trans === part.trans && Boolean(part.spaceBefore) === spaceBefore && part.bopomofo === bopomofoText &&
         Boolean(part.isName) === isName) return part;
     changed = true;

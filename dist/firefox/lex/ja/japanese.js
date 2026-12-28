@@ -97,6 +97,27 @@ function sentenceTokens(text) {
   return result;
 }
 
+// IPADIC provides an independent Japanese lexical segmentation. Count only
+// multi-Han lexical tokens; single-character fallbacks are not evidence.
+export function getJapaneseLexicalEvidence(source) {
+  if (!tokenizer) return { hanCharacters: 0, wordCharacters: 0, wordCoverage: 0, available: false };
+  let hanCharacters = 0, wordCharacters = 0;
+  for (const match of source.matchAll(/\p{Script=Han}+/gu)) {
+    hanCharacters += Array.from(match[0]).length;
+    for (const token of sentenceTokens(match[0])) {
+      const han = Array.from(token.surface_form.matchAll(/\p{Script=Han}/gu)).length;
+      if (han < 2 || token.pos === "未知語" || token.pos === "記号") continue;
+      wordCharacters += han;
+    }
+  }
+  return {
+    hanCharacters,
+    wordCharacters: Math.min(hanCharacters, wordCharacters),
+    wordCoverage: hanCharacters ? Math.min(1, wordCharacters / hanCharacters) : 0,
+    available: true
+  };
+}
+
 export function segmentJapaneseText(source, originalSegments) {
   if (!tokenizer || !KANA_TEXT.test(source)) return originalSegments;
   // The legacy fallback can omit annotation marks or invisible separators.

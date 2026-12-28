@@ -221,13 +221,19 @@ export class LookupController extends ResultComponent {
     this.chineseDictionarySync = true;
     try {
       // Only check the installed local version, never initiate a download.
-      await prepareCjkSegmentation(source, { ...this.preferences, cjkLanguage: "zh" });
+      // Preserve an explicit manual choice, but let automatic Han-only text
+      // run the lexical classifier as soon as the extended dictionary arrives.
+      const preparationPreferences = model.cjkLanguage
+        ? { ...this.preferences, cjkLanguage: model.cjkLanguage }
+        : this.preferences;
+      await prepareCjkSegmentation(source, preparationPreferences);
       if (this.disposed || this.pendingLookup || this.cjkSwitchRequest || this.translit.model !== model) return;
       const revision = getChineseDictionaryRevision();
       if (revision === this.chineseDisplayRevision) return;
+      const resolvedLanguage = model.cjkLanguage || resolveCjkLanguage(source);
       // Refresh the local text without re-running online providers, recording
       // a lookup, or changing an automatic CJK choice into a manual one.
-      if (this.translit.resegmentCjk("zh", this.preferences, { preserveLanguage: true }))
+      if (this.translit.resegmentCjk(resolvedLanguage, this.preferences, { preserveLanguage: true }))
         this.chineseDisplayRevision = revision;
     } catch {
       // A subsequent check may recover from a temporary storage error.
@@ -280,6 +286,7 @@ export class LookupController extends ResultComponent {
     const model = this.activeLookup;
     const counts = model?.letterCounts;
     const evidence = model?.hanEvidence;
+    const lexical = model?.cjkLanguageDetection;
     let title = "";
     if (this.preferences?.showScriptDetectionDiagnostics === true && model && counts) {
       const lines = [
@@ -298,6 +305,21 @@ export class LookupController extends ResultComponent {
           "Weighted Han + Bopomofo: " + format(evidence.chineseHan + counts.bopomofo),
           "Japanese score: " + format(evidence.japaneseScore),
           "Japanese threshold: " + evidence.japaneseThreshold
+        );
+      }
+      if (lexical) {
+        const format = value => Number(value.toFixed(4)).toString();
+        lines.push(
+          "Lexical language: " + lexical.language + " (" + lexical.reason + ")",
+          "Lexical confidence: " + format(lexical.confidence),
+          "Chinese multi-character coverage: " + format(lexical.chinese.wordCoverage),
+          "Chinese-origin name coverage: " + format(lexical.chinese.nameCoverage),
+          "Chinese frequency coverage: " + format(lexical.chinese.frequencyCoverage),
+          "Chinese mean log10 word probability: " + (Number.isFinite(lexical.chinese.averageLogProbability) ? format(lexical.chinese.averageLogProbability) : "n/a"),
+          "Chinese frequency threshold: " + format(lexical.chineseFrequencyThreshold),
+          "Japanese multi-character coverage: " + format(lexical.japanese.wordCoverage),
+          "Chinese lexical score: " + format(lexical.chinese.score),
+          "Japanese lexical score: " + format(lexical.japanese.score)
         );
       }
       title = lines.join("\n");
