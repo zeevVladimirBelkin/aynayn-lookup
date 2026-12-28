@@ -55,7 +55,8 @@ export function transliterateCjkParts(parts, preferences = {}, context) {
     language === "ja" ? transliterateJapaneseParts(parts, preferences, context) : parts;
   // Zhuyin is unambiguously Chinese, even when mixed with Japanese text.
   // The same Chinese switch controls both scripts; keep the source IDs intact.
-  if (preferences.translitChinese === false || !display.some(part => /\p{Script=Bopomofo}/u.test(part.src))) return display;
+  if (preferences.translitChinese === false || preferences.chineseBopomofoOnly ||
+      !display.some(part => /\p{Script=Bopomofo}/u.test(part.src))) return display;
   let changed = false;
   const result = display.map(part => {
     if (!/\p{Script=Bopomofo}/u.test(part.src)) return part;

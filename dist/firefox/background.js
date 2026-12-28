@@ -297,11 +297,19 @@ function buildMenuPreview(selectionText) {
   const previewSource = shortenForMenu(normalizedSelection.replace(/\s+/g, " "));
   const core = legacyCore();
   const parts = core.transliterate2(previewSource, currentPreferences).textParts;
+  const chineseMode = currentPreferences.chineseMenuTransliteration;
   // Reserve Japanese dictionaries for result pages; menu previews convert kana only.
   return joinTransliteratedParts(transliteratePartsForTarget(
     parts,
     currentPreferences.translitTarget,
-    currentPreferences
+    {
+      ...currentPreferences,
+      translitChinese: currentPreferences.translitChinese !== false &&
+        ["pinyin", "bopomofo", "auto"].includes(chineseMode),
+      chineseAdditionalTransliteration: chineseMode === "auto" ? currentPreferences.chineseAdditionalTransliteration : "none",
+      chineseSingleReading: chineseMode === "auto",
+      chineseBopomofoOnly: chineseMode === "bopomofo"
+    }
   ));
 }
 

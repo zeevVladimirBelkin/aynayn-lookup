@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { appendChineseAdditionalReading } from "../zh/additional-transliteration.js";
+import { formatChineseReading } from "../zh/additional-transliteration.js";
 // Standard Mandarin Zhuyin syllables: initial + medial + final.
 const INITIALS = Object.fromEntries(Array.from("ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ",
   (letter, index) => [letter, "b p m f d t n l g k h j q x zh ch sh r z c s".split(" ")[index]]));
@@ -155,7 +155,7 @@ function transliterateRun(run, preferences) {
   }
   const pinyin = output.map((item, index) => (index && item.converted && output[index - 1].converted ? " " : "") + item.text).join("");
   return output.every(item => item.converted)
-    ? appendChineseAdditionalReading(pinyin, output.map(item => item.text), preferences) : pinyin;
+    ? formatChineseReading(pinyin, output.map(item => item.text), preferences) : pinyin;
 }
 
 export function pinyinToBopomofo(pinyin) {

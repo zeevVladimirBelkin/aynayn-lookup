@@ -22,7 +22,7 @@ Zeev Belkin. All Rights Reserved.
 
 import { addDict, removeDict, pinyin, segment } from "./vendor/pinyin-pro/index.mjs";
 import { pinyinToBopomofo } from "../lat/bopomofo-latin.js";
-import { appendChineseAdditionalReading, hasChineseAdditionalReading } from "./additional-transliteration.js";
+import { formatChineseReading, hasChineseAdditionalReading } from "./additional-transliteration.js";
 import { CHINESE_RESOURCE, resourceCommand } from "../../resources.js";
 const HAN = /\p{Script=Han}/u;
 const HAN_RUNS = /\p{Script=Han}+/gu;
@@ -228,9 +228,11 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
   const source = sourceParts.map(part => part.src).join("");
   if (!HAN.test(source)) return parts;
   const characterReadings = sourceCharacterReadings(source);
-  const mode = preferences.chineseTransliterationMode || "both";
+  const configuredMode = preferences.chineseTransliterationMode || "both";
+  const mode = preferences.chineseSingleReading && configuredMode === "both" ? "phonetic" : configuredMode;
   // The additional practical reading is contextual even in character-only Pinyin mode.
-  const phoneticReadings = mode === "character" && !hasChineseAdditionalReading(preferences) ? null : sourceReadings(source);
+  const needsPhonetic = !preferences.chineseBopomofoOnly && (mode !== "character" || hasChineseAdditionalReading(preferences));
+  const phoneticReadings = needsPhonetic ? sourceReadings(source) : null;
   const starts = [];
   let offset = 0;
   for (const part of sourceParts) { starts.push(offset); offset += part.src.length; }
@@ -248,11 +250,16 @@ export function transliterateChineseParts(parts, preferences = {}, context) {
         if (phoneticReadings) phoneticSyllables.push(phoneticReadings.get(position) ?? character);
         position += character.length;
       }
+      if (preferences.chineseBopomofoOnly) {
+        const characters = Array.from(run);
+        const trans = characterSyllables.map((syllable, index) => pinyinToBopomofo(syllable) ?? characters[index]).join(" ");
+        return { trans, characterSyllables };
+      }
       const orthographic = characterSyllables.join(preferences.chineseJoinCharacters === false ? "-" : "");
       const phonetic = phoneticReadings ? phoneticSyllables.join("") : orthographic;
       const trans = mode === "character" ? orthographic : mode === "phonetic" ? phonetic :
         orthographic === phonetic ? orthographic : orthographic + ":" + phonetic;
-      return { trans: appendChineseAdditionalReading(trans, phoneticSyllables, preferences), characterSyllables };
+      return { trans: formatChineseReading(trans, phoneticSyllables, preferences), characterSyllables };
     };
     const runs = Array.from(part.src.matchAll(HAN_RUNS), match => ({
       source: match[0], start: start + match.index, ...readRun(match[0], start + match.index)

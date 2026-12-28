@@ -103,6 +103,7 @@ export function preferencesRequireLookupRefresh(previousPreferences, nextPrefere
         key !== "respectDataSaving" &&
         key !== "fakeDataSaving" &&
         key !== "showScriptDetectionDiagnostics" &&
+        key !== "chineseMenuTransliteration" &&
         !(pinEnabledWithGoogleAi && key === "google_search" && nextPreferences.google_search === true) &&
         !SCRIPT_TRANSLITERATION_PREFERENCE_IDS.includes(key)
       ) {

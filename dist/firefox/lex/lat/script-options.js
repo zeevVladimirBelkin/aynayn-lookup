@@ -143,7 +143,15 @@ export const CJK_SCRIPT_OPTIONS = [
           { value: "hangulCK", label: "Choe–Kim C-K (Hangul)" },
           { value: "hangul1986", label: "Korean standard 1986 (Hangul)" }
         ] },
-      { id: "chineseShowBopomofo", label: "Show Bopomofo alongside Chinese characters", description: "Display each character's Zhuyin reading alongside the Pinyin in combined view." }
+      { id: "chineseShowBopomofo", label: "Show Bopomofo alongside Chinese characters", description: "Display each character's Zhuyin reading alongside the Pinyin in combined view." },
+      { id: "chineseMenuTransliteration", kind: "select", label: "Context menu title",
+        description: "Pinyin follows the Output setting. Bopomofo shows character readings. Auto prefers the additional transcription, then phonetic Pinyin if enabled, then character-based Pinyin.",
+        options: [
+          { value: "none", label: "None (original text)" },
+          { value: "pinyin", label: "Pinyin" },
+          { value: "bopomofo", label: "Bopomofo (Zhuyin)" },
+          { value: "auto", label: "Auto" }
+        ] }
     ],
     references: [{ title: "pinyin-pro", url: "https://pinyin-pro.cn/en/" }] },
   {
@@ -198,7 +206,8 @@ export const SCRIPT_TRANSLITERATION_PREFERENCE_IDS = [
   ETHIOPIC_SCRIPT_OPTION.id, ETHIOPIC_VOWEL_OPTION.id, ETHIOPIC_PRONUNCIATION_OPTION.id,
   ...INDIAN_SCRIPT_PREFERENCE_IDS,
   ...CJK_SCRIPT_PREFERENCE_IDS,
-  ...CJK_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? []),
+  ...CJK_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? [])
+    .filter(id => id !== "chineseMenuTransliteration"),
   ...OTHER_SCRIPT_PREFERENCE_IDS,
   ...OTHER_SCRIPT_OPTIONS.flatMap(option => option.suboptions?.map(suboption => suboption.id) ?? []),
   ...DEVANAGARI_READING_OPTIONS.filter(option => option.kind !== 'details').map(option => option.id),

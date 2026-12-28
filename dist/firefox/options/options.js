@@ -23,7 +23,7 @@ import { attachDownloads } from "./downloads.js";
 import { attachHistoryOptions } from "./history.js";
 import { AynAyn } from "../common-module.js";
 import { normalizeTashkeelMode } from "../lex/tashkeel/modes.js";
-import { ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION, KOREAN_SCRIPT_OPTION } from "../lex/lat/script-options.js";
+import { CJK_SCRIPT_OPTIONS, ETHIOPIC_VOWEL_OPTION, ETHIOPIC_PRONUNCIATION_OPTION, KOREAN_SCRIPT_OPTION } from "../lex/lat/script-options.js";
 import { SANSKRIT_READING_PARAMETERS, SANSKRIT_READING_PREFERENCE_IDS, SANSKRIT_READING_PRESETS, sanskritReadingMode, sanskritReadingProfileFromPreferences } from "../lex/lat/sanskrit-reading.js";
 import {
   TABS, LEGACY_SEARCH_SUBTABS, LEGACY_TRANSLATION_SOURCE_ITEMS, LEGACY_TRANSLATION_TARGET_ITEMS, LEGACY_TRANSLATION_COMPATIBILITY_ITEMS,
@@ -40,10 +40,11 @@ import {
   const saveStatus = document.getElementById("save-status");
   const english = AynAyn.LOOKUP_TARGET_LANGUAGES.find(language => language.code === "en");
   const googleTranslateSuboptionIds = GOOGLE_TRANSLATE_OPTION.suboptions.map(option => option.id);
-  const toolbarTogglePreferences = [
-    "translate", "restoreArabicSourceHarakat", "google_search", "google_translate", "keepPrimaryGoogleAiSelected", "stickyServiceTitle"
+  const independentlySavedPreferences = [
+    "translate", "restoreArabicSourceHarakat", "google_search", "google_translate", "keepPrimaryGoogleAiSelected", "stickyServiceTitle",
+    "chineseMenuTransliteration"
   ];
-  const pendingToggleSaves = new Map();
+  const pendingIndividualSaves = new Map();
 
   let savedPreferences = AynAyn.cloneDefaults();
   let saveQueue = Promise.resolve();
@@ -1038,9 +1039,9 @@ import {
     const master = form.elements.namedItem("translitChinese");
     const mode = form.elements.namedItem("chineseTransliterationMode");
     if (!master || !mode) return;
-    const characterOnly = mode.value === "character";
     const phoneticOnly = mode.value === "phonetic";
-    for (const id of ["chineseTransliterationMode", "chineseJoinCharacters", "chineseAdditionalTransliteration", "chineseShowBopomofo"]) {
+    const chineseOption = CJK_SCRIPT_OPTIONS.find(option => option.id === "translitChinese");
+    for (const { id } of chineseOption.suboptions) {
       const control = form.elements.namedItem(id);
       if (!control) continue;
       control.disabled = !master.checked || (id === "chineseJoinCharacters" && phoneticOnly);
@@ -1095,20 +1096,23 @@ import {
     document.getElementById("devanagariReading-references").hidden = !isHindi;
   }
 
-  function queuePreferenceSave(preferences, messages, { toggleId, reset = false } = {}) {
+  function queuePreferenceSave(preferences, messages, { preferenceId, reset = false } = {}) {
     const requestId = ++latestSaveRequest;
     const snapshot = Object.assign({}, preferences);
-    const pendingToggles = toolbarTogglePreferences.filter(id => reset || id === toggleId);
-    for (const id of pendingToggles) pendingToggleSaves.set(id, requestId);
+    const pendingIds = independentlySavedPreferences.filter(id => reset || id === preferenceId);
+    for (const id of pendingIds) pendingIndividualSaves.set(id, requestId);
     setStatus(messages.saving);
 
     saveQueue = saveQueue.then(async function () {
       try {
         let nextPreferences = snapshot;
-        if (toggleId) {
-          nextPreferences = { ...await AynAyn.loadPreferences(), [toggleId]: snapshot[toggleId] };
-        } else if (!reset) {
-          for (const id of toolbarTogglePreferences) snapshot[id] = savedPreferences[id];
+        if (!reset) {
+          const storedPreferences = await AynAyn.loadPreferences();
+          if (preferenceId) {
+            nextPreferences = { ...storedPreferences, [preferenceId]: snapshot[preferenceId] };
+          } else {
+            for (const id of independentlySavedPreferences) snapshot[id] = storedPreferences[id];
+          }
         }
         const saved = await AynAyn.savePreferences(nextPreferences);
         savedPreferences = saved;
@@ -1122,8 +1126,8 @@ import {
           setStatus("Unable to save options.");
         }
       } finally {
-        for (const id of pendingToggles) {
-          if (pendingToggleSaves.get(id) === requestId) pendingToggleSaves.delete(id);
+        for (const id of pendingIds) {
+          if (pendingIndividualSaves.get(id) === requestId) pendingIndividualSaves.delete(id);
         }
       }
     });
@@ -1170,11 +1174,13 @@ import {
         }
       }
       if (areaName !== "sync" || !changes.preferences) return;
-      for (const id of toolbarTogglePreferences) {
+      for (const id of independentlySavedPreferences) {
         const value = changes.preferences.newValue?.[id] ?? AynAyn.DEFAULT_PREFERENCES[id];
         savedPreferences[id] = value;
         const control = form.elements.namedItem(id);
-        if (!pendingToggleSaves.has(id) && control) control.checked = Boolean(value);
+        if (!control || pendingIndividualSaves.has(id)) continue;
+        if (control.type === "checkbox") control.checked = Boolean(value);
+        else control.value = value;
       }
       syncSearchSuboptions(GOOGLE_TRANSLATE_OPTION.id, googleTranslateSuboptionIds);
       syncArabicTashkeelControls();
@@ -1216,11 +1222,12 @@ import {
       syncDevanagariControls();
       syncLatinControls();
       syncArabicTashkeelControls();
-      const toggleId = toolbarTogglePreferences.includes(id) ? id : undefined;
-      queuePreferenceSave(toggleId ? { [id]: event.target.checked } : readForm(), {
+      const preferenceId = independentlySavedPreferences.includes(id) ? id : undefined;
+      const value = event.target.type === "checkbox" ? event.target.checked : event.target.value;
+      queuePreferenceSave(preferenceId ? { [id]: value } : readForm(), {
         saving: "Saving options...",
         saved: "Options saved."
-      }, { toggleId });
+      }, { preferenceId });
     });
 
     if (resetButton) {

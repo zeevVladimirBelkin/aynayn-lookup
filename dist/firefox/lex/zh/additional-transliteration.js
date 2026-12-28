@@ -192,8 +192,9 @@ export function hasChineseAdditionalReading(preferences = {}) {
   return Object.hasOwn(ADDITIONAL_READINGS, preferences.chineseAdditionalTransliteration);
 }
 
-export function appendChineseAdditionalReading(pinyinText, syllables, preferences = {}) {
+export function formatChineseReading(pinyinText, syllables, preferences = {}) {
   if (!hasChineseAdditionalReading(preferences)) return pinyinText;
   const additional = ADDITIONAL_READINGS[preferences.chineseAdditionalTransliteration](syllables);
-  return additional ? pinyinText + " " + additional : pinyinText;
+  if (!additional) return pinyinText;
+  return preferences.chineseSingleReading ? additional : pinyinText + " " + additional;
 }

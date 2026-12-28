@@ -230,6 +230,7 @@ Zeev Belkin. All Rights Reserved.
     chineseAdditionalTransliteration: "none",
     // Add character-based Zhuyin alongside the source in combined view.
     chineseShowBopomofo: false,
+    chineseMenuTransliteration: "none",
     // Show Yale spelling, a phonetic reading, or both.
     koreanTransliterationMode: "both",
     // Choose McCune–Reischauer, Revised Romanization, or Kontsevich for the reading.
