@@ -280,6 +280,20 @@ function treeEvidence(tree, slots, byEnd, lexicalFeatures, limited, checkVerbs, 
                 node.dependents.some(b => b.role === "possessor" && a.node.start > node.end && a.node.start < b.node.start));
             if (checkConstructs && slot.word?.bare.endsWith("ة")) {
                 entry.state = construct ? (suspectConstruct ? "ambiguous" : "construct") : "absolute";
+                // A fragment can establish a local construct with an adjacent genitive dependent.
+                if (construct && !suspectConstruct) {
+                    const possessor = node.dependents.find(edge => edge.role === "possessor" &&
+                        edge.node.features?.expectedCase === "genitive");
+                    const complement = possessor && asSlot(possessor.node);
+                    if (complement?.slot.position === position + 1 && !complement.boundPreposition) {
+                        const ending = !complement.suffix && !writtenEndingOnly.test(complement.word.bare) &&
+                            complement.word.marks.at(-1).find(mark => vowelMark.test(mark));
+                        if (ending === kasra || ending === "\u064d") entry.constructAnchor = "written";
+                        else if ((!ending || ending === sukun) && article.test(complement.word.bare)) {
+                            entry.constructAnchor = "article";
+                        }
+                    }
+                }
             }
             const ending = suffix === "ي" || suspectConstruct ? null :
                 caseEnding(word, slots[position + 1]?.word, expected, lexicalFeatures, construct) ||
@@ -377,8 +391,12 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
     const evidence = new Map();
     for (const sentence of analyzeArabicSyntax(text, { analyzeWord: word => lexicalFeatures(word).analysis })) {
         const groups = sentence.trees.length ? [sentence] : sentence.fragments;
-        for (const { trees, limited = sentence.limited } of groups) {
+        for (const group of groups) {
+            const { trees, limited = sentence.limited } = group;
             const complete = sentence.status === "complete" && !sentence.limited;
+            // A fully parsed noun phrase is not necessarily a complete sentence.
+            const wholeFragment = sentence.status === "partial" && sentence.fragments.length === 1 &&
+                !sentence.unresolved.length && group.start === sentence.start && group.end === sentence.end;
             const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, limited,
                 !limited && checkVerbs, checkConstructs));
             const indices = new Set(possibilities.flatMap(entries => [...entries.keys()]));
@@ -386,7 +404,12 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
                 const first = possibilities[0].get(index) ?? {};
                 const entry = {};
                 const states = possibilities.map(entries => entries.get(index)?.state);
-                if (complete && states.every(state => state === "construct")) entry.state = "construct";
+                const anchoredFragment = checkConstructs && sentence.status === "partial" &&
+                    !sentence.limited && !limited && possibilities.every(entries => {
+                        const anchor = entries.get(index)?.constructAnchor;
+                        return anchor === "written" || wholeFragment && anchor === "article";
+                    });
+                if ((complete || anchoredFragment) && states.every(state => state === "construct")) entry.state = "construct";
                 else if (complete && states.every(state => state === "absolute")) entry.state = "absolute";
                 else if (states.some(state => state === "construct" || state === "ambiguous")) entry.state = "ambiguous";
                 else if (states.some(state => state === "absolute")) entry.state = "unknown";
@@ -453,8 +476,17 @@ export function findConstructStates(parts) {
             slot.word?.bare.endsWith("ة") && Boolean(passage[position + 1]?.word));
         if (!candidates.length) continue;
         const evidence = passageSyntaxEvidence(passage, lexicalFeatures, { checkConstructs: true });
-        for (const { index } of candidates) {
+        for (const { index, word } of candidates) {
             const state = evidence?.get(index)?.state;
+            // Failure to parse the context must not erase an explicit indefinite
+            // ending confirmed by morphology. Actual conflicting trees stay unknown.
+            if ((state == null || state === "unknown") && word.marks.at(-1).some(mark => /[\u064b-\u064d]/u.test(mark))) {
+                const { analyses } = lexicalFeatures(word.pointed).analysis;
+                if (analyses.length && analyses.every(reading => reading.grammar.state === "indefinite")) {
+                    states.set(index, "absolute");
+                    continue;
+                }
+            }
             states.set(index, state === "construct" || state === "absolute" ? state : "unknown");
         }
     }
