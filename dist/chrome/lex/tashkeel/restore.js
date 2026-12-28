@@ -239,7 +239,7 @@ export function findTashkeelReadings(parts, { useStatistics = true } = {}) {
 
 export function applyTashkeelReading(parsedWord, reading, {
     source = "statistical",
-    provenance
+    provenance, rule = "applyTashkeelReading"
 } = {}) {
     if (!reading) return false;
     const letters = [...parsedWord].filter(character => arabicBaseLetter.test(String(character)));
@@ -263,7 +263,7 @@ export function applyTashkeelReading(parsedWord, reading, {
         }
     }
     for (const [attrs, mark, markSource, confidence] of pending) {
-        attrs.addRecoveredModifier(mark, markSource, confidence ?? (markSource === "unconditional" ? 1 : null));
+        attrs.addRecoveredModifier(mark, markSource, confidence ?? (markSource === "unconditional" ? 1 : null), rule);
     }
     return pending.length > 0;
 }

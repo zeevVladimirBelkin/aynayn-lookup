@@ -90,26 +90,27 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
     const replace = (index, base, keepVowels = true) => {
         const a = characters[index].attributes;
         const replacement = parseWord(base).first;
-        if (a.madda || a.alif_madda) replacement.attributes.addModifierCharacter('\u06E4');
+        if (a.madda || a.alif_madda) replacement.attributes.addModifierCharacter('\u06E4', true, false, 'hejazi', null, 'hejaziMadda');
         for (const m of a.modifiers) {
             if (m.character === ar.hamza_above || m.character === ar.hamza_below ||
                 m.attributes?.alif_madda ||
                 !keepVowels && m.attributes?.vowel) continue;
-            replacement.attributes.addModifierCharacter(m.character);
+            replacement.attributes.addModifierCharacter(m.character, true, false, m.source, m.confidence, "hejaziReplacementModifier");
         }
-        replacement.attributes.copyRecoveredModifiers(a);
+        replacement.attributes.copyRecoveredModifiers(a, "hejaziReplacement");
         characters[index] = replacement;
         return replacement.attributes;
     };
-    const hasRecoveredSoundingVowel = owner => owner.modifiers.some(({ attributes }) =>
+    const recoveredSoundingVowel = owner => owner.modifiers.find(({ attributes }) =>
             attributes?.recoveredModifier && attributes.vowel && !attributes.sukoon);
     const vowel = (index, quality, long = false, owner = source[index].attributes) => {
         const a = characters[index].attributes;
-        const recoveredModifier = hasRecoveredSoundingVowel(owner);
-        a.removeModifierByAttribute('vowel');
+        const recovered = recoveredSoundingVowel(owner);
+        const recoveredModifier = Boolean(recovered);
+        a.removeModifierByAttribute('vowel', 'hejaziVowelReplacement');
         const spelling = shortMarks[quality] || longSpellings[quality];
-        if (recoveredModifier) a.addRecoveredModifier(spelling);
-        else a.addModifierCharacter(spelling);
+        if (recovered) a.addRecoveredModifier(spelling, recovered.source, recovered.confidence, 'hejaziVowel');
+        else a.addModifierCharacter(spelling, true, false, 'hejazi', null, 'hejaziVowel');
         update(index, { vowelSpelling: long ? longSpellings[quality] : null,
             vowelQuality: quality, longVowel: long, recoveredModifier });
     };
@@ -145,7 +146,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         // second qamats. Keep daggers on consonants (including Allah) intact.
         if (plainAlif(a) && previous && vowelOf(previous) === 'a' &&
             a.modifiers.some(m => m.character === ar.dagger_alif)) {
-            characters[index].attributes.removeModifierByAttribute('alif');
+            characters[index].attributes.removeModifierByAttribute('alif', 'hejaziDaggerAlifMerge');
         }
 
         // Only a confirmed maqsurah gets /e:/. A recovered dotless yud must
@@ -200,8 +201,8 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
         const beforePrevious = source[indices[position - 2]]?.attributes;
         if (terminal && previous && bareMater(previous, 'u') && beforePrevious && vowelOf(beforePrevious) === 'u') {
             if (own) vowel(before, own, false, ownVowelOwner);
-            else characters[before].attributes.removeModifierByAttribute('sukoon');
-            characters[before].attributes.addModifierCharacter(ar.shadda);
+            else characters[before].attributes.removeModifierByAttribute('sukoon', 'hejaziMonophthongization');
+            characters[before].attributes.addModifierCharacter(ar.shadda, true, false, "hejazi", null, "hejaziGemination");
             characters[before].attributes.hejaziConsonant = true;
             update(before, { kind: 'consonant' });
             silent(index, 'final-long-u-hamza', Boolean(own));
@@ -235,7 +236,7 @@ function resolveAncientHejaziReading(characters, analysis, { silentWawIndex = -1
                 continue;
             }
             if (precedingVowel === 'a' && own === 'a') {
-                lengthen(before, index, 'a', bareMater(next, 'a'), hasRecoveredSoundingVowel(a) ? a : previous);
+                lengthen(before, index, 'a', bareMater(next, 'a'), recoveredSoundingVowel(a) ? a : previous);
                 continue;
             }
             const glide = precedingVowel === 'i' ? ar.yeh : precedingVowel === 'u' ? 'و' : own === 'i' ? ar.yeh : 'و';

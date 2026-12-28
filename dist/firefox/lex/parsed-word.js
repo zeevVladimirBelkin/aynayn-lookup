@@ -47,10 +47,160 @@ function isSemiticConsonant(character) {
     return !t || Boolean(t.h && !t.opt && !t.nol);
 }
 
-class CharacterAttributes {
+// Retention is per parse, including all clones and replacement letters.
+export function tokenHistoryMode(options) {
+    const mode = options?.tokenHistoryMode;
+    return mode === 'full' || mode === 'minimal' ? mode : 'standard';
+}
+
+// Missing shadda leaves gemination unknown. Only explicit singleton readings
+// need extra storage. Positive readings reuse the mark and its provenance.
+const singletonReadings = new WeakMap();
+const emptyMarks = Object.freeze([]);
+const tokenHistoryMetadataSymbol = Symbol("tokenHistoryMetadata");
+let nextOriginTokenId = 1;
+
+function snapshotMark(r) {
+    const kind = r.tableEntry?.shadda ? 'shadda' : r.tableEntry?.sukoon ? 'sukun' :
+        isSemiticVowelMark(r.character) ? 'vowel' : 'modifier';
+    return Object.freeze({ kind, value: r.character, source: r.source, confidence: r.confidence });
+}
+
+const ADD = 1, REMOVE = 2, SINGLE = 3, BASE = 4, RESET = 5;
+
+class TokenChange {
+    constructor(rule, parent, base, op, data) {
+        Object.assign(this, { rule, parent, base, op, data });
+        Object.freeze(this);
+    }
+
+    get input() { return this.parent?.state ?? this.base; }
+
+    get state() {
+        const stack = [];
+        let root = this;
+        while (root.parent) {
+            stack.push(root);
+            root = root.parent;
+        }
+        let { consonant, marks, single } = root.base;
+        marks = marks.slice();
+        for (let step = root; step; step = stack.pop()) {
+            const { op, data } = step;
+            switch (op) {
+                case ADD:
+                    marks.push(data);
+                    if (data.kind === "shadda") single = undefined;
+                    break;
+                case REMOVE:
+                    for (let i = data.length - 1; i >= 0; --i) marks.splice(data[i], 1);
+                    break;
+                case SINGLE: single = data; break;
+                case BASE: consonant = data; break;
+                case RESET:
+                    ({ consonant, single } = data);
+                    marks = data.marks.slice();
+                    break;
+            }
+        }
+        Object.freeze(marks);
+        return Object.freeze(single ? { consonant, marks, single } : { consonant, marks });
+    }
+
+    toJSON() {
+        return { rule: this.rule, input: this.input, parent: this.parent, state: this.state };
+    }
+}
+
+export class CharacterAttributes {
     #tableEntry;
     #modifierCharacters;
     #baseAttributes;
+    #origin;
+    #history;
+    #originToken;
+    #base;
+
+    get historyMode() { return this.#originToken?.[tokenHistoryMetadataSymbol]?.mode; }
+    get originId() { return this.#originToken?.[tokenHistoryMetadataSymbol]?.id; }
+    get history() { return this.#history; }
+
+    #ensureOrigin() {
+        if (this.#origin || !this.#originToken) return;
+        if (this.historyMode === 'minimal') {
+            this.#origin = Object.freeze({ token: this.#originToken, mode: 'minimal' });
+            return;
+        }
+        const consonant = this.#base ?? Object.freeze({ value: this.#originToken.char, source: 'original', confidence: 1 });
+        this.#origin = Object.freeze({
+            token: this.#originToken, mode: this.historyMode, consonant, marks: this.#marks()
+        });
+    }
+
+    #record(rule, op, data) {
+        if (!this.#originToken || this.historyMode === 'minimal') return;
+        this.#ensureOrigin();
+        const parent = this.historyMode === 'full' ? this.#history : undefined;
+        const input = parent ? undefined : this.#history?.state ?? this.#origin;
+        this.#history = new TokenChange(rule, parent, input, op, data);
+    }
+
+    bindOriginToken(token, mode) {
+        if (this.#originToken) return;
+        this.#originToken = token;
+        Object.defineProperty(token, tokenHistoryMetadataSymbol, {
+            value: Object.freeze({ id: nextOriginTokenId++, mode })
+        });
+    }
+
+    get originToken() { return this.#originToken; }
+
+    get origin() {
+        this.#ensureOrigin();
+        return this.#origin;
+    }
+
+    // Snapshot on demand. Unknown pointing is distinct from written sukun.
+    get tokenState() {
+        const consonant = this.#base ?? this.#origin?.consonant ??
+            Object.freeze({ value: this.#originToken.char, source: 'original', confidence: 1 });
+        const marks = this.#marks();
+        const single = singletonReadings.get(this);
+        return Object.freeze(single ? { consonant, marks, single } : { consonant, marks });
+    }
+
+    static geminationOf(state) {
+        if (!state?.marks) return null;
+        return state.single ?? state.marks.find(mark => mark.kind === "shadda") ?? null;
+    }
+
+    get gemination() {
+        const single = singletonReadings.get(this);
+        if (single) return single;
+        if (!this.shadda) return null;
+        const record = this.#modifierCharacters.find(r => r.appendTail && r.tableEntry?.shadda);
+        return record ? Object.freeze({ kind: "shadda", value: record.character,
+            source: record.source, confidence: record.confidence }) : null;
+    }
+
+    recordSingleton(source, confidence = null, rule = source) {
+        if (this.shadda) throw new Error("Remove shadda before asserting a singleton");
+        this.#ensureOrigin();
+        singletonReadings.set(this, Object.freeze({ kind: "single", source, confidence }));
+        this.#record(rule, SINGLE, singletonReadings.get(this));
+        return this;
+    }
+
+    #marks() {
+        if (!this.#modifierCharacters.some(r => r.appendTail)) return emptyMarks;
+        const marks = [];
+        for (const r of this.#modifierCharacters) {
+            if (!r.appendTail) continue;
+            marks.push(snapshotMark(r));
+        }
+        return Object.freeze(marks);
+    }
+
 
     static #modifierAttributeNames = new Set([
         "vowels", "vowels_without_tanwin", "last_vowel", "tanwin",
@@ -112,15 +262,43 @@ class CharacterAttributes {
             (character === undefined || record.character === character));
     }
 
-    copyRecoveredModifiers(source) {
+    copyRecoveredModifiers(source, rule = "replacement") {
+        const sourceOrigin = source.origin;
+        const sourceOriginToken = sourceOrigin?.token;
+        const sourceBase = sourceOriginToken ? source.tokenState.consonant : null;
+        if (sourceOriginToken) {
+            const current = this.#base ?? this.#origin?.consonant ??
+                Object.freeze({ value: this.#originToken?.char, source: 'original', confidence: 1 });
+            this.#origin = sourceOrigin;
+            this.#originToken = sourceOriginToken;
+            this.#base = current.value === sourceBase.value ? sourceBase :
+                Object.freeze({ value: current.value, source: 'replacement', confidence: null });
+        }
+        const single = singletonReadings.get(source);
+        if (single && !this.shadda) singletonReadings.set(this, single);
+        else singletonReadings.delete(this);
+        const sourceModifiers = source.modifiers;
         for (const record of this.#modifierCharacters) {
             if (!record.appendTail) continue;
-            const sourceRecord = source.#modifierCharacters.find(candidate =>
-                candidate.character === record.character && candidate.recoveredModifier);
+            const sourceRecord = sourceModifiers.find(candidate =>
+                candidate.character === record.character && candidate.attributes?.recoveredModifier);
             if (!sourceRecord) continue;
             record.recoveredModifier = true;
             record.source = sourceRecord.source ?? "unconditional";
             record.confidence = sourceRecord.confidence === undefined ? 1 : sourceRecord.confidence;
+        }
+        if (sourceOriginToken && source !== this) {
+            this.#history = source.history;
+            const currentMarks = this.modifiers;
+            const sameMarks = currentMarks.length === sourceModifiers.length &&
+                currentMarks.every((m, i) => m.character === sourceModifiers[i].character &&
+                    m.source === sourceModifiers[i].source && m.confidence === sourceModifiers[i].confidence);
+            if (!sameMarks || singletonReadings.get(this) !== single) {
+                // A replacement can also rewrite several marks at once.
+                this.#record(rule, RESET, this.tokenState);
+            } else if (this.#base !== sourceBase || rule !== "replacement") {
+                this.#record(rule, BASE, this.#base);
+            }
         }
     }
 
@@ -214,12 +392,12 @@ class CharacterAttributes {
         return this;
     }
 
-    addRecoveredModifier(character, source = "unconditional", confidence = 1) {
-        return this.addModifierCharacter(character, true, true, source, confidence);
+    addRecoveredModifier(character, source = "unconditional", confidence = source === "unconditional" ? 1 : null, rule = source) {
+        return this.addModifierCharacter(character, true, true, source, confidence, rule);
     }
 
     addModifierCharacter(modifierCharacter, appendTail = true, recoveredModifier = false,
-        source = recoveredModifier ? "unconditional" : "original", confidence = 1) {
+        source = recoveredModifier ? "unconditional" : "original", confidence = 1, rule = "addModifier") {
         if (this.#modifierCharacters.length === 0) {
             this.#baseAttributes = { ...this };
         }
@@ -240,12 +418,15 @@ class CharacterAttributes {
             source,
             confidence
         };
+        this.#ensureOrigin();
+        if (character === ar.shadda || record.tableEntry?.shadda) singletonReadings.delete(this);
         this.#modifierCharacters.push(record);
         this.#applyModifierCharacter(record);
+        if (appendTail && this.#originToken && this.historyMode !== "minimal") this.#record(rule, ADD, snapshotMark(record));
         return this;
     }
 
-    removeModifierByAttribute(attr) {
+    removeModifierByAttribute(attr, rule = "removeByAttribute:" + attr) {
        // Some modifier attributes (e.g. dagger alif's "alif") are not copied
        // onto the consonant. Match the modifier records themselves.
        if (this.#modifierCharacters) {
@@ -253,12 +434,24 @@ class CharacterAttributes {
          for (let c of this.#modifierCharacters) if (!c?.tableEntry?.[attr]) {
              ac.push(c);
          }
+         const changed = ac.length !== this.#modifierCharacters.length;
+         const removed = [];
+         if (changed) {
+             this.#ensureOrigin();
+             let index = 0;
+             for (const r of this.#modifierCharacters) {
+                 if (!r.appendTail) continue;
+                 if (r.tableEntry?.[attr]) removed.push(index);
+                 index++;
+             }
+         }
          this.#modifierCharacters = ac;
          this.#recalculateModifierAttributes();
+         if (removed.length) this.#record(rule, REMOVE, Object.freeze(removed));
        }
     }
 
-    removeModifierCharacter(modifierCharacter) {
+    removeModifierCharacter(modifierCharacter, rule = "removeModifier") {
         let index = -1;
 
         for (let i = this.#modifierCharacters.length - 1; i >= 0; i--) {
@@ -270,8 +463,13 @@ class CharacterAttributes {
         }
         if (index < 0) return this;
 
+        this.#ensureOrigin();
+        const visible = this.#modifierCharacters[index].appendTail;
+        let position = 0;
+        for (let i = 0; i < index; i++) if (this.#modifierCharacters[i].appendTail) position++;
         this.#modifierCharacters.splice(index, 1);
         this.#recalculateModifierAttributes();
+        if (visible) this.#record(rule, REMOVE, Object.freeze([position]));
         return this;
     }
 
@@ -350,12 +548,19 @@ class CharacterAttributes {
     }
 
     clone() {
-        return new CharacterAttributes(
+        const result = new CharacterAttributes(
             this,
             this.#tableEntry,
             this.#modifierCharacters,
             this.#baseAttributes
         );
+        result.#origin = this.#origin;
+        result.#history = this.#history;
+        result.#originToken = this.#originToken;
+        result.#base = this.#base;
+        const single = singletonReadings.get(this);
+        if (single) singletonReadings.set(result, single);
+        return result;
     }
 }
 
@@ -426,6 +631,8 @@ function parseWord(word, options = undefined) {
         previousConsonant = null;
     }
 
+    const mode = tokenHistoryMode(options);
+    characters.forEach(token => token.attributes.bindOriginToken(token, mode));
     const parsedWord = new AttributedString(characters);
 
     parsedWord.numberOfConsonants = numberOfConsonants;
@@ -436,3 +643,70 @@ function parseWord(word, options = undefined) {
 }
 
 export { expandLigatures, parseWord };
+
+// History ABI v1, little-endian u32 cells. References are cell offsets from
+// the packet start, zero = absent. Lists are count followed by inline items.
+// Header: magic, version, total cells, words offset. Words: list of token lists.
+// Token: batch origin ID, current state, history head, mode (0/1/2).
+// Step: parent, rule string, initial state (root only), opcode, payload.
+// ADD/SINGLE/BASE reference a feature, REMOVE a list of zero-based mark
+// positions in the input, RESET a state. State: consonant, single, marks list.
+// Feature: kind, value, source (strings), confidence as f64 (NaN = unknown).
+// String: count followed by Unicode scalar values. No host object references.
+export function packTokenHistory(words) {
+    const cells = [0x31594e41, 1, 0, 0];
+    const strings = new Map(), origins = new Map(), steps = new Map();
+    const features = new Map();
+    const bits = new DataView(new ArrayBuffer(8));
+    function put(...values) {
+        const offset = cells.length;
+        cells.push(...values);
+        return offset;
+    }
+    function list(values) {
+        const offset = put(values.length);
+        for (const value of values) cells.push(value);
+        return offset;
+    }
+    function string(value) {
+        if (value == null) return 0;
+        if (!strings.has(value)) strings.set(value, list(Array.from(String(value), c => c.codePointAt(0))));
+        return strings.get(value);
+    }
+    function feature(f) {
+        if (!f) return 0;
+        bits.setFloat64(0, f.confidence ?? NaN, true);
+        const fields = [string(f.kind), string(f.value), string(f.source),
+            bits.getUint32(0, true), bits.getUint32(4, true)];
+        const key = fields.join(",");
+        if (!features.has(key)) features.set(key, put(...fields));
+        return features.get(key);
+    }
+    function state(s) {
+        return put(feature(s.consonant), feature(s.single), list(s.marks.map(feature)));
+    }
+    function history(head) {
+        const pending = [];
+        for (let h = head; h && !steps.has(h); h = h.parent) pending.push(h);
+        while (pending.length) {
+            const h = pending.pop();
+            const payload = h.op === REMOVE ? list(h.data) :
+                h.op === RESET ? state(h.data) : feature(h.data);
+            steps.set(h, put(steps.get(h.parent) ?? 0, string(h.rule),
+                h.parent ? 0 : state(h.base), h.op, payload));
+        }
+        return steps.get(head) ?? 0;
+    }
+    cells[3] = list(words.map(word => {
+        const tokens = [];
+        for (let i = 0; i < word.length; ++i) {
+            const a = word.at(i).attributes;
+            if (!origins.has(a.originToken)) origins.set(a.originToken, origins.size + 1);
+            tokens.push(put(origins.get(a.originToken), state(a.tokenState), history(a.history),
+                a.historyMode === "full" ? 2 : a.historyMode === "standard" ? 1 : 0));
+        }
+        return list(tokens);
+    }));
+    cells[2] = cells.length;
+    return Uint32Array.from(cells);
+}

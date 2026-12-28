@@ -19,7 +19,7 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { parseWord } from "./parsed-word.js";
+import { parseWord, tokenHistoryMode } from "./parsed-word.js";
 import { analyzeArabicWord } from "./arabic-morphology.js";
 import { readQuranicInitials } from "./quranic-initials.js";
 import { applyTashkeelReading } from "./tashkeel/restore.js";
@@ -32,15 +32,17 @@ import {
 
 export function prepareWordReading(word, options, context) {
     const ignoreStandaloneMadda = options?.ignoreStandaloneMadda !== false;
+    const mode = tokenHistoryMode(options);
     const reading = context?.wordReading;
-    if (reading?.word === word && reading.ignoreStandaloneMadda === ignoreStandaloneMadda) return reading;
+    if (reading?.word === word && reading.ignoreStandaloneMadda === ignoreStandaloneMadda &&
+        (!reading.parsedWord?.first || reading.parsedWord.first.attributes.historyMode === mode)) return reading;
 
     const initials = readQuranicInitials(word, context);
     if (initials) return { word, ignoreStandaloneMadda, initials };
 
     const evidence = context?.missingVowelEvidence?.get(context.partIndex);
     const cachedWord = evidence?.word === word && (evidence.ignoreStandaloneMadda ?? true) === ignoreStandaloneMadda
-        ? evidence.parsedWord : null;
+        && evidence.parsedWord?.first?.attributes.historyMode === mode ? evidence.parsedWord : null;
     // Later occurrences still need the original pointing as evidence.
     const parsedWord = cachedWord ? Object.assign(cachedWord.clone(), {
         menuqqad: cachedWord.menuqqad, numberOfConsonants: cachedWord.numberOfConsonants, tanwin: cachedWord.tanwin
@@ -67,7 +69,7 @@ export function prepareWordReading(word, options, context) {
         activeTashkeelMode(options) !== "unconditional" && !context?.prosodySuppressed) {
         const current = sourceVocalization({ word, parsedWord })?.text ?? word;
         const reading = dictionaryAgreementReading(word, current);
-        if (applyTashkeelReading(parsedWord, reading, { source: "statistical" })) {
+        if (applyTashkeelReading(parsedWord, reading, { source: "statistical", rule: "dictionaryAgreement" })) {
             parsedWord.analysis = analyzeArabicWord(parsedWord, context);
         }
     }

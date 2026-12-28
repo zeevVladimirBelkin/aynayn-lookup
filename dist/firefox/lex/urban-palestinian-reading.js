@@ -117,7 +117,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
     }
 
     for (const index of actions.lexicalLongI) {
-        characters[index].attributes.addModifierCharacter(ar.kasrah, true, false, 'dialect');
+        characters[index].attributes.addModifierCharacter(ar.kasrah, true, false, 'dialect', null, 'urbanPalestinianLexicalLongI');
         update(index, { changes: [{
             kind: 'vowel', rule: 'lexical-long-i', from: '', to: 'ī'
         }] });
@@ -150,7 +150,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
         const previous = indices[position - 1];
         const suffix = characters[action]?.attributes;
         if (previous == null || !suffix) continue;
-        suffix.removeModifierByAttribute('vowel');
+        suffix.removeModifierByAttribute('vowel', 'urbanPalestinianSuffix');
         update(action, {
             kind: 'possessive-suffix',
             bracketed: true,
@@ -184,7 +184,7 @@ function resolveUrbanPalestinianReading(characters, analysis, {
                 kind: 'vowel', rule: action.rule, from: sounding[0].character, to: ''
             }]
         });
-        attributes.removeModifierByAttribute('vowel');
+        attributes.removeModifierByAttribute('vowel', 'urbanPalestinianVowelReplacement');
     }
 
     for (const action of [...actions.finalShortening, ...actions.pluralShortening]) {
@@ -216,6 +216,37 @@ function resolveUrbanPalestinianReading(characters, analysis, {
         });
     }
 
+    // Keep dialect evidence separate from source pointing and serialized output.
+    for (const [index, reading] of readings) {
+        const attributes = characters[index].attributes;
+        const input = attributes.tokenState;
+        if (!input) continue;
+        let consonant = input.consonant;
+        let vowel = input.marks.filter(m => m.kind === 'vowel' || m.kind === 'sukun').at(-1) ?? null;
+        const mode = attributes.historyMode;
+        const steps = [];
+        let previous = input;
+        const project = (kind, value, rule, confidence = null) => {
+            if (mode === 'standard' && steps.length) {
+                previous = Object.freeze({ consonant, vowel });
+                steps.length = 0;
+            }
+            const feature = Object.freeze({ value, source: 'urbanPalestinian', rule, confidence });
+            if (kind === 'consonant') consonant = feature;
+            else vowel = feature;
+            if (mode !== 'minimal') steps.push(Object.freeze({ rule, consonant, vowel }));
+        };
+        if (reading.articleAlif) project('consonant', '', 'article-alif');
+        for (const change of reading.changes ?? []) {
+            if (change.kind === 'suffix') project('consonant', '', change.rule);
+            project(change.kind, change.to, change.rule, change.confidence);
+        }
+        Object.defineProperty(reading, 'tokenHistory', { value: Object.freeze({
+            origin: attributes.origin, mode, consonant, vowel, steps: Object.freeze(steps),
+            input: mode === 'minimal' ? undefined : previous,
+            msaHistory: mode === 'full' || !steps.length && mode === 'standard' ? attributes.history : undefined
+        }) });
+    }
     return readings;
 }
 

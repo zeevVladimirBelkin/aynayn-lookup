@@ -245,7 +245,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             attrs.hasDaggerAlif && previous.hasFatha;
         if (transferWawDaggerAlif) {
             wawDaggerAlifOwners.set(previous, attrs.hasRecoveredModifier(ar.dagger_alif));
-            attrs.removeModifierByAttribute('alif');
+            attrs.removeModifierByAttribute('alif', 'transferWawDaggerAlif');
         }
 
         { //remove sukoon above mothers of lecture
@@ -257,7 +257,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
                   plainAlif && index > firstLetterIndex && !articleAlif
                 )
             ) {
-                attrs.removeModifierByAttribute('sukoon');
+                attrs.removeModifierByAttribute('sukoon', 'omitSilentLengthenerSukun');
                 //if (attrs.simpleAlif) attrs.addModifierCharacter(ar.a_dead_mother_mark);
             }
         }
@@ -281,7 +281,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const lengtheningAndConsonantalYud = attrs.shadda && isKasrahLengthener(attrs, previous, next);
         if (lengtheningAndConsonantalYud && endOfWord && parsedWord.menuqqad &&
             !attrs.hasAnySoundingVowel && !attrs.sukoon) {
-            attrs.addRecoveredModifier(ar.kasrah);
+            attrs.addRecoveredModifier(ar.kasrah, 'unconditional', 1, 'restoreKasrahForKasrahLengthener');
         }
 
        if (attrs.waw && amrOffset>=0 && (index>amrOffset) && (index < (amrOffset+AMR.length))) {
@@ -376,7 +376,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         const silentDaggerWaw = transferWawDaggerAlif && !attrs.tanwin &&
             vowels.every(vowel => vowel.attributes?.sukoon || vowel.character === heb.shva);
         if (silentDaggerWaw) {
-            attrs.removeModifierByAttribute('sukoon');
+            attrs.removeModifierByAttribute('sukoon', 'omitSilentLengthenerSukun');
             vowels = [];
             // This token is the silent carrier of the preceding long vowel.
             // Retain that role for following letters such as ta marbuta.
@@ -384,7 +384,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
         }
         let nextShuruk = !reading?.vowelSpelling && next?.waw && attrs.damma && !syriacMark?.vowels.length && isBareLengthener(next);
         if (nextShuruk && !silentWawUsed && silentWawOffset >= 0 && index >= silentWawOffset) {
-            next.addModifierCharacter(ar.a_dead_mother_mark);
+            next.addModifierCharacter(ar.a_dead_mother_mark, true, false, 'rendering', null, 'renderShuruk');
             silentWawUsed = true;
             nextShuruk = false;
         }
