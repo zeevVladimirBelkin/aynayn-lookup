@@ -20,6 +20,7 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 import { analyzeArabicSyntax } from "../syntax/arabic.js";
+import { analysisWord } from "../morphosyntax-input.js";
 import { isInflectingNominal, spellingWithMarks } from "./clitics.js";
 import { arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "./model.js";
 import { model } from "./model-data.js";
@@ -388,8 +389,9 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
     });
     const byEnd = new Map(slots.map(slot => [slot.end, slot]));
     const text = slots.map(({ word, number }) => word?.pointed ?? number).join(" ");
+    const input = slots.map(slot => analysisWord(slot.word?.pointed ?? slot.number, slot.start));
     const evidence = new Map();
-    for (const sentence of analyzeArabicSyntax(text, { analyzeWord: word => lexicalFeatures(word).analysis })) {
+    for (const sentence of analyzeArabicSyntax(input, { text, analyzeWord: (word, tokens) => lexicalFeatures(word, tokens).analysis })) {
         const groups = sentence.trees.length ? [sentence] : sentence.fragments;
         for (const group of groups) {
             const { trees, limited = sentence.limited } = group;

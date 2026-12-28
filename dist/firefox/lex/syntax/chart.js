@@ -20,16 +20,18 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
+import { analysisWordsFromText } from "../morphosyntax-input.js";
+
 const MAX_CHART_TOKENS = 96;
 const MAX_CANDIDATES_PER_KIND = 12;
 const MAX_TREES = 8;
-const tokenPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,٫٬]\p{Nd}+)*|[^\s]/gu;
 const sentenceEnd = /^[.!?…。]$/u;
 const closingPunctuation = /^[»”’)\]}]$/u;
 
-function* sentences(text, grammar) {
+function* sentences(text, words, grammar) {
     let tokens = [], ended = false, end = 0;
-    for (const { 0: value, index: start } of text.matchAll(tokenPattern)) {
+    for (const token of words) {
+        const { text: value, start } = token;
         const lineBreak = /[\r\n\u2028\u2029]/u.test(text.slice(end, start));
         const terminal = sentenceEnd.test(value) || grammar.endsSentence?.(value);
         if (tokens.length && (lineBreak || ended && !closingPunctuation.test(value) && !terminal)) {
@@ -37,8 +39,8 @@ function* sentences(text, grammar) {
             tokens = [];
             ended = false;
         }
-        end = start + value.length;
-        tokens.push({ text: value, start, end, punctuation: !/^[\p{L}\p{Nd}]/u.test(value) });
+        end = token.end;
+        tokens.push(token);
         ended ||= terminal;
     }
     if (tokens.length) yield tokens;
@@ -92,10 +94,15 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
     function trees(entries, bounds) {
         const unique = new Map();
         const ranked = [...entries].sort(byScore);
-        for (const { node } of ranked) unique.set(nodeId(node), node);
+        for (const { node, score = 0 } of ranked) {
+            const id = nodeId(node);
+            // Keep the old ordering and representative, but retain the best score.
+            unique.set(id, { node, score: unique.get(id)?.score ?? score });
+        }
         bounds.limited ||= unique.size > MAX_TREES;
         limited ||= bounds.limited;
-        return [...unique.values()].slice(0, MAX_TREES);
+        const retained = [...unique.values()].slice(0, MAX_TREES);
+        return { trees: retained.map(item => item.node), treeScores: retained.map(item => item.score) };
     }
     // Each chart cell holds distinct readings of one span. Subtrees can be
     // referenced by multiple candidates without repeating their construction.
@@ -158,7 +165,7 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
     if (complete.length) {
         const bounds = { limited: Boolean(truncated[0][tokens.length]) };
         const result = trees(complete, bounds);
-        return { trees: result, fragments: [], unresolved: [], limited, treeLimited: bounds.limited, boundaryCandidates };
+        return { ...result, fragments: [], unresolved: [], limited, treeLimited: bounds.limited, boundaryCandidates };
     }
 
     // Prefer more connected words, then fewer fragments and stronger readings.
@@ -187,13 +194,13 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
             const from = tokens[start].start, to = tokens[start + length - 1].end;
             const bounds = { limited: Boolean(truncated[start][length]) };
             const result = trees(connected, bounds);
-            fragments.push({ text: text.slice(from, to), start: from, end: to, trees: result, limited: bounds.limited });
+            fragments.push({ text: text.slice(from, to), start: from, end: to, ...result, limited: bounds.limited });
         } else {
             unresolved.push(tokens[start]);
         }
         start += length;
     }
-    return { trees: [], fragments, unresolved, limited, boundaryCandidates };
+    return { trees: [], treeScores: [], fragments, unresolved, limited, boundaryCandidates };
 }
 
 function analyzeSentence(text, tokens, grammar) {
@@ -212,7 +219,7 @@ function analyzeSentence(text, tokens, grammar) {
     const start = tokens[0].start, end = tokens.at(-1).end;
     const fragments = [], unresolved = [];
     const boundarySpans = [];
-    let trees = [], limited = false;
+    let trees = [], treeScores = [], limited = false;
     for (const words of spans) {
         for (let offset = 0; offset < words.length; offset += MAX_CHART_TOKENS) {
             const chunk = words.slice(offset, offset + MAX_CHART_TOKENS);
@@ -226,8 +233,9 @@ function analyzeSentence(text, tokens, grammar) {
             if (parsed.trees.length) {
                 if (spans.length === 1 && chunk.length === words.length) {
                     trees = parsed.trees;
+                    treeScores = parsed.treeScores;
                 } else {
-                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees, limited: parsed.treeLimited });
+                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees, treeScores: parsed.treeScores, limited: parsed.treeLimited });
                 }
             }
             fragments.push(...parsed.fragments);
@@ -251,17 +259,29 @@ function analyzeSentence(text, tokens, grammar) {
         }
         const complete = joined.filter(grammar.isSentence);
         if (complete.length) {
-            const distinct = new Map(complete.map(({ node }) => [JSON.stringify(node), node]));
+            const distinct = new Map();
+            for (const { node, score = 0 } of complete) {
+                const key = JSON.stringify(node);
+                distinct.set(key, { node, score: Math.max(distinct.get(key)?.score ?? -Infinity, score) });
+            }
             limited ||= distinct.size > MAX_TREES;
-            trees = [...distinct.values()].slice(0, MAX_TREES);
+            const retained = [...distinct.values()].slice(0, MAX_TREES);
+            trees = retained.map(item => item.node);
+            treeScores = retained.map(item => item.score);
             fragments.length = 0;
             unresolved.length = 0;
         }
     }
     const status = trees.length ? "complete" : fragments.length ? "partial" : "unparsed";
-    return { text: text.slice(start, end), start, end, status, trees, fragments, unresolved, punctuation, limited };
+    const surface = ({ text, start, end, punctuation }) => ({ text, start, end, punctuation });
+    return { text: text.slice(start, end), start, end, status, trees, treeScores, fragments,
+        unresolved: unresolved.map(surface), punctuation: punctuation.map(surface), limited };
+}
+
+export function analyzeSyntaxWords(text, words, grammar) {
+    return Array.from(sentences(text, words, grammar), tokens => analyzeSentence(text, tokens, grammar));
 }
 
 export function analyzeSyntax(text, grammar) {
-    return Array.from(sentences(text, grammar), tokens => analyzeSentence(text, tokens, grammar));
+    return analyzeSyntaxWords(text, analysisWordsFromText(text), grammar);
 }

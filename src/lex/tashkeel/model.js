@@ -21,10 +21,8 @@ Zeev Belkin. All Rights Reserved.
 */
 import { analyzeArabicWord } from "../arabic-morphology.js";
 
-export const arabicBaseLetter = /^[ء-غف-يٱ]$/u;
-export const vowelMark = /^[\u064B-\u0650\u0652]$/u;
-const arabicWord = /^(?:[ء-غف-يٱ][\u064B-\u0652\u0670]*)+$/u;
-const letterWithMarks = /([ء-غف-يٱ])([\u064B-\u0652\u0670]*)/gu;
+import { tashkeelWord } from "./word-shape.js";
+export { arabicBaseLetter, vowelMark, tashkeelWord } from "./word-shape.js";
 
 export function otherAllahLam(bare, position) {
     // The adjacent lams of Allah represent a single geminate.
@@ -33,20 +31,6 @@ export function otherAllahLam(bare, position) {
         if (position === bare.length - 2) return position - 1;
     }
     return -1;
-}
-
-export function tashkeelWord(text) {
-    const pointed = text.normalize("NFC").replace(/\u0640/gu, "");
-    if (!arabicWord.test(pointed)) return null;
-    const letters = [...pointed.matchAll(letterWithMarks)];
-    const marks = letters.map(([, , attached]) => [...new Set(attached)]);
-    if (marks.some(attached => attached.filter(mark => vowelMark.test(mark)).length > 1)) return null;
-    return {
-        bare: letters.map(([, letter]) => letter).join(""),
-        pointed,
-        marks,
-        hasMarks: marks.some(attached => attached.length > 0)
-    };
 }
 
 // Numbers are syntax tokens, not vocalizable words or model inputs.
@@ -74,9 +58,9 @@ function unanimous(values) {
 
 export function cacheLexicalFeatures() {
     const cache = new Map();
-    return function lexicalFeatures(word) {
+    return function lexicalFeatures(word, tokens) {
         if (cache.has(word)) return cache.get(word);
-        const analysis = analyzeArabicWord(word);
+        const analysis = analyzeArabicWord(tokens ?? word);
         const { analyses } = analysis;
         // Keep the previous statistical preference independent of the expanded syntax lexicon.
         const attested = analyses.filter(reading => reading.evidence.includes("lexicon") && !reading.evidence.includes("unimorph"));
