@@ -169,6 +169,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
         }
         for (const modifier of modifiers) {
             const mark = modifier.attributes || {};
+            if (modifier.realization === "silent") continue;
             if (mark.forward || mark.shadda || mark.silent_letter || mark.dagesh || mark.antidagesh ||
                 mark.geresh || mark.hamza_above || mark.hamza_below || mark.nol) continue;
             if (mark.damma && group.nextShuruk || mark.sukoon && group.lengtheningAndConsonantalYud) continue;
@@ -196,6 +197,7 @@ export function renderLatinSequence(sequence, preferences = sequence.options, on
     }
     function appendTanwin(group) {
         for (const item of group.tanwin || []) {
+            if (item.realization === "silent") continue;
             const text = arabicVowels[item.character] || "";
             if (!text) continue;
             // Hejazi may move the vowel away from hamza before tanwin is emitted.

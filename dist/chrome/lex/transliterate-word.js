@@ -152,11 +152,17 @@ function buildTransliterationSequence(text, options, context = undefined) {
     const alifLengtheningOwners = new WeakSet();
     const maddaOwners = new WeakSet();
     const firstAttributes = characters[0]?.attributes || {};
-    const tanwinOwner = characters.find(character => character.attributes.tanwin);
+    const hasPronouncedTanwin = attributes => (attributes?.modifiers || []).some(modifier =>
+        (modifier.attributes?.tanwin ||
+            (modifier.character.codePointAt(0) >= 0x064B && modifier.character.codePointAt(0) <= 0x064D)) &&
+        modifier.realization !== 'silent');
+    const tanwinOwner = characters.find(character => hasPronouncedTanwin(character.attributes));
     // Trailing controls and unattached marks are not additional word endings.
     const tanwinEndIndex = tanwinOwner
         ? characters.findLastIndex(character => isWordLetter(String(character))) : -1;
-    const tanwin = tanwinOwner ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes) : [];
+    const tanwin = tanwinOwner
+        ? marks(tanwinOwner.attributes.tanwin, tanwinOwner.attributes)
+            .filter(item => item.realization !== 'silent') : [];
     if (hejaziReadings?.get(characters.indexOf(tanwinOwner))?.transferredVowel) {
         for (const item of tanwin) item.attributes = { ...item.attributes, h: heb.nun_sofit, vowel: false };
     }
@@ -191,7 +197,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             !following.hamza_above && !following.hamza_below && !following.madda && !following.wasla)) return false;
         const source = preceding?.sourceAttributes;
         const kasrah = preceding?.last_vowel === heb.hiriq ||
-            preceding?.hamza_below && !preceding.vowels && !preceding.tanwin &&
+            preceding?.hamza_below && !preceding.vowels && !hasPronouncedTanwin(preceding) &&
             (source?.alif || source?.h === alef4);
         return candidate?.yud && kasrah &&
             (isBareLengthener(candidate) || isYudAfterSeatedHamza(candidate, preceding));
@@ -332,7 +338,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
             // can carry hamza's tanwin, and initial alef needs no extra mark.
             baseAttributes.unknownHamzaVowel = arabicWord && index !== firstLetterIndex &&
                 !attrs.hasAnySoundingVowel && !attrs.sukoon && !attrs.hamza_below && !attrs.madda &&
-                !(next?.plainAlif && next.tanwin);
+                !(next?.plainAlif && hasPronouncedTanwin(next));
             // The extra alef carries a written vowel, not an unknown one.
             // An explicit sukun supplies shva through the modifier tokens.
             if (alifHamzaAbove && !attrs.hasAnySoundingVowel) {
@@ -355,7 +361,8 @@ function buildTransliterationSequence(text, options, context = undefined) {
         let base = mark(String(character), baseAttributes, vowelOwner);
         if (urbanReadings && reading?.baseSpelling) base.dialectChange = true;
         let vowels = marks(attrs.vowels_without_tanwin ??
-            (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner);
+            (attrs.tanwin ? '' : attrs.vowels), attrs, vowelOwner)
+            .filter(item => item.realization !== 'silent');
         // A written fatha alongside dagger alif is one long /a:/, not a
         // separate short vowel plus an independent alef. Keep the dagger
         // alif token as the vowel carrier; otherwise its rendering can leak
@@ -373,7 +380,7 @@ function buildTransliterationSequence(text, options, context = undefined) {
                 ? [...new Set(syriacMark.vowels.map(vowel => vowel.spelling))] : [heb.shva];
             vowels.push(...spellings.map(h => literal(h, vowelOwner)));
         }
-        const silentDaggerWaw = transferWawDaggerAlif && !attrs.tanwin &&
+        const silentDaggerWaw = transferWawDaggerAlif && !hasPronouncedTanwin(attrs) &&
             vowels.every(vowel => vowel.attributes?.sukoon || vowel.character === heb.shva);
         if (silentDaggerWaw) {
             attrs.removeModifierByAttribute('sukoon', 'omitSilentLengthenerSukun');

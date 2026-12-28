@@ -179,12 +179,16 @@ function resolveUrbanPalestinianReading(characters, analysis, {
             modifier.attributes?.accusative || /^[\u064B-\u064D]$/u.test(modifier.character)
         );
         if (sounding.length !== 1) continue;
+        const mark = sounding[0];
+        attributes.setVowelRealization(mark.character, 'silent',
+            { code: 'dialect-case-ending', rule: action.rule },
+            'dialect', 1, action.rule);
         update(action.index, {
             changes: [...(readings.get(action.index)?.changes || []), {
-                kind: 'vowel', rule: action.rule, from: sounding[0].character, to: ''
+                kind: 'vowel', rule: action.rule, from: mark.character, to: '',
+                realization: 'silent'
             }]
         });
-        attributes.removeModifierByAttribute('vowel', 'urbanPalestinianVowelReplacement');
     }
 
     for (const action of [...actions.finalShortening, ...actions.pluralShortening]) {

@@ -376,7 +376,10 @@ export class CharacterAttributes {
             attributes: record.recoveredModifier ? { ...record.tableEntry, recoveredModifier: true }
                 : record.tableEntry ? { ...record.tableEntry } : null,
             source: record.source ?? (record.recoveredModifier ? "unconditional" : "original"),
-            confidence: record.confidence === undefined ? 1 : record.confidence
+            confidence: record.confidence === undefined ? 1 : record.confidence,
+            realization: record.realization ?? "unknown",
+            realizationConfidence: record.realizationConfidence ?? null,
+            realizationReason: record.realizationReason ?? null
         }));
     }
 

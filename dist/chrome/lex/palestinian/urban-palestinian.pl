@@ -401,6 +401,9 @@ article_assimilation(Lam) :-
     sequence(Alif, ["ا", "ل", Letter]), next(Alif, Lam),
     sun_letter(Letter), not article_shared_lam.
 
+% Palestinian Arabic has no productive case endings. Preserve the source
+% marks as silent realizations; only explicitly lexicalized adverbial tanwin
+% is pronounced. This must not depend on an MSA morphology analysis.
 remove_ending_action(P, "perfect-3ms-ending") :-
     last(P), perfect_3ms, feature(P, single_fatha),
     feature(P, single_case_marker), feature(P, eligible_case_ending).
@@ -409,13 +412,17 @@ case_bearing_nominal :- article_nominal.
 remove_ending_action(P, "nominal-case-ending") :-
     last(P), case_bearing_nominal,
     feature(P, single_case_marker), feature(P, eligible_case_ending),
+    feature(P, no_tanwin),
     word(Word), not lexicalized_tanwin(Word).
-remove_ending_action(P, "productive-tanwin") :-
+remove_ending_action(P, "non-lexicalized-tanwin") :-
+    last(P), feature(P, tanwin),
+    word(Word), not lexicalized_tanwin(Word).
+remove_ending_action(P, "non-lexicalized-tanwin") :-
     next(P, Alif), last(Alif), token(Alif, "ا"),
-    feature(P, tanwin_fath), nominal_case,
+    feature(P, tanwin_fath),
     word(Word), not lexicalized_tanwin(Word).
 consume_action(Alif, "accusative-tanwin-alif", false, "") :-
-    remove_ending_action(P, "productive-tanwin"),
+    remove_ending_action(P, "non-lexicalized-tanwin"),
     next(P, Alif), last(Alif), token(Alif, "ا").
 
 final_shortening(Owner, Carrier, Quality, Long) :-
