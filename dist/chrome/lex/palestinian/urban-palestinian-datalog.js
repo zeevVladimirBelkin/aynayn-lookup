@@ -19,250 +19,282 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-
-import { createEngine } from "./urban-palestinian-program.js";
-import { markConfidenceThreshold } from "../tashkeel/confidence.js";
-
+import { externalRef, createMorphAnalysis, getExternalValue, FixpointEngine } from "./datalog/runtime.js";
 
 const atom = value => ({ kind: "atom", value: String(value) });
 const string = value => ({ kind: "string", value: String(value) });
 const number = value => ({ kind: "number", value: Number(value) });
-const boolean = value => atom(value ? "true" : "false");
 
 function hasSingleFatha(a) {
-    return a.hasFatha && !a.hasOnlyKasrah && !a.hasOnlyDamma &&
-        !a.modifiers.some(m => m.attributes?.kasrah || m.attributes?.damma) &&
-        !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
+  return a.hasFatha && !a.hasOnlyKasrah && !a.hasOnlyDamma &&
+    !a.modifiers.some(m => m.attributes?.kasrah || m.attributes?.damma) &&
+    !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
 }
 function hasSingleKasrah(a) {
-    return a.hasOnlyKasrah && !a.hasFatha && !a.hasOnlyDamma &&
-        !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
+  return a.hasOnlyKasrah && !a.hasFatha && !a.hasOnlyDamma &&
+    !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
 }
 function hasSingleDamma(a) {
-    return a.hasOnlyDamma && !a.hasFatha && !a.hasOnlyKasrah &&
-        !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
+  return a.hasOnlyDamma && !a.hasFatha && !a.hasOnlyKasrah &&
+    !a.sukoon && !a.tanwin && !a.hasDaggerAlif;
 }
 function bareMater(a) {
-    return a && !a.hasAnySoundingVowel && !a.shadda && !a.hasHamza &&
-        !a.hasDaggerAlif && !a.a_dead_mother && !a.madda &&
-        !a.madda_above && !a.tanwin;
+  return a && !a.hasAnySoundingVowel && !a.shadda && !a.hasHamza &&
+    !a.hasDaggerAlif && !a.a_dead_mother && !a.madda &&
+    !a.madda_above && !a.tanwin;
 }
 
-function termValue(term) {
-    return term?.value;
-}
-function numericBinding(bindings, name) {
-    return Number(termValue(bindings[name]));
-}
-function stringBinding(bindings, name) {
-    return String(termValue(bindings[name]));
+function tokenFeatures(a, reading, hasReading, last) {
+  const features = Object.create(null);
+  const set = (name, condition) => { if (condition) features[name] = true; };
+  set("single_fatha", hasSingleFatha(a));
+  set("single_kasrah", hasSingleKasrah(a));
+  set("single_damma", hasSingleDamma(a));
+  set("sukoon", a.sukoon);
+  set("no_sukoon", !a.sukoon);
+  set("shadda", a.shadda);
+  set("no_shadda", !a.shadda);
+  set("no_sounding_vowel", !a.hasAnySoundingVowel);
+  set("no_tanwin", !a.tanwin);
+  set("tanwin", a.tanwin);
+  for (const { character: mark } of a.modifiers) {
+    set("tanwin_fath", mark === "\u064b");
+    set("tanwin_damm", mark === "\u064c");
+    set("tanwin_kasr", mark === "\u064d");
+  }
+  set("unknown_vowel", !a.hasAnySoundingVowel && !a.sukoon && !a.tanwin && !a.hasDaggerAlif);
+  set("no_hamza", !a.hasHamza);
+  set("no_dagger_alif", !a.hasDaggerAlif);
+  set("no_dead_mother", !a.a_dead_mother);
+  set("no_madda", !a.madda);
+  set("no_madda_above", !a.madda_above);
+  set("bare_mater", bareMater(a));
+  set("unvowelled_article", !a.hasAnySoundingVowel && !a.sukoon && !a.tanwin && !a.hasDaggerAlif);
+  set("no_existing_reading", !hasReading);
+  set("no_vowel_quality", !reading?.vowelQuality);
+  if (last) {
+    const sounding = a.modifiers.filter(m => m.attributes?.fatha || m.attributes?.kasrah ||
+      m.attributes?.damma || m.attributes?.tanwin || m.attributes?.accusative ||
+      /^[\u064B-\u064D]$/u.test(m.character));
+    set("single_case_marker", sounding.length === 1);
+    set("eligible_case_ending", !a.alif && !a.yud && !a.waw &&
+      !a.hasHamza && !a.hasDaggerAlif && !a.sukoon);
+  }
+  return features;
 }
 
-export function deriveUrbanPalestinianActions({
-    characters, indices, letters, baseStem, baseStemStart, fallbackStem,
-    fallbackArticleCandidate = false, analysis, article,
-    word, readings, jimAsZh = false, constructState, taMarbutaSystem = "alternating"
+function analysisFeatures(candidate) {
+  const grammar = candidate.grammar || {};
+  return {
+    gender: grammar.gender || "none",
+    number: grammar.number || "none",
+    derivation: grammar.derivation || "none",
+    root_exists: Boolean(candidate.root),
+    root_starts_waw: String(candidate.root || "").startsWith("و"),
+    pronoun: candidate.pronoun || "none",
+    inflectable: grammar.inflectable !== false,
+    has_cases: Boolean(grammar.cases?.length),
+    aspect: grammar.aspect || "none",
+    person: grammar.person === undefined ? "none" : String(grammar.person),
+    state: grammar.state || "none",
+    has_article: grammar.hasArticle === true,
+    ...(candidate.stem ? { stem: candidate.stem } : {}),
+    ...(candidate.root ? { root: candidate.root } : {}),
+    ...(candidate.pattern ? { pattern: candidate.pattern } : {}),
+    ...(candidate.suffix ? { suffix: candidate.suffix } : {}),
+    ...(candidate.prefix ? { prefix: candidate.prefix } : {}),
+    ...(grammar.cases?.length ? { cases: grammar.cases } : {})
+  };
+}
+
+/**
+ * Runs the native-reference Urban Palestinian rules.
+ * TokenRef is an immutable observation view that retains the original
+ * Character object as a nested source reference; MorphAnalysisRef points
+ * to the word-level token and keeps each candidate analysis independent.
+ */
+export function deriveUrbanPalestinianActionsNative({
+  program, characters, indices, letters, baseStem, baseStemStart,
+  fallbackStem, fallbackArticleCandidate = false, analysis, article,
+  word, readings, jimAsZh = false, constructState,
+  taMarbutaSystem = "alternating", markConfidenceThreshold = 0.86,
+  // This adapter is a one-shot projection: it returns action tuples and never
+  // exposes proof queries or applies incremental fact updates. Avoid retaining
+  // proof alternatives here; callers can opt into full provenance explicitly.
+  foreignPredicates, foreignPredicateModes, provenance = "none",
+  memoizePurePredicates = true, onStats
 }) {
-    const facts = [];
-    const add = (predicate, ...args) => facts.push({
-        predicate,
-        args: args.map(value => value?.kind ? value : typeof value === "number" ? number(value) : string(value))
-    });
-    const feature = (position, name) => add("feature", position, atom(name));
-    const candidates = analysis.analyses || [];
+  const facts = [];
+  const add = (predicate, ...args) => facts.push({
+    predicate,
+    args: args.map(value => value?.kind ? value :
+      typeof value === "number" ? number(value) : string(value))
+  });
 
-    add("word", word);
-    add("ta_marbuta_system", taMarbutaSystem === "invariant-h" ? "invariant-h" : "alternating");
-    if (constructState === "construct") add("syntax_construct_state");
-    else if (constructState === "absolute") add("syntax_absolute_state");
-    else if (constructState === "ambiguous") add("syntax_ambiguous_state");
-    else if (constructState === "unknown") add("syntax_unknown_state");
-    const hasResolvedMorphState = candidates.length && candidates.every(({ grammar = {} }) =>
-        ["construct", "definite", "indefinite"].includes(grammar.state));
-    if (letters.at(-1) === "ة" && constructState == null && !hasResolvedMorphState) {
-        add("syntax_unknown_state");
-    }
-    add("base_stem", baseStem);
-    if (baseStem.endsWith("ه")) add("base_stem_without_suffix", baseStem.slice(0, -1));
-    if (fallbackStem) {
-        add("fallback_stem", fallbackStem);
-        if (fallbackStem.endsWith("ه")) add("fallback_stem_without_suffix", fallbackStem.slice(0, -1));
-    }
-    if (fallbackArticleCandidate) add("candidate_article");
-    if (indices.length >= 3) add("min_three_letters");
-    if (!candidates.length) add("no_analyses");
+  add("word", word);
+  add("ta_marbuta_system", taMarbutaSystem === "invariant-h" ? "invariant-h" : "alternating");
+  if (constructState === "construct") add("syntax_construct_state");
+  else if (constructState === "absolute") add("syntax_absolute_state");
+  else if (constructState === "ambiguous") add("syntax_ambiguous_state");
+  else if (constructState === "unknown") add("syntax_unknown_state");
+  const candidates = analysis.analyses || [];
+  const resolvedState = candidates.length && candidates.every(({ grammar = {} }) =>
+    ["construct", "definite", "indefinite"].includes(grammar.state));
+  if (letters.at(-1) === "ة" && constructState == null && !resolvedState) add("syntax_unknown_state");
 
-    for (const [id, candidate] of candidates.entries()) {
-        const grammar = candidate.grammar || {};
-        add("analysis", number(id), string(grammar.pos || "none"),
-            string(grammar.gender || "none"), string(grammar.number || "none"),
-            string(grammar.derivation || "none"),
-            boolean(Boolean(candidate.root)),
-            boolean(String(candidate.root || "").startsWith("و")),
-            string(candidate.pronoun || "none"),
-            boolean(grammar.inflectable !== false),
-            boolean(Boolean(grammar.cases?.length)),
-            string(grammar.aspect || "none"),
-            string(grammar.person === undefined ? "none" : grammar.person));
-        if (typeof candidate.lemma === "string" && candidate.lemma) add("analysis_lemma", number(id), string(candidate.lemma));
-        if (typeof candidate.pattern === "string" && candidate.pattern) add("analysis_pattern", number(id), string(candidate.pattern));
-        if (typeof candidate.suffix === "string" && candidate.suffix) add("analysis_suffix", number(id), string(candidate.suffix));
-        if (typeof candidate.prefix === "string" && candidate.prefix) add("analysis_prefix", number(id), string(candidate.prefix));
-        if (typeof candidate.stem === "string" && candidate.stem) add("analysis_stem", number(id), string(candidate.stem));
-        if (typeof candidate.root === "string" && candidate.root) add("analysis_root", number(id), string(candidate.root));
-        if (typeof grammar.state === "string" && grammar.state) add("analysis_state", number(id), string(grammar.state));
-        if (grammar.hasArticle === true) add("analysis_has_article", number(id));
-        if (candidate.pronoun) add("analysis_pronoun", number(id), string(candidate.pronoun));
-        for (const grammaticalCase of grammar.cases || []) add("analysis_case", number(id), string(grammaticalCase));
-    }
+  add("base_stem", baseStem);
+  if (baseStem.endsWith("ه")) add("base_stem_without_suffix", baseStem.slice(0, -1));
+  if (fallbackStem) {
+    add("fallback_stem", fallbackStem);
+    if (fallbackStem.endsWith("ه")) add("fallback_stem_without_suffix", fallbackStem.slice(0, -1));
+  }
+  if (fallbackArticleCandidate) add("candidate_article");
+  add("word_length", indices.length);
+  if (!candidates.length) add("no_analyses");
 
-    for (let position = 0; position < indices.length; position++) {
-        const sourceIndex = indices[position];
-        const a = characters[sourceIndex].attributes;
-        const beforeTaMarbuta = position === indices.length - 2 && letters.at(-1) === "ة";
-        add("token", position, letters[position]);
-        add("letter", position, letters[position]);
-        if (position === 0) add("first", position);
-        for (const modifier of a.modifiers) {
-            const mark = modifier.character;
-            const detail = modifier.attributes || {};
-            const source = modifier.source || "original";
-            const vowel = mark === "\u064e" ? "a" : mark === "\u0650" ? "i" :
-                mark === "\u064f" ? "u" : mark === "\u064b" ? "a" :
-                mark === "\u064c" ? "u" : mark === "\u064d" ? "i" : null;
-            if (vowel) {
-                add("vowel", position, string(vowel));
-                add("vowel_source", position, string(vowel), string(source));
-                if (typeof modifier.confidence === "number") {
-                    add("vowel_confidence", position, string(vowel), number(modifier.confidence));
-                    // Balanced carries corpus support for some Rawi proposals. Use it for imala.
-                    const corpusEvidence = source === "statistical" ||
-                        beforeTaMarbuta && source === "rawi_confirmed";
-                    if (corpusEvidence && modifier.confidence >= markConfidenceThreshold) {
-                        add("high_confidence_vowel", position, string(vowel));
-                    }
-                }
-            }
-            if (detail.sukoon || mark === "\u0652") {
-                add("sukun", position);
-                add("sukun_source", position, string(source));
-            }
-            if (detail.shadda || mark === "\u0651") {
-                add("shadda", position);
-                add("shadda_source", position, string(source));
-            }
-            if (mark === "\u064b") feature(position, "tanwin_fath");
-            if (mark === "\u064c") feature(position, "tanwin_damm");
-            if (mark === "\u064d") feature(position, "tanwin_kasr");
+  const wordRef = externalRef("token", { kind: "word", text: word }, "word:" + word);
+  for (const [candidateIndex, candidate] of candidates.entries()) {
+    const grammar = candidate.grammar || {};
+    add("analysis", createMorphAnalysis({
+      id: [
+        "candidate", candidateIndex, candidate.id || "", candidate.lemma || "", grammar.pos || "",
+        grammar.gender || "", grammar.number || "", candidate.stem || ""
+      ].join(":"),
+      token: wordRef,
+      language: analysis.language || "ar",
+      lemma: candidate.lemma,
+      partOfSpeech: grammar.pos || "none",
+      features: analysisFeatures(candidate),
+      source: candidate.source || "MSA morphology"
+    }));
+  }
+
+  const tokenRefs = indices.map((sourceIndex, position) => {
+    const character = characters[sourceIndex];
+    const a = character.attributes;
+    const letter = letters[position];
+    const beforeTaMarbuta = position === indices.length - 2 && letters.at(-1) === "ة";
+    const features = tokenFeatures(a, readings.get(sourceIndex), readings.has(sourceIndex), position === indices.length - 1);
+    const ref = externalRef("token", {
+      kind: "character",
+      sourceIndex,
+      position,
+      letter,
+      features,
+      source: externalRef("source_token", character, "source:" + sourceIndex)
+    }, "char:" + position + ":" + sourceIndex);
+    add("token_ref", ref);
+    if (position === 0) add("first", ref);
+    if (position === indices.length - 1) add("last", ref);
+    if (position >= baseStemStart) add("base_stem_position", position - baseStemStart, ref);
+    if (fallbackStem && position >= 2) add("fallback_stem_position", position - 2, ref);
+    for (const modifier of a.modifiers) {
+      const mark = modifier.character;
+      const detail = modifier.attributes || {};
+      const source = modifier.source || "original";
+      const vowel = mark === "\u064e" ? "a" : mark === "\u0650" ? "i" :
+        mark === "\u064f" ? "u" : mark === "\u064b" ? "a" :
+        mark === "\u064c" ? "u" : mark === "\u064d" ? "i" : null;
+      if (vowel) {
+        add("vowel", ref, vowel);
+        add("vowel_source", ref, vowel, source);
+        if (typeof modifier.confidence === "number") {
+          const corpusEvidence = source === "statistical" ||
+            beforeTaMarbuta && source === "rawi_confirmed";
+          if (corpusEvidence && modifier.confidence >= markConfidenceThreshold)
+            add("high_confidence_vowel", ref, vowel);
         }
-        if (position >= baseStemStart) add("base_stem_position", position - baseStemStart, position);
-        if (fallbackStem && position >= 2) add("fallback_stem_position", position - 2, position);
-        if (position + 1 < indices.length) {
-            add("next", position, position + 1);
-            add("previous", position + 1, position);
-        }
-        if (hasSingleFatha(a)) feature(position, "single_fatha");
-        if (hasSingleKasrah(a)) feature(position, "single_kasrah");
-        if (hasSingleDamma(a)) feature(position, "single_damma");
-        if (a.sukoon) feature(position, "sukoon");
-        if (!a.sukoon) feature(position, "no_sukoon");
-        if (a.shadda) feature(position, "shadda");
-        if (!a.shadda) feature(position, "no_shadda");
-        if (!a.hasAnySoundingVowel) feature(position, "no_sounding_vowel");
-        if (!a.tanwin) feature(position, "no_tanwin");
-        if (a.tanwin) feature(position, "tanwin");
-        if (!a.hasAnySoundingVowel && !a.sukoon && !a.tanwin && !a.hasDaggerAlif) {
-            feature(position, "unknown_vowel");
-        }
-        if (!a.hasHamza) feature(position, "no_hamza");
-        if (!a.hasDaggerAlif) feature(position, "no_dagger_alif");
-        if (!a.a_dead_mother) feature(position, "no_dead_mother");
-        if (!a.madda) feature(position, "no_madda");
-        if (!a.madda_above) feature(position, "no_madda_above");
-        if (bareMater(a)) feature(position, "bare_mater");
-        if (!a.hasAnySoundingVowel && !a.sukoon && !a.tanwin &&
-            !a.hasDaggerAlif) feature(position, "unvowelled_article");
-        if (!readings.has(sourceIndex)) feature(position, "no_existing_reading");
-        if (!readings.get(sourceIndex)?.vowelQuality) feature(position, "no_vowel_quality");
-        if (position === indices.length - 1) {
-            const sounding = a.modifiers.filter(m => m.attributes?.fatha ||
-                m.attributes?.kasrah || m.attributes?.damma || m.attributes?.tanwin ||
-                m.attributes?.accusative || /^[\u064B-\u064D]$/u.test(m.character));
-            if (sounding.length === 1) feature(position, "single_case_marker");
-            if (!a.alif && !a.yud && !a.waw && !a.hasHamza &&
-                !a.hasDaggerAlif && !a.sukoon) feature(position, "eligible_case_ending");
-            add("last", position);
-        }
+      }
+      if (detail.sukoon || mark === "\u0652") add("sukun_source", ref, source);
     }
+    return ref;
+  });
 
-    if (article?.alifIndex != null) {
-        const position = indices.indexOf(article.alifIndex);
-        if (position >= 0) {
-            const unprefixed = position === 0 && article.prefix === "ال";
-            const prefixed = position > 0 && /^(?:[وف]?[بك]|[وف])ال$/u.test(article.prefix);
-            if (unprefixed) add("article", atom("unprefixed"), number(position));
-            else if (prefixed) add("article", atom("prefixed"), number(position));
-            if (article.sharedLam === false) add("article_assimilation_allowed");
-        }
+  for (let p = 0; p + 1 < tokenRefs.length; p++) {
+    add("next", tokenRefs[p], tokenRefs[p + 1]);
+    add("previous", tokenRefs[p + 1], tokenRefs[p]);
+  }
+  if (jimAsZh) add("option", atom("jim_as_zh"));
+
+  if (article?.alifIndex != null) {
+    const position = indices.indexOf(article.alifIndex);
+    if (position >= 0) {
+      const unprefixed = position === 0 && article.prefix === "ال";
+      const prefixed = position > 0 && /^(?:[وف]?[بك]|[وف])ال$/u.test(article.prefix);
+      if (unprefixed) add("article", atom("unprefixed"), tokenRefs[position]);
+      else if (prefixed) add("article", atom("prefixed"), tokenRefs[position]);
+      if (article.sharedLam === false) add("article_assimilation_allowed");
     }
-    if (fallbackArticleCandidate) add("article_assimilation_allowed");
-    if (jimAsZh) add("option", atom("jim_as_zh"));
+  }
+  if (fallbackArticleCandidate) add("article_assimilation_allowed");
+  const engine = new FixpointEngine(program, { foreignPredicates, foreignPredicateModes, provenance, memoizePurePredicates, maxProofsPerFact: 4096 });
+  engine.applyChanges({ insert: facts });
+  const relations = engine.evaluate();
+  onStats?.({ factCount: facts.length, tokenCount: tokenRefs.length, analysisCount: candidates.length, ...engine.lastEvaluationStats });
+  const rows = (name, arity) => relations.get(name + "/" + arity) ?? [];
+  const index = term => getExternalValue(term, "token").sourceIndex;
+  const text = term => String(term.value);
+  const bool = term => term.value === "true";
 
-    const engine = createEngine({ maxProofsPerFact: 4096 });
-    engine.applyChanges({ insert: facts });
-    const query = goal => engine.query(goal).map(result => result.bindings);
+  return {
+    consonants: rows("consonant_action", 4).map(([p, letter, latin, rule]) => ({
+      index: index(p), letter: text(letter), latin: text(latin), rule: text(rule)
+    })),
+    lexicalShortE: rows("lexical_short_e_action", 1).map(([p]) => index(p)),
+    lexicalLongI: rows("lexical_long_i_action", 1).map(([p]) => index(p)),
+    vowels: rows("vowel_action", 5).map(([p, quality, rule, from, long]) => ({
+      index: index(p), quality: text(quality), rule: text(rule), from: text(from), long: bool(long)
+    })),
+    suffixes: rows("suffix_action", 1).map(([p]) => index(p)),
+    shortO: rows("short_o_action", 4).map(([owner, waw, rule, from]) => ({
+      owner: index(owner), waw: index(waw), rule: text(rule), from: text(from)
+    })),
+    feminineImala: rows("feminine_imala_action", 2).map(([p, from]) => ({
+      index: index(p), from: text(from)
+    })),
+    fallbackArticle: rows("fallback_article", 1).map(([p]) => index(p)),
+    articleInitial: rows("article_initial", 1).map(([p]) => index(p)),
+    articleAssimilation: rows("article_assimilation", 1).map(([p]) => index(p)),
+    silentTaMarbuta: rows("silent_ta_marbuta", 1).map(([p]) => index(p)),
+    taMarbutaStates: rows("ta_marbuta_state", 2).map(([p, state]) => ({
+      index: index(p), state: text(state)
+    })),
+    candidateVowels: rows("candidate_vowel", 3).map(([p, vowel, rule]) => ({
+      index: index(p), vowel: text(vowel), rule: text(rule)
+    })),
+    consumes: rows("consume_action", 4).map(([p, rule, bracketed, annotation]) => ({
+      index: index(p), rule: text(rule), bracketed: bool(bracketed), annotation: text(annotation)
+    })),
+    endingRemovals: rows("remove_ending_action", 2).map(([p, rule]) => ({
+      index: index(p), rule: text(rule)
+    })),
+    finalShortening: rows("final_shortening", 4).map(([owner, carrier, quality, from]) => ({
+      owner: index(owner), carrier: index(carrier), quality: text(quality), from: text(from), pluralAlif: null
+    })),
+    pluralShortening: rows("final_shortening_plural", 3).map(([owner, waw, alif]) => ({
+      owner: index(owner), carrier: index(waw), quality: "u", from: "\u016b", pluralAlif: index(alif)
+    }))
+  };
+}
 
-    const position = (bindings, name) => indices[numericBinding(bindings, name)];
+export { atom, string, number };
 
 
+import { programIR, foreignPredicates } from "./urban-palestinian-program.js";
+import { markConfidenceThreshold } from "../tashkeel/confidence.js";
 
-    const actions = {
-        consonants: query("consonant_action(P, Letter, Latin, Rule)").map(b => ({
-            index: position(b, "P"), letter: stringBinding(b, "Letter"),
-            latin: stringBinding(b, "Latin"), rule: stringBinding(b, "Rule")
-        })),
-        lexicalShortE: query("lexical_short_e_action(P)").map(b => position(b, "P")),
-        lexicalLongI: query("lexical_long_i_action(P)").map(b => position(b, "P")),
-        vowels: query("vowel_action(P, Quality, Rule, From, Long)").map(b => ({
-            index: position(b, "P"), quality: stringBinding(b, "Quality"),
-            rule: stringBinding(b, "Rule"), from: stringBinding(b, "From"),
-            long: termValue(b.Long) === "true"
-        })),
-        suffixes: query("suffix_action(P)").map(b => position(b, "P")),
-        shortO: query("short_o_action(Owner, Waw, Rule, From)").map(b => ({
-            owner: position(b, "Owner"), waw: position(b, "Waw"),
-            rule: stringBinding(b, "Rule"), from: stringBinding(b, "From")
-        })),
-        feminineImala: query("feminine_imala_action(P, From)").map(b => ({
-            index: position(b, "P"), from: stringBinding(b, "From")
-        })),
-        fallbackArticle: query("fallback_article(P)").map(b => position(b, "P")),
-        articleInitial: query("article_initial(P)").map(b => position(b, "P")),
-        articleAssimilation: query("article_assimilation(P)").map(b => position(b, "P")),
-        silentTaMarbuta: query("silent_ta_marbuta(P)").map(b => position(b, "P")),
-        taMarbutaStates: query("ta_marbuta_state(P, State)").map(b => ({
-            index: position(b, "P"), state: stringBinding(b, "State")
-        })),
-        candidateVowels: query("candidate_vowel(P, Vowel, Rule)").map(b => ({
-            index: position(b, "P"), vowel: stringBinding(b, "Vowel"), rule: stringBinding(b, "Rule")
-        })),
-        consumes: query("consume_action(P, Rule, Bracketed, Annotation)").map(b => ({
-            index: position(b, "P"), rule: stringBinding(b, "Rule"),
-            bracketed: termValue(b.Bracketed) === "true",
-            annotation: stringBinding(b, "Annotation")
-        })),
-        endingRemovals: query("remove_ending_action(P, Rule)").map(b => ({
-            index: position(b, "P"), rule: stringBinding(b, "Rule")
-        })),
-        finalShortening: query("final_shortening(Owner, Carrier, Quality, From)").map(b => ({
-            owner: position(b, "Owner"), carrier: position(b, "Carrier"),
-            quality: stringBinding(b, "Quality"), from: stringBinding(b, "From"),
-            pluralAlif: null
-        })),
-        pluralShortening: query("final_shortening_plural(Owner, Waw, Alif)").map(b => ({
-            owner: position(b, "Owner"), carrier: position(b, "Waw"),
-            quality: "u", from: "ū", pluralAlif: position(b, "Alif")
-        }))
-    };
-    return actions;
+const foreignPredicateModes = new Map([
+  ["ref_field/3", ["in", "out", "out"]],
+  ["ref_fields/3", ["in", "in", "out"]]
+]);
+const foreignPredicateRegistry = new Map(Object.entries(foreignPredicates));
+
+export function deriveUrbanPalestinianActions(options) {
+  return deriveUrbanPalestinianActionsNative({
+    ...options,
+    program: programIR,
+    foreignPredicates: foreignPredicateRegistry,
+    foreignPredicateModes,
+    markConfidenceThreshold
+  });
 }

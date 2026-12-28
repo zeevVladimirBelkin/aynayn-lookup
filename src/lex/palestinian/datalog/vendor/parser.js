@@ -31,7 +31,7 @@ class Lexer {
         for (const symbol of [":-", "\\+", "\\=", "=<", ">="])
             if (this.source.startsWith(symbol, this.offset))
                 return this.readSymbol(symbol, start);
-        if ("()[],.|+-*/<>=".includes(c))
+        if ("()[]{},.|+-*/<>=:".includes(c))
             return this.readSymbol(c, start);
         throw new ParseError(`Unexpected character ${JSON.stringify(c)}`, start);
     }
@@ -105,7 +105,9 @@ class Lexer {
 export class Parser {
     lexer;
     current;
-    parse(source) {
+    sourceFile;
+    parse(source, sourceFile) {
+        this.sourceFile = sourceFile;
         this.lexer = new Lexer(source);
         this.current = this.lexer.next();
         const clauses = [];
@@ -194,6 +196,24 @@ export class Parser {
             }
             return { kind: "list", items };
         }
+        if (this.accept("{")) {
+            const fields = [], names = new Set();
+            if (!this.accept("}")) {
+                do {
+                    const field = this.current;
+                    if (field.kind !== "atom" && field.kind !== "string")
+                        throw new ParseError("Record field name must be an atom or string", this.location());
+                    this.advance();
+                    this.expect(":");
+                    if (names.has(field.value))
+                        throw new ParseError("Duplicate record field " + field.value, { offset: field.offset, line: field.line, column: field.column, ...(this.sourceFile ? { file: this.sourceFile } : {}) });
+                    names.add(field.value);
+                    fields.push({ kind: "compound", functor: "$field", args: [{ kind: "atom", value: field.value }, this.parseTerm()] });
+                } while (this.accept(","));
+                this.expect("}");
+            }
+            return { kind: "compound", functor: "$record", args: fields };
+        }
         if (this.accept("(")) {
             const term = this.parseTerm();
             this.expect(")");
@@ -251,7 +271,7 @@ export class Parser {
     expect(value) { if (!this.accept(value))
         throw new ParseError(`Expected ${value}, got ${this.current.value || "end of input"}`, this.location()); }
     advance() { this.current = this.lexer.next(); }
-    location() { return { offset: this.current.offset, line: this.current.line, column: this.current.column }; }
+    location() { return { offset: this.current.offset, line: this.current.line, column: this.current.column, ...(this.sourceFile ? { file: this.sourceFile } : {}) }; }
 }
-export function parse(source) { return new Parser().parse(source); }
+export function parse(source, sourceFile) { return new Parser().parse(source, sourceFile); }
 //# sourceMappingURL=parser.js.map

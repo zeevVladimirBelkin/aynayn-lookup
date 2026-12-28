@@ -44,7 +44,7 @@ import { unicodeConverter } from "../legacy-shim.js";
 import { legacyUtils } from "../legacy/utils-module.js";
 import { brahmiToDevanagari } from "../lex/lat/devanagari-input.js";
 import { devanagariDictionaryQueries, prepareDevanagariLookup } from "../lex/devanagari/devanagari-lookup.js";
-import { prepareCjkSegmentation } from "../lex/cjk.js";
+import { prepareCjkSegmentation, getCjkLanguageEvidence } from "../lex/cjk.js";
 import {
   hebrewLookupVariants, prepareSemiticLookup, squareScriptDictionaryVariants, syriacDictionaryVariants
 } from "../lex/semitic/lookup-variants.js";
@@ -1205,6 +1205,7 @@ import {
       scriptLabel: SCRIPT_LABELS[script],
       letterCounts: metrics.letterCounts,
       hanEvidence: metrics.hanEvidence,
+      cjkLanguageDetection: getCjkLanguageEvidence(normalizedInput),
       languageInfo: languageInfo,
       contextLanguageInfo: contextLanguageInfo || null,
       wordContext: transliterated.wordContext || null,

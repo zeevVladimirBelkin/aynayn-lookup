@@ -1,4 +1,6 @@
+import { bindingsIdentity, termIdentity } from "./ast.js";
 import { parse } from "./parser.js";
+import { emptyFDState, postFDConstraint, propagateFDConstraints } from "./constraints.js";
 function dereference(term, substitution) {
     let current = term;
     while (current.kind === "variable" && substitution.has(current.name))
@@ -16,8 +18,19 @@ function occurs(name, term, substitution) {
     return false;
 }
 export function unify(left, right, input) {
-    const substitution = new Map(input);
-    const pending = [[left, right]];
+    return unifyPairs([[left, right]], new Map(input));
+}
+/** Unify a complete tuple with one branch-local substitution copy. Process
+ * argument pairs in the same order as successive calls to unify(). */
+export function unifyTuple(left, right, input) {
+    if (left.length !== right.length)
+        return null;
+    const pending = [];
+    for (let i = left.length - 1; i >= 0; i--)
+        pending.push([left[i], right[i]]);
+    return unifyPairs(pending, new Map(input));
+}
+function unifyPairs(pending, substitution) {
     while (pending.length) {
         const [a0, b0] = pending.pop();
         const a = dereference(a0, substitution), b = dereference(b0, substitution);
@@ -42,6 +55,8 @@ export function unify(left, right, input) {
         if (a.kind === "string" && b.kind === "string" && a.value === b.value)
             continue;
         if (a.kind === "number" && b.kind === "number" && a.value === b.value)
+            continue;
+        if (a.kind === "reference" && b.kind === "reference" && a.type === b.type && a.id === b.id)
             continue;
         if (a.kind === "compound" && b.kind === "compound" && a.functor === b.functor && a.args.length === b.args.length) {
             for (let i = 0; i < a.args.length; i++)
@@ -105,6 +120,8 @@ function termToJs(term, substitution) {
         return value.value;
     if (value.kind === "number")
         return value.value;
+    if (value.kind === "reference")
+        return value.value;
     if (value.kind === "list")
         return value.items.map((x) => termToJs(x, substitution));
     if (value.kind === "compound")
@@ -160,6 +177,30 @@ export function reify(term, s) {
         return { ...t, items: t.items.map((x) => reify(x, s)), ...(t.tail ? { tail: reify(t.tail, s) } : {}) };
     return t;
 }
+/** Add a constructive disequality. A potentially unifiable pair is delayed until
+ * later bindings either make it definitely different or make the branch fail. */
+export function addDisequalityConstraint(left, right, substitution, constraints) {
+    const a = reify(left, substitution), b = reify(right, substitution);
+    if (termIdentity(a) === termIdentity(b))
+        return null;
+    if (!unify(a, b, substitution))
+        return constraints;
+    return [...constraints, [a, b]];
+}
+/** Propagate delayed disequalities after a substitution change. */
+export function propagateDisequalityConstraints(constraints, substitution) {
+    if (!constraints.length)
+        return constraints;
+    const pending = [];
+    for (const [left, right] of constraints) {
+        const a = reify(left, substitution), b = reify(right, substitution);
+        if (termIdentity(a) === termIdentity(b))
+            return null;
+        if (unify(a, b, substitution))
+            pending.push([a, b]);
+    }
+    return pending;
+}
 export class ReferenceInterpreter {
     program;
     index = new Map();
@@ -200,19 +241,23 @@ export class ReferenceInterpreter {
         const results = [];
         const seen = new Set();
         let count = 0;
-        for (const s of this.solve(goals, new Map(), 0)) {
+        for (const state of this.solve(goals, new Map(), 0)) {
             if (count++ >= this.maxSolutions)
                 throw new Error("Maximum query solution count exceeded");
+            const s = state.substitution;
             const bindings = {};
             for (const name of variables) {
                 const value = reify({ kind: "variable", name }, s);
                 if (value.kind !== "variable" || value.name !== name)
                     bindings[name] = value;
             }
-            const key = JSON.stringify(bindings);
-            if (!seen.has(key)) {
-                seen.add(key);
-                results.push({ bindings });
+            const constraints = state.constraints.map(([left, right]) => [reify(left, s), reify(right, s)]);
+            const key = bindingsIdentity(bindings) + "|" + JSON.stringify(constraints.map(([left, right]) => [termIdentity(left), termIdentity(right)]));
+            const finiteDomains = Object.fromEntries(state.fd.domains);
+            const fullKey = key + "|" + JSON.stringify(finiteDomains);
+            if (!seen.has(fullKey)) {
+                seen.add(fullKey);
+                results.push({ bindings, ...(constraints.length ? { constraints } : {}), ...(Object.keys(finiteDomains).length ? { finiteDomains } : {}) });
             }
         }
         return results;
@@ -241,33 +286,33 @@ export class ReferenceInterpreter {
             walk(g.expression);
         }
     }
-    *solve(goals, substitution, depth) {
+    *solve(goals, substitution, depth, constraints = [], fd = emptyFDState) {
         if (depth > this.maxDepth)
             throw new Error("Maximum evaluation depth exceeded (possible recursion cycle)");
         if (!goals.length) {
-            yield substitution;
+            yield { substitution, constraints, fd };
             return;
         }
         const [goal, ...rest] = goals;
         if (!goal)
             return;
         if (goal.kind === "unify") {
-            const s = unify(goal.left, goal.right, substitution);
-            if (s)
-                yield* this.solve(rest, s, depth);
+            const s = unify(goal.left, goal.right, substitution), pending = s && propagateDisequalityConstraints(constraints, s), nextFD = s && pending && propagateFDConstraints(fd, s);
+            if (s && pending && nextFD)
+                yield* this.solve(rest, s, depth, pending, nextFD);
             return;
         }
         if (goal.kind === "compare") {
             const a = reify(goal.left, substitution), b = reify(goal.right, substitution);
             if (goal.operator === "=") {
-                const s = unify(a, b, substitution);
-                if (s)
-                    yield* this.solve(rest, s, depth);
+                const s = unify(a, b, substitution), pending = s && propagateDisequalityConstraints(constraints, s), nextFD = s && pending && propagateFDConstraints(fd, s);
+                if (s && pending && nextFD)
+                    yield* this.solve(rest, s, depth, pending, nextFD);
                 return;
             }
             if (goal.operator === "\\=") {
                 if (!unify(a, b, substitution))
-                    yield* this.solve(rest, substitution, depth);
+                    yield* this.solve(rest, substitution, depth, constraints);
                 return;
             }
             if (!isGround(a, substitution) || !isGround(b, substitution))
@@ -275,30 +320,73 @@ export class ReferenceInterpreter {
             const av = numeric(a, substitution), bv = numeric(b, substitution);
             const ok = goal.operator === "<" ? av < bv : goal.operator === "=<" ? av <= bv : goal.operator === ">" ? av > bv : av >= bv;
             if (ok)
-                yield* this.solve(rest, substitution, depth);
+                yield* this.solve(rest, substitution, depth, constraints);
             return;
         }
         if (goal.kind === "is") {
-            const value = evaluateArithmetic(goal.expression, substitution, this.foreignFunctions);
-            const s = unify(goal.target, { kind: "number", value }, substitution);
-            if (s)
-                yield* this.solve(rest, s, depth);
+            const value = evaluateArithmetic(goal.expression, substitution, this.foreignFunctions), s = unify(goal.target, { kind: "number", value }, substitution), pending = s && propagateDisequalityConstraints(constraints, s), nextFD = s && pending && propagateFDConstraints(fd, s);
+            if (s && pending && nextFD)
+                yield* this.solve(rest, s, depth, pending, nextFD);
             return;
         }
         if (goal.kind === "not") {
             if (!this.goalVariablesGround(goal.goal, substitution))
                 throw new Error("Negation requires all variables to be ground (safe negation)");
-            const iterator = this.solve([goal.goal], new Map(substitution), depth + 1)[Symbol.iterator]();
+            const iterator = this.solve([goal.goal], new Map(substitution), depth + 1, constraints, fd)[Symbol.iterator]();
             if (iterator.next().done)
-                yield* this.solve(rest, substitution, depth);
+                yield* this.solve(rest, substitution, depth, constraints, fd);
             return;
         }
         const predicate = goal.predicate;
         const key = this.key(predicate);
+        if (key === "dif/2") {
+            const pending = addDisequalityConstraint(predicate.args[0], predicate.args[1], substitution, constraints);
+            if (pending)
+                yield* this.solve(rest, substitution, depth, pending);
+            return;
+        }
+        if (key === "labeling/1") {
+            const list = predicate.args[0];
+            if (list.kind !== "list" || list.tail)
+                throw new Error("labeling/1 expects a proper list of finite-domain variables");
+            const label = function* (index, s, d) {
+                if (index >= list.items.length) {
+                    yield { substitution: s, fd: d };
+                    return;
+                }
+                const value = reify(list.items[index], s);
+                if (value.kind === "number") {
+                    yield* label(index + 1, s, d);
+                    return;
+                }
+                if (value.kind !== "variable")
+                    throw new Error("labeling/1 accepts only integer variables");
+                const domain = d.domains.get(value.name);
+                if (!domain)
+                    throw new Error("labeling/1 variable has no finite domain: " + value.name);
+                for (const n of domain) {
+                    const next = unify(value, { kind: "number", value: n }, s), pending = next && propagateDisequalityConstraints(constraints, next), nextFD = next && pending && propagateFDConstraints(d, next);
+                    if (next && pending && nextFD)
+                        yield* label(index + 1, next, nextFD);
+                }
+            };
+            for (const result of label(0, substitution, fd))
+                yield* this.solve(rest, result.substitution, depth, constraints, result.fd);
+            return;
+        }
+        if (["in/2", "all_different/1", "fd_eq/2", "fd_neq/2", "fd_lt/2", "fd_le/2", "fd_gt/2", "fd_ge/2", "fd_add/3", "fd_sub/3", "fd_mul/3"].includes(key)) {
+            const next = postFDConstraint(predicate.name, predicate.args, substitution, fd);
+            if (next)
+                yield* this.solve(rest, substitution, depth, constraints, next);
+            return;
+        }
         const builtin = this.builtins.get(key);
         if (builtin) {
-            for (const s of builtin(predicate.args, substitution))
-                yield* this.solve(rest, s, depth);
+            for (const s of builtin(predicate.args, substitution)) {
+                const pending = propagateDisequalityConstraints(constraints, s), nextFD = pending && propagateFDConstraints(fd, s);
+                if (pending && nextFD)
+                    yield* this.solve(rest, s, depth, pending, nextFD);
+            }
             return;
         }
         for (const clause of this.index.get(key) ?? []) {
@@ -306,8 +394,9 @@ export class ReferenceInterpreter {
             let s = new Map(substitution);
             for (let i = 0; i < predicate.args.length && s; i++)
                 s = unify(predicate.args[i], fresh.head.args[i], s);
-            if (s)
-                yield* this.solve([...fresh.body, ...rest], s, depth + 1);
+            const pending = s && propagateDisequalityConstraints(constraints, s), nextFD = s && pending && propagateFDConstraints(fd, s);
+            if (s && pending && nextFD)
+                yield* this.solve([...fresh.body, ...rest], s, depth + 1, pending, nextFD);
         }
     }
     goalVariablesGround(goal, s) {
