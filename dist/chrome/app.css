@@ -924,6 +924,21 @@ textarea:focus,
   color: #a87000;
 }
 
+.history-note-indicator {
+  display: inline-grid;
+  flex: 0 0 24px;
+  width: 24px;
+  place-items: center;
+  color: var(--muted);
+  opacity: 0.85;
+  cursor: default;
+}
+
+.history-note-indicator svg {
+  width: 16px;
+  height: 16px;
+}
+
 .manual-lookup-dialog.history-delete-dialog {
   width: min(360px, calc(100vw - 32px));
 }

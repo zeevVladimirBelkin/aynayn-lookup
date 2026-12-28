@@ -683,6 +683,16 @@ export class LookupController extends ResultComponent {
       rememberFocus(replay, entry);
       rememberFocus(remove, entry);
       row.appendChild(star);
+      const noteIndicator = self.document.createElement("span");
+      noteIndicator.className = "history-note-indicator";
+      if (typeof entry.note === "string" && entry.note.trim()) {
+        noteIndicator.title = entry.note;
+        noteIndicator.setAttribute("aria-label", "Has note: " + entry.note);
+        noteIndicator.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#8292a8"/><path d="M8.5 1.5v3h3M4 7h4M4 9h2" fill="none" stroke="#b4becb"/><path d="m7 12 1-3 4.5-4.5 2 2L10 11z" fill="#5576e6" stroke="#344eaa" stroke-linejoin="round"/><path d="m7 12 1-3 2 2z" fill="#ead8b8"/><path d="m7 12 1.5-.5-1-1z" fill="#39465b"/></svg>';
+      } else {
+        noteIndicator.setAttribute("aria-hidden", "true");
+      }
+      row.appendChild(noteIndicator);
       row.appendChild(replay);
       row.appendChild(remove);
 
