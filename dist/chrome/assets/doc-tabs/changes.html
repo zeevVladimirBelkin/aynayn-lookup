@@ -487,8 +487,14 @@ Zeev Belkin. All Rights Reserved.
 	      </ul>
 	      </li>
 	      <li>
-		      2026-12-28  ver 5.12.2 :
+		      2026-12-28  ver 5.13 :
 		      <ul>
+			      <li>improved Chinese and Japanese detection for Han-only text by combining dictionary coverage, Chinese lexical frequency, and Japanese character evidence, while excluding generic non-Chinese names from Chinese lexical scoring.</li>
+			      <li>expanded the Palestinian Datalog engine and grammar with typed external references, morphology access, finite-domain constraints, predicate modes, functional dependencies, and indexed rule evaluation.</li>
+			      <li>improved Palestinian Arabic transliteration, including the realization of dialectal Tanwin and related vowel changes.</li>
+			      <li>added compact token transformation history with separate provenance and confidence for consonants and vowels, preserving source codepoints from the extensible transliteration table for context-dependent classification, including Hamza carriers and Quranic Maddah.</li>
+			      <li>made the Arabic morphosyntax analyzer replaceable through a common backend interface, separating the legacy JavaScript grammar and exposing a versioned result with weighted local-clause trees, dependency relations, and independent morphology analyses.</li>
+			      <li>improved lookup history entries with a visual indicator when an entry contains a note.</li>
 		      </ul>
 	      </li>
 	    </ul>
