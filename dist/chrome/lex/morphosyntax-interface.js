@@ -20,39 +20,19 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-import { parseWord } from "./parsed-word.js";
-import { analysisTextFromWords } from "./morphosyntax-input.js";
+import { assertAnalysisResult, projectAnalysisGroups } from "./morphosyntax-result.js";
 
-/**
- * @typedef {Object} AnalysisWord
- * @property {string} text Written surface, independent of token transformations.
- * @property {number} start Inclusive UTF-16 source offset.
- * @property {number} end Exclusive UTF-16 source offset.
- * @property {ReturnType<typeof parseWord>} tokens Original parsed word, not a copy.
- * @property {boolean} punctuation
- *
- * @typedef {Object} SyntaxNode
- * @property {string} text
- * @property {number} start
- * @property {number} end
- * @property {string} partOfSpeech
- * @property {Record<string, unknown>} [features]
- * @property {number|null} wordIndex zero-based index in the input word array.
- * @property {number|null} tokenStart inclusive index in that word.
- * @property {number|null} tokenEnd exclusive index in that word.
- * @property {{role: string, node: SyntaxNode}[]} dependents
- *
- * @typedef {Object} AnalysisGroup
- * @property {string} text
- * @property {number} start
- * @property {number} end
- * @property {SyntaxNode[]} trees
- * @property {number[]} treeScores Parallel to trees; higher is better.
- * @property {boolean} limited
- *
- * @typedef {AnalysisGroup & {status: "complete"|"partial"|"unparsed",
- * fragments: AnalysisGroup[], unresolved: object[], punctuation: object[]}} SentenceAnalysis
- */
+function assertWords(words) {
+    if (!Array.isArray(words)) throw new TypeError("Analyzer expects an array of parsed words");
+    for (const word of words) assertParsedWord(word);
+}
+
+function assertParsedWord(word) {
+    if (!word || !Number.isSafeInteger(word.length) || typeof word[Symbol.iterator] !== "function" ||
+        Array.from(word).some(token => typeof token?.char !== "string" || !token.attributes)) {
+        throw new TypeError("Expected a parsed AttributedString word");
+    }
+}
 
 // All backends implement these operations. They may prepare asynchronously;
 // analysis stays synchronous because recovery and transliteration are synchronous.
@@ -64,27 +44,34 @@ export function createArabicAnalyzer(backend) {
     return Object.freeze({
         id: backend.id,
         prepare: (...args) => backend.prepare?.(...args),
-        analyzeWord: (word, context = {}) =>
-            backend.analyzeWord(typeof word === "string" ? parseWord(word) : word, context),
-        analyze(words, options = {}) {
-            if (!Array.isArray(words)) throw new TypeError("Analyzer expects an array of parsed word entries");
-            const text = options.text ?? analysisTextFromWords(words);
-            let end = 0;
-            for (const word of words) {
-                if (typeof word.text !== "string" || !word.text.length ||
-                    !word.tokens || typeof word.tokens[Symbol.iterator] !== "function" ||
-                    !Number.isSafeInteger(word.tokens.length) || typeof word.punctuation !== "boolean" ||
-                    !Number.isSafeInteger(word.start) || word.start < end ||
-                    word.end !== word.start + word.text.length || text.slice(word.start, word.end) !== word.text) {
-                    throw new TypeError("Invalid parsed analysis word");
-                }
-                end = word.end;
-            }
-            return backend.analyze(words, { ...options, text });
+        analyzeWord(word, context = {}) {
+            assertParsedWord(word);
+            return backend.analyzeWord(word, context);
+        },
+        analyze(words) {
+            assertWords(words);
+            return assertAnalysisResult(backend.analyze(words), words);
+        },
+        // Deprecated diagnostic API, not a required backend method. Existing
+        // grammar evaluation tools can still inspect whole complex sentences.
+        analyzeCompatibility(words) {
+            assertWords(words);
+            if (backend.analyzeCompatibility) return backend.analyzeCompatibility(words);
+            return projectAnalysisGroups(assertAnalysisResult(backend.analyze(words), words), words).map(group => {
+                const { status, trees, treeScores } = group;
+                return { ...group, trees: status === "complete" ? trees : [],
+                    treeScores: status === "complete" ? treeScores : [],
+                    fragments: status === "partial" ? [group] : [],
+                    unresolved: status === "unparsed" ? [{ text: group.text, start: group.start, end: group.end,
+                        punctuation: false }] : [], punctuation: [] };
+            });
         },
         buildFinalYudEvidence(words) {
             const parsed = function* () {
-                for (const word of words) yield typeof word === "string" ? parseWord(word) : word;
+                for (const word of words) {
+                    assertParsedWord(word);
+                    yield word;
+                }
             };
             return backend.buildFinalYudEvidence(parsed());
         },

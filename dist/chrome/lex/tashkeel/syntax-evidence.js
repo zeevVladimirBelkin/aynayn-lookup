@@ -19,8 +19,9 @@ The Initial Developer of the Original Code is Zeev Belkin. All portions of
 the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
-import { analyzeArabicSyntax } from "../syntax/arabic.js";
-import { analysisWord } from "../morphosyntax-input.js";
+import { analyzeArabicGroups } from "../syntax/arabic.js";
+import { projectAnalysisGroups } from "../morphosyntax-result.js";
+import { parseWord } from "../parsed-word.js";
 import { isInflectingNominal, spellingWithMarks } from "./clitics.js";
 import { arabicPassages, cacheLexicalFeatures, prepositionSpelling, tashkeelWord, vowelMark } from "./model.js";
 import { model } from "./model-data.js";
@@ -388,60 +389,60 @@ export function passageSyntaxEvidence(passage, lexicalFeatures, { checkProposal 
         return { ...slot, position, start, end };
     });
     const byEnd = new Map(slots.map(slot => [slot.end, slot]));
-    const text = slots.map(({ word, number }) => word?.pointed ?? number).join(" ");
-    const input = slots.map(slot => analysisWord(slot.word?.pointed ?? slot.number, slot.start));
+    const input = slots.map(slot => parseWord(slot.word?.pointed ?? slot.number));
     const evidence = new Map();
-    for (const sentence of analyzeArabicSyntax(input, { text, analyzeWord: (word, tokens) => lexicalFeatures(word, tokens).analysis })) {
-        const groups = sentence.trees.length ? [sentence] : sentence.fragments;
-        for (const group of groups) {
-            const { trees, limited = sentence.limited } = group;
-            const complete = sentence.status === "complete" && !sentence.limited;
-            // A fully parsed noun phrase is not necessarily a complete sentence.
-            const wholeFragment = sentence.status === "partial" && sentence.fragments.length === 1 &&
-                !sentence.unresolved.length && group.start === sentence.start && group.end === sentence.end;
-            const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, limited,
-                !limited && checkVerbs, checkConstructs));
-            const indices = new Set(possibilities.flatMap(entries => [...entries.keys()]));
-            for (const index of indices) {
-                const first = possibilities[0].get(index) ?? {};
-                const entry = {};
-                const states = possibilities.map(entries => entries.get(index)?.state);
-                const anchoredFragment = checkConstructs && sentence.status === "partial" &&
-                    !sentence.limited && !limited && possibilities.every(entries => {
-                        const anchor = entries.get(index)?.constructAnchor;
-                        return anchor === "written" || wholeFragment && anchor === "article";
-                    });
-                if ((complete || anchoredFragment) && states.every(state => state === "construct")) entry.state = "construct";
-                else if (complete && states.every(state => state === "absolute")) entry.state = "absolute";
-                else if (states.some(state => state === "construct" || state === "ambiguous")) entry.state = "ambiguous";
-                else if (states.some(state => state === "absolute")) entry.state = "unknown";
-                if (first.ending && possibilities.every(entries => {
-                    const ending = entries.get(index)?.ending;
-                    return ending?.mark === first.ending.mark && ending.letter === first.ending.letter;
-                })) {
-                    // Candidate-driven analysis must not change the independent reading.
-                    const certain = possibilities.every(entries => {
-                        const ending = entries.get(index).ending;
-                        return ending.certain && (hasEndingCue || ending.numeric);
-                    });
-                    if (certain || complete) entry.ending = { ...first.ending, certain };
-                }
-                if (first.verb) {
-                    const constraints = possibilities.map(entries => entries.get(index)?.verb);
-                    const anchored = constraints.every(item => item?.anchored);
-                    if (anchored || complete && constraints.every(Boolean)) {
-                        entry.verb = {
-                            shapes: constraints.map(item => item.shape),
-                            anchored
-                        };
-                    }
-                }
-                if (first.nominal) {
-                    const shapes = possibilities.map(entries => entries.get(index)?.nominal);
-                    if (shapes.every(Boolean)) entry.nominal = shapes;
-                }
-                if (entry.ending || entry.verb || entry.nominal || entry.state) evidence.set(index, entry);
+    const groups = projectAnalysisGroups(analyzeArabicGroups(input), input);
+    const passageLimited = groups.some(group => group.limited);
+    for (const group of groups) {
+        const { trees, limited } = group;
+        if (!trees.length) continue;
+        const wholePassage = group.wordStart === 0 && group.wordCount === slots.length;
+        // Segment boundaries inferred inside a passage are heuristic.
+        // Keep the existing conservative gate for unconditional endings.
+        const complete = group.status === "complete" && !limited && wholePassage;
+        const wholeFragment = group.status === "partial" && wholePassage;
+        const possibilities = trees.map(tree => treeEvidence(tree, slots, byEnd, lexicalFeatures, limited,
+            !limited && checkVerbs, checkConstructs));
+        const indices = new Set(possibilities.flatMap(entries => [...entries.keys()]));
+        for (const index of indices) {
+            const first = possibilities[0].get(index) ?? {};
+            const entry = {};
+            const states = possibilities.map(entries => entries.get(index)?.state);
+            const anchoredFragment = checkConstructs && !complete &&
+                !passageLimited && !limited && possibilities.every(entries => {
+                    const anchor = entries.get(index)?.constructAnchor;
+                    return anchor === "written" || wholeFragment && anchor === "article";
+                });
+            if ((complete || anchoredFragment) && states.every(state => state === "construct")) entry.state = "construct";
+            else if (complete && states.every(state => state === "absolute")) entry.state = "absolute";
+            else if (states.some(state => state === "construct" || state === "ambiguous")) entry.state = "ambiguous";
+            else if (states.some(state => state === "absolute")) entry.state = "unknown";
+            if (first.ending && possibilities.every(entries => {
+                const ending = entries.get(index)?.ending;
+                return ending?.mark === first.ending.mark && ending.letter === first.ending.letter;
+            })) {
+                // Candidate-driven analysis must not change the independent reading.
+                const certain = possibilities.every(entries => {
+                    const ending = entries.get(index).ending;
+                    return ending.certain && (hasEndingCue || ending.numeric);
+                });
+                if (certain || complete) entry.ending = { ...first.ending, certain };
             }
+            if (first.verb) {
+                const constraints = possibilities.map(entries => entries.get(index)?.verb);
+                const anchored = constraints.every(item => item?.anchored);
+                if (anchored || complete && constraints.every(Boolean)) {
+                    entry.verb = {
+                        shapes: constraints.map(item => item.shape),
+                        anchored
+                    };
+                }
+            }
+            if (first.nominal) {
+                const shapes = possibilities.map(entries => entries.get(index)?.nominal);
+                if (shapes.every(Boolean)) entry.nominal = shapes;
+            }
+            if (entry.ending || entry.verb || entry.nominal || entry.state) evidence.set(index, entry);
         }
     }
     // A number alone is not evidence for accepting a proposed mark. Preserve

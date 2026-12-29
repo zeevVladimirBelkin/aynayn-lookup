@@ -22,46 +22,59 @@ Zeev Belkin. All Rights Reserved.
 
 import { parseWord } from "./parsed-word.js";
 
-const wordPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,٫٬]\p{Nd}+)*|[^\s]/gu;
+const wordPattern = /\p{L}[\p{L}\p{M}\u200c\u200d]*|\p{Nd}+(?:[.,\u066b\u066c]\p{Nd}+)*|[^\s]/gu;
 
-// A word entry carries the original surface span and the already parsed tokens.
-// Offsets are UTF-16 offsets in the analysis text, not in a rewritten reading.
-export function analysisWord(text, start, tokens = parseWord(text)) {
-    return { text, start, end: start + text.length, tokens,
-        punctuation: !/^[\p{L}\p{Nd}]/u.test(text) };
-}
-
+// Compatibility adapter for old tests/tools that still start from a string.
+// The analyzer itself only accepts already parsed words.
 export function analysisWordsFromText(text) {
-    return Array.from(text.matchAll(wordPattern), match => analysisWord(match[0], match.index));
+    let previousEnd = 0;
+    return Array.from(text.matchAll(wordPattern), match => {
+        const word = parseWord(match[0]);
+        // Preserve separators only for this deprecated string compatibility path.
+        Object.defineProperty(word, "separatorBefore", { value: text.slice(previousEnd, match.index) });
+        previousEnd = match.index + match[0].length;
+        return word;
+    });
 }
 
-// Convenience for callers that supply word entries but do not retain a source
-// string. Explicit offsets must be ordered and nonoverlapping.
-export function analysisTextFromWords(words) {
-    let text = "";
-    for (const word of words) {
-        if (!Number.isSafeInteger(word.start) || word.start < text.length ||
-            word.end !== word.start + word.text.length) {
-            throw new TypeError("Invalid analysis word span");
-        }
-        text += " ".repeat(word.start - text.length) + word.text;
-    }
-    return text;
+export function tokenSurface(token) {
+    return token.char + (token.attributes.modifiers ?? []).map(modifier => modifier.character).join("");
+}
+
+// The old JS grammar is surface-string based. Reconstruct its temporary view
+// from the supplied token objects here, never in the public analyzer contract.
+export function legacyEntriesFromWords(words) {
+    let offset = 0, previous = "";
+    const entries = words.map(tokens => {
+        // AttributedString contains base consonant tokens; their modifiers are
+        // attached to CharacterAttributes rather than stored as array items.
+        const text = Array.from(tokens, tokenSurface).join("");
+        const separator = tokens.separatorBefore ??
+            (!previous || /^[,.;:!?\u060c\u061b\u061f\u00bb\u201d\u2019)}\]]/u.test(text) ||
+                /[\u00ab\u201c({\[]$/u.test(previous) ? "" : " ");
+        const start = offset + separator.length;
+        const end = start + text.length;
+        offset = end;
+        previous = text;
+        return { text, start, end, tokens, separator, punctuation: !/^[\p{L}\p{Nd}]/u.test(text) };
+    });
+    return { entries, text: entries.map(entry => entry.separator + entry.text).join("") };
 }
 
 // Attach compact, request-local references without copying tokens/history onto
 // every competing tree. A split within a word may be unalignable (e.g. ligature
 // expansion); in that case retain the surface span and word index only.
-export function referenceAnalysisTrees(sentences, words) {
+export function referenceAnalysisTrees(sentences, entries) {
+    const words = entries;
     const ranges = new Map(), nodes = new WeakMap();
     function spans(word) {
         if (!ranges.has(word)) {
-            const clusters = [...word.text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)];
-            const tokens = Array.from(word.tokens);
-            const aligned = clusters.length === tokens.length && clusters.every((cluster, i) =>
-                String.fromCodePoint(cluster[0].codePointAt(0)) ===
-                    (tokens[i].attributes.originToken ?? tokens[i]).char);
-            ranges.set(word, aligned ? [...clusters.map(cluster => word.start + cluster.index), word.end] : null);
+            // The temporary spelling was reconstructed from these exact
+            // current tokens. Origin letters may differ after transformation.
+            let offset = word.start;
+            const bounds = [offset];
+            for (const token of word.tokens) bounds.push(offset += tokenSurface(token).length);
+            ranges.set(word, offset === word.end ? bounds : null);
         }
         return ranges.get(word);
     }

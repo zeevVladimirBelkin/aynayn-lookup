@@ -20,7 +20,8 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-import { referenceAnalysisTrees } from "./morphosyntax-input.js";
+import { legacyEntriesFromWords, referenceAnalysisTrees } from "./morphosyntax-input.js";
+import { encodeLegacyAnalysis } from "./morphosyntax-result.js";
 import { analyzeArabicWord as legacyWord, buildFinalYudEvidence as legacyFinalYud,
     hasAttestedNominalStem as legacyAttested, regularVerbCitation as legacyCitation } from "./legacy-arabic-morphology.js";
 import { analyzeLegacyArabicSyntax, prepareArabicSyntax as prepareLegacy } from "./syntax/legacy-arabic.js";
@@ -29,8 +30,16 @@ export const legacyArabicBackend = Object.freeze({
     id: "legacy-js",
     prepare: prepareLegacy,
     analyzeWord: legacyWord,
-    analyze(words, options) {
-        return referenceAnalysisTrees(analyzeLegacyArabicSyntax(words, options), words);
+    analyze(words) {
+        const { entries, text } = legacyEntriesFromWords(words);
+        const morphology = new Map();
+        const sentences = analyzeLegacyArabicSyntax(entries, { text, simpleClauses: true,
+            onMorphology: (word, readings) => morphology.set(word, readings) });
+        return encodeLegacyAnalysis(sentences, entries, morphology);
+    },
+    analyzeCompatibility(words) {
+        const { entries, text } = legacyEntriesFromWords(words);
+        return referenceAnalysisTrees(analyzeLegacyArabicSyntax(entries, { text }), entries);
     },
     buildFinalYudEvidence: legacyFinalYud,
     hasAttestedNominalStem: legacyAttested,

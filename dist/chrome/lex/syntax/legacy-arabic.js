@@ -631,10 +631,10 @@ function temporalOblique(verb, time) {
     return null;
 }
 
-function combine(left, right, emit) {
+function combine(left, right, emit, simpleClauses = false) {
     const add = left.coordinated ? (candidate, score) => emit({ ...candidate, coordinated: true }, score) : emit;
     if (left.kind === "clauseModifier" && isSentence(right)) {
-        add({ ...right, coordinated: left.coordinated, node: attach(right.node, "clausal-modifier", left.node) }, 1);
+        if (!simpleClauses) add({ ...right, coordinated: left.coordinated, node: attach(right.node, "clausal-modifier", left.node) }, 1);
         return;
     }
     if (right.coordinated) {
@@ -646,7 +646,7 @@ function combine(left, right, emit) {
             }
         } else if (left.kind === "prepositional" && right.kind === "prepositional") {
             add({ kind: "prepositional", node });
-        } else if (isSentence(left) && isSentence(right)) {
+        } else if (!simpleClauses && isSentence(left) && isSentence(right)) {
             add({ kind: "clause", node });
         }
         return;
@@ -659,7 +659,7 @@ function combine(left, right, emit) {
     if (left.kind === "clauseMarker" && isSentence(right)) {
         add({ kind: "clauseModifier", node: attach(right.node, "marker", left.node) });
     }
-    if (right.kind === "clauseModifier" && isSentence(left)) {
+    if (!simpleClauses && right.kind === "clauseModifier" && isSentence(left)) {
         add({ ...left, node: attach(left.node, "clausal-modifier", right.node) }, 1);
     }
     if (left.kind === "verbMarker" && right.kind === "verb" &&
@@ -687,7 +687,7 @@ function combine(left, right, emit) {
             add({ kind: left.embedded ? "subordinate" : "clause", reportable: left.reportable, node });
         }
     }
-    if (left.kind === "verb" && !left.object) {
+    if (!simpleClauses && left.kind === "verb" && !left.object) {
         const subordinate = right.kind === "subordinate" || right.kind === "verb" && right.embedded && !right.copular;
         if (left.mayTakeObject && subordinate || left.introducesSpeech && right.reportable && isSentence(right)) {
             add({ ...left, object: true, node: attach(left.node, "clausal-complement", right.node) });
@@ -703,7 +703,7 @@ function combine(left, right, emit) {
             agreement(left, right) && !hasResumptiveObject(left, right);
         add({ kind: "relativeClause", node: attach(right.node, subject ? "subject" : "marker", left.node) });
     }
-    if ((left.kind === "nominal" || left.nominalComplement) &&
+    if (!simpleClauses && (left.kind === "nominal" || left.nominalComplement) &&
         (left.definite && right.kind === "relativeClause" || hasImplicitRelative(left, right))) {
         add({ ...left, canConstruct: false, node: attach(left.node, "relative-clause", right.node) });
     }
@@ -779,25 +779,25 @@ function combine(left, right, emit) {
     }
 }
 
-function joinSeparated(left, right, punctuation) {
-    if (/^(?:[:：]\s*["«“]?|["«“])$/u.test(punctuation) && left.introducesSpeech && !left.object &&
+function joinSeparated(left, right, punctuation, simpleClauses = false) {
+    if (!simpleClauses && /^(?:[:：]\s*["«“]?|["«“])$/u.test(punctuation) && left.introducesSpeech && !left.object &&
         isSentence(left) && isSentence(right)) {
         return { ...left, object: true, node: attach(left.node, "clausal-complement", right.node) };
     }
     if (/^[،,]$/u.test(punctuation)) {
-        const reason = left.kind === "clauseModifier" ? "clausal-modifier" :
+        const reason = !simpleClauses && left.kind === "clauseModifier" ? "clausal-modifier" :
             left.kind === "prepositional" ? "oblique" : "";
         if (reason && isSentence(right)) {
             return { ...right, node: attach(right.node, reason, left.node) };
         }
-        if (right.kind === "clauseModifier" && isSentence(left)) {
+        if (!simpleClauses && right.kind === "clauseModifier" && isSentence(left)) {
             return { ...left, node: attach(left.node, "clausal-modifier", right.node) };
         }
         if (right.kind === "prepositional" && left.kind === "verb" && isSentence(left)) {
             return { ...left, node: attach(left.node, "oblique", right.node) };
         }
     }
-    if (/^[،,؛;]$/u.test(punctuation) && isSentence(left) && isSentence(right)) {
+    if (!simpleClauses && /^[،,؛;]$/u.test(punctuation) && isSentence(left) && isSentence(right)) {
         const role = right.coordinated ? "conjunct" : "parataxis";
         return { kind: "clause", node: attach(left.node, role, right.node) };
     }
@@ -810,6 +810,23 @@ const grammar = {
     joinSeparated,
     isBoundaryFragment: item => item.kind === "prepositional" || item.kind === "clauseModifier",
     isSentence
+};
+
+// Embedded clauses are complete at their own level even when they need a
+// matrix clause. Do not require the entire complex sentence to parse.
+function isSimpleClause(candidate) {
+    return isSentence(candidate) || candidate.kind === "subordinate" ||
+        candidate.kind === "relativeClause" || candidate.kind === "clauseModifier" ||
+        candidate.kind === "verb" && candidate.embedded && !candidate.copular &&
+            Boolean(candidate.aspect || candidate.node.dependents.length);
+}
+
+const clauseGrammar = {
+    ...grammar,
+    combine: (left, right, add) => combine(left, right, add, true),
+    joinSeparated: (left, right, punctuation) => joinSeparated(left, right, punctuation, true),
+    isSentence: isSimpleClause,
+    preferClauses: true
 };
 
 export { prepareArabicLookup as prepareArabicSyntax };
@@ -859,7 +876,7 @@ function* lexicalWithHamzaFallback(token, analyze, lookup) {
     }
 }
 
-export function analyzeLegacyArabicSyntax(entries, { text, analyzeWord } = {}) {
+export function analyzeLegacyArabicSyntax(entries, { text, analyzeWord, simpleClauses = false, onMorphology } = {}) {
     const words = new Map();
     const inflections = new Map();
     function analyze(word, tokens) {
@@ -869,7 +886,11 @@ export function analyzeLegacyArabicSyntax(entries, { text, analyzeWord } = {}) {
             if (!words.has(word)) words.set(word, analyzeWord(word, tokens));
             return words.get(word);
         }
-        if (tokens) return analyzeArabicWord(tokens);
+        if (tokens) {
+            const result = analyzeArabicWord(tokens);
+            onMorphology?.(tokens, result.analyses);
+            return result;
+        }
         if (!words.has(word)) words.set(word, analyzeArabicWord(word));
         return words.get(word);
     }
@@ -877,5 +898,6 @@ export function analyzeLegacyArabicSyntax(entries, { text, analyzeWord } = {}) {
         if (!inflections.has(word)) inflections.set(word, arabicInflectionReadings(word));
         return inflections.get(word);
     }
-    return analyzeSyntaxWords(text, entries, { ...grammar, lexical: token => lexicalWithHamzaFallback(token, analyze, lookup) });
+    return analyzeSyntaxWords(text, entries, { ...(simpleClauses ? clauseGrammar : grammar),
+        lexical: token => lexicalWithHamzaFallback(token, analyze, lookup) });
 }

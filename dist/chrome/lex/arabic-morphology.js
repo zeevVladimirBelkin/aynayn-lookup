@@ -21,13 +21,14 @@ Zeev Belkin. All Rights Reserved.
 */
 
 import { arabicAnalyzer } from "./morphosyntax.js";
+import { parseWord } from "./parsed-word.js";
 
 // Compatibility API used by recovery, dictionary lookup and stemming.
 export function analyzeArabicWord(word, context) {
-    return arabicAnalyzer.analyzeWord(word, context);
+    return arabicAnalyzer.analyzeWord(typeof word === "string" ? parseWord(word) : word, context);
 }
 export function buildFinalYudEvidence(words) {
-    return arabicAnalyzer.buildFinalYudEvidence(words);
+    return arabicAnalyzer.buildFinalYudEvidence(Array.from(words, word => typeof word === "string" ? parseWord(word) : word));
 }
 export function hasAttestedNominalStem(reading) {
     return arabicAnalyzer.hasAttestedNominalStem(reading);

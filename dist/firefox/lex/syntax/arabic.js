@@ -27,11 +27,12 @@ export function prepareArabicSyntax() {
     return arabicAnalyzer.prepare();
 }
 
-// Old string API remains available for standalone tools and tests. Runtime
-// callers can provide already assembled words and preserve token provenance.
-export function analyzeArabicSyntax(input, { analyzer = arabicAnalyzer, ...options } = {}) {
-    if (typeof input === "string") {
-        return analyzer.analyze(analysisWordsFromText(input), { ...options, text: input });
-    }
-    return analyzer.analyze(input, options);
+// Shared result for runtime callers (including future WASM backends).
+export function analyzeArabicGroups(words, { analyzer = arabicAnalyzer } = {}) {
+    return analyzer.analyze(words);
+}
+
+// Deprecated diagnostic API used by existing whole-sentence evaluation tools.
+export function analyzeArabicSyntax(input, { analyzer = arabicAnalyzer } = {}) {
+    return analyzer.analyzeCompatibility(typeof input === "string" ? analysisWordsFromText(input) : input);
 }

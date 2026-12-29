@@ -20,11 +20,14 @@ the code written by Zeev Belkin are Copyright (c) 2009, 2010, 2011, 2026
 Zeev Belkin. All Rights Reserved.
 */
 
-import { analysisWordsFromText } from "../morphosyntax-input.js";
+import { analysisWordsFromText, legacyEntriesFromWords } from "../morphosyntax-input.js";
 
 const MAX_CHART_TOKENS = 96;
 const MAX_CANDIDATES_PER_KIND = 12;
 const MAX_TREES = 8;
+// Comparison is internal to segmentation; returned tree scores are unchanged.
+// Prefer one connected clause on ties, and require evidence for an extra split.
+const CLAUSE_SPLIT_COST = 2;
 const sentenceEnd = /^[.!?…。]$/u;
 const closingPunctuation = /^[»”’)\]}]$/u;
 
@@ -162,39 +165,60 @@ function parseSpan(text, tokens, grammar, keepBoundaryCandidates) {
         : [];
     limited ||= boundaryCandidates.length > MAX_CANDIDATES_PER_KIND;
     boundaryCandidates.length = Math.min(boundaryCandidates.length, MAX_CANDIDATES_PER_KIND);
-    if (complete.length) {
+    function wholeClause() {
         const bounds = { limited: Boolean(truncated[0][tokens.length]) };
         const result = trees(complete, bounds);
         return { ...result, fragments: [], unresolved: [], limited, treeLimited: bounds.limited, boundaryCandidates };
     }
+    if (complete.length && !grammar.preferClauses) return wholeClause();
 
-    // Prefer more connected words, then fewer fragments and stronger readings.
+    // A complete local clause is useful even when it is a single verb.
+    // For the clause-oriented interface, prefer coverage by actual clauses to
+    // coverage by connected but non-clausal phrases. Keep legacy ranking for
+    // the whole-sentence diagnostic parser.
     const best = new Array(tokens.length + 1);
-    best[tokens.length] = { covered: 0, count: 0, score: 0 };
+    best[tokens.length] = { clauseCoverage: 0, covered: 0, count: 0, score: 0 };
     for (let start = tokens.length - 1; start >= 0; start--) {
         const skipped = best[start + 1];
-        best[start] = { covered: skipped.covered, count: skipped.count, score: skipped.score, length: 1 };
+        best[start] = { clauseCoverage: skipped.clauseCoverage, covered: skipped.covered,
+            count: skipped.count, score: skipped.score, length: 1 };
         for (let length = 1; start + length <= tokens.length; length++) {
-            const connected = chart[start][length].filter(candidate => candidate.node.dependents.length);
+            const cell = chart[start][length];
+            const clauses = cell.filter(grammar.isSentence);
+            const connected = grammar.preferClauses && clauses.length ? clauses :
+                cell.filter(candidate => candidate.node.dependents.length || grammar.isSentence(candidate));
             if (!connected.length) continue;
+            const status = connected.every(grammar.isSentence) ? "complete" : "partial";
             const rest = best[start + length];
+            const clauseCoverage = rest.clauseCoverage +
+                (grammar.preferClauses && status === "complete" ? length : 0);
             const covered = length + rest.covered, count = 1 + rest.count;
             const old = best[start];
-            if (covered < old.covered || covered === old.covered && count > old.count) continue;
-            const score = rest.score + Math.max(...connected.map(candidate => candidate.score ?? 0));
-            if (covered > old.covered || count < old.count || score > old.score) {
-                best[start] = { covered, count, score, length, connected };
-            }
+            const score = rest.score + Math.max(...connected.map(candidate => candidate.score ?? 0)) -
+                (grammar.preferClauses ? CLAUSE_SPLIT_COST : 0);
+            // A low-scoring reading covering the entire span must not crowd
+            // out two much stronger local clauses in unvocalized text.
+            const better = clauseCoverage !== old.clauseCoverage ? clauseCoverage > old.clauseCoverage :
+                covered !== old.covered ? covered > old.covered :
+                grammar.preferClauses && score !== old.score ? score > old.score :
+                count !== old.count ? count < old.count : score > old.score;
+            if (better) best[start] = { clauseCoverage, covered, count, score, length, connected, status };
         }
+    }
+    if (grammar.preferClauses) {
+        if (best[0].length === tokens.length && best[0].status === "complete") return wholeClause();
+        // Do not later join a competing whole-span reading that lost the
+        // segmentation decision. A complete-span PP remains joinable.
+        if (best[0].length !== tokens.length || !best[0].connected) boundaryCandidates.length = 0;
     }
     const fragments = [], unresolved = [];
     for (let start = 0; start < tokens.length;) {
-        const { length, connected } = best[start];
+        const { length, connected, status } = best[start];
         if (connected) {
             const from = tokens[start].start, to = tokens[start + length - 1].end;
             const bounds = { limited: Boolean(truncated[start][length]) };
             const result = trees(connected, bounds);
-            fragments.push({ text: text.slice(from, to), start: from, end: to, ...result, limited: bounds.limited });
+            fragments.push({ text: text.slice(from, to), start: from, end: to, ...result, status, limited: bounds.limited });
         } else {
             unresolved.push(tokens[start]);
         }
@@ -235,10 +259,13 @@ function analyzeSentence(text, tokens, grammar) {
                     trees = parsed.trees;
                     treeScores = parsed.treeScores;
                 } else {
-                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees, treeScores: parsed.treeScores, limited: parsed.treeLimited });
+                    fragments.push({ text: text.slice(from, to), start: from, end: to, trees: parsed.trees,
+                        treeScores: parsed.treeScores, status: "complete",
+                        limited: parsed.treeLimited || Boolean(grammar.preferClauses && chunk.length < words.length) });
                 }
             }
-            fragments.push(...parsed.fragments);
+            fragments.push(...parsed.fragments.map(fragment => grammar.preferClauses && chunk.length < words.length
+                ? { ...fragment, limited: true } : fragment));
             unresolved.push(...parsed.unresolved);
         }
     }
@@ -283,5 +310,6 @@ export function analyzeSyntaxWords(text, words, grammar) {
 }
 
 export function analyzeSyntax(text, grammar) {
-    return analyzeSyntaxWords(text, analysisWordsFromText(text), grammar);
+    const { entries } = legacyEntriesFromWords(analysisWordsFromText(text));
+    return analyzeSyntaxWords(text, entries, grammar);
 }
